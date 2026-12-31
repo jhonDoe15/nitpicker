@@ -53,63 +53,76 @@ The biggest savings came from work nobody needed, not from faster code.
 | Correct the memory estimates that decide which checks may overlap                                            | checks run side by side instead of one after another                                                           |
 | Start the lint engine before its questions are known                                                         | it opens the project while the plan is still being made                                                        |
 | Build the rule reference's ESLint inventory in one child process                                             | a cold build 11 to 7 CPU s, same files; wall time unchanged; fresh clones and CI only                          |
-| Start building the rule reference when an `--all` run starts (#7159)                                         | about 4.6 s of a 49 s quick full check, 5 alternating pairs on 4 cores; fresh clones and CI only               |
 | Let git write the checkout with four workers                                                                 | full run 42.3 to 40.7 s on 4 cores, four runs each, no earlier checkout, same findings                         |
 | Load the compute code of the JVM reuse helpers only where it computes                                        | each idle supervisor: 0.78 to 0.13 CPU s, 116 to 75 MB (#7175)                                                 |
 | Read each imported file once in `ignored-falsy-value`                                                        | that step: 0.79 to 0.56 CPU s here, 1.61 to 1.49 on Backstage (5 alternating runs, 4 cores); Spring Boot none  |
+| `request-without-route` walks the repository only for a package that may be in an app (#7186)                | Its own CPU s over every package: Backstage 123 to 6, Cal.com 15 to 3, nitpicker 43 to 2. Same output          |
 
 ## What did not work or was dropped
 
-| Attempt                                                                 | Outcome                                                                                                                                                             |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Carry the type check inside lint as first built                         | Dropped. It shared nothing: one extra root file changed the file order and opened a second program. 151 instead of 127.5 CPU s                                      |
-| Read the repository in place instead of a copy                          | Dropped. A tool that looks for one file finds ignored build output, so an import of `../dist/made.ts` that is an error in the copy passes                           |
-| Filter files in front of jscpd by shared token runs                     | Dropped. The filter cost 2 to 4.5 CPU s to save 2.6                                                                                                                 |
-| Memory allocator settings                                               | No effect, only 5 of about 133 CPU s are kernel time                                                                                                                |
-| Stop loading packages once all are found                                | No effect, the first round costs the most and the last package is found in the last one                                                                             |
-| Not asking for types ahead of need, now that the checker is linked      | Only 1 % fewer instructions. Correct and small, kept                                                                                                                |
-| Share one parse between engine commands                                 | Not done. Syntax trees can't cross threads, so five commands would need a rewrite for about 3 CPU s                                                                 |
-| Port Prettier's YAML and remaining JSON handling                        | Not worth it for about 1.2 CPU s                                                                                                                                    |
-| Update jscpd from 5.0.16 to 5.5.0 while linking it                      | Ruled out. It changes findings, here from 3 to 21. The crates of 5.0.16 are linked instead                                                                          |
-| Link oxlint 1.88 into the engine                                        | Dropped. Saves about 0.1 CPU s per call for about 90 more crates and 15 MB. Version 1.98 also loses 26 and adds 102 of about 15,700 findings on other code          |
-| Cut the largest structure command (`typescript-runner`)                 | Dropped. 13.6 of 23 CPU s, about 45 % of it typed checks, no large waste. No symbols ahead: no gain. Facts in memory: 0.5 s at most                                 |
-| Give structure's memory back once its engine call has ended             | Not done. The check ends about 1 s after its engine call since the structure checks became one call                                                                 |
-| Lower what the small checks reserve                                     | Not done. No gain measured here, and on other projects some of them use close to what they reserve                                                                  |
-| Load fewer modules at start                                             | Not done. The shipped build imports the main program's 885 modules in about 0.2 s, so dropping the 250 unused ones would save about 0.05 s                          |
-| Hash the configuration in a worker                                      | Not done. The hash costs 0.1 to 0.2 s, and starting a worker takes back part of that                                                                                |
-| Make convention checks cheaper by reusing each file's code lines        | Not done. About 0.1 of the 1.1 s that convention detection takes here                                                                                               |
-| Parse each file once in the copied-code step                            | Not done. All 23,207 TypeScript files here parse in 0.21 s on one core, so it saves 0.1 CPU s at most (#7201)                                                       |
-| Put the checkout into `/dev/shm`                                        | Dropped. 40.8 s against 40.7 s with four workers on disk, about 300 MB more memory and some 600 lines                                                               |
-| Keep Java syntax trees from one engine request to the next              | Not done. Kafka: 7,264 files, 24,929 parses, about 28 of 1,740 CPU s to save, partial run. All trees would stay in memory                                           |
-| Share parses between the steps of the import graph and structure checks | Not done yet (#7189, #7190). Time spent reading files again here: about 0.25 s in the import graph and 0.7 s in the structure checks, besides `ignored-falsy-value` |
-| Cut the encoding of file trees for type lookups                         | Not done. Trees are already shared between the type checkers, 0.5 CPU s                                                                                             |
-| Faster selector matching for `no-restricted-syntax`                     | Not done. All of it is 1.4 CPU s of the lint call, so a part of that would be saved                                                                                 |
+| Attempt                                                                           | Outcome                                                                                                                                                                           |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Carry the type check inside lint as first built                                   | Dropped. It shared nothing: one extra root file changed the file order and opened a second program. 151 instead of 127.5 CPU s                                                    |
+| Read the repository in place instead of a copy                                    | Dropped. A tool that looks for one file finds ignored build output, so an import of `../dist/made.ts` that is an error in the copy passes                                         |
+| Filter files in front of jscpd by shared token runs                               | Dropped. The filter cost 2 to 4.5 CPU s to save 2.6                                                                                                                               |
+| Memory allocator settings                                                         | No effect, only 5 of about 133 CPU s are kernel time                                                                                                                              |
+| Stop loading packages once all are found                                          | No effect, the first round costs the most and the last package is found in the last one                                                                                           |
+| Not asking for types ahead of need, now that the checker is linked                | Only 1 % fewer instructions. Correct and small, kept                                                                                                                              |
+| Share one parse between engine commands                                           | Not done. Syntax trees can't cross threads, so five commands would need a rewrite for about 3 CPU s                                                                               |
+| Port Prettier's YAML and remaining JSON handling                                  | Not worth it for about 1.2 CPU s                                                                                                                                                  |
+| Update jscpd from 5.0.16 to 5.5.0 while linking it                                | Ruled out. It changes findings, here from 3 to 21. The crates of 5.0.16 are linked instead                                                                                        |
+| Link oxlint 1.88 into the engine                                                  | Dropped. Saves about 0.1 CPU s per call for about 90 more crates and 15 MB. Version 1.98 also loses 26 and adds 102 of about 15,700 findings on other code                        |
+| Cut the largest structure command (`typescript-runner`)                           | Dropped. 13.6 of 23 CPU s, about 45 % of it typed checks, no large waste. No symbols ahead: no gain. Facts in memory: 0.5 s at most                                               |
+| Give structure's memory back once its engine call has ended                       | Not done. The check ends about 1 s after its engine call since the structure checks became one call                                                                               |
+| Lower what the small checks reserve                                               | Not done. No gain measured here, and on other projects some of them use close to what they reserve                                                                                |
+| Load fewer modules at start                                                       | Not done. The shipped build imports the main program's 885 modules in about 0.2 s, so dropping the 250 unused ones would save about 0.05 s                                        |
+| Hash the configuration in a worker                                                | Not done. The hash costs 0.1 to 0.2 s, and starting a worker takes back part of that                                                                                              |
+| Make convention checks cheaper by reusing each file's code lines                  | Not done. About 0.1 of the 1.1 s that convention detection takes here                                                                                                             |
+| Parse each file once in the copied-code step                                      | Not done. All 23,207 TypeScript files here parse in 0.21 s on one core, so it saves 0.1 CPU s at most (#7201)                                                                     |
+| Put the checkout into `/dev/shm`                                                  | Dropped. 40.8 s against 40.7 s with four workers on disk, about 300 MB more memory and some 600 lines                                                                             |
+| Keep Java syntax trees from one engine request to the next                        | Not done. Kafka: 7,264 files, 24,929 parses, about 28 of 1,740 CPU s to save, partial run. All trees would stay in memory                                                         |
+| Share parses between the steps of the import graph and structure checks           | Not done yet (#7189, #7190). Time spent reading files again here: about 0.25 s in the import graph and 0.7 s in the structure checks, besides `ignored-falsy-value`               |
+| Cut the encoding of file trees for type lookups                                   | Not done. Trees are already shared between the type checkers, 0.5 CPU s                                                                                                           |
+| Faster selector matching for `no-restricted-syntax`                               | Not done. All of it is 1.4 CPU s of the lint call, so a part of that would be saved                                                                                               |
+| Give the lint config the type check's root files, so both use one program (#7167) | Taken out again. A declaration in an added file changes the lint's types, so type-aware findings were lost and added. The saving stays open in the issue                          |
+| Build the rule reference as an `--all` run starts (#7159)                         | Taken out. 4.6 s of 49 s in a fresh clone only; slower failed and clean runs, one build per monorepo project                                                                      |
+| Lint in one oxlint run instead of three                                           | Dropped. The two large file groups run alone on purpose: one run costs 4.6 instead of 1.7 to 2.1 CPU s                                                                            |
+| Answer the coding-standards check in the lint's engine call (#7146)               | Taken out again. About 4 of 127 CPU s, but a failure of the check's engine call was reported under the lint and an empty report cached, and a lint timeout took the check with it |
 
 ## What rounds five to seven showed
 
-| Change                                                                     | Effect                                                                                                                                                                                             |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Typed structure checks and call sites judged in the engine                 | that step 107 to 81 G instructions                                                                                                                                                                 |
-| Knip: exclude patterns tested on whole paths, exports collected once       | 51 to 24 G                                                                                                                                                                                         |
-| The lint answers the type check, one program instead of two                | about 14 G                                                                                                                                                                                         |
-| Lint policy as data in the engine                                          | the Node process that planned the lint is gone, about 10 G                                                                                                                                         |
-| Eleven smaller changes to lint rules and type lookups                      | about 12 G together, a fifth of what was expected                                                                                                                                                  |
-| oxfmt's formatter linked into the engine                                   | 18.4 to 20.4 G, so no gain. Over 90 % of it is printing, starting Node was a small part. Its git dependency also broke the Windows build, whose path limit it exceeds. Open: fix it or take it out |
-| Checks and type checkers follow the number of cores (both stopped at four) | helps larger machines, not measured there                                                                                                                                                          |
-| Structure checks of TypeScript read and parse each file once               | 113 to 98 G for eleven former engine calls, which are now one                                                                                                                                      |
+| Change                                                                                       | Effect                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typed structure checks and call sites judged in the engine                                   | that step 107 to 81 G instructions                                                                                                                                                                 |
+| Knip: exclude patterns tested on whole paths, exports collected once                         | 51 to 24 G                                                                                                                                                                                         |
+| The lint answers the type check, one program instead of two                                  | about 14 G                                                                                                                                                                                         |
+| Lint policy as data in the engine                                                            | the Node process that planned the lint is gone, about 10 G                                                                                                                                         |
+| Eleven smaller changes to lint rules and type lookups                                        | about 12 G together, a fifth of what was expected                                                                                                                                                  |
+| oxfmt's formatter linked into the engine                                                     | 18.4 to 20.4 G, so no gain. Over 90 % of it is printing, starting Node was a small part. Its git dependency also broke the Windows build, whose path limit it exceeds. Open: fix it or take it out |
+| Checks and type checkers follow the number of cores (both stopped at four)                   | helps larger machines, not measured there                                                                                                                                                          |
+| Structure checks of TypeScript read and parse each file once                                 | 113 to 98 G for eleven former engine calls, which are now one                                                                                                                                      |
+| Rust checks of one project asked in one engine run that parses each file once (#7153, #7155) | 70 to 71 s became 58 to 61 s on 1.4 million lines of Rust, CPU 151 to 119 s, same findings, about 0.25 GB more memory                                                                              |
 
 Two bugs came to light on the way: a hanging check crashed its host on Node 26 instead of stopping at its deadline
 (fixed), and the cache key of findings did not hold the engine, so a rebuilt engine of the same version could reuse old
 findings (fixed: the key holds a build id the engine reports).
 
+## Fewer Node starts
+
+| Change                                                                          | Effect                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep loaded Node hosts that the memory ledger refuses for a moment (#7213)      | a monorepo of 24 small packages with an unoptimized engine: 35.9 to 30.9 s, 135 to 115 CPU s, 270 MB more at the peak; with 4 GB of memory 49.7 to 42.2 s. The run started 37 instead of 80 hosts |
+| Type check and entry points on the run's shared hosts (#7069)                   | in the line above. Alone it gained nothing there, since its hosts were ended too                                                                                                                  |
+| List a shared checkout from its folders, without git's slower questions (#7194) | 1.4 to 0.9 s for each shared base or head of this repository's size; a run of one project has none                                                                                                |
+| Compiled modules of the main process kept for the next run (#7156)              | 0.37 to 0.31 s for each start of the shipped package                                                                                                                                              |
+
 ## Unfinished work
 
 Three branches hold work that is not in this one. None is proven.
 
-| Branch                                     | What it holds                                                                                                              | What is missing                                                                                                                                         |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `experiment/open-one-typescript-program`   | the lint's type checkers share one program; design, cost split and memory plan for one process that loads the project once | never built into the whole engine, no findings compared. Also a formatter change that must be checked on real templates, because it could hide findings |
-| `experiment/open-coding-standards-in-lint` | coding standards judged in the lint's engine call                                                                          | the engine half was never compiled                                                                                                                      |
+| Branch                                   | What it holds                                                                                                              | What is missing                                                                                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `experiment/open-one-typescript-program` | the lint's type checkers share one program; design, cost split and memory plan for one process that loads the project once | never built into the whole engine, no findings compared. Also a formatter change that must be checked on real templates, because it could hide findings |
 
 `experiment/open-one-typescript-program` was then built into the whole engine and is not merged
 ([#7147](https://github.com/jhonDoe15/nitpicker/issues/7147)). With four checkers on one program the checker panicked,
@@ -121,30 +134,26 @@ proven. Its second commit, parsed files shared between config folders, was not m
 "Counted" was measured, "sampled" comes from a profile, "guess" has no evidence yet. Each has to help other projects
 and languages, not only this repository.
 
-| Area       | Idea                                                                            | Evidence                                                                                             |
-| ---------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Memory     | Estimates for Java, Kotlin, Rust, Go and Python checks                          | they reserve nothing today                                                                           |
-| Memory     | Less memory per type checker                                                    | 1.8 GB at its peak, counted; what fills it is unknown                                                |
-| Lint       | Ask questions about single reports in a smaller program                         | 4.5 to 5.3 CPU s, 2.7 s of them in sequence, counted                                                 |
-| Lint       | One oxlint process instead of two                                               | 1.3 CPU s, counted                                                                                   |
-| Lint       | Profile the Node runner, the largest Node process left                          | 30.7 G, counted                                                                                      |
-| Start      | Load fewer modules: 975 of our own, about 250 for commands the run does not use | Measured again and not done, see the dropped attempts above                                          |
-| Start      | Cheaper convention checks, configuration hash in a worker                       | Measured again and not done, see the dropped attempts above                                          |
-| Git        | The cheap file listing also for diffs and runs of many packages                 | guess                                                                                                |
-| Node       | Share a host between the 14 Node processes                                      | not split up yet                                                                                     |
-| End of run | Start the search for loaded packages and Knip earlier                           | both run alone at the end                                                                            |
-| Rust       | `no-unused-public-item` reads every file once per root                          | read in the code                                                                                     |
-| Python     | The rule script stays at three worker processes on any machine                  | read in the code                                                                                     |
-| Structure  | One pass over the files for Rust, as TypeScript has now                         | about six calls parse the same files; the first three cost 31, 50 and 84 G on 864,000 lines, counted |
-| Structure  | One pass over the files for Java                                                | 21, 34 and 13 G on 10,093 test files, counted; about 10 G per saved parse, estimated                 |
-| Structure  | Judge near duplicates in the engine for all languages                           | guess                                                                                                |
+| Area       | Idea                                                                            | Evidence                                                                             |
+| ---------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Memory     | Estimates for Java, Kotlin, Rust, Go and Python checks                          | they reserve nothing today                                                           |
+| Memory     | Less memory per type checker                                                    | 1.8 GB at its peak, counted; what fills it is unknown                                |
+| Lint       | Ask questions about single reports in a smaller program                         | 4.5 to 5.3 CPU s, 2.7 s of them in sequence, counted                                 |
+| Lint       | Profile the Node runner, the largest Node process left                          | 30.7 G, counted                                                                      |
+| Start      | Load fewer modules: 975 of our own, about 250 for commands the run does not use | Measured again and not done, see the dropped attempts above                          |
+| Start      | Cheaper convention checks, configuration hash in a worker                       | Measured again and not done, see the dropped attempts above                          |
+| End of run | Start the search for loaded packages and Knip earlier                           | both run alone at the end                                                            |
+| Rust       | `no-unused-public-item` reads every file once per root                          | read in the code                                                                     |
+| Python     | The rule script stays at three worker processes on any machine                  | read in the code                                                                     |
+| Structure  | One pass over the files for Java                                                | 21, 34 and 13 G on 10,093 test files, counted; about 10 G per saved parse, estimated |
+| Structure  | Judge near duplicates in the engine for all languages                           | guess                                                                                |
 
 ## Repeated work in the unused code check
 
 Counted on this repository with callgrind, both builds `--profile dist`.
 
 - Kept: globs are grouped by the folder they start with, each path's gitignore answer is kept for the process, and the
-  loaded folders and packages search hashes with Fx. The report went from 17.5 to 15.2 G and the search for packages
+  searches for loaded folders and packages hash their main maps with Fx. The report went from 17.5 to 15.2 G and the search for packages
   from 9.7 to 9.3 G. Reports on 1,274 package folders and the findings of the full check are the same. Three alternating
   full runs show no difference outside their noise.
 - Dropped: parsing each file once in the search for packages. All parsing there is 2.5 G, and keeping trees from one
@@ -153,7 +162,12 @@ Counted on this repository with callgrind, both builds `--profile dist`.
   protocol between the engine and Node, which loads config files that are code.
 - Already done: a file's facts are read once for all configs of one call. A second config still costs about half of the
   first one.
-- Open: paths of 128 characters or more fall back to the JavaScript matcher, 2.2 G here (#7162).
+- Kept: the fast matcher holds paths of up to 255 characters, so paths of 128 to 255 no longer reach the JavaScript
+  matcher (#7162). The report went from 14.9 to 14.2 G on a replay of the same request. Unlike the numbers above, both
+  builds here had no link-time optimization. Reports on the 1,274 package folders are the same.
+- On the reference runs, both changes together: Backstage under 5 CPU s of about 4,400, under 0.2% of CPU, and under
+  1 s of wall time, under 0.2% of the run's (guess: at most a fifth off the engine's part of the unused code check,
+  which the benchmark breakdown does not list on its own). Spring Boot none, Knip does not run there.
 
 ## Where the work of a full run is now
 
@@ -242,6 +256,7 @@ give that much.
   two more forms are left to Prettier. Those projects' formatting findings are unchanged. The formatting check alone
   takes 9 s instead of 19 s on one, 53 s instead of 66 s on Backstage, and as long as before where many files are not
   formatted.
+- Follow-up: the engine now judges JSON too, so one command settles everything that does not go to Prettier.
 - Run `--debug rule-gates=check` on real projects of other styles.
 - Run the full test suite, `npm run check:coverage`, `npm run check:engine` and two reviews.
 - Get the changed workflows green. Their first run in CI found four causes: the wait left over from the merge, Rust code

@@ -96,8 +96,12 @@ function listedPaths(
   return inside.filter((file) => keepFile(file) && !isSkipped(folderOf(file)));
 }
 
+/** Lists a finished checkout for the run: from its folders, and with git's questions when they leave something open. */
 export function listCheckoutForRun(top: string): void {
-  storeFreshListing(top, GIT_SOURCES);
+  const startedAt = settledTime(top);
+  if (storeFreshListing(top, CHECKOUT_SOURCES, startedAt) === undefined) {
+    storeFreshListing(top, GIT_SOURCES, startedAt);
+  }
 }
 
 /**

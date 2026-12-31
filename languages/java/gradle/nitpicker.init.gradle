@@ -46,6 +46,7 @@ def nitpickerSettings = { String tool, List<String> defaults ->
 }
 def quickRun = nitpickerArgument('nitpicker.quick') == 'true'
 def mutationOff = nitpickerArgument('nitpicker.mutation') == 'off'
+def pitRuns = !quickRun && !mutationOff
 def nitpickerStyle = {
     def file = nitpickerArgument('nitpicker.kotlin.styleFile')
     file == null ? [:] : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
@@ -56,6 +57,8 @@ def reportBase = nitpickerArgument('nitpicker.reportDir')
 def pitHistoryRecorded = nitpickerArgument('nitpicker.pit.recordHistory') == 'true'
 def pitHistoryRoot = nitpickerArgument('nitpicker.pit.historyRoot')
 def javaModules = []
+def buildEvaluated = [done: false]
+gradle.projectsEvaluated { buildEvaluated.done = true }
 def projectRepositories = [allowed: true]
 settingsEvaluated { settings ->
     if (settings.hasProperty('dependencyResolutionManagement')) {
@@ -75,6 +78,9 @@ def pitContext = [
     mutators: pitMutators, settings: nitpickerSettings, historyRecorded: pitHistoryRecorded,
     historyRoot: pitHistoryRoot, analysisRoot: analysisRoot, relativeToRoot: relativeToRoot,
     deadline: nitpickerArgument('nitpicker.pit.deadline')?.toString()?.toLong(),
+    skippedByBuild: { Task task ->
+        !task.enabled || (task.state.skipped && task.state.skipMessage == 'SKIPPED')
+    },
 ]
 
 def processFailure = { String name, int exit, String log ->
@@ -418,10 +424,16 @@ gradle.rootProject { root -> root.ext.nitpickerKotlinCallerGaps = { kotlinCaller
 
 def indexPlan = { Project root ->
     def withCode = root.allprojects.findAll { it.plugins.hasPlugin('java') || it.file('src').isDirectory() }
-    def builtBy = { File file ->
-        root.allprojects.findAll { file.toPath().startsWith(it.layout.buildDirectory.get().asFile.toPath()) }
-            .max { it.layout.buildDirectory.get().asFile.absolutePath.length() }?.path
+    def folders = null
+    def buildFolders = {
+        if (folders == null) {
+            folders = root.allprojects
+                .collect { [path: it.path, folder: it.layout.buildDirectory.get().asFile.toPath()] }
+                .sort { -it.folder.toFile().absolutePath.length() }
+        }
+        folders
     }
+    def builtBy = { File file -> buildFolders().find { file.toPath().startsWith(it.folder) }?.path }
     def needs = { Project project ->
         def unread = []
         def declared = project.configurations.findAll { !it.name.startsWith('nitpicker') }
@@ -670,7 +682,9 @@ allprojects {
                 }
             }
         }
-        pluginManager.apply('jacoco')
+        if (!quickRun) {
+            pluginManager.apply('jacoco')
+        }
         pluginManager.apply('checkstyle')
 
         def moduleKey = moduleKeyOf(project)
@@ -733,8 +747,10 @@ allprojects {
         def javaFormatterFlags = (nitpickerArgument('nitpicker.java.formatterFlags') ?: '').toString().split(',').findAll { it }
 
         project.ext.nitpickerPitContext = pitContext
-        project.apply from: new File(initScriptDir, 'pit/pit-task.gradle')
-        project.ext.nitpickerPitConfigurations(pinned)
+        if (pitRuns) {
+            project.apply from: new File(initScriptDir, 'pit/pit-task.gradle')
+            project.ext.nitpickerPitConfigurations(pinned)
+        }
         configurations {
             nitpickerPmd { canBeConsumed = false }
             nitpickerSpotbugs { canBeConsumed = false }
@@ -757,7 +773,9 @@ allprojects {
             }
             nitpickerCheckstyle "com.puppycrawl.tools:checkstyle:${pinned.checkstyle}"
         }
-        jacoco { toolVersion = pinned.jacoco }
+        if (!quickRun) {
+            jacoco { toolVersion = pinned.jacoco }
+        }
         def mainSources = sourceSets.main.allJava.sourceDirectories.filter { insideAnalysisRoot(it) }
         def testSourceSets = {
             def testClassDirs = tasks.withType(Test).collectMany { it.testClassesDirs.files }
@@ -1028,9 +1046,7 @@ allprojects {
         }
 
         def capitalized = { String text -> text[0].toUpperCase() + text.substring(1) }
-        def skippedByBuild = project.ext.nitpickerSkippedByBuild
-        def taskGraphReady = false
-        gradle.taskGraph.whenReady { taskGraphReady = true }
+        def skippedByBuild = pitContext.skippedByBuild
         def walkCheckedTestTasks = {
             def seen = new LinkedHashSet<Task>()
             def pending = [tasks.named('check').get()]
@@ -1043,15 +1059,15 @@ allprojects {
             ([tasks.named('test').get()] + seen.findAll { it instanceof Test })
                 .findAll { !it.name.startsWith('nitpickerArchunit') }.unique()
         }
-        def checkedAfterGraph = null
+        def checkedTests = null
         def checkedTestTasks = {
-            if (!taskGraphReady) {
+            if (!buildEvaluated.done) {
                 return walkCheckedTestTasks()
             }
-            if (checkedAfterGraph == null) {
-                checkedAfterGraph = walkCheckedTestTasks()
+            if (checkedTests == null) {
+                checkedTests = walkCheckedTestTasks()
             }
-            checkedAfterGraph
+            checkedTests
         }
         def ranTestTasks = { checkedTestTasks().findAll { !skippedByBuild(it) } }
         def lintedClassesTasks = {
@@ -1418,7 +1434,7 @@ allprojects {
                     }
                 }
             }
-            onlyIf { analyzedClassDirs().any { it.exists() && it.list()?.length } }
+            onlyIf { hasClassFiles(analyzedClassDirs()) }
         }
 
         tasks.register('nitpickerFormat') { task ->
@@ -1645,9 +1661,11 @@ allprojects {
             def mutations = best.values().collect { xml(it) }.join('')
             target.text = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mutations>${mutations}</mutations>\n"
         }
-        project.apply from: new File(initScriptDir, 'pit/pit-scope.gradle')
-        project.apply from: new File(initScriptDir, 'pit/pit-process.gradle')
-        project.apply from: new File(initScriptDir, 'pit/pit-retry.gradle')
+        if (pitRuns) {
+            project.apply from: new File(initScriptDir, 'pit/pit-scope.gradle')
+            project.apply from: new File(initScriptDir, 'pit/pit-process.gradle')
+            project.apply from: new File(initScriptDir, 'pit/pit-retry.gradle')
+        }
         def scopedPitTargets = {
             project.ext.nitpickerScopedPitTargets(mutatedClassDirs().findAll { it.exists() },
                 outsideBuild(project, sourceSets.main.allSource).files)
@@ -1670,53 +1688,57 @@ allprojects {
                 },
             ])
         }
-        tasks.register('nitpickerPit') {
-            group = 'nitpicker'
-            dependsOn { checkedTestTasks().collect { tasks.named("nitpickerPit${capitalized(it.name)}") } }
-            onlyIf { !testsFailed && mutatedClassDirs().any { it.exists() && it.list()?.length } }
-            doLast {
-                def report = reportDir.get().file('pit/mutations.xml').asFile
-                def parts = checkedTestTasks().collect { new File(pitReportDirectory(it).asFile, 'mutations.xml') }
-                    .findAll { it.exists() }
-                if (checkedTestTasks().size() > 1 && !parts.isEmpty()) {
-                    mergePitReports(parts, report)
-                }
-                if (!report.exists()) {
-                    report.parentFile.mkdirs()
-                    report.text = '<mutations/>'
+        if (pitRuns) {
+            tasks.register('nitpickerPit') {
+                group = 'nitpicker'
+                dependsOn { checkedTestTasks().collect { tasks.named("nitpickerPit${capitalized(it.name)}") } }
+                onlyIf { !testsFailed && mutatedClassDirs().any { it.exists() && it.list()?.length } }
+                doLast {
+                    def report = reportDir.get().file('pit/mutations.xml').asFile
+                    def parts = checkedTestTasks().collect { new File(pitReportDirectory(it).asFile, 'mutations.xml') }
+                        .findAll { it.exists() }
+                    if (checkedTestTasks().size() > 1 && !parts.isEmpty()) {
+                        mergePitReports(parts, report)
+                    }
+                    if (!report.exists()) {
+                        report.parentFile.mkdirs()
+                        report.text = '<mutations/>'
+                    }
                 }
             }
         }
 
-        tasks.register('nitpickerJacoco') {
-            group = 'nitpicker'
-            if (!testsFailed) {
-                dependsOn tasks.named('jacocoTestReport')
-                dependsOn { checkedTestTasks() }
-            }
-            onlyIf { !testsFailed && hasClassFiles(sourceSets.main.output.classesDirs.files) }
-            doLast {
-                copy {
-                    from tasks.named('jacocoTestReport').get().reports.xml.outputLocation
-                    into reportDir
-                    rename { 'jacoco.xml' }
-                }
-            }
-        }
         def jacocoExecutionFile = { Test task ->
             def destination = task.extensions.findByType(JacocoTaskExtension)?.destinationFile
             destination instanceof File ? destination : destination?.get()
         }
         def emptyExecutionData = reportDir.map { it.file('jacoco-empty.exec') }
-        def writeEmptyExecutionData = tasks.register('nitpickerJacocoEmptyData') {
-            group = 'nitpicker'
-            outputs.file(emptyExecutionData)
-            doLast { emptyExecutionData.get().asFile.with { parentFile.mkdirs(); bytes = new byte[0] } }
-        }
-        tasks.named('jacocoTestReport') {
-            reports { xml.required = true }
-            dependsOn writeEmptyExecutionData
-            executionData(emptyExecutionData)
+        if (!quickRun) {
+            tasks.register('nitpickerJacoco') {
+                group = 'nitpicker'
+                if (!testsFailed) {
+                    dependsOn tasks.named('jacocoTestReport')
+                    dependsOn { checkedTestTasks() }
+                }
+                onlyIf { !testsFailed && hasClassFiles(sourceSets.main.output.classesDirs.files) }
+                doLast {
+                    copy {
+                        from tasks.named('jacocoTestReport').get().reports.xml.outputLocation
+                        into reportDir
+                        rename { 'jacoco.xml' }
+                    }
+                }
+            }
+            def writeEmptyExecutionData = tasks.register('nitpickerJacocoEmptyData') {
+                group = 'nitpicker'
+                outputs.file(emptyExecutionData)
+                doLast { emptyExecutionData.get().asFile.with { parentFile.mkdirs(); bytes = new byte[0] } }
+            }
+            tasks.named('jacocoTestReport') {
+                reports { xml.required = true }
+                dependsOn writeEmptyExecutionData
+                executionData(emptyExecutionData)
+            }
         }
         afterEvaluate {
             def followedTest = { String name -> !name.startsWith('nitpickerArchunit') }
@@ -1759,7 +1781,9 @@ allprojects {
                         }
                     }
                 }
-                registerPit("nitpickerPit${capitalized(sourceName)}".toString(), sourceTask)
+                if (pitRuns) {
+                    registerPit("nitpickerPit${capitalized(sourceName)}".toString(), sourceTask)
+                }
             }
         }
         gradle.projectsEvaluated {
@@ -1903,9 +1927,9 @@ allprojects {
                 'nitpickerArchunit', 'nitpickerSpringArch', 'nitpickerStructure'
             if (!quickRun) {
                 dependsOn 'nitpickerJacoco'
-                if (!mutationOff) {
-                    dependsOn 'nitpickerPit'
-                }
+            }
+            if (pitRuns) {
+                dependsOn 'nitpickerPit'
             }
             dependsOn {
                 checkedTestTasks().findAll { it.name != 'test' }

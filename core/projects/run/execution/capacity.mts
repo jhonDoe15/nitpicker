@@ -3,9 +3,10 @@ import { CORES_PER_PROJECT } from '../../../../shared/processes/machine-capacity
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import type { MonorepoCli, ProjectRow } from '../../project-types.mts';
 
-const SMALL_TYPESCRIPT_RUN = 12;
+const SMALL_SCRIPT_RUN = 12;
 const SMALL_PROJECT_FILES = 100;
 const MEDIUM_PROJECT_FILES = 500;
+const SCRIPT_PRESETS = new Set(['typescript', 'javascript']);
 
 export type Capacity = { readonly slots: number; readonly weightOf: (row: ProjectRow) => number };
 
@@ -26,9 +27,9 @@ export function packageChecksOf(
   cpus = availableParallelism(),
 ): PackageChecks {
   const packages = rows.filter(
-    ({ selection, project }) => selection.selected && project.preset === 'typescript',
+    ({ selection, project }) => selection.selected && SCRIPT_PRESETS.has(project.preset),
   );
-  if (packages.length <= SMALL_TYPESCRIPT_RUN) return 'local';
+  if (packages.length <= SMALL_SCRIPT_RUN) return 'local';
   const small = (row: ProjectRow) =>
     cli.options.jobs === undefined
       ? capacity.weightOf(row) === 1

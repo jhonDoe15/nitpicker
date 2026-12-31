@@ -4,6 +4,7 @@ import { writeLines } from '../filesystem.mts';
 import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
 import { writePiecesFile } from '../values/json/pieces/pieces-file.mts';
 import { findEngine } from './engine-binary.mts';
+import { engineSettingOf } from './setting/engine-setting.mts';
 import { runEngineSync } from './engine-run.mts';
 import { requiredSwitchCheck, type Environment } from '../processes/environment.mts';
 import { NO_ENGINE_REASON, type NoticeStep } from './notices/engine-notices.mts';
@@ -55,19 +56,27 @@ function readOutput<Result>(
   }
 }
 
-type Located = { readonly binary: string } | { readonly missing: string };
+type NoEngine = { readonly missing: string; readonly isLost: boolean };
+type Located = { readonly binary: string } | NoEngine;
 
 /** The engine that reads the structure of files, or why there is none. */
 export function structureEngine(environment: Environment): Located {
   if (environment[SWITCH] === 'off') {
-    return { missing: `the structure engine is off (${SWITCH}=off)` };
+    return { missing: `the structure engine is off (${SWITCH}=off)`, isLost: false };
   }
   const binary = findEngine(environment);
   if (binary === undefined) {
     checkNotRequired(environment, 'there is no engine binary');
-    return { missing: NO_ENGINE_REASON };
+    return engineSettingOf(environment) === 'off'
+      ? { missing: NO_ENGINE_REASON, isLost: false }
+      : { missing: 'the engine was not found, though it is not turned off', isLost: true };
   }
   return { binary };
+}
+
+/** Notes why a step has no engine: a run note when it is turned off, a tool error when it got lost on the way. */
+export function noteNoEngine(step: NoticeStep, { missing, isLost }: NoEngine): void {
+  (isLost ? noteEngineFailure : noteMissingEngine)(step, missing);
 }
 
 function ranEngine<Result>(
@@ -117,7 +126,7 @@ function stepOutput<Result>(
 ): Result | typeof UNANSWERED | undefined {
   const engine = structureEngine(environment);
   if ('missing' in engine) {
-    noteMissingEngine(step, engine.missing);
+    noteNoEngine(step, engine);
     return UNANSWERED;
   }
   if (isEmpty) {
@@ -167,7 +176,7 @@ function* fileListLines(files: Run['files']): Generator<string> {
   }
 }
 
-function fileListArguments(
+export function fileListArguments(
   files: Run['files'],
   flags: readonly string[] = [],
 ): Launch['argumentsIn'] {

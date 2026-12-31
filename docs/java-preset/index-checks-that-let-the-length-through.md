@@ -1,7 +1,7 @@
 # Index checks that let the length through
 
 A bounds check that compares with `>` instead of `>=` against the size or length, and then reads at the index, is an
-enforceable `pmd/IndexBoundOffByOne` finding (`languages/java/adapters/review-rules/value-checks/index-bound/`), in the
+enforceable `pmd/IndexBoundOffByOne` finding (`engine/src/java/review/value_checks/index_bounds.rs`), in the
 Java and Kotlin presets alike. The one value the check lets through, `index == size`, throws
 `IndexOutOfBoundsException` instead of getting the guard's error: spring-data-redis's `DefaultRedisList.get` checked
 `index > size()` before reading, and Jetty's `HttpURI` checked `c > table.length || !table[c]`. The rule prints as a PMD

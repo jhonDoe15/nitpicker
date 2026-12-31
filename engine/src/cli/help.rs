@@ -124,6 +124,9 @@ nitpicker-engine cpd <folder>... --report <file> [--tokens <n>]"),
 nitpicker-engine java-structure --structure <out> --classes <out> --project <folder> <folder>..."),
     public("java-reuse", "near-duplicate units, definitions and imports per listed Java file, as JSON lines", "\
 nitpicker-engine java-reuse --files <list> [--out <file>]"),
+    public("java-review", "the source rules of Java and Kotlin that need no build, as JSON lines", "\
+nitpicker-engine java-review --in <file> [--out <file>]
+  {checks: [<rule>, ...]} on the first line of the input, then one line per file: {path, display, test}"),
     public("java-module", "every rule family of one Java source set in one process", "\
 nitpicker-engine [settings] java-module [--session <inbox>] <request.json>
   {handBack: <file>, families: [{name, command: java|cpd|java-structure|java-reuse|java-design-facts|spring-arch,
@@ -228,8 +231,8 @@ nitpicker-engine java-design-facts --out <file> --project <folder> --files <list
 nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>"),
     internal("typescript-renamed", "copies of files with their names and values blanked, for the copy detector", "\
 nitpicker-engine typescript-renamed --files <list> --tree <folder> [--drop-rows] [--out <file>]"),
-    internal("settled-scripts", "the scripts that Prettier does not have to judge", "\
-nitpicker-engine settled-scripts --files <list> --options <json> [--out <file>]"),
+    internal("settled-files", "the files that Prettier does not have to judge", "\
+nitpicker-engine settled-files --files <list> --options <json> [--out <file>]"),
     internal("token-copies", "copied code, as jscpd finds it", "\
 nitpicker-engine token-copies --in <settings, one scan per line> [--out <file>]"),
     internal("typescript-convention-evidence", "what source files say about a project's conventions", "\

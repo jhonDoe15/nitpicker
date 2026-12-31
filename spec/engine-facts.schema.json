@@ -264,6 +264,51 @@
         }
       ]
     },
+    "java-review": {
+      "description": "One line of `java-review`: the header, or a finding of a source rule of Java or Kotlin.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["schemaVersion", "engine", "command"],
+          "properties": {
+            "schemaVersion": {
+              "const": 1,
+              "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+            },
+            "engine": {
+              "$ref": "#/definitions/engine"
+            },
+            "command": {
+              "const": "java-review"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["rule", "file", "line", "data"],
+          "properties": {
+            "rule": {
+              "type": "string"
+            },
+            "file": {
+              "type": "string",
+              "description": "The `display` of the file in the request."
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "data": {
+              "type": "object",
+              "required": ["name"],
+              "description": "What the message of the rule names."
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
     "java-reuse": {
       "description": "One line of `java-reuse`: the header, a hand-back, or the near-duplicate units, definitions and imports of one file.",
       "oneOf": [

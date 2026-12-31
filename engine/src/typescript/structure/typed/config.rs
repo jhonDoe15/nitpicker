@@ -2,7 +2,7 @@
 //! the files the checks read.
 use super::workspace::entries::set;
 use crate::typescript::sibling_files::text::resolve;
-use crate::typescript::types::forgotten::is_forgotten;
+use crate::typescript::types::forgotten::is_harmless;
 use serde::ser::{Serialize, SerializeMap, Serializer};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -132,7 +132,7 @@ fn refuse(problems: impl Iterator<Item = P<Diagnostic>>, help: Option<&str>) -> 
     let found: Vec<String> = problems
         .filter(|problem| problem.code() != NO_INPUTS)
         .map(|problem| (problem, problem.localize()))
-        .filter(|(problem, text)| !is_forgotten(problem.code().into(), text, written_at(problem)))
+        .filter(|(problem, text)| !is_harmless(problem.code().into(), text, written_at(problem)))
         .map(|(_, text)| text)
         .collect();
     if found.is_empty() {
