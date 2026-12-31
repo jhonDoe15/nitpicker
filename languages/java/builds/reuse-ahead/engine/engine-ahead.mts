@@ -1,9 +1,16 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { Socket } from 'node:net';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { withEngineSetting } from '../../../../../shared/engine/setting/engine-setting.mts';
-import { fieldOf, listOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  listOf,
+  parseJson,
+  textOf,
+  textsOf,
+} from '../../../../../shared/values/readers.mts';
 import type { JavaPolicy } from '../../../adapters/typed/java-values.mts';
 import { reusePartFrom } from '../../../adapters/reuse/jvm-reuse-facts.mts';
 import type { ReusePart } from '../../../adapters/reuse/jvm-reuse-types.mts';
@@ -19,10 +26,11 @@ import { REQUEST_FILE, STAMPS_FILE, type Started } from '../reuse-files.mts';
 import { requestOf } from '../reuse-request.mts';
 
 const COMMAND = 'java-reuse-ahead';
+const IGNORED = 'ignore';
+const CHECK_LIMIT_MS = 120_000;
 
 type Engine = { readonly binary: string; readonly environment: NodeJS.ProcessEnv };
 
-/** The engine that computes the Java reuse step ahead. Kotlin files are parsed in Node, so it has none. */
 function engineFor(kotlin: boolean, policy: JavaPolicy): Engine | undefined {
   const environment = { ...runnerEnvironment() };
   const chosen = withEngineSetting(environment, policy.engineSetting);
@@ -43,19 +51,19 @@ function engineSettings(policy: JavaPolicy) {
 function launch(folder: string, { binary, environment }: Engine, request: unknown) {
   writeFileSync(path.join(folder, REQUEST_FILE), JSON.stringify(request));
   const child = spawn(binary, [COMMAND, folder], {
-    stdio: ['pipe', 'ignore', 'ignore'],
+    stdio: ['pipe', IGNORED, IGNORED],
     env: environment,
     windowsHide: true,
   });
   child.on('error', () => undefined);
-  if (child.stdin !== null && 'unref' in child.stdin && typeof child.stdin.unref === 'function') {
+  if (child.stdin instanceof Socket) {
     child.stdin.unref();
   }
   return child;
 }
 
 /** Starts the engine on a reuse request, or does nothing when only Node can compute it. */
-export function launchEngineReuse(folder: string, request: string) {
+export function launchEngineReuse(folder: string, request: string): ChildProcess | undefined {
   const { projectRoot, kotlin, projects, policy } = requestOf(request);
   const engine = engineFor(kotlin, policy);
   if (engine === undefined) {
@@ -73,7 +81,10 @@ type Planned = {
 };
 
 /** The same for a run planned before Gradle, which waits for the module plan Gradle writes. */
-export function launchPlannedEngineReuse(folder: string, planned: Planned) {
+export function launchPlannedEngineReuse(
+  folder: string,
+  planned: Planned,
+): ChildProcess | undefined {
   const { projectRoot, kotlin, policy, planFile } = planned;
   const engine = engineFor(kotlin, policy);
   return engine === undefined
@@ -88,14 +99,15 @@ function isCurrent(folder: string, request: string, engine: Engine): boolean {
   writeFileSync(asked, JSON.stringify({ projectRoot, projects, ...engineSettings(policy) }));
   const run = spawnSync(engine.binary, [COMMAND, folder, '--check', asked, '--out', answer], {
     env: engine.environment,
-    stdio: 'ignore',
+    stdio: IGNORED,
+    timeout: CHECK_LIMIT_MS,
     windowsHide: true,
   });
   return run.status === 0 && readFileSync(answer, 'utf8') === 'true';
 }
 
 function selectedIn(folder: string): ListedSource[] {
-  const selection: unknown = JSON.parse(readFileSync(path.join(folder, STAMPS_FILE), 'utf8'));
+  const selection = parseJson(readFileSync(path.join(folder, STAMPS_FILE), 'utf8'));
   return listOf(fieldOf(selection, 'files')).map((entry) => {
     const [file, module] = listOf(entry);
     return { file: textOf(file), module: textOf(module) };
@@ -113,7 +125,7 @@ export function isEngineRunOutdated({ folder }: Started, request: string): boole
     return true;
   }
   const current = attempt(() => isCurrent(folder, request, engine));
-  return !current.ok || !current.value;
+  return !(current.ok && current.value);
 }
 
 /**

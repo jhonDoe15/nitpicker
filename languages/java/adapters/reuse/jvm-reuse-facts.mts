@@ -94,7 +94,9 @@ export function readReusePart(projectRoot: string, options: ReuseOptions): Reuse
   const packages = projects.map((project) => ({ root: project.qualifier ?? '' }));
   const baseline = baselineOf(policy);
   const exceptions = policy.exceptions ?? [];
-  const reuse = () => engineReuse(projectRoot, { files: sources, packages, exceptions, baseline });
+  function reuse() {
+    return engineReuse(projectRoot, { files: sources, packages, exceptions, baseline });
+  }
   return reusePartFrom(projectRoot, options, { sources, reuse });
 }
 

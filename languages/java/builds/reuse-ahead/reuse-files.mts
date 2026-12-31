@@ -1,3 +1,4 @@
+import { Socket } from 'node:net';
 import type { ChildProcess } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -53,8 +54,7 @@ export type Started = {
   readonly since: number;
   readonly part: string;
   readonly planFile?: string;
-  /** The run is the engine's, not a Node helper. */
-  readonly engine?: boolean;
+  readonly kind?: 'engine';
 };
 
 function startedRuns() {
@@ -90,7 +90,7 @@ export function launchIn(folder: string, launch: Launch): ChildProcess {
 }
 
 export function stop({ folder, child }: Started): void {
-  if (child.stdin !== null && child.stdin !== undefined) {
+  if (child.stdin instanceof Socket) {
     child.stdin.destroy();
   } else if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
     child.kill();
@@ -98,12 +98,11 @@ export function stop({ folder, child }: Started): void {
   removeQuietly(folder);
 }
 
-/** How long the engine may take to write its first heartbeat before its run counts as dead. */
 const ENGINE_START_LIMIT_MS = 5 * HEARTBEAT_MS;
 
-export function isRunning({ folder, since, engine }: Started): boolean {
+export function isRunning({ folder, since, kind }: Started): boolean {
   const beat = path.join(folder, HEARTBEAT_FILE);
   const last = existsSync(beat) ? statSync(beat).mtimeMs : since;
-  const silent = engine === true && !existsSync(beat) ? ENGINE_START_LIMIT_MS : SILENCE_LIMIT_MS;
+  const silent = kind === 'engine' && !existsSync(beat) ? ENGINE_START_LIMIT_MS : SILENCE_LIMIT_MS;
   return Date.now() - last < silent;
 }

@@ -82,7 +82,11 @@ export const NOTHING_REUSED: EngineReuse = { findings: [], modules: [], imports:
 const parseLine: (text: string) => Line = JSON.parse;
 
 /** The project before the change as the engine takes it, when the run compares with it. */
-export function engineBaselineOf({ baseline, baselineRoot, baselineMovesFile }: JavaPolicy) {
+export function engineBaselineOf({
+  baseline,
+  baselineRoot,
+  baselineMovesFile,
+}: JavaPolicy): { root: string; moved: Record<string, string> } | undefined {
   return fieldOf(baseline, 'snapshot') === 'head' && baselineRoot !== undefined
     ? movedBaseline({ root: baselineRoot, movesFile: baselineMovesFile })
     : undefined;

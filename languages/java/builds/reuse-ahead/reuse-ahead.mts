@@ -19,7 +19,7 @@ import {
 } from '../../adapters/typed/java-values.mts';
 import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
-import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { required } from '../../../../shared/logic/typed/term-parts.mts';
 import {
   REQUEST_FILE,
@@ -91,7 +91,13 @@ export function startReuseAhead(request: string, launch?: Launch): void {
     launch === undefined && part === REUSE_PART ? launchEngineReuse(folder, request) : undefined;
   const child = own ?? launchIn(folder, launch ?? ((inFolder) => launchReuseProcess(inFolder)));
   own?.unref();
-  started.add(request, { folder, child, since: Date.now(), part, engine: own !== undefined });
+  started.add(request, {
+    folder,
+    child,
+    since: Date.now(),
+    part,
+    ...(own === undefined ? {} : { kind: 'engine' as const }),
+  });
 }
 
 /** Stops the ahead runs of one part, or of every part when none is named. */
@@ -110,7 +116,7 @@ function awaitStatus(run: Started, waitMs: number): boolean {
   for (const milliseconds of pollsWhile(waiting, POLL_MS)) {
     pause(milliseconds);
   }
-  return existsSync(status) && fieldOf(JSON.parse(readFileSync(status, 'utf8')), 'passed') === true;
+  return existsSync(status) && fieldOf(parseJson(readFileSync(status, 'utf8')), 'passed') === true;
 }
 
 function readResult(folder: string, request: string): Result | undefined {
@@ -145,7 +151,7 @@ export function takeAhead(request: string, waitMs = WAIT_LIMIT_MS): unknown {
 }
 
 export function takeReuseAhead(request: string): ReusePart | undefined {
-  if (started.get(request)?.engine !== true) {
+  if (started.get(request)?.kind !== 'engine') {
     return reusePartOf(takeAhead(request));
   }
   const run = started.take(request);

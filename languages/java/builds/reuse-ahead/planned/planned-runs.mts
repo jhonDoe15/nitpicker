@@ -57,7 +57,7 @@ function engineRun(
   }
   child.unref();
   const { planFile } = planned;
-  return { folder, child, since: Date.now(), part: REUSE_PART, planFile, engine: true };
+  return { folder, child, since: Date.now(), part: REUSE_PART, planFile, kind: 'engine' };
 }
 
 function plannedFolder(part: string): string {
@@ -115,9 +115,8 @@ function isOutdated({ folder }: Started, request: string): boolean {
   );
 }
 
-/** An engine run builds no request of its own: what it read is compared with the request instead. */
 function isUsable(run: Started, request: string): boolean {
-  if (run.engine === true) {
+  if (run.kind === 'engine') {
     return (
       run.planFile !== undefined && existsSync(run.planFile) && !isEngineRunOutdated(run, request)
     );
