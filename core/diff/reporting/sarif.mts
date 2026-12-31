@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { sarifRunProfile } from '../../quick/report-formats.mts';
-import { referenceLinks } from '../../../shared/reference/store.mts';
+import { SHARED_REFERENCE } from '../../../shared/reference/store.mts';
 import { noteText as textOfNote } from './format/notes.mts';
 import { heldFindingsOf as heldFindings } from './report-model.mts';
 import {
@@ -148,7 +148,7 @@ function renderSarifLog({
   limits,
   summary = {},
 }: SarifLog): string {
-  const reference = location.reference ?? referenceLinks();
+  const reference = location.reference ?? SHARED_REFERENCE;
   const profile = sarifRunProfile(summary);
   return renderWithinUploadLimits(
     entries,

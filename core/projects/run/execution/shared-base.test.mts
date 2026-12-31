@@ -68,6 +68,12 @@ describe('projects that share the base checkout', () => {
     expect(sharing([row('web'), row('api')], ['pnpm-lock.yaml'])).toEqual([]);
     expect(sharing([row('web'), row('api')], ['api/src/index.ts'])).toEqual(['web', 'api']);
   });
+  it('keeps a project out that lies in a git repository of its own', () => {
+    const own = row('vendored', ['.git']);
+    row('modules', ['.git']);
+
+    expect(sharing([own, row('modules/deep/app'), row('web'), row('api')])).toEqual(['web', 'api']);
+  });
   it('shares nothing when fewer than two projects could share', () => {
     expect(sharing([row('web'), row('web/admin')])).toEqual([]);
   });

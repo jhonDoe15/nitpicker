@@ -179,7 +179,9 @@ function runConfigured(configured: ConfiguredCli): ExitCode {
 function runSingle(cli: ConfiguredCli, currentProjectRoot: string): ExitCode {
   const config: NitpickerConfig = loadConfig(currentProjectRoot, { overlay: cli.configOverlay });
   return withRunLanguages([config.preset], () => {
-    typescriptRuntime.startSourceWords(currentProjectRoot, config.preset);
+    if (cli.sharedHeadWorktree === undefined) {
+      typescriptRuntime.startSourceWords(currentProjectRoot, config.preset);
+    }
     if (cli.analyzers === undefined && cli.options.analyzerNames.length === 0) {
       typescriptRuntime.startTestFileFacts(currentProjectRoot, config);
     }

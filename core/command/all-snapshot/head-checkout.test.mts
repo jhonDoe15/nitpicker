@@ -205,7 +205,12 @@ async function sharedHeadRuns(cone: readonly string[]) {
       repositoryRoot: repository.root,
       relativeProjectPath: 'ledger',
       snapshot: { commitSha, directoryName: 'head', warn: (message) => warnings.push(message) },
-      sharedHead: { root: shared.worktreeRoot, commitSha, lockPath: shared.temporaryRoot },
+      sharedHead: {
+        root: shared.worktreeRoot,
+        repositoryRoot: repository.root,
+        commitSha,
+        lockPath: shared.temporaryRoot,
+      },
       build: { preset: 'java', buildTool: undefined },
     },
     (root, head) => {

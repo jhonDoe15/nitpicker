@@ -7,11 +7,7 @@ import {
 } from '../snapshot/reporters.mts';
 import { analyzerRunOptions, selectAnalyzers } from '../diff/execution/run-analyzers.mts';
 import { headReport } from './all-snapshot/head-checkout.mts';
-import {
-  type Capture,
-  type CapturedSnapshot,
-  captureSnapshot,
-} from './all-snapshot/ahead/captured-snapshot.mts';
+import { type CapturedSnapshot, captureSnapshot } from './all-snapshot/ahead/captured-snapshot.mts';
 import type { CheckoutAhead } from './all-snapshot/ahead/checkout-ahead.mts';
 import { prepareShared } from '../diff/comparison/snapshots/dependencies.mts';
 import type { SharedWorktree } from '../diff/comparison/snapshots/run-types.mts';
@@ -19,7 +15,6 @@ import { PACKAGE_ROOT } from '../tooling/tool-resolution.mts';
 import { type QualitySnapshot, runQualitySnapshot } from '../snapshot/run-snapshot.mts';
 import { colorEnabled, displayPath } from '../../shared/messages/terminal/terminal-text.mts';
 import { writeGithubOutput } from '../diff/reporting/github/emit.mts';
-import { captureWorkingTree } from '../diff/git/repository/git.mts';
 import { runProfileSummary } from '../quick/summary.mts';
 import { outputRootFor } from '../diff/reporting/reporters.mts';
 import { runStamp } from '../diff/reporting/run-stamp/run-stamp.mts';
@@ -79,10 +74,6 @@ type WorktreeRun = {
   readonly sharedHead?: SharedWorktree | undefined;
 };
 
-function isCapture(value: unknown): value is Capture {
-  return typeof value === 'function';
-}
-
 function stderrWarning(stderr: TextOutput): (message: string) => void {
   return (message) => {
     stderr.write(`nitpicker: ${message}\n`);
@@ -138,13 +129,12 @@ export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
 
   const captured = capturedRun(cli, selectedAnalyzers, ahead?.captured);
   const { repositoryRoot, relativeProjectPath, capturedSha, snapshot, resume } = captured;
-  const sharedHead = sharedHeadWorktree?.commitSha === capturedSha ? sharedHeadWorktree : undefined;
   const report = await headReport(
     {
       repositoryRoot,
       relativeProjectPath,
       snapshot,
-      sharedHead,
+      sharedHead: sharedHeadWorktree,
       prepared: ahead?.worktree,
       build: cli.build,
       environment: cli.environment,
@@ -171,10 +161,10 @@ function capturedRun(
 ) {
   const captured =
     ahead ??
-    captureSnapshot(
-      cli.currentProjectRoot,
-      isCapture(cli.captureHead) ? cli.captureHead : captureWorkingTree,
-    );
+    captureSnapshot(cli.currentProjectRoot, {
+      capture: cli.captureHead,
+      shared: cli.sharedHeadWorktree,
+    });
   const { repositoryRoot, relativeProjectPath, capturedSha } = captured;
   return {
     ...captured,
