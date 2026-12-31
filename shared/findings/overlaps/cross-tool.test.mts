@@ -266,3 +266,35 @@ describe('a shared comparison without tool errors', () => {
     });
   });
 });
+
+describe('a stored secret sent to the client', () => {
+  const stored = finding('structure', 'stored-secret-in-response', 8, 'm', 'src/users.ts', 5);
+
+  it('drops the entity type finding at the same place', () => {
+    const entity = finding(
+      'eslint-lint',
+      'nitpicker/handler-entity-type',
+      8,
+      'm',
+      'src/users.ts',
+      9,
+    );
+    const result = withoutCrossToolOverlaps(run(stored, entity));
+
+    expect(keptBy(result, 'structure')).toEqual([stored]);
+    expect(keptBy(result, 'eslint-lint')).toEqual([]);
+  });
+
+  it('keeps the entity type finding on another line', () => {
+    const entity = finding(
+      'eslint-lint',
+      'nitpicker/handler-entity-type',
+      20,
+      'm',
+      'src/users.ts',
+      9,
+    );
+
+    expect(keptBy(withoutCrossToolOverlaps(run(stored, entity)), 'eslint-lint')).toEqual([entity]);
+  });
+});
