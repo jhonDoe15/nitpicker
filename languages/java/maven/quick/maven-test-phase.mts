@@ -7,6 +7,7 @@ import {
   runJacocoReport,
 } from '../maven-tests.mts';
 import { runPit } from '../pit/maven-pit.mts';
+import { runPitTasks } from '../pit/pit-tasks.mts';
 import { runMaven, TEST_RERUNS_OFF, testRerunArguments } from '../maven-command.mts';
 import { springAotSkip } from '../spring/arch-rules-gate.mts';
 import { isTestsTimeout, timedOutTests } from '../../adapters/red-base/tests-failed.mts';
@@ -123,8 +124,19 @@ export function readTestRuns({
     moduleName: moduleName(relativeTo(projectRoot, run.module.basedir)),
   });
   requireTestngRun({ ...run, testRuntime });
-  copyTestResults(run);
+  if (run.module.testReportFolders === undefined || results.failure === undefined) {
+    copyTestResults(run);
+  }
   return results;
+}
+
+function mutate(run: Parameters<typeof runPit>[0] & { readonly module: MavenModule }): void {
+  const tasks = run.module.answered?.mutationRuns;
+  if (tasks === undefined) {
+    runPit(run);
+    return;
+  }
+  runPitTasks(run, tasks);
 }
 
 export function runCoverageTools({
@@ -138,7 +150,7 @@ export function runCoverageTools({
 }: CoverageRun): void {
   runJacocoReport({ ...run, execFiles: jacocoExecFiles(run.module), since, testsRan });
   if (!mutationOff) {
-    runPit({ ...run, scope: { projectRoot, mutationScope }, deadline: pitDeadline });
+    mutate({ ...run, scope: { projectRoot, mutationScope }, deadline: pitDeadline });
   }
 }
 
