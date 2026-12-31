@@ -45,6 +45,7 @@ mod order;
 pub mod place;
 mod practice;
 mod puzzlers;
+mod requests;
 mod resources;
 mod returns;
 mod sequence;
@@ -361,6 +362,7 @@ pub struct SpotBugs {
     sync: inconsistent::Sync,
     secrets: statements::random::Secrets,
     records: exposure::Records,
+    passed: requests::Passed,
 }
 
 impl FileRule for SpotBugs {
@@ -428,6 +430,7 @@ impl FileRule for SpotBugs {
         tls::tls(&context, &declared);
         misused::misused(&context, &declared);
         handled::handled(&context, &declared);
+        requests::requests(&context, &declared, &self.passed);
         practice::practice(&context, &declared);
         cookies::cookies(&context, &declared);
         xml::xml(&context, &declared);
@@ -470,6 +473,7 @@ impl FileRule for SpotBugs {
             self.sync.settle(&self.known.visits(&project.index), out);
             self.secrets.settle(out);
             self.records.settle(out);
+            self.passed.settle(out);
         }
     }
 }

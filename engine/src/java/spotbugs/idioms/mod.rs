@@ -2,7 +2,7 @@
 //! (ConfusionBetweenInheritedAndOuterMethod), IT_NO_SUCH_ELEMENT (IteratorIdioms), DM_DEFAULT_ENCODING
 //! (DefaultEncodingDetector) and UCF_USELESS_CONTROL_FLOW with UCF_USELESS_CONTROL_FLOW_NEXT_LINE (FindUselessControlFlow),
 //! and SBSC_USE_STRINGBUFFER_CONCATENATION (StringConcatenation).
-mod concat;
+pub(super) mod concat;
 mod control;
 pub mod encoding;
 mod encoding_ascii;

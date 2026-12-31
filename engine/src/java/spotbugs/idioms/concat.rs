@@ -28,7 +28,7 @@ fn is_string(kind: Option<Type>) -> bool {
 }
 
 /// The operands javac collects from a string `+` chain, left to right.
-fn operands<'a>(context: &Context<'a>, node: Node<'a>, out: &mut Vec<Node<'a>>) {
+pub(in crate::java::spotbugs) fn operands<'a>(context: &Context<'a>, node: Node<'a>, out: &mut Vec<Node<'a>>) {
     let node = unwrap(node);
     let plus = node.kind() == "binary_expression"
         && node
@@ -47,7 +47,7 @@ fn operands<'a>(context: &Context<'a>, node: Node<'a>, out: &mut Vec<Node<'a>>) 
 }
 
 /// Whether javac folds the operand into the constant part of the concatenation.
-fn constant(context: &Context, node: Node) -> bool {
+pub(in crate::java::spotbugs) fn constant(context: &Context, node: Node) -> bool {
     matches!(
         node.kind(),
         "string_literal"
