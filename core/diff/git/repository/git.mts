@@ -1,9 +1,11 @@
 import { listRemotes, runGit } from './command.mts';
-import { mkdtempSync, existsSync, copyFileSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { fieldOf, messageOf } from '../../../../shared/values/readers.mts';
+import { mkdtempSync, copyFileSync, rmSync, statSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 
 const REV_PARSE = 'rev-parse';
+const NO_SPLIT_INDEX = ['-c', 'core.splitIndex=false'] as const;
 const NANOSECONDS_PER_SECOND = 1_000_000_000n;
 
 export type Comparison = {
@@ -39,26 +41,58 @@ export function resolveComparison(repositoryRoot: string, requestedBaseRef: stri
   }
 }
 
-export function captureWorkingTree(repositoryRoot: string, headSha: string): string {
+export class IndexCopyError extends Error {
+  readonly path: string;
+
+  constructor(indexPath: string, cause: unknown) {
+    super(`Cannot copy git index ${indexPath}: ${messageOf(cause)}`, { cause });
+    this.name = 'IndexCopyError';
+    this.path = indexPath;
+  }
+}
+
+function copyIndex(indexPath: string, temporaryIndexPath: string): void {
+  try {
+    const { atimeNs, mtimeNs } = statSync(indexPath, { bigint: true });
+    copyFileSync(indexPath, temporaryIndexPath);
+    utimesSync(temporaryIndexPath, wholeSeconds(atimeNs), wholeSeconds(mtimeNs));
+  } catch (error) {
+    if (fieldOf(error, 'code') === 'ENOENT') {
+      return;
+    }
+    throw new IndexCopyError(indexPath, error);
+  }
+}
+
+export function withCopiedIndex<Result>(
+  repositoryRoot: string,
+  indexFile: string | undefined,
+  run: (runIndexGit: (args: readonly string[]) => string, temporaryIndexPath: string) => Result,
+): Result {
+  const indexPath = path.resolve(
+    repositoryRoot,
+    indexFile ?? runGit(repositoryRoot, [REV_PARSE, '--git-path', 'index']).trim(),
+  );
   const temporaryRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-index-'));
   try {
-    const indexPath = path.resolve(
-      repositoryRoot,
-      runGit(repositoryRoot, [REV_PARSE, '--git-path', 'index']).trim(),
-    );
     const temporaryIndexPath = path.join(temporaryRoot, 'index');
-    if (existsSync(indexPath)) {
-      const { atimeNs, mtimeNs } = statSync(indexPath, { bigint: true });
-      copyFileSync(indexPath, temporaryIndexPath);
-      utimesSync(temporaryIndexPath, wholeSeconds(atimeNs), wholeSeconds(mtimeNs));
-    }
+    copyIndex(indexPath, temporaryIndexPath);
     const environment = { GIT_INDEX_FILE: temporaryIndexPath };
-    runGit(repositoryRoot, ['add', '--all', '--', ':/'], { environment });
-    const treeSha = runGit(repositoryRoot, ['write-tree'], { environment }).trim();
-    return commitTreeOverHead(repositoryRoot, treeSha, headSha);
+    return run(
+      (args) => runGit(repositoryRoot, [...NO_SPLIT_INDEX, ...args], { environment }),
+      temporaryIndexPath,
+    );
   } finally {
     rmSync(temporaryRoot, { recursive: true, force: true });
   }
+}
+
+export function captureWorkingTree(repositoryRoot: string, headSha: string): string {
+  return withCopiedIndex(repositoryRoot, undefined, (runIndexGit) => {
+    runIndexGit(['add', '--all', '--', ':/']);
+    const treeSha = runIndexGit(['write-tree']).trim();
+    return commitTreeOverHead(repositoryRoot, treeSha, headSha);
+  });
 }
 
 export function commitTreeOverHead(
