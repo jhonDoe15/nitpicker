@@ -1,6 +1,6 @@
 //! The folders that generator configurations write into, as `adapters/generated/generator-configs.mts` finds them.
-use super::lexical;
 use crate::project::patterns::js_regex;
+use crate::typescript::lint_facts::lexical;
 use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;

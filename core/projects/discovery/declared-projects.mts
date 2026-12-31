@@ -25,6 +25,7 @@ const OWN_MARKERS = [
   'project.json',
   ...PYTHON_MARKERS,
   CARGO_MANIFEST,
+  'go.mod',
   CONFIG_FILE_NAME,
 ];
 export const PROJECT_FILES = [...JVM_MARKERS, ...OWN_MARKERS];
@@ -80,7 +81,7 @@ function expand(
   if (matches.length === 0) {
     throw configError(
       `"projects" entry ${entry.path} matches no folder with a package.json, Nx project.json, Python project file, ` +
-        `Cargo.toml, build file or ${CONFIG_FILE_NAME} that is not a module of another Gradle or Maven build`,
+        `Cargo.toml, go.mod, build file or ${CONFIG_FILE_NAME} that is not a module of another Gradle or Maven build`,
     );
   }
   return matches.map((directory) => ({ ...entry, path: directory }));

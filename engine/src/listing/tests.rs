@@ -52,18 +52,19 @@ fn lists_what_git_tracks_and_does_not_ignore() {
     #[cfg(unix)]
     std::os::unix::fs::symlink("B.java", root.join("src/Link.java")).expect("link");
 
-    let listed = files(root, &["build"]).expect("listing");
+    let listed = files(root).expect("listing");
     assert_eq!(
         listed,
         [
             ".gitignore",
+            "build/C.java",
             "src/A.java",
             "src/B.java",
             "\u{10000}.java",
             "\u{e000}.java"
         ]
     );
-    assert_eq!(files(&root.join("src"), &[]).expect("listing"), ["A.java", "B.java"]);
+    assert_eq!(files(&root.join("src")).expect("listing"), ["A.java", "B.java"]);
 }
 
 #[test]
@@ -72,9 +73,6 @@ fn walks_a_folder_without_a_repository() {
         "walk",
         &["a/A.java", "a/target/B.java", "nested/.git/HEAD", "nested/C.java"],
     );
-    assert_eq!(files(&at.0, &["target"]).expect("listing"), ["a/A.java"]);
-    assert_eq!(
-        files(&at.0.join("missing"), &[]).expect("listing"),
-        Vec::<String>::new()
-    );
+    assert_eq!(files(&at.0).expect("listing"), ["a/A.java", "a/target/B.java"]);
+    assert_eq!(files(&at.0.join("missing")).expect("listing"), Vec::<String>::new());
 }

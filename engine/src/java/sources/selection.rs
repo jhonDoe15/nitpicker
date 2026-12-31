@@ -1,6 +1,6 @@
 use super::generated::Generated;
-use super::lexical;
 use crate::project::glob::Globs;
+use crate::typescript::lint_facts::lexical;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -13,9 +13,7 @@ const BUILD_FILES: [&str; 3] = ["build.gradle", "build.gradle.kts", "pom.xml"];
 pub struct Module {
     qualifier: Option<String>,
     source_roots: Vec<String>,
-    kotlin_source_roots: Vec<String>,
     test_source_roots: Vec<String>,
-    kotlin_test_source_roots: Vec<String>,
     kotlin_excluded_files: Vec<String>,
     published: bool,
 }
@@ -31,8 +29,6 @@ impl Module {
 #[serde(rename_all = "camelCase")]
 pub struct Request {
     pub root: String,
-    #[serde(default)]
-    pub kotlin: bool,
     pub projects: Vec<Module>,
     #[serde(default)]
     pub exclude: Vec<String>,
@@ -61,12 +57,11 @@ fn normalized(root: &str) -> String {
 }
 
 /// The roots that lie inside the project and outside its build outputs.
-fn roots(java: &[String], kotlin: &[String], with_kotlin: bool) -> Vec<String> {
-    let kotlin = if with_kotlin { kotlin } else { &[] };
+fn roots(listed: &[String]) -> Vec<String> {
     let outside =
         |root: &str| root == ".." || root.starts_with("../") || root.split('/').any(|segment| segment == "build");
     let mut roots: Vec<String> = Vec::new();
-    for root in java.iter().chain(kotlin).map(|root| normalized(root)) {
+    for root in listed.iter().map(|root| normalized(root)) {
         if !outside(&root) && !roots.contains(&root) {
             roots.push(root);
         }
@@ -102,7 +97,8 @@ struct Listing {
 }
 
 impl Listing {
-    /// The files below `folder`, relative to the project. A folder of a repository of its own is listed by itself.
+    /// The files below `folder`, relative to the project. A folder of a repository of its own, or one reached through
+    /// a link, is listed by itself.
     fn below(&self, folder: &Path) -> Result<Vec<String>, String> {
         let prefix: String = folder
             .strip_prefix(&self.root)
@@ -110,12 +106,12 @@ impl Listing {
             .components()
             .map(|segment| format!("{}/", segment.as_os_str().to_string_lossy()))
             .collect();
-        let nested = folder
+        let apart = folder
             .ancestors()
             .take_while(|above| **above != self.root)
-            .any(|above| above.join(".git").exists());
-        if nested {
-            let own = crate::listing::files(folder, &[])?;
+            .any(|above| above.join(".git").exists() || above.is_symlink());
+        if apart {
+            let own = crate::listing::files(folder)?;
             return Ok(own.into_iter().map(|file| format!("{prefix}{file}")).collect());
         }
         let start = self
@@ -130,24 +126,20 @@ impl Listing {
 pub fn select(request: &Request) -> Result<Vec<(String, String)>, String> {
     let project_root = lexical(Path::new(&request.root));
     let listing = Listing {
-        all: crate::listing::files(&project_root, &[])?,
+        all: crate::listing::files(&project_root)?,
         root: project_root.clone(),
     };
     let excluded = Globs::new(&request.exclude)?;
     let mut found: Vec<(String, &str)> = Vec::new();
     for project in &request.projects {
         let qualifier = project.qualifier.as_deref().unwrap_or("");
-        let own = roots(&project.source_roots, &project.kotlin_source_roots, request.kotlin);
-        let tests = roots(
-            &project.test_source_roots,
-            &project.kotlin_test_source_roots,
-            request.kotlin,
-        );
+        let own = roots(&project.source_roots);
+        let tests = roots(&project.test_source_roots);
         for root in &own {
             let folder = path_inside(&project_root, root)?;
             let apart = apart(&project_root, &folder, root, &tests);
             let files = listing.below(&folder)?.into_iter().filter(|file| {
-                (file.ends_with(".java") || request.kotlin && file.ends_with(".kt"))
+                file.ends_with(".java")
                     && !apart.iter().any(|inner| project_root.join(file).starts_with(inner))
                     && !project.kotlin_excluded_files.contains(file)
             });

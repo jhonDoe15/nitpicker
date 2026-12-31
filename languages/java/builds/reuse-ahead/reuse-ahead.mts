@@ -35,6 +35,7 @@ import {
   type Started,
   stop,
 } from './reuse-files.mts';
+import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 import { pause } from '../../../../shared/engine/module/session/session-launch.mts';
 import {
   partOf,
@@ -89,7 +90,7 @@ export function startReuseAhead(request: string, launch?: Launch): void {
   const own =
     launch === undefined && part === REUSE_PART ? launchEngineReuse(folder, request) : undefined;
   const child = own ?? launchIn(folder, launch ?? ((inFolder) => launchReuseProcess(inFolder)));
-  child.unref();
+  own?.unref();
   started.add(request, { folder, child, since: Date.now(), part, engine: own !== undefined });
 }
 
@@ -144,16 +145,19 @@ export function takeAhead(request: string, waitMs = WAIT_LIMIT_MS): unknown {
 }
 
 export function takeReuseAhead(request: string): ReusePart | undefined {
-  const run = started.take(request);
-  if (run?.engine !== true) {
-    if (run !== undefined) {
-      started.add(request, run);
-    }
+  if (started.get(request)?.engine !== true) {
     return reusePartOf(takeAhead(request));
   }
+  const run = started.take(request);
   stopReuseAhead(REUSE_PART);
+  if (run === undefined) {
+    return undefined;
+  }
   try {
-    return awaitStatus(run, WAIT_LIMIT_MS) ? engineReusePart(run, request) : undefined;
+    const part = attempt(() =>
+      awaitStatus(run, WAIT_LIMIT_MS) ? engineReusePart(run, request) : undefined,
+    );
+    return part.ok ? part.value : undefined;
   } finally {
     stop(run);
   }

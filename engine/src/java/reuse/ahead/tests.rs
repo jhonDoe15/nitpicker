@@ -19,14 +19,27 @@ fn write(at: &Folder, file: &str, text: &str) {
 fn answers_for_a_planned_run_and_tells_when_a_source_changed() {
     let at = Folder(std::env::temp_dir().join(format!("nitpicker-reuse-ahead-{}", std::process::id())));
     write(&at, "p/a/src/A.java", "package a;\npublic class A {}\n");
-    write(&at, "p/b/src/B.java", "package b;\nimport a.A;\npublic class B { A held; }\n");
+    write(
+        &at,
+        "p/b/src/B.java",
+        "package b;\nimport a.A;\npublic class B { A held; }\n",
+    );
+    write(&at, "p/b/src/test/T.java", "package b;\npublic class T {}\n");
     let module = |name: &str| {
         serde_json::json!({
             "key": name, "dir": name,
-            "manifest": {"sourceRoots": [format!("{name}/src")], "published": name == "a"},
+            "manifest": {
+                "sourceRoots": [format!("{name}/src")],
+                "testSourceRoots": [format!("{name}/src/test")],
+                "published": name == "a",
+            },
         })
     };
-    write(&at, "plan.json", &serde_json::json!([module("b"), module("a")]).to_string());
+    write(
+        &at,
+        "plan.json",
+        &serde_json::json!([module("b"), module("a")]).to_string(),
+    );
     let root = at.0.join("p");
     let request = serde_json::json!({"projectRoot": root, "planFile": at.0.join("plan.json")});
     write(&at, "run/request.json", &request.to_string());
@@ -34,9 +47,7 @@ fn answers_for_a_planned_run_and_tells_when_a_source_changed() {
     compute(&folder).expect("computed");
     let answer = std::fs::read_to_string(folder.join("reuse.jsonl")).expect("answer");
     assert!(answer.contains("\"modules\""), "{answer}");
-    let module = |name: &str, published: bool| {
-        serde_json::json!({"qualifier": name, "sourceRoots": [format!("{name}/src")], "published": published})
-    };
+    let module = |name: &str, published: bool| serde_json::json!({"qualifier": name, "sourceRoots": [format!("{name}/src")], "published": published});
     let actual = serde_json::json!({"projectRoot": root, "projects": [module("a", true), module("b", false)]});
     write(&at, "actual.json", &actual.to_string());
     let is_same = || {

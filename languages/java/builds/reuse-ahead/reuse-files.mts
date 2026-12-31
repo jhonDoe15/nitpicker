@@ -61,6 +61,7 @@ function startedRuns() {
   const runs = new Map<string, Started>();
   return {
     has: (request: string): boolean => runs.has(request),
+    get: (request: string): Started | undefined => runs.get(request),
     add(request: string, run: Started): void {
       runs.set(request, run);
     },

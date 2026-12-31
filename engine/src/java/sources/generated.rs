@@ -1,7 +1,8 @@
 //! Whether a Java or Kotlin file was written by a program, as `adapters/generated/generated-sources.mts` decides.
-use super::{configs, lexical};
+use super::configs;
 use crate::project::limits::files::{has_header, has_marker};
 use crate::project::patterns::js_regex;
+use crate::typescript::lint_facts::lexical;
 use regex::Regex;
 use serde::Deserialize;
 use std::io::Read;
@@ -9,62 +10,59 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 const HEAD_BYTES: u64 = 16 * 1024;
-const VENDORED: [&str; 5] = ["json-shade", "shaded", "vendored", "third_party", "thirdparty"];
 const PACKAGE_ROOTS: [&str; 2] = ["java", "kotlin"];
-const ANNOTATION_OWNERS: [&str; 13] = [
-    r"org\.mapstruct\.ap\.",
-    r"dagger\.",
-    r"com\.google\.auto\.",
-    r"org\.immutables\.",
-    r"com\.querydsl\.",
-    r"by gRPC proto compiler",
-    r"org\.hibernate\.jpamodelgen\.",
-    r"org\.openapitools\.codegen\.",
-    r"io\.swagger\.codegen",
-    r"org\.jooq\.codegen\.",
-    r"com\.squareup\.",
-    r"io\.micronaut\.",
-    r"androidx\.room\.",
-];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Roots {
     build_output: String,
+    generated_looking: String,
+    vendored_folders: Vec<String>,
 }
 
-static BUILD_OUTPUT: LazyLock<Regex> = LazyLock::new(|| {
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Texts {
+    annotation_owners: Vec<String>,
+    foreign_origins: Vec<String>,
+}
+
+struct Rules {
+    build_output: Regex,
+    generated_looking: Regex,
+    vendored: Vec<String>,
+    annotation: Regex,
+    foreign_origins: Vec<Regex>,
+}
+
+static RULES: LazyLock<Rules> = LazyLock::new(|| {
     let roots = include_str!("../../../../languages/java/gradle/generated/generated-roots.json");
     let roots: Roots = serde_json::from_str(roots).expect("the roots of generated sources");
-    js_regex(&roots.build_output, false)
-});
-
-static ANNOTATION: LazyLock<Regex> = LazyLock::new(|| {
-    let owners = ANNOTATION_OWNERS.join("|");
-    js_regex(
-        &format!(
-            r#"(?m)^[ \t]*@(?:(?:javax|jakarta)\.annotation\.(?:processing\.)?)?Generated\s*\([\s{{]*(?:value\s*=[\s{{]*)?"(?:{owners})"#
+    let texts = include_str!("../../../../shared/limits/generator-texts.json");
+    let texts: Texts = serde_json::from_str(texts).expect("the texts of generators");
+    let owners = texts.annotation_owners.join("|");
+    Rules {
+        build_output: js_regex(&roots.build_output, false),
+        generated_looking: js_regex(&roots.generated_looking, false),
+        vendored: roots.vendored_folders,
+        annotation: js_regex(
+            &format!(
+                r#"(?m)^[ \t]*@(?:(?:javax|jakarta)\.annotation\.(?:processing\.)?)?Generated\s*\([\s{{]*(?:value\s*=[\s{{]*)?"(?:{owners})"#
+            ),
+            false,
         ),
-        false,
-    )
-});
-static LOOKS_GENERATED: LazyLock<Regex> = LazyLock::new(|| {
-    js_regex(
-        r"(?:^|/)(?:generated|generated-sources|generated-test-sources|gen)/|(?:^|/)src/[^/]+/generated/",
-        false,
-    )
-});
-static FOREIGN_ORIGIN: LazyLock<Regex> = LazyLock::new(|| {
-    js_regex(
-        r"^Copyright \(C\) \d{4}(?:[-,] ?\d{4})* The Android Open Source Project$",
-        true,
-    )
+        foreign_origins: (texts.foreign_origins.iter())
+            .map(|source| js_regex(source, true))
+            .collect(),
+    }
 });
 
 fn is_vendored(file: &str) -> bool {
     let folders: Vec<&str> = file.split('/').collect();
     let folders = &folders[..folders.len().saturating_sub(1)];
-    let vendored = folders.iter().position(|folder| VENDORED.contains(folder));
+    let vendored = folders
+        .iter()
+        .position(|folder| RULES.vendored.iter().any(|name| name == folder));
     vendored.is_some_and(|at| !folders[..at].iter().any(|folder| PACKAGE_ROOTS.contains(folder)))
 }
 
@@ -77,9 +75,10 @@ fn head(path: &Path) -> Result<String, String> {
 }
 
 fn has_marked_head(text: &str, file: &str) -> bool {
-    has_header(text, |line| FOREIGN_ORIGIN.is_match(line))
-        || ANNOTATION.is_match(text)
-        || (LOOKS_GENERATED.is_match(file) && has_marker(text))
+    has_header(text, |line| {
+        RULES.foreign_origins.iter().any(|origin| origin.is_match(line))
+    }) || RULES.annotation.is_match(text)
+        || (RULES.generated_looking.is_match(file) && has_marker(text))
 }
 
 pub struct Generated {
@@ -100,7 +99,7 @@ impl Generated {
         if !(file.ends_with(".java") || file.ends_with(".kt")) {
             return Ok(false);
         }
-        if BUILD_OUTPUT.is_match(file)
+        if RULES.build_output.is_match(file)
             || is_vendored(file)
             || self.configured.iter().any(|prefix| file.starts_with(prefix.as_str()))
         {

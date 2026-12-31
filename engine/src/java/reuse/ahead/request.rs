@@ -45,10 +45,11 @@ struct Planned {
 fn module_of(planned: Planned) -> Result<Module, String> {
     let mut manifest = planned.manifest;
     let qualifier = if planned.key == "root" { "" } else { &planned.dir };
-    manifest
-        .as_object_mut()
-        .ok_or("a module of the plan has no manifest")?
-        .insert("qualifier".to_string(), json!(qualifier));
+    let listed = manifest.as_object_mut().ok_or("a module of the plan has no manifest")?;
+    listed.insert("qualifier".to_string(), json!(qualifier));
+    // The request the run is checked against has no test roots, so a plan's must not leave files out.
+    listed.remove("testSourceRoots");
+    listed.remove("kotlinTestSourceRoots");
     serde_json::from_value(manifest).map_err(|problem| format!("a module of the plan: {problem}"))
 }
 
@@ -79,10 +80,8 @@ pub fn awaited(folder: &Path) -> Result<Request, String> {
 }
 
 pub fn write_whole<T: Serialize>(file: &Path, value: &T) -> Result<(), String> {
-    let partial = file.with_extension("partial");
-    let text = serde_json::to_vec(value).map_err(|problem| problem.to_string())?;
-    std::fs::write(&partial, text)
-        .and_then(|()| std::fs::rename(&partial, file))
+    let text = serde_json::to_string(value).map_err(|problem| problem.to_string())?;
+    crate::engine::session::inbox::write_whole(file, &text)
         .map_err(|problem| format!("cannot write {}: {problem}", file.display()))
 }
 
@@ -90,7 +89,6 @@ impl Request {
     pub fn selection(&self) -> Result<Selection, String> {
         let files = sources::select(&sources::Request {
             root: self.project_root.clone(),
-            kotlin: false,
             projects: self.projects.clone(),
             exclude: self.exclude.clone(),
             analyze_generated: self.analyze_generated,
@@ -114,7 +112,11 @@ impl Request {
 
     /// The input of `java-reuse-rules`.
     pub fn lines(&self, selection: &Selection) -> String {
-        let roots: Vec<Value> = selection.packages.iter().map(|(root, _)| json!({"root": root})).collect();
+        let roots: Vec<Value> = selection
+            .packages
+            .iter()
+            .map(|(root, _)| json!({"root": root}))
+            .collect();
         let mut first = json!({"exceptions": self.exceptions, "packages": roots});
         if !self.baseline.is_null() {
             first["baseline"] = self.baseline.clone();

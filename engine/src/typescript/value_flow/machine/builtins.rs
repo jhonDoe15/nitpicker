@@ -46,7 +46,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             ("Math", "min") => bounded(CAP, arguments),
             ("Math", _) if arguments.len() == 1 => first(),
             ("Math", _) => union(arguments),
-            ("JSON", "parse" | "stringify") | ("Array", "from") | ("Promise", "resolve") => first(),
+            ("JSON", "parse" | "stringify") | ("Array" | "Buffer", "from") | ("Promise", "resolve") => first(),
             ("Object", "values") => Value::list(first().element()),
             ("Object", "entries") => Value::list(first().element()),
             ("Object", "assign") => {

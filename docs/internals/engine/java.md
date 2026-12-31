@@ -302,9 +302,13 @@ type that the functional interface hands to the parameter, and none of the dropp
 (`Detail::outer_arguments`) is deprecated or a type variable. The interface must extend nothing and declare that
 parameter as one of its own type variables, as `Consumer` does.
 
+- **Back references** (`adapters/jpa/back-references/`, `engine/src/java/back_references/`). The engine command `java-back-references --request <list> --out <json>` judges the `JpaLazyFetching` findings of a module (#7367): the list has `source\t<file>` lines, the entity model's files in Node's order, then `finding\t<line>\t<file>` lines, and the answer is `{ "dropped": [finding index] }`, or `{}` where Node has to judge them (a source that is not UTF-8, a pattern that gives up). Java and Kotlin text is read with JavaScript's idea of white space (U+FEFF is one, U+0085 is not) and of what an escape in a string may cover, so both versions answer alike. Node's version stays for that and for `NITPICKER_ENGINE=off`; `back-references.test.mts` runs both.
+
 ## Sources of the build modules
 
-`java-sources` picks the Java and Kotlin files of a build's modules as `projectSourceFiles` and `isGeneratedJvm` do in Node, and `java-reuse-ahead` starts from it. The files come from the engine's own listing (`engine/src/listing/`), which answers as `projectFilePaths` does: tracked and untracked files git does not ignore, registered submodules, nothing of nested repositories, and a walk outside a repository. The listing keeps no cache and takes no patterns.
+`java-reuse-ahead` picks the Java files of a build's modules (`engine/src/java/sources/`) as `projectSourceFiles` and `isGeneratedJvm` do in Node. The files come from the engine's own listing (`engine/src/listing/`), which answers as `projectFilePaths` does: tracked and untracked files git does not ignore, registered submodules, nothing of nested repositories, and a walk outside a repository. The listing keeps no cache and takes no patterns.
 
-- Change both sides together: the generator annotations, the generated and vendored folders and the generator configurations are written once in Node (`languages/java/adapters/generated/`, `shared/conventions/generated/`) and once in `engine/src/java/sources/`.
+- Change both sides together: the generator texts and folder names are shared (`shared/limits/generator-texts.json`, `languages/java/gradle/generated/generated-roots.json`), but how they and the generator configurations are applied is written once in Node (`languages/java/adapters/generated/`) and once in `engine/src/java/sources/`.
 - `java-reuse-ahead` runs the computation in a second process of itself, so that a crash writes `status.json` with `passed: false` at once instead of looking like a slow run.
+- A plan's test roots are left out of a `java-reuse-ahead` run, since the request it is checked against has none.
+- An engine that does not start writes no heartbeat, and the runner gives its run up after 5 s.

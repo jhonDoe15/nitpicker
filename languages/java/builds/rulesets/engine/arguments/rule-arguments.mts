@@ -18,6 +18,18 @@ export const GIT_ENVIRONMENT_RULE = 'GitWithInheritedEnvironmentInTest';
 export const LIVE_JOB_RULE = 'LiveScheduledJobInTest';
 export const ENGINE_RUN = 'pmd-engine-run.json';
 const XPATH_RULE_KIND = '_XPath';
+const EVERY_SOURCE_RULES = [
+  PRIVATE_REFLECTION_RULE,
+  UNAWAITED_ASYNC_RULE,
+  GIT_ENVIRONMENT_RULE,
+  LIVE_JOB_RULE,
+];
+
+/** The rules of nitpicker that PMD has no counterpart of, so they never run without the engine. */
+export const ENGINE_ONLY_RULES: ReadonlySet<string> = new Set([
+  ...EVERY_SOURCE_RULES,
+  ...MAIN_SOURCE_RULES,
+]);
 
 function classpathArguments(reportDir: string, mainClasspath: readonly string[]): string[] {
   return mainClasspath.length === 0
@@ -36,13 +48,7 @@ export function engineRuleArguments({
   mainSources = [],
   mainClasspath = [],
 }: RulePlan): string[] {
-  const always = [
-    XPATH_RULE_KIND,
-    PRIVATE_REFLECTION_RULE,
-    UNAWAITED_ASYNC_RULE,
-    GIT_ENVIRONMENT_RULE,
-    LIVE_JOB_RULE,
-  ];
+  const always = [XPATH_RULE_KIND, ...EVERY_SOURCE_RULES];
   return mainSources.length === 0
     ? ['--rules', always.join(',')]
     : [

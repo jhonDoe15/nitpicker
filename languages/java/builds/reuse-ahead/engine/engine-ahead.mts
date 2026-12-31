@@ -13,6 +13,7 @@ import {
   NOTHING_REUSED,
   type ListedSource,
 } from '../../../adapters/reuse/units/engine-reuse.mts';
+import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 import { runnerEnvironment } from '../../../maven/parallel/calls/call-environment.config.mts';
 import { REQUEST_FILE, STAMPS_FILE, type Started } from '../reuse-files.mts';
 import { requestOf } from '../reuse-request.mts';
@@ -108,7 +109,11 @@ export function isEngineRunOutdated({ folder }: Started, request: string): boole
   }
   const { kotlin, policy } = requestOf(request);
   const engine = engineFor(kotlin, policy);
-  return engine === undefined || !isCurrent(folder, request, engine);
+  if (engine === undefined) {
+    return true;
+  }
+  const current = attempt(() => isCurrent(folder, request, engine));
+  return !current.ok || !current.value;
 }
 
 /**

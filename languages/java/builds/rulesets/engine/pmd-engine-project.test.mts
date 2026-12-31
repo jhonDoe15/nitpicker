@@ -3,8 +3,12 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
-import { parseJson } from '../../../../../shared/values/readers.mts';
-import { ENGINE_LOG, ENGINE_SARIF } from './pmd-engine.mts';
+import {
+  engineNoticeMessage,
+  NO_ENGINE_REASON,
+} from '../../../../../shared/engine/notices/engine-notices.mts';
+import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
+import { ENGINE_LOG, ENGINE_ONLY_STEP, ENGINE_SARIF } from './report/engine-reports.mts';
 import { ENGINE_FALLBACK } from './pmd-fallback.mts';
 import { engineWriting, type Started } from '../../test-support/engine-writing.mts';
 import {
@@ -27,6 +31,23 @@ const projectWith = useTempProjects('nitpicker-pmd-engine-project-');
 function fallbackLine(reportDir: string): string[] {
   const file = path.join(reportDir, ENGINE_FALLBACK);
   return existsSync(file) ? [readFileSync(file, 'utf8')] : [];
+}
+
+function rulesOfTheCall(reportDir: string): unknown {
+  return parseJson(readFileSync(path.join(reportDir, 'pmd-engine-rules.json'), 'utf8'));
+}
+
+function noticeIn(reportDir: string): unknown {
+  return parseJson(
+    readFileSync(path.join(reportDir, 'engine-notice-pmd-engine-only.json'), 'utf8'),
+  );
+}
+
+function reportedRules(reportDir: string): unknown[] {
+  const sarif = parseJson(readFileSync(path.join(reportDir, ENGINE_SARIF), 'utf8'));
+  return listOf(fieldOf(sarif, 'runs'))
+    .flatMap((run) => listOf(fieldOf(run, 'results')))
+    .map((result) => fieldOf(result, 'ruleId'));
 }
 
 function projectSetup(projectRules: string): Setup {
@@ -95,7 +116,7 @@ describe('pmdRulesets with a project ruleset', () => {
     expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(true);
   });
 
-  it('leaves every rule to PMD without a notice when the engine is off and the project ruleset keeps them there', () => {
+  it('leaves every rule to PMD when the engine is off and the project ruleset keeps them there, with a notice for the rules PMD lacks', () => {
     const { plan } = projectSetup('');
     const [project = ''] = plan.project;
     writeFileSync(project, `${HEAD}<rule ref="custom/rules.xml"/></ruleset>`);
@@ -109,7 +130,11 @@ describe('pmdRulesets with a project ruleset', () => {
 
     expect(rulesets).toEqual(plan.rulesets);
     expect(lines).toEqual([]);
-    expect(existsSync(path.join(plan.reportDir, 'engine-notice-pmd.json'))).toBe(false);
+    expect(noticeIn(plan.reportDir)).toEqual({
+      ...ENGINE_ONLY_STEP,
+      reason: NO_ENGINE_REASON,
+      failed: false,
+    });
   });
 
   it.each(['unresolvable', 'format', 'double', 'java', 'several'])(
@@ -130,9 +155,10 @@ describe('pmdRulesets with a project ruleset', () => {
       });
 
       expect(rulesets).toEqual(plan.rulesets);
-      expect(started).toEqual([]);
+      expect(started).toHaveLength(1);
+      expect(rulesOfTheCall(plan.reportDir)).toEqual(contextMarkRules());
       expect(loading.calls).toEqual([]);
-      expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
+      expect(reportedRules(plan.reportDir)).toEqual([]);
       expect(lines).toEqual([`${FALLBACK}${reason}\n`]);
       expect(fallbackLine(plan.reportDir)).toEqual(lines);
     },
@@ -148,7 +174,7 @@ describe('pmdRulesets with a project ruleset', () => {
       '[main] ERROR net.sourceforge.pmd.cli - Cannot load ruleset',
     ],
     ['PMD ends without saying why', { status: 3, stderr: '' }, 'exit status 3'],
-  ])('leaves every rule to PMD without starting the engine when %s', (_case, answer, line) => {
+  ])('leaves every rule PMD has to PMD when %s', (_case, answer, line) => {
     const { plan, environment } = projectSetup(queryRule('Theirs'));
     const [, project = ''] = plan.rulesets;
     const started: Started[] = [];
@@ -161,8 +187,8 @@ describe('pmdRulesets with a project ruleset', () => {
     });
 
     expect(rulesets).toEqual(plan.rulesets);
-    expect(started).toEqual([]);
-    expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
+    expect(started).toHaveLength(1);
+    expect(rulesOfTheCall(plan.reportDir)).toEqual(contextMarkRules());
     expect(lines).toEqual([`${FALLBACK}PMD does not load ${project}: ${line}\n`]);
     expect(fallbackLine(plan.reportDir)).toEqual(lines);
   });
@@ -171,7 +197,7 @@ describe('pmdRulesets with a project ruleset', () => {
     ['one rule', ['Theirs'], 'Theirs'],
     ['five rules', ['A', 'B', 'C', 'D', 'E'], 'A, B, C and 2 more'],
   ])(
-    'writes no engine report and leaves every rule to PMD when the engine hands back %s',
+    'keeps only the rules PMD lacks from the engine when the engine hands back %s',
     (_case, names, said) => {
       const { plan, environment } = projectSetup(queryRule('Theirs'));
       const file = path.join(path.dirname(plan.reportDir), 'src/main/A.java');
@@ -179,6 +205,9 @@ describe('pmdRulesets with a project ruleset', () => {
       const { lines, log } = logged();
       const findings = [
         { file, rule: 'Fast', line: 1, column: 1, message: 'Fast' },
+        { file, rule: '!Fast', line: 0, column: 0, message: 'failed' },
+        { file, rule: 'ThreadLocalNeverRemoved', line: 4, column: 1, message: 'x' },
+        { file, rule: '!SelfBuiltClient', line: 0, column: 0, message: 'failed' },
         ...names.map((name) => ({ file, rule: '_HandBack', line: 0, column: 0, message: name })),
         ...names.map((name) => ({
           file: `${file}2`,
@@ -197,13 +226,96 @@ describe('pmdRulesets with a project ruleset', () => {
 
       expect(rulesets).toEqual(plan.rulesets);
       expect(started).toHaveLength(1);
-      expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
-      expect(existsSync(path.join(plan.reportDir, ENGINE_LOG))).toBe(false);
-      expect(existsSync(path.join(plan.reportDir, 'pmd-engine-report.json'))).toBe(false);
+      expect(reportedRules(plan.reportDir)).toEqual(['ThreadLocalNeverRemoved']);
+      expect(readFileSync(path.join(plan.reportDir, ENGINE_LOG), 'utf8')).toBe(
+        `Exception applying rule SelfBuiltClient on file ${file}, continuing with next rule\n`,
+      );
       expect(lines).toEqual([`${FALLBACK}the engine handed back ${said}\n`]);
       expect(fallbackLine(plan.reportDir)).toEqual(lines);
     },
   );
+
+  it('reports the rules PMD lacks, and says so when they fail', () => {
+    const { plan, environment } = projectSetup('<rule ref="custom/rules.xml"/>');
+    const file = path.join(path.dirname(plan.reportDir), 'src/main/A.java');
+    const findings = [{ file, rule: 'ThreadLocalNeverRemoved', line: 4, column: 38, message: 'x' }];
+
+    pmdRulesets(plan, environment, { run: engineWriting({ findings }), loadCheck: loadsFine });
+
+    expect(reportedRules(plan.reportDir)).toEqual(['ThreadLocalNeverRemoved']);
+
+    const failing = () => ({ status: 2, stdout: '', stderr: 'no' });
+
+    expect(pmdRulesets(plan, environment, { run: failing, loadCheck: loadsFine })).toEqual(
+      plan.rulesets,
+    );
+    expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
+    expect(noticeIn(plan.reportDir)).toEqual({
+      ...ENGINE_ONLY_STEP,
+      reason: 'the engine failed: no',
+      failed: true,
+    });
+  });
+
+  it('leaves a rule of the project that shares its name with one PMD lacks to PMD', () => {
+    const { plan, environment } = projectSetup(queryRule('ThreadLocalNeverRemoved'));
+    const file = path.join(path.dirname(plan.reportDir), 'src/main/A.java');
+    const row = { file, line: 1, column: 1, message: 'x' };
+    const findings = [
+      { ...row, rule: 'ThreadLocalNeverRemoved' },
+      { ...row, rule: '_HandBack', message: 'Fast' },
+    ];
+
+    pmdRulesets(plan, environment, { run: engineWriting({ findings }), loadCheck: loadsFine });
+
+    expect(reportedRules(plan.reportDir)).toEqual([]);
+  });
+
+  it('starts nothing for a module without rulesets', () => {
+    const { plan, environment } = projectSetup('');
+    const started: Started[] = [];
+
+    expect(
+      pmdRulesets({ ...plan, rulesets: [] }, environment, {
+        run: engineWriting(NO_FINDINGS, started),
+      }),
+    ).toEqual([]);
+    expect(started).toEqual([]);
+  });
+
+  it('still runs the rules PMD lacks when the rulesets cannot be prepared', () => {
+    const { plan, environment } = projectSetup(queryRule('Theirs'));
+    const { lines, log } = logged();
+    const loadCheck = () => {
+      throw new Error('no space left');
+    };
+
+    const rulesets = pmdRulesets(plan, environment, {
+      run: engineWriting(NO_FINDINGS),
+      loadCheck,
+      log,
+    });
+
+    expect(rulesets).toEqual(plan.rulesets);
+    expect(rulesOfTheCall(plan.reportDir)).toEqual(contextMarkRules());
+    expect(lines).toEqual([`${FALLBACK}no space left\n`]);
+  });
+
+  it('names the rules PMD lacks and what to do in the notice', () => {
+    const message = engineNoticeMessage({ ...ENGINE_ONLY_STEP, reason: 'why', failed: false });
+
+    expect(message).toBe(
+      `The Java rules that only the engine has (${[
+        ...['ReflectionOnPrivateMemberInTest', 'UnawaitedAsyncVerificationInTest'],
+        ...['GitWithInheritedEnvironmentInTest', 'LiveScheduledJobInTest'],
+        ...['ThreadLocalNeverRemoved', 'BypassedCollaborator', 'HttpClientWithoutBootBuilder'],
+        ...['SelfBuiltClient', 'HandBuiltBean', 'SpringSecurityShadowedMatcher'],
+        ...['ConfigurationPropertiesNotValidated', 'NestedConstraintsNotCascaded'],
+        ...['ValidationProviderMissing', 'ServiceConstraintsNotValidated'],
+      ].join(', ')}) did not run: why. ` +
+        'PMD has no such rules; install or fix the engine to check them.',
+    );
+  });
 
   it('sends only a file the engine could not parse to PMD, whatever the engine handed back there', () => {
     const { plan, environment } = projectSetup(queryRule('Theirs'));

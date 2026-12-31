@@ -1,4 +1,3 @@
-import { realpathSync } from 'node:fs';
 import { fieldOf, isText, parseJson, textOf } from '../../shared/values/readers.mts';
 import {
   parseJsonArray,
@@ -6,6 +5,7 @@ import {
   parseJsonTexts,
   type JsonObject,
 } from './runner-options/json-options.mts';
+import { comparedRoots } from './runner-options/compared-roots.mts';
 
 type RunnerException = {
   readonly rule: string;
@@ -25,6 +25,7 @@ export type RunnerPolicy = {
   readonly legacyInventory: string | undefined;
   readonly policyRoot: string | undefined;
   readonly baselineRoot: string | undefined;
+  readonly liveRoot: string | undefined;
   readonly logRoot: string | undefined;
   readonly logLabel: string | undefined;
   readonly snapshot: string;
@@ -197,8 +198,7 @@ export function parseRunnerArguments(
       exclude,
       exceptions,
       legacyInventory: values.get('--legacy-inventory'),
-      policyRoot: realpathOptional(values.get('--policy-root')),
-      baselineRoot: realpathOptional(values.get('--baseline-root')),
+      ...comparedRoots(values),
       logRoot: values.get('--log-root'),
       logLabel: values.get('--log-label'),
       snapshot: values.get('--snapshot') ?? 'head',
@@ -270,6 +270,7 @@ const RUNNER_OPTIONS = [
   '--snapshot',
   '--policy-root',
   '--baseline-root',
+  '--live-root',
   '--log-root',
   '--log-label',
   CRAP_LIMIT_OPTION,
@@ -291,7 +292,3 @@ const RUNNER_OPTIONS = [
   MUTATION_SCOPE_OPTION,
   '--mode',
 ];
-
-function realpathOptional(directory: string | undefined): string | undefined {
-  return directory === undefined ? undefined : realpathSync(directory);
-}

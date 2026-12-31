@@ -46,3 +46,20 @@ fn picks_the_sources_of_the_modules_without_the_generated_ones() {
     let names: Vec<&str> = selected.iter().map(|(file, _)| file.as_str()).collect();
     assert_eq!(names, ["m/src/main/java/vendored/V.java", "m/src/main/java/A.java"]);
 }
+
+#[cfg(unix)]
+#[test]
+fn follows_a_source_root_that_is_a_link() {
+    let at = Folder(std::env::temp_dir().join(format!("nitpicker-java-linked-{}", std::process::id())));
+    std::fs::create_dir_all(at.0.join("shared")).expect("folder");
+    std::fs::create_dir_all(at.0.join("p/m")).expect("folder");
+    std::fs::write(at.0.join("shared/A.java"), "class A {}").expect("file");
+    std::os::unix::fs::symlink("../../shared", at.0.join("p/m/src")).expect("link");
+    let request: Request = serde_json::from_value(serde_json::json!({
+        "root": at.0.join("p"),
+        "projects": [{"qualifier": "m", "sourceRoots": ["m/src"]}],
+    }))
+    .expect("request");
+    let selected = select(&request).expect("selection");
+    assert_eq!(selected, [("m/src/A.java".to_string(), "m".to_string())]);
+}

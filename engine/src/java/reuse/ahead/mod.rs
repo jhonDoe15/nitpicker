@@ -29,7 +29,12 @@ fn compute(folder: &Path) -> Result<(), String> {
     let text = |name: &str| folder.join(name).to_string_lossy().into_owned();
     let out = folder.join("reuse.jsonl");
     if !selection.files.is_empty() {
-        let arguments = ["--in".to_string(), text("in.jsonl"), "--out".to_string(), text("reuse.jsonl")];
+        let arguments = [
+            "--in".to_string(),
+            text("in.jsonl"),
+            "--out".to_string(),
+            text("reuse.jsonl"),
+        ];
         super::whole::run(&arguments);
     } else {
         std::fs::write(&out, "").map_err(|problem| format!("cannot write the answer: {problem}"))?;

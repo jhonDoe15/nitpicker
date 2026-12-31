@@ -1,7 +1,6 @@
 //! The files of a project as `shared/project-files` lists them: inside a repository, what git tracks and what it does
 //! not ignore, with the files of registered submodules and without nested repositories; elsewhere, what a walk of the
 //! folders finds. Symbolic links and the files of running checks are left out.
-pub mod command;
 mod repository;
 #[cfg(test)]
 mod tests;
@@ -20,9 +19,9 @@ fn is_run_file(relative: &str) -> bool {
     relative.split('/').any(|segment| segment.starts_with(RUN_FILE_PREFIX))
 }
 
-/// The paths below `directory`, relative to it with `/`, in the order JavaScript sorts texts. A file below a folder
-/// whose name is in `skipped` is left out, as is everything when `directory` is no folder.
-pub fn files(directory: &Path, skipped: &[&str]) -> Result<Vec<String>, String> {
+/// The paths below `directory`, relative to it with `/`, in the order JavaScript sorts texts; none when `directory`
+/// is no folder.
+pub fn files(directory: &Path) -> Result<Vec<String>, String> {
     if !directory.is_dir() {
         return Ok(Vec::new());
     }
@@ -39,10 +38,6 @@ pub fn files(directory: &Path, skipped: &[&str]) -> Result<Vec<String>, String> 
         Some(listed) => listed,
         None => walk::files(&directory)?,
     };
-    files.retain(|file| {
-        let folders = file.rsplit_once('/').map_or("", |(folders, _)| folders);
-        !folders.split('/').any(|folder| skipped.contains(&folder))
-    });
     files.sort_by(|left, right| left.encode_utf16().cmp(right.encode_utf16()));
     Ok(files)
 }

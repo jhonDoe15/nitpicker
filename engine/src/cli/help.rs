@@ -121,12 +121,6 @@ nitpicker-engine typescript-runner --request <file> --out <file>
     public("typescript-typed", "checks that need the TypeScript 7 compiler's types", "\
 nitpicker-engine typescript-typed --compiler <tsc> --project <tsconfig.json> --checks <name,...>
   --all-reads  --input <check>=<file>  --out <file>  --server <address>"),
-    internal("java-reuse-ahead", "the Java reuse step, started while the build runs", "\
-nitpicker-engine java-reuse-ahead <folder> [--check <request> --out <file>]"),
-    internal("java-sources", "the Java and Kotlin sources of the build modules, as JSON", "\
-nitpicker-engine java-sources --in <request> --out <file>"),
-    internal("project-files", "the files of a project as nitpicker lists them, as JSON", "\
-nitpicker-engine project-files --root <folder> --out <file> [--skip <folder name>]..."),
     public("cpd", "PMD CPD's Java duplicates, as CPD's XML report", "\
 nitpicker-engine cpd <folder>... --report <file> [--tokens <n>]"),
     public("java-structure", "Java structure facts", "\
@@ -164,6 +158,8 @@ nitpicker-engine forbidden-apis --signatures <file> --out <report> [--classpath 
 nitpicker-engine java-class-edges --out <file> <class folder>...
   one `   <from> -> <to>   classes` line per class reference, as `jdeps -verbose:class -filter:none` prints them;
   exit status 3 leaves the graph to jdeps (a class file the engine cannot read, a folder that does not exist)"),
+    internal("java-reuse-ahead", "the Java reuse step, started while the build runs", "\
+nitpicker-engine java-reuse-ahead <folder> [--check <request> --out <file>]"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
 nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
   [--tests <list>] [--entries <list>] [--rules-only]
@@ -234,6 +230,9 @@ repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic
 conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
+    internal("java-back-references", "which lazy to-one relations only mirror a collection that is never \
+read unfiltered", "\
+nitpicker-engine java-back-references --request <list> --out <file>"),
     internal("java-class-usage", "which declared dependencies the classes of each report use", "\
 nitpicker-engine java-class-usage --reports <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\

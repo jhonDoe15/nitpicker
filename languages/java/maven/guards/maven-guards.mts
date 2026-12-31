@@ -19,6 +19,7 @@ import {
 import { jdkHome } from '../programs/jdk-home.mts';
 import { type CompilerSettings, compilerOf } from '../compile-sets/compiler-types.mts';
 import type { GuardRun } from '../typed/module-run.mts';
+import { answeredLint } from './answered-lint.mts';
 import { walkedRoots } from '../generated/walked-roots.mts';
 
 type LintRun = Pick<GuardRun, 'module' | 'classpaths' | 'tools' | 'project' | 'spawn'>;
@@ -52,6 +53,7 @@ function runForbiddenApis(run: GuardRun): void {
     signatures,
   });
   const result = runJava({
+    java: javaCommand('java', environment),
     tool: FORBIDDEN_APIS,
     classpath: run.tools[FORBIDDEN_APIS],
     mainClass: 'de.thetaphi.forbiddenapis.cli.CliMain',
@@ -83,6 +85,7 @@ export function lintPlan(run: LintRun): Readonly<Record<string, unknown>> {
     cacheDirectory: lintDirectory,
     spawn,
     tests: [testLintPlan(run, compiler)],
+    ...answeredLint(module),
   };
 }
 
