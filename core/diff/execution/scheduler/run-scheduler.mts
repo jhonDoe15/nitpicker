@@ -1,3 +1,4 @@
+import { referenceBuild } from '../../../../shared/reference/ahead/build-ahead.mts';
 import { withSharedBuildDirectory } from '../../../tooling/build-once/build-once.mts';
 import { headPolicyEnvironment } from '../../../../shared/head-policy.mts';
 import { createProgressReporter, type RunTaskOptions, writeToStream } from '../progress.mts';
@@ -34,6 +35,19 @@ function progressReporter(
   };
 }
 
+function settledReporter(
+  total: number,
+  progress: RunTaskOptions['progress'],
+): (event: ProgressEvent) => void {
+  const report = progressReporter(total, progress);
+  return (event) => {
+    if (event.found === true) {
+      referenceBuild.start();
+    }
+    report?.(event);
+  };
+}
+
 export function runScheduler(
   tasks: readonly object[],
   headPolicyFile: unknown,
@@ -47,7 +61,7 @@ export function runScheduler(
       ...(headPolicyFile === undefined ? {} : headPolicyEnvironment(textOf(headPolicyFile))),
       ...sharedEnvironment,
     };
-    const onSettled = progressReporter(tasks.length, progress);
+    const onSettled = settledReporter(tasks.length, progress);
     return untilShutdown((stop) =>
       withinDeadline(schedulerDeadline(tasks), stop, (signal) =>
         scheduleTasks(tasks, { environment, signal, onSettled }),
