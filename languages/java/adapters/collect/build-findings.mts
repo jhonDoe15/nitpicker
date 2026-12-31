@@ -88,12 +88,12 @@ function gradleProjectFindings(
     const report = withGradleReports(projectRoot, options);
     return { ...report, runNotes: [...report.runNotes, leftToGradle(covered.left)] };
   }
-  const { answer } = covered;
+  const { answer, timedOut = [] } = covered;
   try {
     return mavenFindings(projectRoot, options, {
       ...steps,
       readModuleReport: answeredReportReader(answer.modules),
-      runMavenPreset: (root, preset) => runAnsweredPreset(root, { ...preset, answer }),
+      runMavenPreset: (root, preset) => runAnsweredPreset(root, { ...preset, answer, timedOut }),
     });
   } finally {
     removeAnsweredReports(projectRoot, answer.modules);

@@ -3,6 +3,8 @@ import path from 'node:path';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { pause } from '../../../../../shared/engine/module/session/session-launch.mts';
 import { launchReuseProcess } from '../reuse-ahead.mts';
+import { isEngineRunOutdated, launchPlannedEngineReuse } from '../engine/engine-ahead.mts';
+import type { JavaPolicy } from '../../../adapters/typed/java-values.mts';
 import {
   GRADLE_PLAN_FILE,
   isRunning,
@@ -25,6 +27,11 @@ const POLL_MS = 50;
 export type PlannedReview = { readonly key: string; readonly planFile: string };
 
 type Planned = Readonly<Record<string, unknown>>;
+type PlannedReuse = Planned & {
+  readonly projectRoot: string;
+  readonly kotlin: boolean;
+  readonly policy: JavaPolicy;
+};
 
 function reuseKey(key: string): string {
   return `${REUSE_PART}:${key}`;
@@ -38,6 +45,19 @@ function launchPlanned(
   writeFileSync(path.join(folder, PLANNED_FILE), JSON.stringify(planned));
   const { part, planFile } = planned;
   return { folder, child: launchIn(folder, launch), since: Date.now(), part, planFile };
+}
+
+function engineRun(
+  folder: string,
+  planned: PlannedReuse & { readonly planFile: string },
+): Started | undefined {
+  const child = launchPlannedEngineReuse(folder, planned);
+  if (child === undefined) {
+    return undefined;
+  }
+  child.unref();
+  const { planFile } = planned;
+  return { folder, child, since: Date.now(), part: REUSE_PART, planFile, kind: 'engine' };
 }
 
 function plannedFolder(part: string): string {
@@ -63,11 +83,13 @@ export function startPlannedReview(
 /** The same for the reuse part, which reads the plan the review run was planned with. */
 export function startPlannedReuse(
   { key, planFile }: PlannedReview,
-  planned: Planned,
-  launch: Launch = (folder) => launchReuseProcess(folder),
+  planned: PlannedReuse,
+  launch?: Launch,
 ): void {
   const folder = plannedFolder(REUSE_PART);
-  const run = launchPlanned(folder, { ...planned, part: REUSE_PART, planFile }, launch);
+  const inputs = { ...planned, part: REUSE_PART, planFile };
+  const own = launch === undefined ? engineRun(folder, inputs) : undefined;
+  const run = own ?? launchPlanned(folder, inputs, launch ?? ((at) => launchReuseProcess(at)));
   started.add(reuseKey(key), run);
 }
 
@@ -93,13 +115,22 @@ function isOutdated({ folder }: Started, request: string): boolean {
   );
 }
 
+function isUsable(run: Started, request: string): boolean {
+  if (run.kind === 'engine') {
+    return (
+      run.planFile !== undefined && existsSync(run.planFile) && !isEngineRunOutdated(run, request)
+    );
+  }
+  return plannedRequest(run) === request && !isOutdated(run, request);
+}
+
 function claim(key: string, request: string | undefined): void {
   const run = started.take(key);
   if (run === undefined) {
     return;
   }
-  const same = request !== undefined && !started.has(request) && plannedRequest(run) === request;
-  if (same && !isOutdated(run, request)) {
+  const free = request !== undefined && !started.has(request);
+  if (free && isUsable(run, request)) {
     started.add(request, run);
     return;
   }

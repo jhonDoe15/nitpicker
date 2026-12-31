@@ -5,9 +5,9 @@ import { runJava } from '../programs/java-command.mts';
 import { compiledProgram, programSources } from '../programs/helper-programs.mts';
 import { skipWithoutJdk, sourceLevel, structureJava } from '../jdk/maven-jdk.mts';
 import { STRUCTURE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
+import { mainClassFolders, mainSet, testClassFolders } from '../compile-sets/answered-sets.mts';
 import { relativeTo, reportsFrom } from '../paths/module-paths.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
-import { mainSet } from '../compile-sets/answered-sets.mts';
 import { comesFromOutside } from '../../builds/classes/outside/outside-classes.mts';
 import { writeJdepsReports } from '../../builds/classes/jdeps-reports.mts';
 import { javaFiles } from '../lint/java-files.mts';
@@ -105,14 +105,6 @@ function runStructureWithJdk(options: MetricsOptions, roots: readonly string[]):
 
 type ClassFolders = Pick<MavenModule, 'answered' | 'testOutputDirectory'>;
 
-function testClassFolders({ answered, testOutputDirectory }: ClassFolders): readonly string[] {
-  return (
-    answered?.sets.filter((set) => set.test).map((set) => set.classDirectory) ?? [
-      testOutputDirectory,
-    ]
-  );
-}
-
 export function runJdeps({
   module,
   reportDir,
@@ -120,11 +112,12 @@ export function runJdeps({
 }: Pick<ModuleTools, 'reportDir' | 'spawn'> & {
   readonly module: ClassFolders & Pick<MavenModule, 'basedir' | 'outputDirectory'>;
 }): void {
+  const main = mainClassFolders(module);
   writeJdepsReports({
     command: javaCommand('jdeps'),
     cwd: module.basedir,
-    mainDirectories: [module.outputDirectory],
-    testDirectories: testClassFolders(module),
+    mainDirectories: main,
+    testDirectories: testClassFolders(module).filter((folder) => !main.includes(folder)),
     isLeftOut: comesFromOutside(mainSet(module)),
     reportDir,
     spawn,

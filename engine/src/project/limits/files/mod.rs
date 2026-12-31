@@ -1,5 +1,6 @@
 //! The limits of a file and its folder: the lines of a file, the characters of a line and the files of a folder.
 mod generated;
+pub use generated::{has_header, has_marker};
 mod wrapping;
 
 use super::{LIMITS, Over, threshold};

@@ -1,6 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { moduleOf as answeredModuleOf } from '../../builds/gradle-answer/read-answer.mts';
+import { answeredModuleFields } from '../../builds/gradle-answer/test-support/gradle-files.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
@@ -86,6 +88,35 @@ describe('classes SpotBugs analyzes', () => {
       path.join(basedir, 'target/generated-sources/proto'),
       path.join(basedir, 'target/generated-sources/annotations'),
       path.join(basedir, 'src/main/java'),
+    ]);
+  });
+
+  it('names every class folder of an answered module that exists', () => {
+    const { basedir, invocations, mkdirs, moduleOf, spawnWriting } = probeOf();
+    mkdirs('target/generated-sources/proto', 'kotlin');
+    writeFileSync(path.join(basedir, 'kotlin/A.class'), '');
+    const module = moduleOf(['target/generated-sources/proto']);
+    const sets = answeredModuleOf(
+      answeredModuleFields(basedir, { name: 'p', sets: [{ name: 'main' }] }),
+    ).sets;
+    const answered = {
+      sets: sets.map((set) => ({
+        ...set,
+        classDirectory: module.outputDirectory,
+        classFolders: [module.outputDirectory, path.join(basedir, 'kotlin')],
+      })),
+    };
+
+    handWrittenClasses({
+      module: { ...module, answered },
+      reportDir: path.join(basedir, 'report'),
+      spawn: spawnWriting(''),
+    });
+
+    expect(invocations[0]?.slice(1, 4)).toEqual([
+      '--classes',
+      path.join(basedir, 'kotlin'),
+      '--generated',
     ]);
   });
 

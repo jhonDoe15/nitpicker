@@ -9,6 +9,8 @@ use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, BindingPattern, Expression, FormalParameter, IdentifierReference, TSType};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 const DEPTH: usize = 6;
 
@@ -85,10 +87,10 @@ fn read_by_name(receiver: &Expression) -> Option<Origin> {
 }
 
 impl<'n, 'b> Origins<'n, 'b> {
-    pub fn of(nodes: &'n Nodes<'b>, parsed: &ParsedFile) -> Origins<'n, 'b> {
+    pub fn of(nodes: &'n Nodes<'b>, parsed: &ParsedFile, handlers: &HashSet<PathBuf>) -> Origins<'n, 'b> {
         let text = parsed.text;
         let only_forms = text.contains(".urlencoded(") && !text.contains(".json(") && !text.contains("bodyParser.json");
-        let forms = only_forms || text.contains("formidable(") || uploads::handles(parsed.path);
+        let forms = only_forms || text.contains("formidable(") || handlers.contains(Path::new(parsed.path));
         let server = parsed
             .program
             .directives

@@ -68,3 +68,43 @@ describe('readAnswer', () => {
     );
   });
 });
+
+it('reads what the tests of a full run left, and which module the change leaves alone', () => {
+  const task = { name: 'test', results: '/r', execution: '/e.exec' };
+  const mutation = {
+    tests: ['demo.ATest'],
+    classpath: ['/c'],
+    jvmArgs: ['-Xmx1g'],
+    options: ['--excludedGroups', 'slow'],
+    launcher: ['/l.jar'],
+    java: '/jdk/bin/java',
+  };
+  const module = answeredModuleFields('/p/a', {
+    name: 'a',
+    sets: [MAIN],
+    unaffected: true,
+    tests: {
+      includes: '**/*Arch.class',
+      results: ['/r'],
+      since: 5,
+      tasks: [{ ...task, mutation }, task],
+      archunit: ['/arch'],
+    },
+  });
+
+  const [read] = readAnswer(folderWith(answerFiles({ a: module }, {}))).modules;
+
+  expect([read?.change, read?.tests]).toEqual([
+    'unaffected',
+    {
+      includes: '**/*Arch.class',
+      results: ['/r'],
+      since: 5,
+      tasks: [
+        { ...task, mutation },
+        { ...task, mutation: undefined },
+      ],
+      archunit: ['/arch'],
+    },
+  ]);
+});

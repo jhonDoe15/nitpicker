@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { askGradle } from '../../../builds/gradle-answer/ask-gradle.mts';
 import { writeTree } from '../../../builds/gradle-answer/test-support/write-tree.mts';
+import { MIXED_BUILD } from './test-support/mixed-build.mts';
 import { NESTED_BUILD, UNUSUAL_BUILD } from './test-support/unusual-build.mts';
 import { buildFindings } from '../../collect/build-findings.mts';
 import type { JavaReport } from '../../typed/java-run-options.mts';
@@ -49,6 +50,13 @@ describe.skipIf(!enabled).each([
     272,
     (root: string) => {
       writeTree(root, NESTED_BUILD);
+    },
+  ],
+  [
+    'Java and Kotlin classes that use each other',
+    24,
+    (root: string) => {
+      writeTree(root, MIXED_BUILD);
     },
   ],
 ] as const)('a Gradle build checked by the own runner: %s', (_kind, count, write) => {
