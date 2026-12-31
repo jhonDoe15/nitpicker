@@ -16,6 +16,7 @@ mod equals;
 mod fields;
 mod flow;
 mod named;
+pub(in crate::java::spotbugs) use named::constant;
 
 use super::super::{Context, place};
 use crate::java::types::model::Type;
