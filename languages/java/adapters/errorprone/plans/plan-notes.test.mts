@@ -150,6 +150,15 @@ describe('errorPronePlanNotes', () => {
     ]);
   });
 
+  it('names one handed-back file in the singular', () => {
+    const handedBack = [{ file: 'core/src/A.java', checks: ['MissingFail'] }];
+    const root = reportRoot([{ set: 'main', plan: 'none', files: 0, of: 1, checks: [], handedBack }]);
+
+    const [note] = errorPronePlanNotes([{ dir: '.', reportRoot: root }]);
+
+    expect(note?.message).toContain('some Error Prone checks in 1 file of main of the project');
+  });
+
   it('reads a missing reason as empty and skips a plan it does not know', () => {
     const root = reportRoot([
       { set: 'main', plan: 'none', files: 0, of: 4, checks: [] },
