@@ -77,8 +77,12 @@ pub fn parse(body: &str, line: usize, col: usize) -> Result<Parsed> {
         elements: Default::default(),
         inline: Default::default(),
         open: Default::default(),
+        dropped: Default::default(),
     };
     let children = parser.javadoc()?;
+    if let Some(at) = parser.dropped.get() {
+        return Err(parser.dropped_error(at));
+    }
     let mut root = JNode::branch("JAVADOC_CONTENT", children);
     root.line = line;
     root.col = col;
@@ -93,6 +97,9 @@ pub struct Parser<'t> {
     pub inline: std::cell::Cell<usize>,
     /// How many balanced elements the parse is inside of, within the current inline tag or description.
     pub open: std::cell::Cell<usize>,
+    /// The last character Checkstyle's lexer drops with an error. It parses on, and reports that error when the
+    /// rest of the comment parses.
+    pub dropped: std::cell::Cell<Option<usize>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -119,6 +126,35 @@ impl Parser<'_> {
     }
     pub fn block_tag_at(&self, at: usize) -> bool {
         self.ch(at) == Some('@') && self.line_start(at)
+    }
+
+    pub fn drop_character(&self, at: usize) {
+        self.dropped.set(self.dropped.get().max(Some(at)));
+    }
+
+    /// The error names the token before the character: a word, a run of blanks or one other character.
+    fn dropped_error(&self, at: usize) -> Error {
+        let is_blank = |c: char| matches!(c, ' ' | '\t');
+        let is_word = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-' | ':' | '.');
+        let is_kept = |c: char| is_blank(c) || is_word(c) || matches!(c, '<' | '#');
+        let mut end = at;
+        while end > 0 && self.ch(end - 1).is_some_and(|c| !is_kept(c)) {
+            end -= 1;
+        }
+        let run = |belongs: fn(char) -> bool| {
+            (0..end)
+                .rev()
+                .take_while(|index| self.ch(*index).is_some_and(belongs))
+                .count()
+        };
+        let length = run(is_blank).max(run(is_word)).max(1).min(end);
+        let before: String = (end - length..end).filter_map(|index| self.ch(index)).collect();
+        let (tok, c) = (&self.toks[at], self.ch(at).unwrap_or(' '));
+        Error::At {
+            line: tok.line,
+            col: tok.col,
+            details: format!("token recognition error at: '{c}' while parsing {before}"),
+        }
     }
 
     fn javadoc(&mut self) -> Result<Vec<JNode>> {

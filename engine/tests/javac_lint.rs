@@ -15,6 +15,10 @@ type Row = (String, u64, String, String);
 
 /// The files whose answers depend on what the engine does not work out, and the categories they leave to javac.
 const HANDED_BACK: &[(&str, &str)] = &[
+    ("calls/c/KeptAround.java", "rawtypes"),
+    ("calls/c/KeptAround.java", "unchecked"),
+    ("calls/c/KeptRaw.java", "rawtypes"),
+    ("calls/c/KeptRaw.java", "unchecked"),
     ("calls/c/Open.java", "cast"),
     ("calls/c/Open.java", "unchecked"),
     ("cast/p/Anon.java", "unchecked"),
@@ -45,8 +49,6 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("inferred/v/PrintedOverride.java", "deprecation"),
     ("inferred/v/PrintedOverride.java", "removal"),
     ("inferred/v/PrintedRaw.java", "unchecked"),
-    ("inferred/v/Streams.java", "rawtypes"),
-    ("inferred/v/Streams.java", "unchecked"),
     ("names/n/Branches.java", "cast"),
     ("names/n/Branches.java", "unchecked"),
     ("names/n/InferredCasts.java", "cast"),
@@ -78,7 +80,6 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("raw/p/Basics.java", "unchecked"),
     ("raw/p/ClassArguments.java", "unchecked"),
     ("raw/p/Inner.java", "unchecked"),
-    ("raw/p/Places.java", "unchecked"),
     ("raw/p/Supers.java", "unchecked"),
     ("raw/q/References.java", "rawtypes"),
     ("raw/q/References.java", "unchecked"),

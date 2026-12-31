@@ -3,6 +3,9 @@ AvoidStarImport	checkstyle/AvoidStarImport	Avoid star import.
 BacktrackingRegex	pmd/BacktrackingRegex	In main sources: the same literal patterns with nested or overlapping quantifiers that backtrack super-linearly (`"(\\s*\\w+)*x"`).
 CatchParameterName	checkstyle/CatchParameterName	Catch parameter name.
 Checkstyle	own	The checks of nitpicker's Checkstyle configuration, run on the engine; a file it cannot read as Checkstyle does is handed back.
+CheckstyleLayout	own	The layout checks and unused imports that Checkstyle reports when no formatter runs, for files indented with tabs: without `Indentation`.
+CheckstyleLayout2	own	The layout checks and unused imports that Checkstyle reports when no formatter runs, with `Indentation` at two spaces.
+CheckstyleLayout4	own	The layout checks and unused imports that Checkstyle reports when no formatter runs, with `Indentation` at four spaces.
 CompatibilityShim	pmd/CompatibilityShim	In main sources: a `@Deprecated` annotation on a class, method, field or constructor.
 ConstantName	checkstyle/ConstantName	A constant named in a form other than UPPER_SNAKE_CASE.
 GeneratedOnHandWrittenCode	pmd/GeneratedOnHandWrittenCode	Remove the annotation from hand-written code: JaCoCo skips code carrying an annotation whose name contains Generated, and PIT skips @Generated, so this is not measured.

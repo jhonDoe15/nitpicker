@@ -44,7 +44,7 @@ const RULE_FAMILIES = [
   ['_XPath', '--xpath-rules', 'engine/tests/rules/all.json'],
   ['_SpotBugs'],
   ['_JavacLint'],
-  ['Checkstyle'],
+  ['Checkstyle,CheckstyleLayout4'],
 ];
 
 function sources(tracked: Tracked, lists: string): Record<Source['language'], Source> {

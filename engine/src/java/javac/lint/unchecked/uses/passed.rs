@@ -1,5 +1,7 @@
 //! Calls that javac calls unchecked: of a member of a raw type, whose parameter types are not their own erasure, and
 //! of a method that takes a value of a raw type where its parameter has type arguments.
+mod absorbed;
+
 use super::super::super::shown::{annotated_parameters, class_shown, method_shown};
 use super::super::varargs::arguments;
 use super::super::{UNCHECKED, Unchecked, reifiable};
@@ -8,6 +10,8 @@ use crate::engine::source::{children, parent};
 use crate::java::types::expr::{Call, unwrap};
 use crate::java::types::model::{Method, MethodParts, Type, flag};
 use tree_sitter::Node;
+
+pub use absorbed::needs_conversion;
 
 /// A member whose parameter types are not their own erasure: javac warns when it is called through a raw type.
 fn unchecked_member(method: &Method) -> bool {
@@ -57,7 +61,7 @@ pub fn raw_call(unchecked: &Unchecked, node: Node, call: &Call) -> Option<&'stat
 }
 
 /// An argument whose type holds a raw type: fine in a call through a raw type, where the parameter is a type without
-/// type arguments, and where it is a type variable that decides nothing else.
+/// type arguments, and where it is a type variable that takes the raw type without a conversion.
 pub fn argument_use<'t>(
     unchecked: &Unchecked,
     list: Node<'t>,
@@ -84,7 +88,11 @@ pub fn argument_use<'t>(
     let inferred = own_parameters(unchecked, call, &resolved);
     let own = |part: &Type| matches!(part, Type::Variable(name) if inferred.contains(name));
     if formal.contains(&own) {
-        return if alone(method, &own) && free_variable(method, formal) {
+        if call.child_by_field_name("type_arguments").is_some() {
+            return Use::Unsure("a value of a raw type passed to a call with explicit type arguments");
+        }
+        let taken = alone(method, &own) && free_variable(method, formal);
+        return if taken || absorbed::absorbed(unchecked, (call, argument), &resolved, (formal, kind), &inferred) {
             Use::Fine
         } else {
             Use::Unsure("a value of a raw type passed where the parameter is inferred")
@@ -100,6 +108,9 @@ pub fn argument_use<'t>(
     }
     let receiver = unchecked.resolver.captured(&resolved.receiver);
     let formal = formal.substitute(&unchecked.lint.index.declared_map(&receiver, &resolved.declaring));
+    if unchecked.known(&formal) && !absorbed::needs_conversion(unchecked, &formal, kind, &[]) {
+        return Use::Fine;
+    }
     if !unchecked.known(&formal) || !raw_conversion(unchecked, kind, &formal) {
         return Use::Unsure("a value of a raw type passed where the parameter has type arguments");
     }

@@ -103,13 +103,18 @@ export function Card({ title }: CardProps) { return <h2>{title}</h2>; }
   'src/loaded/kept/note.tsx': `type NoteProps = { text?: string; extra?: string };
 export function Note({ text }: NoteProps) { return <p>{text}</p>; }
 `,
+  'src/loaded/icons/chip.tsx': `type ChipProps = { text?: string; extra?: string };
+export function Chip({ text }: ChipProps) { return <i>{text}</i>; }
+`,
   'src/loaded/app.tsx': `import { lazy } from 'react';
+import { Chip } from './icons/chip';
 import About from './pages/about';
 import { Card } from './views/card';
 import { Note } from './kept/note';
 export const Page = (name: string) => lazy(() => import(\`./pages/\${name}\`));
 export const views = import.meta.glob('./views/*.tsx');
-export const Home = () => <><About heading="x" /><Card title="t" /><Note text="n" /></>;
+export const icons = import.meta.glob('./{,none}/icons/*.{svg,tsx}');
+export const Home = () => <><Chip text="c" /><About heading="x" /><Card title="t" /><Note text="n" /></>;
 `,
 };
 
