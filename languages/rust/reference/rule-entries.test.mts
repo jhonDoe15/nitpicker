@@ -25,6 +25,7 @@ describe('the entries of the Rust rules', () => {
       'no-silent-error-drop',
       'no-ignored-failure-in-transaction',
       'failed-read-as-empty',
+      'not-found-never-returned',
       'no-unbuffered-file-io',
       'no-http-client-per-call',
     ]);

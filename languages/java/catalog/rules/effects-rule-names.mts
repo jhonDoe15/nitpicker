@@ -25,6 +25,7 @@ export const ASYNC_READ_BEFORE_COMMIT = 'AsyncReadBeforeCommit';
 export const SWALLOWED_ROLLBACK = 'SwallowedRollback';
 export const LOST_UPDATE = 'LostUpdate';
 export const LAST_DAY_LEFT_OUT = 'LastDayLeftOut';
+export const NOT_FOUND_NEVER_THROWN = 'NotFoundNeverThrown';
 
 export const EFFECTS_RULE_NAMES: readonly string[] = [
   IO_CALL_IN_LOOP,
@@ -54,4 +55,5 @@ export const EFFECTS_RULE_NAMES: readonly string[] = [
   SWALLOWED_ROLLBACK,
   LOST_UPDATE,
   LAST_DAY_LEFT_OUT,
+  NOT_FOUND_NEVER_THROWN,
 ];

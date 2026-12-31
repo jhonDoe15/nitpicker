@@ -43,6 +43,13 @@ describe('report-only effects rules', () => {
     expect(classes([leftOut])).toEqual([['LastDayLeftOut', 'descriptive']]);
   });
 
+  it('lists a not found answer that is never given without failing the run', () => {
+    const { library: _, value: __, reason: ___, ...place } = lost;
+    const dead = { ...place, rule: 'NotFoundNeverThrown', repository: 'Vouchers' };
+
+    expect(classes([dead])).toEqual([['NotFoundNeverThrown', 'descriptive']]);
+  });
+
   it('leaves a lost update to the older rule that reports the same store', () => {
     const { rule } = checked;
 

@@ -34,6 +34,7 @@
   "effects/LazyRelationInLoop": ["performance", "persistence"],
   "effects/LostUpdate": ["bug", "persistence"],
   "effects/LastDayLeftOut": ["bug", "persistence"],
+  "effects/NotFoundNeverThrown": ["bug", "persistence", "spring"],
   "effects/OverrideDropsBaseState": ["bug"],
   "effects/EntityReloadedAfterBulkUpdate": ["bug", "persistence", "spring"],
   "effects/StaticIoAccess": ["maintainability", "spring"],
