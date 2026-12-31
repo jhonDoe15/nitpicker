@@ -51,7 +51,7 @@ export function threadArguments(request: ThreadsRequest, slots = toolSlots()): s
     : [];
 }
 
-function wasStopped(error: unknown): boolean {
+export function wasStopped(error: unknown): boolean {
   return error instanceof Error && ('timedOut' in error || 'interrupted' in error);
 }
 
