@@ -19,17 +19,6 @@ const IS_NOT = 'is not';
 
 const BINARY_KIND = 'binary';
 
-const INTEGER_TYPES = new Set([
-  'int',
-  'long',
-  'short',
-  'byte',
-  'Int',
-  'Long',
-  'Short',
-  'Byte',
-  ...GO_INTEGERS,
-]);
 const LOGICAL = new Set(['&&', '||']);
 const EQUALITY = new Map([
   ['==', '==='],
@@ -49,10 +38,6 @@ const INTEGER_TEXT = /^-?\d+$/u;
 const ARITHMETIC = new Set(['+', '-', '*', '/', '%']);
 const COMPARISONS = new Set(['==', '!=', '<', '<=', '>', '>=']);
 const SINGLETONS = new Set(['null']);
-
-function isIntegerType(type: TreeNode | undefined): boolean {
-  return type?.kind === 'type' && isOneOf(INTEGER_TYPES, type.value);
-}
 
 function isMathOwner(owner: TreeNode | undefined): boolean {
   return owner?.kind === 'name' && MATH_OWNERS.has(owner.text ?? owner.value ?? '');

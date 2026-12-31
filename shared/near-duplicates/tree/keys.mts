@@ -78,7 +78,7 @@ export function parameterPositions(tree: TreeNode): Map<string, number> {
   );
 }
 
-export function digest(text: string): string {
+function digest(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
