@@ -254,8 +254,6 @@ nitpicker-engine typescript-typed-serve < calls"),
 nitpicker-engine files-with-words --request <file> [--out <file>]"),
     internal("near-duplicate-search", "nitpicker's near-duplicate search", "\
 nitpicker-engine near-duplicate-search --in <file> --out <file>"),
-    internal("near-duplicate-findings", "the near-duplicate findings of some functions", "\
-nitpicker-engine near-duplicate-findings --in <file> --out <file>"),
     internal("near-duplicate-report", "the findings of the near-duplicate rule", "\
 nitpicker-engine near-duplicate-report --in <file> --out <file>"),
     internal("logic-decide", "answer shared/logic questions with the engine solver, one JSON line each", "\
