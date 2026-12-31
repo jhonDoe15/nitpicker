@@ -1,0 +1,1382 @@
+{
+  "version": "7.16.0",
+  "rules": {
+    "AbstractClassWithoutAbstractMethod": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "AbstractClassWithoutAnyMethod": {
+      "category": "design",
+      "properties": {}
+    },
+    "AccessorClassGeneration": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "AccessorMethodGeneration": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "AddEmptyString": {
+      "category": "performance",
+      "properties": {}
+    },
+    "AppendCharacterWithChar": {
+      "category": "performance",
+      "properties": {}
+    },
+    "ArrayIsStoredDirectly": {
+      "category": "bestpractices",
+      "properties": {
+        "allowPrivate": "any"
+      }
+    },
+    "AssignmentInOperand": {
+      "category": "errorprone",
+      "properties": {
+        "allowFor": "any",
+        "allowIf": "any",
+        "allowIncrementDecrement": "any",
+        "allowWhile": "any"
+      }
+    },
+    "AssignmentToNonFinalStatic": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AtLeastOneConstructor": {
+      "category": "codestyle",
+      "properties": {
+        "ignoredAnnotations": "any"
+      }
+    },
+    "AvoidAccessibilityAlteration": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AvoidArrayLoops": {
+      "category": "performance",
+      "properties": {}
+    },
+    "AvoidAssertAsIdentifier": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AvoidBranchingStatementAsLastInLoop": {
+      "category": "errorprone",
+      "properties": {
+        "checkBreakLoopTypes": "do|for|while",
+        "checkContinueLoopTypes": "do|for|while",
+        "checkReturnLoopTypes": "do|for|while"
+      }
+    },
+    "AvoidCalendarDateCreation": {
+      "category": "performance",
+      "properties": {}
+    },
+    "AvoidCallingFinalize": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AvoidCatchingGenericException": {
+      "category": "design",
+      "properties": {}
+    },
+    "AvoidCatchingNPE": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AvoidCatchingThrowable": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AvoidDecimalLiteralsInBigDecimalConstructor": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AvoidDeeplyNestedIfStmts": {
+      "category": "design",
+      "properties": {
+        "problemDepth": "1..2147483647"
+      }
+    },
+    "AvoidDollarSigns": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "AvoidDuplicateLiterals": {
+      "category": "errorprone",
+      "properties": {
+        "exceptionList": "any",
+        "maxDuplicateLiterals": "1..2147483647",
+        "minimumLength": "1..2147483647",
+        "skipAnnotations": "any"
+      }
+    },
+    "AvoidEnumAsIdentifier": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AvoidFieldNameMatchingMethodName": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AvoidFieldNameMatchingTypeName": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AvoidFileStream": {
+      "category": "performance",
+      "properties": {}
+    },
+    "AvoidInstanceofChecksInCatchClause": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AvoidInstantiatingObjectsInLoops": {
+      "category": "performance",
+      "properties": {}
+    },
+    "AvoidLiteralsInIfCondition": {
+      "category": "errorprone",
+      "properties": {
+        "ignoreExpressions": "any",
+        "ignoreMagicNumbers": "any"
+      }
+    },
+    "AvoidLosingExceptionInformation": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AvoidMessageDigestField": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "AvoidMultipleUnaryOperators": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "AvoidPrintStackTrace": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "AvoidProtectedFieldInFinalClass": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "AvoidProtectedMethodInFinalClassNotExtending": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "AvoidReassigningCatchVariables": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "AvoidReassigningLoopVariables": {
+      "category": "bestpractices",
+      "properties": {
+        "forReassign": "allow|deny|skip",
+        "foreachReassign": "allow|deny|firstOnly"
+      }
+    },
+    "AvoidReassigningParameters": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "AvoidRethrowingException": {
+      "category": "design",
+      "properties": {}
+    },
+    "AvoidStringBufferField": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "AvoidSynchronizedAtMethodLevel": {
+      "category": "multithreading",
+      "properties": {}
+    },
+    "AvoidSynchronizedStatement": {
+      "category": "multithreading",
+      "properties": {}
+    },
+    "AvoidThreadGroup": {
+      "category": "multithreading",
+      "properties": {}
+    },
+    "AvoidThrowingNewInstanceOfSameException": {
+      "category": "design",
+      "properties": {}
+    },
+    "AvoidThrowingNullPointerException": {
+      "category": "design",
+      "properties": {}
+    },
+    "AvoidThrowingRawExceptionTypes": {
+      "category": "design",
+      "properties": {}
+    },
+    "AvoidUncheckedExceptionsInSignatures": {
+      "category": "design",
+      "properties": {}
+    },
+    "AvoidUsingHardCodedIP": {
+      "category": "bestpractices",
+      "properties": {
+        "checkAddressTypes": "IPv4|IPv4 mapped IPv6|IPv6"
+      }
+    },
+    "AvoidUsingNativeCode": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "AvoidUsingOctalValues": {
+      "category": "errorprone",
+      "properties": {
+        "strict": "any"
+      }
+    },
+    "AvoidUsingVolatile": {
+      "category": "multithreading",
+      "properties": {}
+    },
+    "BigIntegerInstantiation": {
+      "category": "performance",
+      "properties": {}
+    },
+    "BooleanGetMethodName": {
+      "category": "codestyle",
+      "properties": {
+        "checkParameterizedMethods": "any"
+      }
+    },
+    "BrokenNullCheck": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "CallSuperFirst": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "CallSuperInConstructor": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "CallSuperLast": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "CheckResultSet": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "CheckSkipResult": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "ClassCastExceptionWithToArray": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "ClassNamingConventions": {
+      "category": "codestyle",
+      "properties": {
+        "abstractClassPattern": "pattern",
+        "annotationPattern": "pattern",
+        "classPattern": "pattern",
+        "enumPattern": "pattern",
+        "interfacePattern": "pattern",
+        "testClassPattern": "pattern",
+        "utilityClassPattern": "pattern"
+      }
+    },
+    "ClassWithOnlyPrivateConstructorsShouldBeFinal": {
+      "category": "design",
+      "properties": {}
+    },
+    "CloneMethodMustBePublic": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "CloneMethodMustImplementCloneable": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "CloneMethodReturnTypeMustMatchClassName": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "CloseResource": {
+      "category": "errorprone",
+      "properties": {
+        "allowedResourceTypes": "any",
+        "closeAsDefaultTarget": "any",
+        "closeNotInFinally": "any",
+        "closeTargets": "any",
+        "types": "any"
+      }
+    },
+    "CognitiveComplexity": {
+      "category": "design",
+      "properties": {
+        "reportLevel": "1..2147483647"
+      }
+    },
+    "CollapsibleIfStatements": {
+      "category": "design",
+      "properties": {}
+    },
+    "CommentContent": {
+      "category": "documentation",
+      "properties": {
+        "forbiddenRegex": "pattern"
+      }
+    },
+    "CommentDefaultAccessModifier": {
+      "category": "codestyle",
+      "properties": {
+        "checkTopLevelTypes": "any",
+        "ignoredAnnotations": "any",
+        "regex": "pattern"
+      }
+    },
+    "CommentRequired": {
+      "category": "documentation",
+      "properties": {
+        "accessorCommentRequirement": "Ignored|Required|Unwanted",
+        "classCommentRequirement": "Ignored|Required|Unwanted",
+        "enumCommentRequirement": "Ignored|Required|Unwanted",
+        "fieldCommentRequirement": "Ignored|Required|Unwanted",
+        "methodWithOverrideCommentRequirement": "Ignored|Required|Unwanted",
+        "protectedMethodCommentRequirement": "Ignored|Required|Unwanted",
+        "publicMethodCommentRequirement": "Ignored|Required|Unwanted",
+        "serialPersistentFieldsCommentRequired": "Ignored|Required|Unwanted",
+        "serialVersionUIDCommentRequired": "Ignored|Required|Unwanted"
+      }
+    },
+    "CommentSize": {
+      "category": "documentation",
+      "properties": {
+        "maxLineLength": "1..2147483647",
+        "maxLines": "1..2147483647"
+      }
+    },
+    "CompareObjectsWithEquals": {
+      "category": "errorprone",
+      "properties": {
+        "typesThatCompareByReference": "any"
+      }
+    },
+    "ComparisonWithNaN": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "ConfusingArgumentToVarargsMethod": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "ConfusingTernary": {
+      "category": "codestyle",
+      "properties": {
+        "ignoreElseIf": "any"
+      }
+    },
+    "ConsecutiveAppendsShouldReuse": {
+      "category": "performance",
+      "properties": {}
+    },
+    "ConsecutiveLiteralAppends": {
+      "category": "performance",
+      "properties": {
+        "threshold": "1..10"
+      }
+    },
+    "ConstantsInInterface": {
+      "category": "bestpractices",
+      "properties": {
+        "ignoreIfHasMethods": "any"
+      }
+    },
+    "ConstructorCallsOverridableMethod": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "ControlStatementBraces": {
+      "category": "codestyle",
+      "properties": {
+        "allowEmptyLoop": "any",
+        "checkCaseStmt": "any",
+        "checkDoWhileStmt": "any",
+        "checkForStmt": "any",
+        "checkIfElseStmt": "any",
+        "checkSingleIfStmt": "any",
+        "checkWhileStmt": "any"
+      }
+    },
+    "CouplingBetweenObjects": {
+      "category": "design",
+      "properties": {
+        "threshold": "1..2147483647"
+      }
+    },
+    "CyclomaticComplexity": {
+      "category": "design",
+      "properties": {
+        "classReportLevel": "1..2147483647",
+        "cycloOptions": "considerAssert|ignoreBooleanPaths",
+        "methodReportLevel": "1..2147483647"
+      }
+    },
+    "DataClass": {
+      "category": "design",
+      "properties": {}
+    },
+    "DefaultLabelNotLastInSwitch": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "DetachedTestCase": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "DoNotCallGarbageCollectionExplicitly": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "DoNotExtendJavaLangError": {
+      "category": "design",
+      "properties": {}
+    },
+    "DoNotExtendJavaLangThrowable": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "DoNotHardCodeSDCard": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "DoNotTerminateVM": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "DoNotThrowExceptionInFinally": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "DoNotUseThreads": {
+      "category": "multithreading",
+      "properties": {}
+    },
+    "DontCallThreadRun": {
+      "category": "multithreading",
+      "properties": {}
+    },
+    "DontImportSun": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "DontUseFloatTypeForLoopIndices": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "DoubleBraceInitialization": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "DoubleCheckedLocking": {
+      "category": "multithreading",
+      "properties": {}
+    },
+    "EmptyCatchBlock": {
+      "category": "errorprone",
+      "properties": {
+        "allowCommentedBlocks": "any",
+        "allowExceptionNameRegex": "pattern"
+      }
+    },
+    "EmptyControlStatement": {
+      "category": "codestyle",
+      "properties": {
+        "allowCommentedBlocks": "any"
+      }
+    },
+    "EmptyFinalizer": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "EmptyMethodInAbstractClassShouldBeAbstract": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "EqualsNull": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "ExceptionAsFlowControl": {
+      "category": "design",
+      "properties": {}
+    },
+    "ExcessiveImports": {
+      "category": "design",
+      "properties": {
+        "minimum": "1..2147483647"
+      }
+    },
+    "ExcessiveParameterList": {
+      "category": "design",
+      "properties": {
+        "minimum": "1..2147483647"
+      }
+    },
+    "ExcessivePublicCount": {
+      "category": "design",
+      "properties": {
+        "minimum": "1..2147483647"
+      }
+    },
+    "ExhaustiveSwitchHasDefault": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "ExtendsObject": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "FieldDeclarationsShouldBeAtStartOfClass": {
+      "category": "codestyle",
+      "properties": {
+        "ignoreAnonymousClassDeclarations": "any",
+        "ignoreEnumDeclarations": "any",
+        "ignoreInterfaceDeclarations": "any"
+      }
+    },
+    "FieldNamingConventions": {
+      "category": "codestyle",
+      "properties": {
+        "constantPattern": "pattern",
+        "defaultFieldPattern": "pattern",
+        "enumConstantPattern": "pattern",
+        "exclusions": "any",
+        "finalFieldPattern": "pattern",
+        "publicConstantPattern": "pattern",
+        "staticFieldPattern": "pattern"
+      }
+    },
+    "FinalFieldCouldBeStatic": {
+      "category": "design",
+      "properties": {}
+    },
+    "FinalParameterInAbstractMethod": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "FinalizeDoesNotCallSuperFinalize": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "FinalizeOnlyCallsSuperFinalize": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "FinalizeOverloaded": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "FinalizeShouldBeProtected": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "ForLoopCanBeForeach": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "ForLoopShouldBeWhileLoop": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "ForLoopVariableCount": {
+      "category": "bestpractices",
+      "properties": {
+        "maximumVariables": "0..100"
+      }
+    },
+    "FormalParameterNamingConventions": {
+      "category": "codestyle",
+      "properties": {
+        "explicitLambdaParameterPattern": "pattern",
+        "finalMethodParameterPattern": "pattern",
+        "lambdaParameterPattern": "pattern",
+        "methodParameterPattern": "pattern"
+      }
+    },
+    "GenericsNaming": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "GodClass": {
+      "category": "design",
+      "properties": {}
+    },
+    "GuardLogStatement": {
+      "category": "bestpractices",
+      "properties": {
+        "guardsMethods": "any",
+        "logLevels": "any"
+      }
+    },
+    "HardCodedCryptoKey": {
+      "category": "security",
+      "properties": {}
+    },
+    "IdempotentOperations": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "IdenticalCatchBranches": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "ImmutableField": {
+      "category": "design",
+      "properties": {}
+    },
+    "ImplicitFunctionalInterface": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "ImplicitSwitchFallThrough": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "InefficientEmptyStringCheck": {
+      "category": "performance",
+      "properties": {}
+    },
+    "InefficientStringBuffering": {
+      "category": "performance",
+      "properties": {}
+    },
+    "InsecureCryptoIv": {
+      "category": "security",
+      "properties": {}
+    },
+    "InstantiationToGetClass": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "InsufficientStringBufferDeclaration": {
+      "category": "performance",
+      "properties": {}
+    },
+    "InvalidJavaBean": {
+      "category": "design",
+      "properties": {
+        "ensureSerialization": "any",
+        "packages": "any"
+      }
+    },
+    "InvalidLogMessageFormat": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "JUnit4SuitesShouldUseSuiteAnnotation": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "JUnit5TestShouldBePackagePrivate": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "JUnitSpelling": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "JUnitStaticSuite": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "JUnitUseExpected": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "JumbledIncrementer": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "LambdaCanBeMethodReference": {
+      "category": "codestyle",
+      "properties": {
+        "ignoreIfMayNPE": "any",
+        "ignoreIfReceiverIsMethod": "any"
+      }
+    },
+    "LawOfDemeter": {
+      "category": "design",
+      "properties": {
+        "trustRadius": "1..2147483647"
+      }
+    },
+    "LinguisticNaming": {
+      "category": "codestyle",
+      "properties": {
+        "booleanFieldPrefixes": "any",
+        "booleanMethodPrefixes": "any",
+        "checkBooleanMethod": "any",
+        "checkFields": "any",
+        "checkGetters": "any",
+        "checkPrefixedTransformMethods": "any",
+        "checkSetters": "any",
+        "checkTransformMethods": "any",
+        "checkVariables": "any",
+        "ignoredAnnotations": "any",
+        "transformMethodNames": "any"
+      }
+    },
+    "LiteralsFirstInComparisons": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "LocalHomeNamingConvention": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "LocalInterfaceSessionNamingConvention": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "LocalVariableCouldBeFinal": {
+      "category": "codestyle",
+      "properties": {
+        "ignoreForEachDecl": "any"
+      }
+    },
+    "LocalVariableNamingConventions": {
+      "category": "codestyle",
+      "properties": {
+        "catchParameterPattern": "pattern",
+        "finalVarPattern": "pattern",
+        "localVarPattern": "pattern"
+      }
+    },
+    "LogicInversion": {
+      "category": "design",
+      "properties": {}
+    },
+    "LongVariable": {
+      "category": "codestyle",
+      "properties": {
+        "minimum": "1..100"
+      }
+    },
+    "LooseCoupling": {
+      "category": "bestpractices",
+      "properties": {
+        "allowedTypes": "any"
+      }
+    },
+    "LoosePackageCoupling": {
+      "category": "design",
+      "properties": {
+        "classes": "any",
+        "packages": "any"
+      }
+    },
+    "MDBAndSessionBeanNamingConvention": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "MethodArgumentCouldBeFinal": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "MethodNamingConventions": {
+      "category": "codestyle",
+      "properties": {
+        "junit3TestPattern": "pattern",
+        "junit4TestPattern": "pattern",
+        "junit5TestPattern": "pattern",
+        "methodPattern": "pattern",
+        "nativePattern": "pattern",
+        "staticPattern": "pattern"
+      }
+    },
+    "MethodReturnsInternalArray": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "MethodWithSameNameAsEnclosingClass": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "MisplacedNullCheck": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "MissingOverride": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "MissingSerialVersionUID": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "MissingStaticMethodInNonInstantiatableClass": {
+      "category": "errorprone",
+      "properties": {
+        "annotations": "any"
+      }
+    },
+    "MoreThanOneLogger": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "MutableStaticState": {
+      "category": "design",
+      "properties": {}
+    },
+    "NPathComplexity": {
+      "category": "design",
+      "properties": {
+        "reportLevel": "1..2147483647"
+      }
+    },
+    "NcssCount": {
+      "category": "design",
+      "properties": {
+        "classReportLevel": "1..2147483647",
+        "methodReportLevel": "1..2147483647",
+        "ncssOptions": "countImports"
+      }
+    },
+    "NoPackage": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "NonCaseLabelInSwitch": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "NonExhaustiveSwitch": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "NonSerializableClass": {
+      "category": "errorprone",
+      "properties": {
+        "checkAbstractTypes": "any"
+      }
+    },
+    "NonStaticInitializer": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "NonThreadSafeSingleton": {
+      "category": "multithreading",
+      "properties": {
+        "checkNonStaticFields": "any",
+        "checkNonStaticMethods": "any"
+      }
+    },
+    "NullAssignment": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "OneDeclarationPerLine": {
+      "category": "bestpractices",
+      "properties": {
+        "strictMode": "any"
+      }
+    },
+    "OnlyOneReturn": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "OptimizableToArrayCall": {
+      "category": "performance",
+      "properties": {}
+    },
+    "OverrideBothEqualsAndHashcode": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "PackageCase": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "PrematureDeclaration": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "PreserveStackTrace": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "PrimitiveWrapperInstantiation": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "ProperCloneImplementation": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "ProperLogger": {
+      "category": "errorprone",
+      "properties": {
+        "loggerClass": "any",
+        "loggerName": "any",
+        "staticLoggerName": "any"
+      }
+    },
+    "RedundantFieldInitializer": {
+      "category": "performance",
+      "properties": {}
+    },
+    "RemoteInterfaceNamingConvention": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "RemoteSessionInterfaceNamingConvention": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "ReplaceEnumerationWithIterator": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "ReplaceHashtableWithMap": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "ReplaceJavaUtilCalendar": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "ReplaceJavaUtilDate": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "ReplaceVectorWithList": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "ReturnEmptyCollectionRatherThanNull": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "ReturnFromFinallyBlock": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "ShortClassName": {
+      "category": "codestyle",
+      "properties": {
+        "minimum": "1..100"
+      }
+    },
+    "ShortMethodName": {
+      "category": "codestyle",
+      "properties": {
+        "minimum": "1..100"
+      }
+    },
+    "ShortVariable": {
+      "category": "codestyle",
+      "properties": {
+        "minimum": "1..100"
+      }
+    },
+    "SignatureDeclareThrowsException": {
+      "category": "design",
+      "properties": {
+        "IgnoreJUnitCompletely": "any"
+      }
+    },
+    "SimpleDateFormatNeedsLocale": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "SimplifiableTestAssertion": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "SimplifiedTernary": {
+      "category": "design",
+      "properties": {}
+    },
+    "SimplifyBooleanExpressions": {
+      "category": "design",
+      "properties": {}
+    },
+    "SimplifyBooleanReturns": {
+      "category": "design",
+      "properties": {}
+    },
+    "SimplifyConditional": {
+      "category": "design",
+      "properties": {}
+    },
+    "SingleMethodSingleton": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "SingletonClassReturningNewInstance": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "SingularField": {
+      "category": "design",
+      "properties": {
+        "ignoredAnnotations": "any"
+      }
+    },
+    "StaticEJBFieldShouldBeFinal": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "StringBufferInstantiationWithChar": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "StringInstantiation": {
+      "category": "performance",
+      "properties": {}
+    },
+    "StringToString": {
+      "category": "performance",
+      "properties": {}
+    },
+    "SuspiciousEqualsMethodName": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "SuspiciousHashcodeMethodName": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "SuspiciousOctalEscape": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "SwitchDensity": {
+      "category": "design",
+      "properties": {
+        "minimum": "1..2147483647"
+      }
+    },
+    "SystemPrintln": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "TestClassWithoutTestCases": {
+      "category": "errorprone",
+      "properties": {
+        "testClassPattern": "pattern"
+      }
+    },
+    "TooFewBranchesForSwitch": {
+      "category": "performance",
+      "properties": {
+        "minimumNumberCaseForASwitch": "1..100"
+      }
+    },
+    "TooManyFields": {
+      "category": "design",
+      "properties": {
+        "maxfields": "1..1000"
+      }
+    },
+    "TooManyMethods": {
+      "category": "design",
+      "properties": {
+        "maxmethods": "1..1000"
+      }
+    },
+    "TooManyStaticImports": {
+      "category": "codestyle",
+      "properties": {
+        "maximumStaticImports": "0..100"
+      }
+    },
+    "UncommentedEmptyConstructor": {
+      "category": "documentation",
+      "properties": {
+        "ignoreExplicitConstructorInvocation": "any"
+      }
+    },
+    "UncommentedEmptyMethodBody": {
+      "category": "documentation",
+      "properties": {}
+    },
+    "UnconditionalIfStatement": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "UnitTestAssertionsShouldIncludeMessage": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "UnitTestContainsTooManyAsserts": {
+      "category": "bestpractices",
+      "properties": {
+        "extraAssertMethodNames": "any",
+        "maximumAsserts": "1..2147483647"
+      }
+    },
+    "UnitTestShouldIncludeAssert": {
+      "category": "bestpractices",
+      "properties": {
+        "extraAssertMethodNames": "any"
+      }
+    },
+    "UnitTestShouldUseAfterAnnotation": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "UnitTestShouldUseBeforeAnnotation": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "UnitTestShouldUseTestAnnotation": {
+      "category": "bestpractices",
+      "properties": {
+        "testClassPattern": "pattern"
+      }
+    },
+    "UnnecessaryAnnotationValueElement": {
+      "category": "codestyle",
+      "properties": {
+        "java7Compatibility": "any"
+      }
+    },
+    "UnnecessaryBooleanAssertion": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "UnnecessaryBoxing": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "UnnecessaryCaseChange": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "UnnecessaryCast": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "UnnecessaryConstructor": {
+      "category": "codestyle",
+      "properties": {
+        "ignoredAnnotations": "any"
+      }
+    },
+    "UnnecessaryConversionTemporary": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "UnnecessaryFullyQualifiedName": {
+      "category": "codestyle",
+      "properties": {
+        "reportStaticFields": "any",
+        "reportStaticMethods": "any"
+      }
+    },
+    "UnnecessaryImport": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "UnnecessaryLocalBeforeReturn": {
+      "category": "codestyle",
+      "properties": {
+        "statementOrderMatters": "any"
+      }
+    },
+    "UnnecessaryModifier": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "UnnecessaryReturn": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "UnnecessarySemicolon": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "UnnecessaryVarargsArrayCreation": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "UnnecessaryWarningSuppression": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "UnsynchronizedStaticFormatter": {
+      "category": "multithreading",
+      "properties": {
+        "allowMethodLevelSynchronization": "any"
+      }
+    },
+    "UnusedAssignment": {
+      "category": "bestpractices",
+      "properties": {
+        "checkUnusedPrefixIncrement": "any",
+        "reportUnusedVariables": "any"
+      }
+    },
+    "UnusedFormalParameter": {
+      "category": "bestpractices",
+      "properties": {
+        "checkAll": "any"
+      }
+    },
+    "UnusedLocalVariable": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "UnusedNullCheckInEquals": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "UnusedPrivateField": {
+      "category": "bestpractices",
+      "properties": {
+        "ignoredFieldNames": "any",
+        "reportForAnnotations": "any"
+      }
+    },
+    "UnusedPrivateMethod": {
+      "category": "bestpractices",
+      "properties": {
+        "ignoredAnnotations": "any"
+      }
+    },
+    "UseArrayListInsteadOfVector": {
+      "category": "performance",
+      "properties": {}
+    },
+    "UseArraysAsList": {
+      "category": "performance",
+      "properties": {}
+    },
+    "UseCollectionIsEmpty": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "UseConcurrentHashMap": {
+      "category": "multithreading",
+      "properties": {}
+    },
+    "UseCorrectExceptionLogging": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "UseDiamondOperator": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "UseEnumCollections": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "UseEqualsToCompareStrings": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "UseExplicitTypes": {
+      "category": "codestyle",
+      "properties": {
+        "allowCtors": "any",
+        "allowLiterals": "any"
+      }
+    },
+    "UseIOStreamsWithApacheCommonsFileItem": {
+      "category": "performance",
+      "properties": {}
+    },
+    "UseIndexOfChar": {
+      "category": "performance",
+      "properties": {}
+    },
+    "UseLocaleWithCaseConversions": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "UseNotifyAllInsteadOfNotify": {
+      "category": "multithreading",
+      "properties": {}
+    },
+    "UseObjectForClearerAPI": {
+      "category": "design",
+      "properties": {}
+    },
+    "UseProperClassLoader": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "UseShortArrayInitializer": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "UseStandardCharsets": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "UseStringBufferForStringAppends": {
+      "category": "performance",
+      "properties": {}
+    },
+    "UseStringBufferLength": {
+      "category": "performance",
+      "properties": {}
+    },
+    "UseTryWithResources": {
+      "category": "bestpractices",
+      "properties": {
+        "closeMethods": "any"
+      }
+    },
+    "UseUnderscoresInNumericLiterals": {
+      "category": "codestyle",
+      "properties": {
+        "acceptableDecimalLength": "3..1000"
+      }
+    },
+    "UseUtilityClass": {
+      "category": "design",
+      "properties": {}
+    },
+    "UseVarargs": {
+      "category": "bestpractices",
+      "properties": {}
+    },
+    "UselessOperationOnImmutable": {
+      "category": "errorprone",
+      "properties": {}
+    },
+    "UselessOverridingMethod": {
+      "category": "design",
+      "properties": {
+        "ignoreAnnotations": "any"
+      }
+    },
+    "UselessParentheses": {
+      "category": "codestyle",
+      "properties": {
+        "ignoreBalancing": "any",
+        "ignoreClarifying": "any"
+      }
+    },
+    "UselessQualifiedThis": {
+      "category": "codestyle",
+      "properties": {}
+    },
+    "UselessStringValueOf": {
+      "category": "performance",
+      "properties": {}
+    },
+    "WhileLoopWithLiteralBoolean": {
+      "category": "bestpractices",
+      "properties": {}
+    }
+  }
+}

@@ -7,6 +7,7 @@ import {
 import { runEngineSync, type EngineRun } from '../../../../../../shared/engine/engine-run.mts';
 import { TOOL_TIMEOUT_MS } from '../../../../../../shared/processes/deadlines.mts';
 import { loadCheckKey } from './load-check-key.mts';
+import { surelyLoads } from './sure/surely-loads.mts';
 
 export type LoadCheck = (java: string, argumentList: readonly string[]) => EngineRun;
 export type LoadCheckPlan = {
@@ -67,6 +68,9 @@ export function loadFailure(
   rulesets: readonly string[],
   check: LoadCheck,
 ): string | undefined {
+  if (surelyLoads(plan.pmdClasspath, rulesets)) {
+    return undefined;
+  }
   const names = rulesets.join(', ');
   try {
     const reason = buildOnce(loadCheckKey(plan, rulesets), () =>
