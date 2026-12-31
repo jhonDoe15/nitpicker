@@ -15,10 +15,7 @@ const COMMAND: &str = "project-checks";
 pub fn step(command: &str, args: &[String]) -> Option<Box<dyn Step>> {
     Some(match command {
         "helpers" => crate::helpers::command::step(args),
-        "ignored-falsy-value" => {
-            typescript::ignored_falsy::prepare(args);
-            each_file(args, typescript::ignored_falsy::check())
-        }
+        "ignored-falsy-value" => each_file(args, typescript::ignored_falsy::check(args)),
         "no-imported-state-change" => each_file(args, typescript::imported_state::check()),
         "list-item-fetch" => each_file(args, typescript::row_fetches::check()),
         "lossy-json-type" => each_file(args, typescript::lossy_json::check()),

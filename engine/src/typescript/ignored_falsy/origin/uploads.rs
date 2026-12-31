@@ -5,9 +5,6 @@ use oxc_ast::ast::{Argument, Expression};
 use oxc_span::{GetSpan, Span};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
-
-static HANDLERS: OnceLock<HashSet<PathBuf>> = OnceLock::new();
 
 fn option<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     args.iter()
@@ -39,14 +36,14 @@ fn found(project: &Path, list: &str) -> HashSet<PathBuf> {
     handlers
 }
 
-pub fn scan(args: &[String]) {
+pub fn scan(args: &[String]) -> HashSet<PathBuf> {
     let (Some(project), Some(files)) = (option(args, "--project"), option(args, "--files")) else {
-        return;
+        return HashSet::new();
     };
     let Ok(list) = crate::engine::encoding::read_typescript(files) else {
-        return;
+        return HashSet::new();
     };
-    let _ = HANDLERS.set(found(Path::new(project), &list));
+    found(Path::new(project), &list)
 }
 
 fn takes_files(text: &str) -> bool {
@@ -102,10 +99,4 @@ pub fn spans(nodes: &Nodes) -> Vec<Span> {
         }
     }
     found
-}
-
-pub fn handles(file: &str) -> bool {
-    HANDLERS
-        .get()
-        .is_some_and(|handlers| handlers.contains(Path::new(file)))
 }

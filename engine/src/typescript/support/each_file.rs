@@ -7,6 +7,7 @@ use crate::typescript::resolve::take_unread;
 use crate::typescript::{EXTENSIONS, SharedFile};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
+use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 
 /// What a finding says, and what else is known about it.
@@ -24,14 +25,15 @@ impl From<String> for Told {
     }
 }
 
-pub struct Check<M> {
+pub struct Check<M, F = fn(&SharedFile) -> Option<BTreeMap<u32, M>>> {
     pub command: &'static str,
     /// The check looks at files with this path.
     pub considered: fn(&str) -> bool,
     /// The text holds something to look at, so the file is worth parsing.
     pub concerned: fn(&str) -> bool,
     /// The messages, by where they start, unless there are too many components to read.
-    pub found: fn(&SharedFile) -> Option<BTreeMap<u32, M>>,
+    pub found: F,
+    pub messages: PhantomData<fn() -> M>,
 }
 
 const SUPPORT: &[&str] = &[
@@ -64,7 +66,7 @@ pub fn has_extension(relative: &str, known: &[&str]) -> bool {
 /// The findings in one file, or the line that hands the file back.
 type Read = Result<Vec<Value>, Value>;
 
-impl<M: Into<Told>> Check<M> {
+impl<M: Into<Told>, F: Fn(&SharedFile) -> Option<BTreeMap<u32, M>>> Check<M, F> {
     fn findings(&self, relative: &str, parsed: &SharedFile) -> Result<Vec<Value>, String> {
         let found = (self.found)(parsed).ok_or("too many components to read")?;
         let rows = found.into_iter().map(|(start, message)| {
@@ -95,13 +97,17 @@ impl<M: Into<Told>> Check<M> {
     }
 }
 
-struct Listed<M> {
-    check: Check<M>,
+struct Listed<M, F> {
+    check: Check<M, F>,
     project: ListedProject,
     read: Kept<Read>,
 }
 
-impl<M: Into<Told>> Step for Listed<M> {
+impl<M, F> Step for Listed<M, F>
+where
+    M: Into<Told>,
+    F: Fn(&SharedFile) -> Option<BTreeMap<u32, M>> + Sync,
+{
     fn files(&self) -> Vec<PathBuf> {
         self.project.paths()
     }
@@ -125,7 +131,11 @@ impl<M: Into<Told>> Step for Listed<M> {
 }
 
 /// `<command> --out <file> --project <folder> --files <list>` for such a check.
-pub fn step<M: Into<Told> + 'static>(args: &[String], check: Check<M>) -> Box<dyn Step> {
+pub fn step<M, F>(args: &[String], check: Check<M, F>) -> Box<dyn Step>
+where
+    M: Into<Told> + 'static,
+    F: Fn(&SharedFile) -> Option<BTreeMap<u32, M>> + Sync + 'static,
+{
     let considered = |name: &str| (check.considered)(name) && !is_test(name);
     let project = ListedProject::read(check.command, args, considered);
     let read = Kept::of(project.names.len());

@@ -64,5 +64,6 @@ pub fn check() -> Check<Told> {
         considered,
         concerned,
         found: |file| Some(found(file)),
+        messages: std::marker::PhantomData,
     }
 }

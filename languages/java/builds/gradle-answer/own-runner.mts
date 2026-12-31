@@ -41,10 +41,10 @@ function holdsOtherLanguages({ sets }: AnsweredModule): boolean {
   );
 }
 
-function uncovered({ modules }: GradleAnswer): string | undefined {
-  const other = modules.find(holdsOtherLanguages);
+function uncovered({ modules }: GradleAnswer, quick: boolean): string | undefined {
+  const other = quick ? undefined : modules.find(holdsOtherLanguages);
   if (other !== undefined) {
-    return `${other.path} holds classes of a language other than Java`;
+    return `${other.path} holds classes of a language other than Java, which a full run does not cover yet`;
   }
   const firstIn = new Map(modules.toReversed().map((module) => [module.directory, module]));
   const second = modules.find((module) => firstIn.get(module.directory) !== module);
@@ -87,7 +87,7 @@ export function coveredAnswer(
 ): Covered {
   try {
     const answered = asked(projectRoot, options, ask);
-    const left = uncovered(answered.answer);
+    const left = uncovered(answered.answer, options.policy?.quick === true);
     return left === undefined ? answered : { left };
   } catch (error) {
     if (fieldOf(error, 'timedOut') !== undefined) {

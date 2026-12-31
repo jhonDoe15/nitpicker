@@ -517,6 +517,11 @@
     },
     {
       "rule": "stability-direction",
+      "paths": ["shared/processes"],
+      "reason": "shared/engine gained the caller of a run's engine session, which starts and reaches a process through the helpers of shared/processes; the rise in its instability (0.001) comes from edges to that stable folder, not to code that changes often."
+    },
+    {
+      "rule": "stability-direction",
       "paths": ["scripts/test-shards"],
       "reason": "e2e-gates.mts reads imports with the scanner in scripts/ci/graph, a leaf that imports only Node built-ins, so that end-to-end gating and the CI test selector see the same edges. The package view folds that leaf into scripts/ci."
     },

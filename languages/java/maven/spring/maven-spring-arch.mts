@@ -4,6 +4,11 @@ import type { JavaEnvironment } from '../../adapters/typed/java-values.mts';
 import type { Classpaths } from '../typed/maven-values.mts';
 import { springArchSteps } from '../../builds/spring-arch/spring-arch-engine.mts';
 import type { EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
+import {
+  mainClassFolders,
+  testClassFolders,
+  type WithAnsweredSets,
+} from '../compile-sets/answered-sets.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 
 type ArchOptions = {
@@ -15,7 +20,10 @@ type ArchOptions = {
   readonly environment: JavaEnvironment;
   readonly timeoutMs?: number | undefined;
 };
-type ClassFolders = { readonly outputDirectory: string; readonly testOutputDirectory: string };
+type ClassFolders = WithAnsweredSets & {
+  readonly outputDirectory: string;
+  readonly testOutputDirectory: string;
+};
 
 function existing(entries: readonly string[]): string[] {
   return entries.filter((entry) => existsSync(entry));
@@ -23,17 +31,23 @@ function existing(entries: readonly string[]): string[] {
 
 function* ranOnEngine(options: ArchOptions, output: string): EngineSteps<boolean> {
   const { module, classpaths, springRoles, environment } = options;
-  const { basedir, outputDirectory, testOutputDirectory } = module;
+  const { basedir } = module;
+  const main = existing(mainClassFolders(module));
+  const unitTests = existing(testClassFolders(module, (set) => set.name === 'test'));
+  const otherTests = existing(testClassFolders(module)).filter(
+    (folder) => !unitTests.includes(folder),
+  );
   const plan = {
     output,
-    main: existing([outputDirectory]),
-    unitTests: existing([testOutputDirectory]),
-    otherTests: [],
+    main,
+    unitTests,
+    otherTests,
     classpath: [
       ...new Set(
         existing([
-          outputDirectory,
-          testOutputDirectory,
+          ...main,
+          ...unitTests,
+          ...otherTests,
           ...classpaths.mainCompile,
           ...classpaths.testCompile,
         ]),
