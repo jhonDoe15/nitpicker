@@ -41,6 +41,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Decoding reads a token without looking at its signature, so anyone can write one with any user id or role. Everything works in tests, because real tokens decode too.',
     'Verify the token with the key of whoever signed it, such as `verify` of `jsonwebtoken` or `jwtVerify` of `jose`, and use only what the check returns.',
   ],
+  'query-outside-transaction': [
+    'A query inside a database transaction that runs on the outer client: on another connection, outside the transaction.',
+    'The types are the same, so it compiles and works in tests. When the transaction rolls back the write stays, and a read misses the rows written before it or waits for their lock.',
+    'Run the query on the transaction: call it on the callback parameter, or pass `transaction` in its Sequelize options, and hand it to the functions called there.',
+  ],
   'stale-prop-copy': [
     'A component that copies a prop into `useState`, rendered without a `key` where its parent can hand it another value while it stays on screen, such as an edit form beside a list of records.',
     'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',

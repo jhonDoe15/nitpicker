@@ -15,6 +15,10 @@ const CATCH_PARAMETER = 'Catch parameter';
 
 export const CROSS_TOOL_OVERLAPS: readonly Overlap[] = [
   {
+    primary: { tool: LINT_TOOL, rule: 'nitpicker/no-unatomic-writes' },
+    secondary: { tool: 'structure', rule: 'query-outside-transaction' },
+  },
+  {
     primary: SILENT_CATCH,
     secondary: {
       tool: LINT_TOOL,

@@ -615,7 +615,8 @@
                         "structure/unverified-token-trusted",
                         "lost-update",
                         "structure/lost-update",
-                        "row-change-without-effect"
+                        "row-change-without-effect",
+                        "query-outside-transaction"
                       ]
                     }
                   }
@@ -1893,7 +1894,8 @@
                     "payment-amount-from-request",
                     "unverified-token-trusted",
                     "lost-update",
-                    "row-change-without-effect"
+                    "row-change-without-effect",
+                    "query-outside-transaction"
                   ]
                 }
               }
@@ -2217,7 +2219,8 @@
                     "payment-amount-from-request",
                     "unverified-token-trusted",
                     "lost-update",
-                    "row-change-without-effect"
+                    "row-change-without-effect",
+                    "query-outside-transaction"
                   ]
                 }
               }
@@ -2404,7 +2407,8 @@
                           "structure/unverified-token-trusted",
                           "lost-update",
                           "structure/lost-update",
-                          "row-change-without-effect"
+                          "row-change-without-effect",
+                          "query-outside-transaction"
                         ]
                       },
                       "anyOf": [
@@ -2851,7 +2855,8 @@
                           "structure/unverified-token-trusted",
                           "lost-update",
                           "structure/lost-update",
-                          "row-change-without-effect"
+                          "row-change-without-effect",
+                          "query-outside-transaction"
                         ]
                       },
                       "anyOf": [
@@ -4451,7 +4456,8 @@
         "structure/unverified-token-trusted",
         "lost-update",
         "structure/lost-update",
-        "row-change-without-effect"
+        "row-change-without-effect",
+        "query-outside-transaction"
       ]
     }
   }
