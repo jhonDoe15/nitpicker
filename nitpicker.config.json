@@ -861,7 +861,7 @@
     {
       "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
       "paths": ["core/diff/execution/processes/host-pool.mts"],
-      "reason": "A hosted task has no child process of its own, so the pool builds the same close, error and stderr events a spawned child would emit, one emitter per task, and the scheduler reads both kinds through one interface."
+      "reason": "A hosted task has no child process of its own, so the pool builds the same close, error and stderr events a spawned child would emit, one emitter per task, and the scheduler reads both kinds through one interface. A package task that the run's shared host answers has no child process either and takes its events from the same function."
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",

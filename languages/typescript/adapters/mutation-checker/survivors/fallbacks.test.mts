@@ -235,7 +235,9 @@ describe('survivor checker fast paths and fallbacks', () => {
     );
     const link = path.join(root, 'src/alias.ts');
     symlinkSync(path.join(root, 'src/main.ts'), link);
-    expect(canonicalPath('/Tmp/Mixed.TS', 'insensitive')).toBe('/tmp/mixed.ts');
+    expect(canonicalPath('/Tmp/Mixed.TS', { useCaseSensitiveFileNames: false })).toBe(
+      '/tmp/mixed.ts',
+    );
     expect(pathKeys(link).length).toBe(2);
     expect(hasSurvivingMutants({})).toBe(false);
     expect(hasSurvivingMutants({ files: { 'src/empty.ts': {} } })).toBe(false);

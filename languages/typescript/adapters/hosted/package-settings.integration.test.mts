@@ -117,7 +117,7 @@ it('reads each package layout and exclusions again for all six shared checks', a
   const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-diff-')));
   const hosts = await startRunHosts({}, { checks: 'parallel' });
   try {
-    expect(hosts.environment['NITPICKER_RUN_HOSTS']).toEqual(expect.any(String));
+    expect(hosts.environment['NITPICKER_RUN_HOSTS']).toMatch(/^.+$/u);
     const base = path.join(directory, 'head');
     const checked = fixture(base, 'src');
     const excluded = fixture(base, 'other');
