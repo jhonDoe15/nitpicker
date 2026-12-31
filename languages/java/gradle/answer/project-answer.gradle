@@ -9,6 +9,10 @@ def insideAnalysisRoot = { File file -> file.toPath().toAbsolutePath().normalize
 
 apply(from: new File(scriptDirectory, '../generated/generated-roots.gradle'))
 apply(from: new File(scriptDirectory, '../state/build-logic-tests.gradle'))
+if (argument('nitpicker.tests') != null) {
+    apply(from: new File(scriptDirectory, 'answered-tests.gradle'))
+}
+apply(from: new File(scriptDirectory, '../state/included-builds.gradle'))
 
 def projectRepositories = [allowed: true]
 settingsEvaluated { settings ->
@@ -106,6 +110,8 @@ def answeredSet = { Project project, sourceSet ->
     [
         name            : sourceSet.name,
         test            : sourceSet.name != 'main',
+        ran             : project.tasks.withType(Test).findAll { it.name != 'nitpickerArchunit' }
+            .any { task -> sourceSet.output.classesDirs.files.any { task.testClassesDirs.files.contains(it) } },
         sources         : sources,
         listed          : listed == sources ? null : listed,
         sourceFolders   : paths(folders.findAll { insideAnalysisRoot(it) }),
@@ -155,7 +161,22 @@ def writeModule = { Project project ->
             .collectMany { it.allJava.srcDirs }.findAll { it.exists() }),
         developmentClasspath: developmentClasspath(project),
         dependencies  : gradle.ext.nitpickerAnsweredDependencies.call(project),
+        tests         : argument('nitpicker.tests') == null ? null : gradle.ext.nitpickerAnsweredTests.call(project),
+        unaffected    : argument('nitpicker.tests') != null && gradle.ext.nitpickerAffected.notAffected.contains(project.path),
     ]), 'UTF-8')
+}
+
+def unreadProjects = { Project root ->
+    def answered = { Project project -> insideAnalysisRoot(project.projectDir) && project.plugins.hasPlugin('java') }
+    def withCode = root.allprojects.findAll {
+        !answered(it) && (it.plugins.hasPlugin('java') || it.file('src').directory)
+    }
+    def required = root.allprojects.collectEntries { [it.path, requiredProjects(it)] }
+    def included = gradle.includedBuilds.collect { build ->
+        [path: "included:${build.name}".toString(),
+            requires: gradle.ext.nitpickerIncludedBuildReach.call(root, build, required)]
+    }
+    withCode.collect { [path: it.path, requires: required[it.path]] } + included.findAll { !it.requires.empty }
 }
 
 def buildAsked = new java.util.concurrent.atomic.AtomicBoolean()
@@ -164,6 +185,11 @@ def writeBuildFacts = { Project project ->
         def jars = project.configurations.detachedConfiguration(
             *coordinates.collect { project.dependencies.create(it) })
         jars.resolutionStrategy.disableDependencyVerification()
+        if (name == 'pit-junit5') {
+            // The JUnit Platform comes from the project: a copy pinned here would clash with its Jupiter version.
+            ['org.junit.platform', 'org.junit.jupiter', 'org.opentest4j', 'org.apiguardian']
+                .each { jars.exclude(group: it) }
+        }
         [(name): paths(jars.files)]
     }
     answerFolder.mkdirs()
@@ -175,6 +201,7 @@ def writeBuildFacts = { Project project ->
         [path: it.path, directory: it.projectDir.absolutePath, requires: requiredProjects(it),
             buildDirectory: it.layout.buildDirectory.get().asFile.absolutePath]
     }), 'UTF-8')
+    new File(answerFolder, 'unread-projects.json').setText(json(unreadProjects(project.rootProject)), 'UTF-8')
 }
 
 allprojects { project ->

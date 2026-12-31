@@ -17,7 +17,8 @@ import {
   customRulesSteps,
   type CustomRulesPlan,
 } from '../../builds/custom-rules/custom-rules-engine.mts';
-import { pmdSteps, withoutEngineReports } from '../../builds/rulesets/engine/pmd-engine.mts';
+import { pmdSteps } from '../../builds/rulesets/engine/pmd-engine.mts';
+import { withoutEngineReports } from '../../builds/rulesets/engine/report/engine-reports.mts';
 import type { PmdEnginePlan } from '../../builds/rulesets/engine/pmd-engine.mts';
 import { pmdSafeRulesets } from '../../builds/rulesets/engine/safe/pmd-safe.mts';
 import { writeGuardRulesets } from '../../builds/rulesets/pmd-rulesets.mts';

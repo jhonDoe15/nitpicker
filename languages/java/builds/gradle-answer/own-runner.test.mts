@@ -11,6 +11,7 @@ function answerOf(root: string, other: readonly string[] = []): GradleAnswer {
   const module = moduleOf(answeredModuleFields(root, { name: 'p', sets: [{ name: 'main' }] }));
   return {
     others: [],
+    unread: [],
     tools: {},
     modules: [
       {
@@ -25,7 +26,7 @@ function answerOf(root: string, other: readonly string[] = []): GradleAnswer {
 }
 
 describe('usesOwnRunner', () => {
-  it('is on only when asked for, in a quick run of the Java preset', () => {
+  it('is on only when asked for, for the Java preset, in quick and full runs', () => {
     const quick = { quick: true } as const;
     expect(
       [
@@ -36,13 +37,13 @@ describe('usesOwnRunner', () => {
         { environment: OWN },
         { policy: quick, environment: {} },
       ].map((options) => usesOwnRunner(options)),
-    ).toEqual([true, true, false, false, false, false]);
+    ).toEqual([true, true, false, true, true, false]);
   });
 });
 
 describe('wantedTools', () => {
   it('names the tools of a quick run with the formatter of the project', () => {
-    expect(Object.keys(wantedTools({ javaStyle: 'google' })).toSorted()).toEqual([
+    expect(Object.keys(wantedTools({ javaStyle: 'google', quick: true })).toSorted()).toEqual([
       'asm',
       'checkstyle',
       'errorprone',
@@ -63,11 +64,14 @@ describe('coveredAnswer', () => {
     expect(coveredAnswer(root, {}, () => answer)).toEqual({ answer });
   });
 
-  it('takes the answer of a project with classes of another language', () => {
+  it('takes a quick run of a project with classes of another language, not yet a full one', () => {
     const root = projectWith({ 'kotlin/demo/A.class': '' });
     const answer = answerOf(root, [`${root}/kotlin`]);
 
-    expect(coveredAnswer(root, {}, () => answer)).toEqual({ answer });
+    expect(coveredAnswer(root, { policy: { quick: true } }, () => answer)).toEqual({ answer });
+    expect(coveredAnswer(root, {}, () => answer)).toEqual({
+      left: ':p holds classes of a language other than Java, which a full run does not cover yet',
+    });
   });
 
   it('leaves two projects in one folder to the Gradle tasks', () => {
@@ -103,5 +107,27 @@ describe('coveredAnswer', () => {
         throw late;
       }),
     ).toThrow(late);
+  });
+
+  it('asks a full run that ran out of time again without its tests, and reports the timeout', () => {
+    const tests: (string | undefined)[] = [];
+    const late = Object.assign(new Error('too late'), {
+      timedOut: { build: 'Gradle', minutes: 1 },
+    });
+    const answer = answerOf('/p/app');
+
+    const covered = coveredAnswer('/p', {}, (_root, question) => {
+      tests.push(question.tests);
+      if (question.tests !== 'skipped') {
+        throw late;
+      }
+      return answer;
+    });
+
+    expect(tests).toEqual([undefined, 'skipped']);
+    expect(covered).toEqual({
+      answer,
+      timedOut: [{ module: '.', tests: [], timedOut: { build: 'Gradle', minutes: 1 } }],
+    });
   });
 });

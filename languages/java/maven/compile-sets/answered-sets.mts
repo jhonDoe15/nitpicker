@@ -10,6 +10,8 @@ export type AnsweredSet = {
   /** The Java files of its folders that its filters keep, compiled or not. */
   readonly listed: readonly string[];
   readonly sourceRoots: readonly string[];
+  /** Its source folders outside the checked folder, whose files are not checked. */
+  readonly outsideFolders: readonly string[];
   readonly resourceRoots: readonly string[];
   readonly classFolders: readonly string[];
   readonly classDirectory: string;

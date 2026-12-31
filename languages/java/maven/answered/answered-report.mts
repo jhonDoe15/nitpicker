@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import type { AnsweredModule } from '../../builds/gradle-answer/read-answer.mts';
 import {
   mavenReportProjects,
@@ -20,7 +21,7 @@ function answeredReport(
 ): ModuleReport {
   const dir = prefixOf(projectRoot, directory);
   const { reportBase, report } = moduleReport(directory, reportDirectory);
-  const lists = MANIFEST_LISTS.filter((list) => report.manifest[list] !== undefined);
+  const lists = MANIFEST_LISTS.filter((list) => Object.hasOwn(report.manifest, list));
   return {
     key: gradlePath === ROOT_PROJECT ? 'root' : gradlePath,
     path: gradlePath,
@@ -29,6 +30,10 @@ function answeredReport(
     manifest: {
       ...report.manifest,
       ...Object.fromEntries(lists.map((list) => [list, prefixedRoots(report.manifest, list, dir)])),
+      unrunTestSourceSets: listOf(report.manifest['unrunTestSourceSets']).map((set) => ({
+        name: textOf(fieldOf(set, 'name')),
+        roots: prefixedRoots(fieldsOf(set), 'roots', dir),
+      })),
     },
   };
 }

@@ -7,8 +7,10 @@ export type JavaModule = {
   readonly dir: string;
   readonly hasSources: boolean;
   readonly requires: readonly string[];
-  /** The folders whose files the module reads, which can lie in another module's folder. */
-  readonly folders?: readonly string[] | undefined;
+  /** The source folders of the module, which can lie in another module's folder. */
+  readonly sourceFolders?: readonly string[];
+  /** Its resource folders; undefined when the build tool doesn't list every folder the module reads. */
+  readonly resourceFolders?: readonly string[];
 };
 
 function ownerOf(file: string, modules: readonly JavaModule[]): JavaModule | undefined {
@@ -26,16 +28,27 @@ function holds(folder: string, file: string): boolean {
   return folder === ROOT || file.startsWith(`${folder}/`);
 }
 
+function reads(folders: readonly string[] | undefined, file: string): boolean {
+  return folders?.some((folder) => holds(folder, file)) === true;
+}
+
 function readersOf(file: string, modules: readonly JavaModule[]): readonly JavaModule[] {
-  const owner = ownerOf(file, modules);
-  const sharing = modules.filter(({ dir, folders = [] }) =>
-    folders.some((folder) => !holds(dir, folder) && folder !== dir && holds(folder, file)),
-  );
-  if (owner === undefined || sharing.includes(owner)) {
-    return sharing;
+  function isBroad(folder: string, own: string): boolean {
+    return (
+      folder === ROOT ||
+      modules.some(({ dir }) => dir !== own && (dir === folder || holds(folder, dir)))
+    );
   }
-  const isRead = owner.folders?.some((folder) => holds(folder, file)) === true;
-  return sharing.length === 0 || isRead ? [owner, ...sharing] : sharing;
+  const readers = modules.filter(({ dir, sourceFolders = [], resourceFolders = [] }) =>
+    reads(
+      [...sourceFolders, ...resourceFolders].filter((folder) => !isBroad(folder, dir)),
+      file,
+    ),
+  );
+  const owner = ownerOf(file, modules);
+  return owner === undefined
+    ? readers.filter(({ resourceFolders }) => resourceFolders !== undefined)
+    : [owner, ...readers, ...modules.filter((module) => reads(module.sourceFolders, file))];
 }
 
 function dependentsOf(modules: readonly JavaModule[]): Map<string, string[]> {

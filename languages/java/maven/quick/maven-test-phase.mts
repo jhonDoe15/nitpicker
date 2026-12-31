@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import path from 'node:path';
 import {
   archunitPatterns,
@@ -6,6 +7,7 @@ import {
   runJacocoReport,
 } from '../maven-tests.mts';
 import { runPit } from '../pit/maven-pit.mts';
+import { runPitTasks } from '../pit/pit-tasks.mts';
 import { runMaven, TEST_RERUNS_OFF, testRerunArguments } from '../maven-command.mts';
 import { springAotSkip } from '../spring/arch-rules-gate.mts';
 import { isTestsTimeout, timedOutTests } from '../../adapters/red-base/tests-failed.mts';
@@ -20,12 +22,15 @@ import type { PinnedTools } from '../../catalog/java-build.mts';
 import type { MavenModule } from '../typed/maven-values.mts';
 import type { SpawnSettings } from '../typed/module-run.mts';
 import {
+  dependencyFolder,
   dependencyListArguments,
   PROJECT_CHECKS_OFF,
   usesArchunit,
 } from './maven-build-arguments.mts';
+import type { BuiltOutputs } from './reuse/built-outputs.mts';
 import {
   threadArguments,
+  wasStopped,
   withSequentialRetry,
   type ReactorModule,
 } from './parallel/parallel-build.mts';
@@ -41,6 +46,7 @@ type BuildRequest = SpawnSettings & {
   readonly environment: JavaEnvironment;
   readonly reruns?: readonly string[] | undefined;
   readonly selection?: readonly string[] | undefined;
+  readonly built?: BuiltOutputs | undefined;
 };
 type TestRunsRequest = Parameters<typeof collectArchunitResults>[0] & {
   readonly projectRoot: string;
@@ -118,8 +124,19 @@ export function readTestRuns({
     moduleName: moduleName(relativeTo(projectRoot, run.module.basedir)),
   });
   requireTestngRun({ ...run, testRuntime });
-  copyTestResults(run);
+  if (run.module.testReportFolders === undefined || results.failure === undefined) {
+    copyTestResults(run);
+  }
   return results;
+}
+
+function mutate(run: Parameters<typeof runPit>[0] & { readonly module: MavenModule }): void {
+  const tasks = run.module.answered?.mutationRuns;
+  if (tasks === undefined) {
+    runPit(run);
+    return;
+  }
+  runPitTasks(run, tasks);
 }
 
 export function runCoverageTools({
@@ -133,11 +150,35 @@ export function runCoverageTools({
 }: CoverageRun): void {
   runJacocoReport({ ...run, execFiles: jacocoExecFiles(run.module), since, testsRan });
   if (!mutationOff) {
-    runPit({ ...run, scope: { projectRoot, mutationScope }, deadline: pitDeadline });
+    mutate({ ...run, scope: { projectRoot, mutationScope }, deadline: pitDeadline });
   }
 }
 
-export function buildAndTest({
+function compileSkips(built: BuiltOutputs | undefined, testsSkipped: boolean): string[] {
+  if (built === undefined) {
+    return ['-Dmaven.test.skip=false'];
+  }
+  return ['-Dmaven.main.skip=true', `-Dmaven.test.skip=${String(testsSkipped)}`];
+}
+
+export function buildAndTest(request: BuildRequest): void {
+  if (request.built === undefined) {
+    runBuild(request);
+    return;
+  }
+  try {
+    runBuild(request);
+  } catch (error) {
+    if (wasStopped(error)) {
+      throw error;
+    }
+    request.built.discard();
+    rmSync(dependencyFolder(request.work), { recursive: true, force: true });
+    runBuild({ ...request, built: undefined });
+  }
+}
+
+function runBuild({
   projectRoot,
   maven,
   work,
@@ -150,6 +191,7 @@ export function buildAndTest({
   quick,
   selection = [],
   reruns = TEST_RERUNS_OFF,
+  built,
 }: BuildRequest): void {
   const goals = buildGoals({ quick, pinned, modules });
   const skipsTests = goals.includes(SKIP_TESTS);
@@ -172,7 +214,7 @@ export function buildAndTest({
           ...dependencyListArguments(work),
           '-Dmaven.test.failure.ignore=true',
           ...(skipsTests ? [] : ['-DskipTests=false']),
-          '-Dmaven.test.skip=false',
+          ...compileSkips(built, skipsTests),
           ...reruns,
           ...PROJECT_CHECKS_OFF,
           ...springAotSkip(modules),

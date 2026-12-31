@@ -15,8 +15,8 @@ function leftOut(outside: readonly string[]): string[] {
     'out/readme.txt': '',
   });
   const isLeftOut = comesFromOutside({
-    inside: [path.join(root, 'in')],
-    outside: outside.map((folder) => path.join(root, folder)),
+    sourceRoots: [path.join(root, 'in')],
+    outsideFolders: outside.map((folder) => path.join(root, folder)),
   });
   return CLASSES.filter((name) => isLeftOut(name));
 }
@@ -27,4 +27,5 @@ it('leaves out the classes and packages that only an outside source folder decla
 
 it('leaves out nothing without an outside source folder', () => {
   expect([leftOut([]), leftOut(['missing'])]).toEqual([[], []]);
+  expect(comesFromOutside(undefined)('far.C')).toBe(false);
 });
