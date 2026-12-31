@@ -7,4 +7,3 @@ export const parseCall: (text: string) => RecordedCall = JSON.parse;
 export const parseFailures: (text: string) => Readonly<Record<string, string>> = JSON.parse;
 export const parseMutants: (text: string) => Readonly<Record<string, MutantsEntry>> = JSON.parse;
 export const parsePyright: (text: string) => PyrightReport = JSON.parse;
-export const parseFacts: (text: string) => { readonly facts?: unknown } = JSON.parse;
