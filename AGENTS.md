@@ -9,7 +9,10 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
 
 - nitpicker narrows flexible languages to roughly one way of doing each thing.
 - Java with Spring, TypeScript with React, and Rust come first. Kotlin, Go and Python are on hold.
-- Static analysis moves onto the Rust engine (`engine/`). Orchestration stays in TypeScript.
+- Static analysis and coordination (deciding what to run, starting it, scheduling, caching and
+  collecting results) move onto the Rust engine (`engine/`), for every language, in steps with the
+  same findings after each one (#7423). The main command moves last. Node stays only for tools that
+  can't run without it.
 
 ## Issues first
 

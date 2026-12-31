@@ -21,6 +21,8 @@ const COMPILER_MESSAGE = 'compiler-message';
 const CLIPPY_PREFIX = 'clippy::';
 const ERROR_CODE = /^E\d{4}$/u;
 const MESSAGE = 'message';
+const LEVEL = 'level';
+const ERROR = 'error';
 const LEVEL_SET_HERE = 'the lint level is defined here';
 const FROM_WARNINGS = /implied by `(?:#\[(?:deny|forbid)\(warnings\)\]|-[DF] warnings)`/u;
 
@@ -66,14 +68,14 @@ function locate(
 
 function toolAndRule(message: unknown): { tool: string; rule: string } | undefined {
   const code = textOf(fieldOf(fieldOf(message, 'code'), 'code') ?? '');
-  const level = textOf(fieldOf(message, 'level'));
+  const level = textOf(fieldOf(message, LEVEL));
   if (code.startsWith(CLIPPY_PREFIX)) {
     return { tool: 'clippy', rule: code.slice(CLIPPY_PREFIX.length) };
   }
   if (code !== '' && !ERROR_CODE.test(code)) {
     return { tool: 'rustc', rule: code };
   }
-  return level === 'error' ? { tool: COMPILE_ERROR_TOOL, rule: COMPILE_ERROR_RULE } : undefined;
+  return level === ERROR ? { tool: COMPILE_ERROR_TOOL, rule: COMPILE_ERROR_RULE } : undefined;
 }
 
 function targetOf(entry: unknown): CargoTarget {
@@ -109,7 +111,7 @@ function diagnosticOf(
     ...named,
     ...location,
     message: named.tool === COMPILE_ERROR_TOOL ? compileErrorMessage(text) : text,
-    error: textOf(fieldOf(message, 'level')) === 'error',
+    error: textOf(fieldOf(message, LEVEL)) === ERROR,
     target: targetOf(entry),
     ...(level === undefined ? {} : { level }),
   };
@@ -133,4 +135,26 @@ export function cargoDiagnostics(
     const diagnostic = diagnosticOf(entry, roots);
     return diagnostic === undefined ? [] : [diagnostic];
   });
+}
+
+/** Whether cargo reported why a unit failed: at least one error of it, and each one inside the project. */
+export function reportedInside(
+  output: string,
+  unit: { readonly manifestPath: string; readonly kind: string; readonly name: string },
+  roots: { workspaceRoot: string; projectRoot: string },
+): boolean {
+  const errors = output.split(/\r?\n/u).flatMap((line) => {
+    const entry = parseLine(line);
+    const target = fieldOf(entry, 'target');
+    const message = fieldOf(entry, MESSAGE);
+    const ofUnit =
+      textOf(fieldOf(entry, 'reason') ?? '') === COMPILER_MESSAGE &&
+      textOf(fieldOf(entry, 'manifest_path') ?? '') === unit.manifestPath &&
+      targetOf(entry).kinds.includes(unit.kind) &&
+      (unit.name === '' || textOf(fieldOf(target, 'name')) === unit.name);
+    const level = textOf(fieldOf(message, LEVEL) ?? '');
+    const failed = level.startsWith(ERROR) && listOf(fieldOf(message, 'spans')).length > 0;
+    return ofUnit && (failed || level.startsWith(`${ERROR}:`)) ? [entry] : [];
+  });
+  return errors.length > 0 && errors.every((entry) => diagnosticOf(entry, roots) !== undefined);
 }

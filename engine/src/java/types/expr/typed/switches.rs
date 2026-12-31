@@ -53,7 +53,8 @@ impl Resolver<'_> {
         values.map(result).collect()
     }
 
-    fn common_result(&self, expression: Node) -> Option<Type> {
+    /// The type the results of a switch expression have in common, where nothing wants another one.
+    pub fn common_result(&self, expression: Node) -> Option<Type> {
         let results = self.switch_results(expression);
         if let Some(found) = primitive(&results) {
             return Some(found);

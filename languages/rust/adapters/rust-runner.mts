@@ -15,6 +15,7 @@ import {
   NESTED_PROJECTS_OPTION,
   RUST_ANALYZER_COMMAND,
   RUST_ANALYZER_NAME,
+  RUST_DEPENDENCIES_ANALYZER_NAME,
   RUST_LINT_TOOLS,
   RUST_PART_NAMES,
 } from '../catalog/rust-config.mts';
@@ -37,9 +38,11 @@ function rustRouteRule(finding: { tool: string; rule: string }): string | undefi
 
 type Given = Parameters<typeof createRustContext>[0] & { readonly policy: RustPolicy };
 
-function buildContext(given: Given): RustContext {
+function buildContext(given: Given, part: string): RustContext {
   const context = createRustContext(given);
-  return given.policy['buildOff'] === true || canReuseBuild(context)
+  const compilesNothing =
+    given.policy['buildOff'] === true || part === RUST_DEPENDENCIES_ANALYZER_NAME;
+  return compilesNothing || canReuseBuild(context)
     ? context
     : createRustContext({ ...given, policy: { ...given.policy, liveRoot: undefined } });
 }
@@ -61,7 +64,7 @@ export function analyzeRustSnapshot({
   spawn?: Spawn | undefined;
   part?: string | undefined;
 }): { findings: FindingRow[] } {
-  const context = buildContext({ projectRoot, policy, environment, spawn });
+  const context = buildContext({ projectRoot, policy, environment, spawn }, part);
   const { findings, failures } = withLeasedFolder(
     context.targetDirectory,
     part,

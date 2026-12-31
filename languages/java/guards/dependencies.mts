@@ -3,6 +3,7 @@ import path from 'node:path';
 import { resolveInside } from '../../../shared/conventions/read-inside.mts';
 import { parseJson, textOf } from '../../../shared/values/readers.mts';
 import { usesArchive, referencedNames } from '../builds/classes/class-references.mts';
+import { usageFromEngine, type DependencyUsage } from '../builds/classes/usage/engine-usage.mts';
 import {
   reportOf,
   type Build,
@@ -84,24 +85,48 @@ function isQuarkusExtension(classDirectories: readonly string[]): boolean {
   );
 }
 
-function withUsage(report: ParsedReport): DependencyReport {
+function usedEntries(
+  report: ParsedReport,
+  classDirectories: readonly string[],
+  known: readonly boolean[] | undefined,
+): boolean[] {
+  if (known?.length === report.declared.length) {
+    return [...known];
+  }
+  const names = referencedNames(classDirectories);
+  return report.declared.map((entry) =>
+    entry.archivePaths.some((archive) => usesArchive(archive, names)),
+  );
+}
+
+function withUsage(report: ParsedReport, known?: readonly boolean[]): DependencyReport {
   if (report.classDirectories === undefined) {
     return report;
   }
-  const names = referencedNames(report.classDirectories);
+  const used = usedEntries(report, report.classDirectories, known);
   return {
     ...report,
     ...(isQuarkusExtension(report.classDirectories) ? { quarkusExtension: true } : {}),
-    declared: report.declared.map((entry) => ({
-      ...entry,
-      used: entry.archivePaths.some((archive) => usesArchive(archive, names)),
-    })),
+    declared: report.declared.map((entry, index) => ({ ...entry, used: used[index] === true })),
   };
 }
 
-export function readDependencyFindings(reportRoot: string): DependencyFinding[] {
-  const report = path.join(reportRoot, DEPENDENCIES_REPORT);
+function dependencyReportOf(reportRoot: string): string {
+  return path.join(reportRoot, DEPENDENCIES_REPORT);
+}
+
+export function dependencyUsageOf(reportRoots: readonly string[]): DependencyUsage {
+  return usageFromEngine(reportRoots.map(dependencyReportOf).filter((file) => existsSync(file)));
+}
+
+export function readDependencyFindings(
+  reportRoot: string,
+  usage?: DependencyUsage,
+): DependencyFinding[] {
+  const report = dependencyReportOf(reportRoot);
   return existsSync(report)
-    ? dependencyFindings(withUsage(reportOf(parseJson(readFileSync(report, 'utf8')))))
+    ? dependencyFindings(
+        withUsage(reportOf(parseJson(readFileSync(report, 'utf8'))), usage?.get(report)),
+      )
     : [];
 }

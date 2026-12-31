@@ -93,6 +93,17 @@ impl Flow {
         span::Pass::run(ctx)
     }
 
+    /// `reaching_definitions` with the variable each one is assigned to, where the walk over the code found it.
+    pub fn reaching_assignments(&self, ctx: &Ctx, access: u32) -> Option<Vec<(Option<u32>, u32)>> {
+        let Some(found) = self.reaching.get(&access) else {
+            let values = self.reaching_definitions(ctx, access)?;
+            return Some(values.into_iter().map(|value| (None, value)).collect());
+        };
+        let entries = found.set.iter().map(|entry| &self.entries[*entry as usize]);
+        let known = entries.map(|entry| (Some(entry.var.node()), entry.rhs));
+        (!found.not_fully_known).then(|| known.collect())
+    }
+
     /// PMD's `getReachingDefinitions`: the right-hand sides of the assignments that reach an access, nothing when
     /// the set is not fully known.
     pub fn reaching_definitions(&self, ctx: &Ctx, access: u32) -> Option<Vec<u32>> {
