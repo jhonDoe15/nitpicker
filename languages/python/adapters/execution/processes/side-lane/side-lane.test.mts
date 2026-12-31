@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { libcOfProcess } from '../../../../../../core/tooling/native-binary/libc.mts';
+import { libcOfProcess } from '../../../../../../core/tooling/native-binary/libc/libc.mts';
 import type { SideLane, SpawnCall } from '../../typed/process-types.mts';
 import { sendableResult } from './lane-result.mts';
 import { openSideLane, sideLaneFor } from './side-lane.mts';

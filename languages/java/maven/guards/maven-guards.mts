@@ -82,7 +82,7 @@ export function lintPlan(run: LintRun): Readonly<Record<string, unknown>> {
     workDirectory: path.join(lintDirectory, 'work'),
     cacheDirectory: lintDirectory,
     spawn,
-    test: testLintPlan(run, compiler),
+    tests: [testLintPlan(run, compiler)],
   };
 }
 
@@ -95,6 +95,7 @@ function testLintPlan(
     ([, value]) => value !== undefined,
   );
   return {
+    name: 'test',
     sources: javaFiles(walkedRoots(module, module.testSourceRoots)),
     generatedSources: [path.join(module.buildDirectory, 'generated-test-sources/test-annotations')],
     classDirectory: module.testOutputDirectory,

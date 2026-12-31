@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { access } from 'node:fs/promises';
 import path from 'node:path';
-import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
 import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 
 export type LintRequest = { readonly files: readonly string[] };
@@ -60,28 +59,6 @@ export function workerPid(directory: string): number | undefined {
   const file = workerPath(directory);
   const pid = existsSync(file) ? fieldOf(parseJson(readFileSync(file, 'utf8')), 'pid') : undefined;
   return typeof pid === 'number' ? pid : undefined;
-}
-
-const PROC = '/proc';
-const ZOMBIE = 'Z';
-
-export function isZombie(pid: number): boolean {
-  const stat = containedPath(PROC, path.join(String(pid), 'stat'));
-  if (!existsSync(stat)) {
-    return false;
-  }
-  const text = readFileSync(stat, 'utf8');
-  const [, state] = text.slice(text.lastIndexOf(')')).split(' ');
-  return state === ZOMBIE;
-}
-
-export function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return !isZombie(pid);
-  } catch (error) {
-    return fieldOf(error, 'code') === 'EPERM';
-  }
 }
 
 export async function exists(file: string): Promise<boolean> {

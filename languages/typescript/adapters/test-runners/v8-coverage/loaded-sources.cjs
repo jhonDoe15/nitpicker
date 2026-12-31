@@ -20,7 +20,7 @@ const PROJECT_SCRIPT = /^(?:file:\/\/|\/|[A-Za-z]:\\)/u;
 const OWN_URLS = new Set([__filename, pathToFileURL(__filename).href]);
 const BYTE_ORDER_MARK = '﻿';
 const APPEND_STANDARD_INPUT =
-  "const fs = process.getBuiltinModule('node:fs'); fs.appendFileSync(process.argv[1], fs.readFileSync(0));";
+  "const fs = process.getBuiltinModule('node:fs'); fs.appendFileSync(process.argv.at(-1), fs.readFileSync(0));";
 
 function fileText(url = '') {
   try {

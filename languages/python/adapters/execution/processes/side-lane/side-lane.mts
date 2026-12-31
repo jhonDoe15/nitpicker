@@ -1,4 +1,4 @@
-import { libcOfProcess } from '../../../../../../core/tooling/native-binary/libc.mts';
+import { libcOfProcess } from '../../../../../../core/tooling/native-binary/libc/libc.mts';
 import { checkoutModuleUrl } from '../../../../../../shared/paths/checkout-module.mts';
 import { resolveMaxParallel } from '../../../../../../shared/processes/machine-capacity.mts';
 import { workerBridge } from '../../../../../../shared/processes/workers/worker-bridge.mts';

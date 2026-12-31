@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { docsRootUrl, docsUrl } from '../messages/docs-url.mts';
 import { ruleEntry } from './entry.mts';
 import { isEncodedPage } from './typed/entry-fields.mts';
@@ -126,6 +126,10 @@ describe('referenceUrl', () => {
 });
 
 describe('the committed reference', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('reads every entry and indexes them', () => {
     const committed = readReferenceEntries();
 
@@ -158,6 +162,16 @@ describe('the committed reference', () => {
     expect(links.index()).toBe(links.index());
     expect(links.root()).toBe(links.root());
     expect(links.index()).not.toBe(referenceLinks().index());
+  });
+
+  it('reads the data once per process for findings that come without a reference', () => {
+    const finding = { tool: 'structure', rule: 'function-lines-limit' };
+    const reads = vi.spyOn(JSON, 'parse');
+    const first = withHelpUris([finding]);
+    reads.mockClear();
+
+    expect(withHelpUris([finding])).toEqual(first);
+    expect(reads).not.toHaveBeenCalled();
   });
 
   it('finds a dotted detekt rule by its last part', () => {

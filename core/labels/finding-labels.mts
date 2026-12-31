@@ -1,4 +1,4 @@
-import { entryForFinding, referenceLinks } from '../../shared/reference/store.mts';
+import { entryForFinding, SHARED_REFERENCE } from '../../shared/reference/store.mts';
 import type { EntryIndex, RuleEntry } from '../../shared/reference/typed/entry-types.mts';
 import { languageLabels } from '../languages/descriptors.mts';
 import { LABELS } from './taxonomy.mts';
@@ -35,10 +35,8 @@ function entryLabels(index: EntryIndex, tool: string, rule: string): Labels | un
   return labels.length === 0 ? undefined : labels;
 }
 
-const SHARED_LINKS = referenceLinks();
-
 function referenceIndex(): EntryIndex {
-  return SHARED_LINKS.index();
+  return SHARED_REFERENCE.index();
 }
 
 export function referenceEntryOf(tool: string, rule: string): RuleEntry | undefined {

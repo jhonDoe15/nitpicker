@@ -103,6 +103,7 @@ describe('wasInterrupted', () => {
     { status: 129, signal: null, expected: true },
     { status: 130, signal: null, expected: true },
     { status: 143, signal: undefined, expected: true },
+    { status: 3221225786, signal: null, expected: true },
     { status: null, signal: 'SIGKILL', expected: false },
     { status: 1, signal: null, expected: false },
   ] as const)('answers $expected for status $status and signal $signal', (end) => {

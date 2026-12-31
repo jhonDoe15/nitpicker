@@ -142,7 +142,7 @@ describe('runEngineFamilies', () => {
 });
 
 describe('runEngineFamilies with Error Prone, PMD and custom rules', () => {
-  it('sends the custom rules to the process of the other families and Error Prone sets to one of their own', () => {
+  it('sends the custom rules and the Error Prone sets to the process of the other families', () => {
     const { basedir, module, jar, reportDir } = moduleProject();
     const { binary, log } = fakeEngine(basedir);
     const javaHome = path.dirname(path.dirname(realpathSync(javaCommand('java'))));
@@ -184,7 +184,7 @@ describe('runEngineFamilies with Error Prone, PMD and custom rules', () => {
       engineFamilyCalls(log)
         .map((families) => families.join(','))
         .toSorted(),
-    ).toStrictEqual(['--files', 'java-structure,cpd,java,java']);
+    ).toStrictEqual(['java-structure,cpd,java,java,java']);
     expect(existsSync(path.join(reportDir, 'custom-rules-run.json'))).toBe(true);
     expect(existsSync(path.join(reportDir, 'errorprone-engine.json'))).toBe(true);
     expect(existsSync(path.join(reportDir, 'errorprone-plan.json'))).toBe(true);
