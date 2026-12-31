@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { containedPath } from '../../../../shared/paths/contained-path.mts';
 import { isInside } from '../../discovery/repository-files.mts';
@@ -44,8 +44,16 @@ function inOwnRepository({ absolute, repoPath }: PlanProject): boolean {
   });
 }
 
+/** A link can lead into another repository, or to a folder the checkout holds elsewhere. */
+function reachedByLink({ absolute, repoPath }: PlanProject): boolean {
+  const root = path.resolve(absolute, path.relative(repoPath, '.'));
+  return realpathSync(absolute) !== path.join(realpathSync(root), repoPath);
+}
+
 function sharesNoCheckout(project: PlanProject): boolean {
-  return insideEnclosingBuild(project) || buildsOutside(project) || inOwnRepository(project);
+  return [insideEnclosingBuild, buildsOutside, inOwnRepository, reachedByLink].some((apart) =>
+    apart(project),
+  );
 }
 
 function changesDependencies(changed: readonly string[]): boolean {
@@ -75,7 +83,7 @@ function withSharedBase(
   context: RunContext,
   repositoryRoot: string,
 ): readonly ProjectRow[] | Promise<readonly ProjectRow[]> {
-  const commitSha = context.comparison.mergeBaseSha;
+  const commitSha = context.comparison.resolved?.mergeBaseSha;
   const sharers = sharingProjects(rows, context.comparison.changed);
   if (context.cli.options.all || commitSha === undefined || sharers.length === 0) {
     return runRows(rows, context);
