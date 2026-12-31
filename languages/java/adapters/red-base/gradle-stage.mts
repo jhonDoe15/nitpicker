@@ -30,9 +30,9 @@ type StageCheck = {
   readonly command: string;
   readonly budget: JavaBudget;
   readonly failedTools?: FailedToolRecord | undefined;
-  readonly reran?: boolean;
+  readonly attempt?: 'first' | 'second' | undefined;
 };
-type StageRun = Omit<StageCheck, 'command'> & {
+type StageRun = Omit<StageCheck, 'command' | 'attempt'> & {
   readonly args: unknown;
   readonly projectRoot: string;
   readonly gradle: string | undefined;
@@ -46,7 +46,7 @@ type Attempt = {
 };
 type AttemptContext = Pick<StageRun, 'projectRoot' | 'gradle' | 'policy' | 'budget' | 'spawn'>;
 
-function attempt(
+function runOnce(
   run: Attempt,
   { projectRoot, gradle, policy, budget, spawn }: AttemptContext,
 ): { command: string; result: GradleResult } {
@@ -72,7 +72,7 @@ function attempt(
 const RATE_LIMIT_ADVICE =
   'A package repository rate-limited the build (HTTP 429), so this is not a problem in the project: rerun later.';
 
-type FailureContext = Pick<StageCheck, 'command' | 'budget' | 'reran'> & {
+type FailureContext = Pick<StageCheck, 'command' | 'budget' | 'attempt'> & {
   readonly policy: JavaPolicy;
 };
 
@@ -83,7 +83,7 @@ function outputOf(result: GradleResult): string {
 function failedStage(
   result: GradleResult,
   projectRoot: string,
-  { policy, command, budget, reran }: FailureContext,
+  { policy, command, budget, attempt }: FailureContext,
 ): Error {
   if (result.error !== undefined) {
     return gradleSpawnFailure(result.error, { command, budget, projectRoot });
@@ -98,7 +98,7 @@ function failedStage(
   return new Error(
     `${textOf(presetLabel(policy.preset))} preset failed ${where}: ${detail}${retry}` +
       memoryAdvice(outputOf(result)) +
-      (reran === true ? rerunAdvice(outputOf(result)) : '') +
+      (attempt === 'second' ? rerunAdvice(outputOf(result)) : '') +
       pathGradleAdvice(command, projectRoot),
   );
 }
@@ -120,7 +120,7 @@ function pathGradleAdvice(command: string, projectRoot: string): string {
 export function assertGradleSucceeded(
   result: GradleResult,
   projectRoot: string,
-  { reportBase, since, checkTests, policy = {}, command, budget, failedTools, reran }: StageCheck,
+  { reportBase, since, checkTests, policy = {}, command, budget, failedTools, attempt }: StageCheck,
 ): void {
   const succeeded = result.error === undefined && result.status === 0;
   const failures =
@@ -141,7 +141,7 @@ export function assertGradleSucceeded(
   if (succeeded) {
     return;
   }
-  const context = { policy, command, budget, ...(reran === undefined ? {} : { reran }) };
+  const context = { policy, command, budget, attempt };
   noteOrThrowFailure(result, projectRoot, { ...context, failedTools });
 }
 
@@ -187,7 +187,7 @@ export function runGradleStage({
     ...(policy === undefined ? {} : { policy }),
   };
   const first = { args: textsOf(args), environment };
-  let { command, result } = attempt(first, context);
+  let { command, result } = runOnce(first, context);
   const lean =
     result.status === 0
       ? undefined
@@ -197,7 +197,7 @@ export function runGradleStage({
           { reportBase, warn },
         );
   if (lean !== undefined) {
-    ({ command, result } = attempt(lean, context));
+    ({ command, result } = runOnce(lean, context));
   }
   assertGradleSucceeded(result, projectRoot, {
     reportBase,
@@ -207,6 +207,6 @@ export function runGradleStage({
     command,
     budget,
     failedTools,
-    reran: lean !== undefined,
+    attempt: lean === undefined ? 'first' : 'second',
   });
 }
