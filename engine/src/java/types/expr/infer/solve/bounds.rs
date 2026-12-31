@@ -11,8 +11,8 @@ pub struct Variable {
     pub lower: Vec<Type>,
     pub upper: Vec<Type>,
     pub found: Option<Type>,
-    /// Its declared bound is a generic class whose written type arguments the index does not keep.
-    pub vague: bool,
+    /// The generic class that is its declared bound, when the index does not keep the written type arguments.
+    pub vague: Option<String>,
 }
 
 #[derive(Default)]

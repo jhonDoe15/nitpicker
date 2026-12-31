@@ -49,9 +49,10 @@ describe.skipIf(!enabled)("the project's own compile", () => {
     const own = build(folder, 'own', [':silenced:testClasses']).split('\n');
     const checked = build(folder, 'checked', ['-I', INIT_SCRIPT, ':silenced:nitpickerLint']);
 
-    expect(own).toEqual(expect.arrayContaining(compiles));
-    expect(checked.split('\n')).toEqual(
-      expect.arrayContaining(compiles.map((task) => `${task} FROM-CACHE`)),
-    );
+    const fromCache = compiles.map((task) => `${task} FROM-CACHE`);
+    const reused = checked.split('\n');
+
+    expect(compiles.filter((line) => !own.includes(line))).toEqual([]);
+    expect(fromCache.filter((line) => !reused.includes(line))).toEqual([]);
   }, 180_000);
 });

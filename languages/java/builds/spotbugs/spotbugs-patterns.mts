@@ -19,7 +19,7 @@ import {
 } from './equality/spotbugs-equality-placed.mts';
 import { HASH_COMPARISONS } from './spotbugs-placed.mts';
 import { INJECTIONS } from './taint/spotbugs-taint-placed.mts';
-import { MISUSED_PATTERNS } from './misused/spotbugs-misused-placed.mts';
+import { JUDGED_PATTERNS } from './handled/spotbugs-handled-placed.mts';
 import { PRACTICE_PATTERNS } from './practice/spotbugs-practice-placed.mts';
 import { COLLECTION_PATTERNS, EQUALS_CALL_PATTERNS } from './equality/spotbugs-calls-placed.mts';
 import { COVARIANT_PATTERNS, UNHASHABLE_PATTERNS } from './equality/spotbugs-covariant-placed.mts';
@@ -223,7 +223,7 @@ export const ON_ENGINE: readonly string[] = [
   ...CALENDAR_PATTERNS,
   ...CRYPTO_PATTERNS,
   ...TLS_PATTERNS,
-  ...MISUSED_PATTERNS,
+  ...JUDGED_PATTERNS,
   ...PRACTICE_PATTERNS,
   ...PUZZLER_PATTERNS,
   ...STATIC_PATTERNS,

@@ -132,6 +132,15 @@ describe('--fix when a tool is interrupted', () => {
   });
 });
 
+const ENGINE_OFF =
+  'nitpicker: the engine did not check the Java format, google-java-format does: ' +
+  'the engine is off (NITPICKER_ENGINE=off)\n';
+const STOPPED = `${ENGINE_OFF}nitpicker: --fix was stopped before it finished; `;
+const EDITED = {
+  'fix-tools': 'package demo;\nclass B {}\n// mine\n',
+  'java-format-fix': 'package demo;\nclass  B {}\n// mine\n',
+};
+
 const SIGNALLED_FIX = path.join(import.meta.dirname, 'test-support/signalled-fix.mts');
 
 describe.skipIf(process.platform === 'win32')('--fix when nitpicker itself is signalled', () => {
@@ -143,18 +152,17 @@ describe.skipIf(process.platform === 'win32')('--fix when nitpicker itself is si
       const result = spawnSync(
         process.execPath,
         [SIGNALLED_FIX, created.root, fixCache(), moment],
-        { encoding: 'utf8' },
+        { encoding: 'utf8', timeout: 10_000 },
       );
 
       expect(result.status).toBe(130);
       expect(result.stdout).toBe('');
-      expect(result.stderr).toContain('the files it had changed were put back');
+      expect(result.stderr).toBe(`${STOPPED}the files it had changed were put back\n`);
       expect(read(created, FILE)).toBe(UNFORMATTED);
     },
-    60_000,
   );
 
-  it.each(['fix-tools', 'java-format-fix'])(
+  it.each(['fix-tools', 'java-format-fix'] as const)(
     'keeps an edit made during the run, before the signal at %s',
     (moment) => {
       const created = repository();
@@ -162,13 +170,15 @@ describe.skipIf(process.platform === 'win32')('--fix when nitpicker itself is si
       const result = spawnSync(
         process.execPath,
         [SIGNALLED_FIX, created.root, fixCache(), moment, '// mine\n'],
-        { encoding: 'utf8' },
+        { encoding: 'utf8', timeout: 10_000 },
       );
 
       expect(result.status).toBe(130);
-      expect(result.stderr).toContain('changed while --fix ran, left as is');
-      expect(read(created, FILE)).toContain('// mine');
+      expect(result.stderr).toBe(
+        `${STOPPED}could not restore ${path.join(created.root, FILE)}: ` +
+          'changed while --fix ran, left as is\n',
+      );
+      expect(read(created, FILE)).toBe(EDITED[moment]);
     },
-    60_000,
   );
 });

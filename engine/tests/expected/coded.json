@@ -1,4 +1,6 @@
 [
+["c/BoundedAnonymous.java", "UseCollectionIsEmpty", 18, 16, "Substitute calls to size() == 0 (or size() != 0, size() > 0, size() < 1) with calls to isEmpty()"],
+["c/BoundedAnonymous.java", "UseCollectionIsEmpty", 18, 37, "Substitute calls to size() == 0 (or size() != 0, size() > 0, size() < 1) with calls to isEmpty()"],
 ["c/Declarations.java", "!error", 0, 0, ""],
 ["c/Declarations.java", "AbstractClassWithoutAbstractMethod", 79, 10, "This abstract class does not have any abstract methods"],
 ["c/Declarations.java", "AvoidReassigningCatchVariables", 41, 13, "Avoid reassigning caught exception 'e'"],

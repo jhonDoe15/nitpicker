@@ -14,6 +14,7 @@ type Message = {
   readonly spans: readonly Span[];
   readonly kind?: string;
   readonly srcPath?: string;
+  readonly name?: string;
   readonly notes?: readonly string[];
   readonly manifestPath?: string;
 };
@@ -47,13 +48,14 @@ export function compilerMessage({
   spans,
   kind = 'lib',
   srcPath = '/work/src/lib.rs',
+  name,
   notes = [],
   manifestPath,
 }: Message): string {
   return JSON.stringify({
     reason: 'compiler-message',
     manifest_path: manifestPath,
-    target: { kind: [kind], src_path: srcPath },
+    target: { kind: [kind], src_path: srcPath, name },
     message: {
       level,
       code: code === undefined ? null : { code },

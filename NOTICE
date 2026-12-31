@@ -325,7 +325,7 @@ A derivative work of TypeScript, Copyright (c) Microsoft Corporation.
 Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt, and tsrs's own notices,
 which include TypeScript's, are in engine/licenses/tsrs-NOTICE.txt.
 
-  The engine links the tsrs 7.1.0-rc.3 crates unmodified: engine/src/typescript/types/linked.rs asks its type
+  The engine links the tsrs 7.1.0-rc.4 crates unmodified: engine/src/typescript/types/linked.rs asks its type
   checker in the engine's own process, and engine/src/typescript/types/direct/ answers the questions of tsrs_api's
   request handlers with calls of its own, ported from them. engine/src/typescript/rules/typed/type_aware/ runs the
   rules of tsrs_lint, a port of tsgolint (https://github.com/oxc-project/tsgolint), with a walk of the file ported

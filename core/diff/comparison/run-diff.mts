@@ -103,10 +103,12 @@ function withDefaults(options: DiffOptions): Settings {
 function resolveSnapshots({
   repositoryRoot,
   requestedBaseRef,
+  resolvedComparison,
   includeWorkingTree,
   captureHead,
 }: Settings): Comparison {
-  const committed = resolveComparison(repositoryRoot, String(requestedBaseRef));
+  const committed =
+    resolvedComparison ?? resolveComparison(repositoryRoot, String(requestedBaseRef));
   return includeWorkingTree
     ? { ...committed, headSha: textOf(captureHead(repositoryRoot, committed.headSha)) }
     : committed;

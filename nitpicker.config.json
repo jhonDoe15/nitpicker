@@ -51,6 +51,7 @@
       "scripts/gen-checks.mts",
       "scripts/test-shards/record-durations.mts",
       "scripts/test-shards/verify-e2e-shards.mts",
+      "core/command/checks/hosted-hygiene.mts",
       "core/bin.mts",
       "core/project-worker.mts",
       "core/cli.mts",
@@ -1197,6 +1198,11 @@
       "rule": "nitpicker/no-silent-catch",
       "paths": ["core/doctor/core-checks.mts"],
       "reason": "The doctor lists the enabled analyzers only to choose language checks; when the config cannot produce them the peer dependencies check runs the same calls and reports the error."
+    },
+    {
+      "rule": "nitpicker/no-node-process-per-test",
+      "paths": ["core/fix/interrupt/interrupt-guard.test.mts"],
+      "reason": "Checks what a signalled --fix leaves on disk, its exit code and its messages, so the run that gets the signal has to be a process of its own."
     },
     {
       "rule": "nitpicker/no-parameter-mutation",

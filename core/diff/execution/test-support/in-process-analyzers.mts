@@ -41,12 +41,12 @@ const pythonRunnerPath = checkoutModulePath(
   path.resolve(import.meta.dirname, '../../../../languages/python/adapters/python-runner.mjs'),
 );
 
-const cliPath = checkoutModulePath(path.resolve(import.meta.dirname, '../../../cli.mjs'));
-const binPath = checkoutModulePath(path.resolve(import.meta.dirname, '../../../bin.mjs'));
+const hygienePath = checkoutModulePath(
+  path.resolve(import.meta.dirname, '../../../command/checks/hosted-hygiene.mjs'),
+);
 
 const inProcessScripts = new Map<string, Script>([
-  [cliPath, inProcessHygiene],
-  [binPath, inProcessHygiene],
+  [hygienePath, inProcessHygiene],
   [fakeAnalyzerPath, runFakeAnalyzer],
   [javaRunnerPath, inProcessRunner(withFakes(runJava))],
   [pythonRunnerPath, inProcessRunner(withFakes(runPython))],
@@ -248,7 +248,7 @@ function inProcessHygiene(argv: readonly string[], { environment }: RunContext):
   const stdout: string[] = [];
   const stderr: string[] = [];
   const status = runHygieneCli({
-    commandArguments: argv.slice(1),
+    commandArguments: argv,
     stdout: { write: (text) => stdout.push(text) },
     stderr: { write: (text) => stderr.push(text) },
     environment,
