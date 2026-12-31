@@ -192,7 +192,7 @@ describe('folders whose runner clears mocks between tests', () => {
       [],
     ],
     [
-      'only restoring where an imported package.json names sources whose comment clears',
+      'only restoring where an imported package.json names sources that clear',
       {
         'vitest.config.ts':
           "import manifest from './package.json';\nexport default { test: { name: manifest.name, restoreMocks: true } };",
@@ -228,6 +228,32 @@ describe('folders whose runner clears mocks between tests', () => {
       [{ scope: '.', clearing: 'clears' }],
     ],
     [
+      'nothing behind a commented require or import',
+      {
+        'vitest.config.ts':
+          "/** e.g. require('./clear') */\n// import x from './clear'\nexport default {};",
+        'clear.ts': 'afterEach(() => vi.clearAllMocks());',
+      },
+      [],
+    ],
+    [
+      'a call at the end of a very long chain',
+      {
+        'vitest.config.ts': "import './setup';",
+        'setup.ts': `'x'${'.at(0)'.repeat(2000)}; // chained\nafterEach(() => vi.clearAllMocks());`,
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
+      'nothing through an imported package.json that is not an object',
+      {
+        'vitest.config.ts': "import './package.json';",
+        'package.json': '["./clear.js"]',
+        'clear.js': 'mock.mockClear();',
+      },
+      [],
+    ],
+    [
       'tooling imports and ts-jest only',
       {
         'vitest.config.ts':
@@ -243,7 +269,8 @@ describe('folders whose runner clears mocks between tests', () => {
   it('reads nothing from a file that is gone', () => {
     const file = `${projectWith({})}/gone.ts`;
 
-    expect(runnerReferences(file)).toEqual({ text: '', specifiers: [], paths: [] });
+    expect(runnerReferences(file)).toMatchObject({ text: '', specifiers: [], paths: [] });
+    expect(runnerReferences(file).code()).toBe('');
   });
 
   it('turn the shared mock check off in those folders only', async () => {

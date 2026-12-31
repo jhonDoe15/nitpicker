@@ -8,7 +8,6 @@ import {
   runnerReferences,
   type RunnerReferences,
   SPECIFIERS,
-  withoutComments,
 } from './runner-references.mts';
 
 const RUNNER_CONFIG =
@@ -77,15 +76,13 @@ function directlyRelated(
   ].flatMap((each) => (each === undefined ? [] : [each]));
 }
 
-type Source = { readonly file: string; readonly text: string };
-
-function relatedSources(configFile: string, projectRoot: string): Source[] {
+function relatedSources(configFile: string, projectRoot: string): RunnerReferences[] {
   const seen = new Set([configFile]);
   const queue = [{ file: configFile, depth: 0 }];
-  const sources: Source[] = [];
+  const sources: RunnerReferences[] = [];
   for (const { file, depth } of queue) {
     const references = runnerReferences(file);
-    sources.push({ file, text: references.text });
+    sources.push(references);
     const next = depth < FOLLOWED_LEVELS ? directlyRelated(file, references, projectRoot) : [];
     for (const related of next.filter((each) => !seen.has(each))) {
       seen.add(related);
@@ -95,8 +92,11 @@ function relatedSources(configFile: string, projectRoot: string): Source[] {
   return sources;
 }
 
-function holdsInCode({ file, text }: Source, test: (code: string) => boolean): boolean {
-  return test(text) && test(withoutComments(file, text));
+function holdsInCode(
+  { text, code }: RunnerReferences,
+  test: (searched: string) => boolean,
+): boolean {
+  return test(text) && test(code());
 }
 
 function hasUnknownBase(text: string): boolean {

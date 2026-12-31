@@ -4,6 +4,7 @@ import type TypeScript from 'typescript';
 import { childrenOf, typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
 import { firstCaptures } from '../../../../../../shared/values/text/captures.mts';
 import { readStamped } from '../../../modules/stamped-file-cache.mts';
+import { commentFree } from './comment-free.mts';
 import type { StampedEntry } from '../../../modules/typed/module-types.mts';
 
 const SOURCE_KEY = new RegExp(
@@ -24,6 +25,7 @@ const ts = typescriptApi();
 
 export type RunnerReferences = {
   readonly text: string;
+  readonly code: () => string;
   readonly specifiers: readonly string[];
   readonly paths: readonly string[];
 };
@@ -42,14 +44,6 @@ function mayNamePaths(text: string, specifiers: readonly string[]): boolean {
   return firstCaptures(text, QUOTED).some(
     (value) => !followed.has(value) && PATH_STRING.test(value),
   );
-}
-
-function sourceOf(file: string, text: string): TypeScript.SourceFile {
-  return ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
-}
-
-export function withoutComments(file: string, text: string): string {
-  return ts.createPrinter({ removeComments: true }).printFile(sourceOf(file, text));
 }
 
 function isJestKey(node: TypeScript.Node): boolean {
@@ -71,7 +65,7 @@ function searchRoots(file: string, source: TypeScript.SourceFile): TypeScript.No
 }
 
 function pathsIn(file: string, text: string): string[] {
-  const nodes = searchRoots(file, sourceOf(file, text));
+  const nodes = searchRoots(file, ts.createSourceFile(file, text, ts.ScriptTarget.Latest));
   const paths: string[] = [];
   for (const node of nodes) {
     const value = ts.isStringLiteralLike(node) && !node.text.includes('\0') ? node.text : '';
@@ -86,20 +80,29 @@ function pathsIn(file: string, text: string): string[] {
   return paths;
 }
 
-function specifiersIn(text: string): string[] {
+function specifiersIn(text: string, code: () => string): string[] {
   const scanned = ts.preProcessFile(text, true, true).importedFiles.map((each) => each.fileName);
-  return [...new Set([...scanned, ...firstCaptures(text, SPECIFIERS)])];
+  const found = new Set(scanned);
+  const missed = firstCaptures(text, SPECIFIERS).some((specifier) => !found.has(specifier));
+  return [...new Set([...found, ...(missed ? firstCaptures(code(), SPECIFIERS) : [])])];
+}
+
+function once(read: () => string): () => string {
+  let value: string | undefined;
+  return () => (value ??= read());
 }
 
 function parsed(file: string): RunnerReferences {
   const text = readFileSync(file, 'utf8');
-  const specifiers = specifiersIn(text);
+  const code = once(() => commentFree(file, text));
+  const specifiers = specifiersIn(text, code);
   const paths = mayNamePaths(text, specifiers) ? pathsIn(file, text) : [];
-  return { text, specifiers, paths };
+  return { text, code, specifiers, paths };
 }
 
+const NOTHING: RunnerReferences = { text: '', code: () => '', specifiers: [], paths: [] };
 const references = new Map<string, StampedEntry<RunnerReferences>>();
 
 export function runnerReferences(file: string): RunnerReferences {
-  return readStamped(references, file, parsed) ?? { text: '', specifiers: [], paths: [] };
+  return readStamped(references, file, parsed) ?? NOTHING;
 }
