@@ -12,7 +12,13 @@ import {
   reusableWarnings,
   type Reuse,
 } from './lint-baseline.mts';
-import { lintedWarnings, relocated, hasUnreadWarnings, withoutWarnings } from './lint-output.mts';
+import {
+  joinedWarnings,
+  lintedWarnings,
+  relocated,
+  hasUnreadWarnings,
+  withoutWarnings,
+} from './lint-output.mts';
 import { posix, stageSources } from '../javac/lint-staging.mts';
 import { filesEndingWith, writeLines } from '../../../../shared/filesystem.mts';
 import { withoutJvmNoise } from '../../../../shared/messages/jvm/jvm-noise.mts';
@@ -255,7 +261,7 @@ function joinedInto(target: string, parts: readonly string[]): void {
   rmSync(target, { force: true });
   const written = parts.filter((part) => existsSync(part));
   if (written.length > 0) {
-    writeFileSync(target, written.map((part) => readFileSync(part, 'utf8')).join(''));
+    writeFileSync(target, joinedWarnings(written.map((part) => readFileSync(part, 'utf8'))));
   }
 }
 

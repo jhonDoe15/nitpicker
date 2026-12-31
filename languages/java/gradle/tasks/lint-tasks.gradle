@@ -92,7 +92,6 @@ gradle.ext.nitpickerProjectScript = { Project project ->
         doLast { task ->
             def compile = tasks.named('compileJava').get()
             def testSets = project.ext.nitpickerTestSourceSets().findAll { !project.ext.nitpickerOutsideBuild(it.allJava).isEmpty() }
-            def lintedTests = [] as Set
             def javac = compile.javaCompiler.orNull?.executablePath?.asFile ?: new File(javaHome, 'bin/javac')
             def lintDirectory = layout.buildDirectory.dir('nitpicker-lint').get().asFile
             def generated = compile.options.generatedSourceOutputDirectory.asFile.orNull
@@ -117,7 +116,7 @@ gradle.ext.nitpickerProjectScript = { Project project ->
                         def written = testCompile.options.generatedSourceOutputDirectory.asFile.orNull
                         [
                             name            : set.name,
-                            sources         : pathsOf(project.ext.nitpickerOutsideBuild(set.allJava).files.findAll { lintedTests.add(it) }),
+                            sources         : pathsOf(project.ext.nitpickerOutsideBuild(set.allJava).files),
                             generatedSources: written == null ? ([]) : [written.absolutePath],
                             classDirectory  : testCompile.destinationDirectory.get().asFile.absolutePath,
                             classpath       : pathsOf(testCompile.classpath.files),

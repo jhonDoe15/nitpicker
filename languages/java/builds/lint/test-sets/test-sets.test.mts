@@ -18,6 +18,7 @@ const RECORD = 'package demo;\nrecord Shape(java.util.List names) {}\n';
 function lintedSets(
   releases: Readonly<Record<string, string>>,
   files: Readonly<Record<string, string>>,
+  shared: Readonly<Record<string, readonly string[]>> = {},
 ): { report: string[]; failure: string | undefined } {
   const root = temporaries.directory();
   writeFiles(root, { 'src/main/java/demo/A.java': 'package demo;\nclass A {}\n', ...files });
@@ -25,9 +26,10 @@ function lintedSets(
   compileClasses(plan);
   const tests = Object.entries(releases).map(([name, release]) => ({
     name,
-    sources: Object.keys(files)
-      .filter((file) => file.startsWith(`src/${name}/`))
-      .map((file) => path.join(root, file)),
+    sources: [
+      ...Object.keys(files).filter((file) => file.startsWith(`src/${name}/`)),
+      ...(shared[name] ?? []),
+    ].map((file) => path.join(root, file)),
     generatedSources: [],
     classDirectory: path.join(root, 'target', name),
     classpath: [plan.classDirectory],
@@ -64,6 +66,23 @@ describe('the lint of several test source sets', () => {
       'src/testJava17/java/demo/Shape.java:2: warning: [rawtypes] found raw type: List',
       'src/testJava17/java/demo/Support.java:3: warning: [rawtypes] found raw type: List',
     ]);
+  });
+
+  it('reports a file that two sets share once, with every warning on one line', () => {
+    const file = 'src/shared/java/demo/Shared.java';
+    const { report, failure } = lintedSets(
+      { integrationTest: '17', test: '17' },
+      {
+        [file]: 'package demo;\nclass Shared {\n  java.util.List a; java.util.List b;\n}\n',
+        'src/integrationTest/java/demo/One.java': 'package demo;\nclass One extends Shared {}\n',
+        'src/test/java/demo/Two.java': 'package demo;\nclass Two extends Shared {}\n',
+      },
+      { integrationTest: [file], test: [file] },
+    );
+    const warning = `${file}:3: warning: [rawtypes] found raw type: List`;
+
+    expect(failure).toBeUndefined();
+    expect(report).toEqual([warning, warning]);
   });
 
   it('keeps the warnings of the other sets when one does not compile', () => {

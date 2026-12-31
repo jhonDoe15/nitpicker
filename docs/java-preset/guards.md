@@ -120,7 +120,7 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   `-Xlint:rawtypes,unchecked,deprecation,removal,cast` and writes the warnings to
   `javac-lint.txt` in the report directory (tool `javac`, rule = lint category). It then lints the
   test sources the same way, one source set at a time (`test`, `integrationTest`, any set a `Test` task
-  runs; a file in two sets only once), each with its own compile class path, processor path and compiler
+  runs; what two sets report on a file they share counts once), each with its own compile class path, processor path and compiler
   settings (filtered like the main ones) and `-Xlint:rawtypes,unchecked,removal,cast`, into `javac-lint-test.txt`, so a
   raw type or unchecked cast in a test is reported as in main code; `deprecation` is left out
   there, because tests deliberately exercise deprecated and legacy framework APIs; the

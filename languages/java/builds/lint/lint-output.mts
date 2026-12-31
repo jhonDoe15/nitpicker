@@ -139,3 +139,15 @@ export function hasUnreadWarnings(log: string): boolean {
     log.split(/\r?\n/u).some((line) => LINT_DIAGNOSTIC.test(line) && !WARNING.test(line))
   );
 }
+
+function headersIn(log: string): string[] {
+  return log
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => WARNING.test(line));
+}
+
+/** The logs one after another, without the warnings of a later log that an earlier one already has. */
+export function joinedWarnings(logs: readonly string[]): string {
+  return logs.reduce((joined, log) => joined + withoutWarnings(log, headersIn(joined)), '');
+}
