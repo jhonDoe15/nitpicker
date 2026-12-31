@@ -12,7 +12,7 @@ const LEAST_HEAP_PER_THREAD = 512 * 1024 ** 2;
 
 export type ReactorModule = Pick<
   MavenModule,
-  'buildDirectory' | 'coordinates' | 'links' | 'packaging' | 'parallelPlugins'
+  'basedir' | 'buildDirectory' | 'coordinates' | 'links' | 'packaging' | 'parallelPlugins'
 >;
 type ThreadsRequest = {
   readonly projectRoot: string;

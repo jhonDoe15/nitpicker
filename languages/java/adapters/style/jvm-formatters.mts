@@ -5,6 +5,7 @@ export type JavaFormatter = {
   readonly classpath: string;
   readonly mainClass: string;
   readonly flags: readonly string[];
+  readonly pin: string;
   readonly coordinates: (pinned: Pinned, version?: string) => string;
 };
 type KotlinFormatter = {
@@ -21,6 +22,7 @@ const GOOGLE_FORMAT = {
   tool: 'google-java-format',
   classpath: 'format',
   mainClass: 'com.google.googlejavaformat.java.Main',
+  pin: 'googleJavaFormat',
   coordinates: (pinned: Pinned, version: string = String(pinned['googleJavaFormat'])) =>
     `com.google.googlejavaformat:google-java-format:${version}`,
 };
@@ -38,10 +40,21 @@ export const JAVA_FORMATTERS: Readonly<Record<string, JavaFormatter>> & {
     classpath: 'format-palantir',
     mainClass: 'com.palantir.javaformat.java.Main',
     flags: ['--palantir'],
+    pin: 'palantirJavaFormat',
     coordinates: (pinned: Pinned, version: string = String(pinned['palantirJavaFormat'])) =>
       `com.palantir.javaformat:palantir-java-format:${version}`,
   },
 };
+
+/** The version of the style's formatter that runs: the project's own, or the one nitpicker pins. */
+export function formatterVersion(
+  style: string | undefined,
+  pinned: Pinned,
+  version: string | undefined,
+): string | undefined {
+  const formatter = JAVA_FORMATTERS[style ?? 'google'];
+  return formatter === undefined ? undefined : (version ?? pinned[formatter.pin]);
+}
 
 const SKIP_FLAGS: Readonly<Record<string, string>> = {
   skipJavadocFormatting: '--skip-javadoc-formatting',

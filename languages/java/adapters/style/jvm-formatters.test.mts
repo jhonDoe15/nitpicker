@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { JAVA_FORMATTERS, KOTLIN_FORMATTERS, formatterOptionFlags } from './jvm-formatters.mts';
+import {
+  JAVA_FORMATTERS,
+  KOTLIN_FORMATTERS,
+  formatterOptionFlags,
+  formatterVersion,
+} from './jvm-formatters.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
 
 function flags(name: string, options: Readonly<Record<string, unknown>>): unknown {
@@ -87,5 +92,19 @@ describe('formatterOptionFlags', () => {
     expect(JAVA_FORMATTERS.palantir.coordinates(pinned, '2.50.0')).toBe(
       'com.palantir.javaformat:palantir-java-format:2.50.0',
     );
+  });
+});
+
+describe('formatterVersion', () => {
+  const pinned = { googleJavaFormat: '1.35.0', palantirJavaFormat: '2.90.0' };
+
+  it('takes the version of the project before the pinned one', () => {
+    expect(formatterVersion('google', pinned, '1.30.0')).toBe('1.30.0');
+    expect(formatterVersion('palantir', pinned, undefined)).toBe('2.90.0');
+  });
+
+  it('is that of google-java-format without a style, and none for a style that no formatter has', () => {
+    expect(formatterVersion(undefined, pinned, undefined)).toBe('1.35.0');
+    expect(formatterVersion('none', pinned, undefined)).toBeUndefined();
   });
 });

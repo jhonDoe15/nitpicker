@@ -1049,8 +1049,7 @@ nitpicker rules [--preset <name>] [--tool <name>] [--label <label>]... [--fixabl
   Java and Kotlin the `tests`, `jacoco`, `crap`, `pit` and `test-runtime` tools; for Rust the
   `rust-tests` and `mutation` analyzers. Go skips `mutation`, `tests`, `race`, `slow-test`,
   `test-console`, `coverage` and `crap`. It still checks test imports without running the tests.
-  The ArchUnit rules still run: Gradle compiles the tests and runs only the `nitpickerArchunit` task (and tests
-  whose output [another task may read](java-preset/how-it-works.md)), and Maven runs
+  The ArchUnit rules still run: Gradle compiles the tests and runs only the `nitpickerArchunit` task, and Maven runs
   `test` with `-Dtest` limited to the ArchUnit classes, so no other test runs. Without ArchUnit classes, Maven only
   compiles the tests, [several modules at a time](java-preset/how-it-works.md) where that is safe. Read the printed list
   rather than assuming it: it names only the checks this configuration turns on. The format check and

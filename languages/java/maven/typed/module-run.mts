@@ -23,6 +23,7 @@ export type JavaStyle = {
   readonly javaStyle: string | undefined;
   readonly indentation: string;
   readonly formatterFlags: readonly string[];
+  readonly formatterVersion?: string | undefined;
 };
 export type GuardRun = ModuleTools & {
   readonly classpaths: Pick<ResolvedClasspaths, 'mainCompile' | 'testCompile' | 'dependencies'>;
