@@ -38,7 +38,7 @@ export type ErrorProneContext = {
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
   readonly environment: JavaEnvironment;
-  readonly besideModules?: boolean;
+  readonly besideModules?: boolean | undefined;
 };
 
 const ERROR_PRONE = 'errorprone';
@@ -186,7 +186,7 @@ export function prepareErrorProne(context: ErrorProneContext, modular: Modular):
 
 /** What Error Prone's own compile reports for the sets the engine handed back, after the engine step. */
 export function finishErrorProne(
-  { module, spawn, timeoutMs }: ErrorProneContext,
+  context: ErrorProneContext,
   { report, argumentFiles, java }: Prepared,
 ): void {
   const compiled = argumentFilesToCompile(argumentFiles);
@@ -194,7 +194,7 @@ export function finishErrorProne(
     writeFileSync(report, '[]\n');
     return;
   }
-  runReport({ module, spawn, timeoutMs }, java, { report, argumentFiles: compiled });
+  runReport(context, java, { report, argumentFiles: compiled });
 }
 
 function analyze(context: ErrorProneContext, modular: Modular): void {
@@ -210,12 +210,7 @@ function analyze(context: ErrorProneContext, modular: Modular): void {
 }
 
 function runReport(
-  {
-    module,
-    spawn,
-    timeoutMs,
-    besideModules,
-  }: Pick<ErrorProneContext, 'module' | 'spawn' | 'timeoutMs' | 'besideModules'>,
+  { module, spawn, timeoutMs, besideModules }: ErrorProneContext,
   java: string,
   { report, argumentFiles }: { readonly report: string; readonly argumentFiles: readonly string[] },
 ): void {
