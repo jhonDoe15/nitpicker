@@ -45,8 +45,10 @@ const BASE = {
     '    return lambda x: x',
     '',
   ].join('\n'),
-  'app/total.go': 'package total\n\nfunc Sum(a, b int) int {\n\tif (a > b) {\n\t\treturn a\n\t}\n\treturn b\n}\n',
-  'app/Total.kt': 'fun total(values: List<Int>): Int {\n  val sum = values.sum() /* /* nested */ */\n  return sum\n}\n',
+  'app/total.go':
+    'package total\n\nfunc Sum(a, b int) int {\n\tif (a > b) {\n\t\treturn a\n\t}\n\treturn b\n}\n',
+  'app/Total.kt':
+    'fun total(values: List<Int>): Int {\n  val sum = values.sum() /* /* nested */ */\n  return sum\n}\n',
   'app/notes.txt': 'one\ntwo\n',
   'app/old/place.ts': 'export const place = 1;\nexport const other = 2;\n',
   'outside.ts': 'export const outside = 1;\n',
