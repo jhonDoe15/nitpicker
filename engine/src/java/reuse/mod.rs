@@ -1,6 +1,6 @@
 //! The reuse facts of Java files (`java-reuse`): the near-duplicate units (each method, constructor and lambda field
 //! as a language-neutral tree, in the shape the Node analyzer builds from web-tree-sitter's tree of the same file),
-//! and its definitions, imports and tokens. `whole` runs the rules over the definitions of a project.
+//! and its definitions, imports and tokens. `whole` runs the rules over the definitions and functions of a project.
 mod context;
 mod definitions;
 mod expressions;

@@ -4,7 +4,7 @@ use crate::near::findings::{RawUnit, found_in, unique_ids};
 use crate::near::tree::Tree;
 use std::collections::HashSet;
 
-/// The report lines of functions another command has read: none a test or a conversion, exact copies left out.
+/// The report lines of functions another command has read: none a conversion, exact copies left out.
 pub(crate) fn report_of(functions: Vec<Read>, excepted: &HashSet<String>) -> Vec<String> {
     let mut raw: Vec<RawUnit> = functions
         .iter()
@@ -29,7 +29,7 @@ pub(crate) fn report_of(functions: Vec<Read>, excepted: &HashSet<String>) -> Vec
             start: function.start,
             end: function.end,
             tokens: function.tokens,
-            test: false,
+            test: function.is_test,
             converts: None,
             tree: function.tree,
         })
@@ -45,5 +45,6 @@ pub(crate) struct Read {
     pub(crate) end: i64,
     pub(crate) tokens: i64,
     pub(crate) is_final: bool,
+    pub(crate) is_test: bool,
     pub(crate) tree: Tree,
 }

@@ -93,8 +93,12 @@ pub fn answer(original: Tree) -> String {
 }
 
 pub fn parse_tree(line: &str) -> Result<Tree, serde_json::Error> {
-    let line = mapped_surrogates(line);
-    let mut input = serde_json::Deserializer::from_str(&line);
+    read_tree(&mapped_surrogates(line))
+}
+
+/// The tree of its JSON, in which no half of a surrogate pair stands alone.
+pub fn read_tree(json: &str) -> Result<Tree, serde_json::Error> {
+    let mut input = serde_json::Deserializer::from_str(json);
     input.disable_recursion_limit();
     let raw: RawNode = serde::Deserialize::deserialize(&mut input)?;
     input.end()?;
