@@ -136,7 +136,6 @@ fn unsafe_wildcard_reports_written_sites_and_hands_back_inferred_ones() {
         "CaptureStrict",
         "Diamond",
         "GenericCallNull",
-        "HolderUse",
         "Inferred",
         "Probes",
         "Uses",
@@ -168,6 +167,18 @@ fn unsafe_wildcard_follows_declarations_of_other_files() {
 #[test]
 fn unsafe_wildcard_answers_source_classes_without_bounds() {
     check("source-open", None, &["w/Shadowed.java"]);
+}
+
+#[test]
+fn unsafe_wildcard_clears_a_variable_whose_bound_keeps_the_bound() {
+    check("variables", None, &[]);
+}
+
+/// A variable bounded by another variable is not bounded by `Object`, and a type variable whose own bound does not
+/// keep the parameter's bound, or writes several, is still checked.
+#[test]
+fn unsafe_wildcard_keeps_checking_bounds_that_are_variables() {
+    check("variable-bounds", None, &["w/Guards.java"]);
 }
 
 #[test]

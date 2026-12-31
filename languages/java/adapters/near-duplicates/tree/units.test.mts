@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ShapeNode, Unit } from '../jvm-types.mts';
-import { findNearDuplicates } from '../../../../../shared/near-duplicates/engine.mts';
+import { judgedPairs } from '../../../../../shared/near-duplicates/test-support/prove.mts';
 import { readJvmUnits } from '../jvm-trees.mts';
 import type { NearFinding } from '../test-support/engine-views.mts';
 import { JAVA_COPIES, JAVA_FORMS } from './test-support/java-sources.mts';
@@ -37,7 +37,7 @@ function nameValues(tree: ShapeNode, text: string): (string | undefined)[] {
 
 describe('Java trees for near-duplicate detection', () => {
   it('reports a copied method with one literal changed as parameterizable', () => {
-    const finding = findingFor(findNearDuplicates(unitsOf(JAVA_COPIES)), 'URL_ADAPTER');
+    const finding = findingFor(judgedPairs(unitsOf(JAVA_COPIES)), 'URL_ADAPTER');
 
     expect(finding.verdict).toBe('parameterizable');
     expect(finding.units).toEqual([
@@ -48,7 +48,7 @@ describe('Java trees for near-duplicate detection', () => {
   });
 
   it('reports a copied method calling a different helper, and shares fields of the class', () => {
-    const finding = findingFor(findNearDuplicates(unitsOf(JAVA_COPIES)), 'sumWeights');
+    const finding = findingFor(judgedPairs(unitsOf(JAVA_COPIES)), 'sumWeights');
 
     expect(finding.verdict).toBe('parameterizable');
     expect(holes(finding)).toEqual([['value', 'normalize', 'round']]);
@@ -60,14 +60,14 @@ describe('Java trees for near-duplicate detection', () => {
   });
 
   it('reports a type-only difference as one type parameter', () => {
-    const finding = findingFor(findNearDuplicates(unitsOf(JAVA_COPIES)), 'maxFloat');
+    const finding = findingFor(judgedPairs(unitsOf(JAVA_COPIES)), 'maxFloat');
 
     expect(finding.verdict).toBe('parameterizable');
     expect(new Set(finding.parameters.map(({ kind }) => kind))).toEqual(new Set(['type']));
   });
 
   it('reports a statement run shared by two methods', () => {
-    const finding = findingFor(findNearDuplicates(unitsOf(JAVA_COPIES)), 'importUsers');
+    const finding = findingFor(judgedPairs(unitsOf(JAVA_COPIES)), 'importUsers');
 
     expect(finding.verdict).toBe('partial-run');
     expect(finding.run).toHaveLength(2);

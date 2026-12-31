@@ -20,7 +20,7 @@ const SNIPPET_KINDS = new Set([
   'expression',
 ]);
 
-export function shortText(text: string, limit: number): string {
+function shortText(text: string, limit: number): string {
   const flat = text.replaceAll(/\s+/gu, ' ');
   return flat.length > limit ? `${flat.slice(0, limit - ELLIPSIS.length)}${ELLIPSIS}` : flat;
 }

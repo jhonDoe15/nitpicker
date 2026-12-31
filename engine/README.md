@@ -1308,7 +1308,7 @@ configs of one call, share what they read: the listing of each folder and the im
 
 ## Near-duplicate units (`src/near/units/`)
 
-Every language hands `near-duplicate-search` the same `Unit` (id, file, name, lines, token count, `final`) with a
+Every language hands `near-duplicate-report` the same `Unit` (id, file, name, lines, token count, `final`) with a
 language-neutral `TreeNode` tree of the body. A tree-sitter language fills in a `Grammar` table and gets its units
 from the one `Walker`: which node kinds are units and where their name, parameters, result type and body are; what
 each kind becomes where an expression or a statement is read (a bound or free name, a literal, a type, an opaque
@@ -1372,7 +1372,7 @@ name;` (or one with `#[path]`) declares in a listed file, also inside an inline 
   `tests/fixtures/rust/expected-structure.json` holds the hand-checked answers.
 - `rust-reuse`: one JSON line per file with `nearDuplicateUnits` shaped like the TypeScript units (`function`,
   `block`, `if`, `foreach`, `while` for `while` and `loop`, `call`, `member`, `name` bound or free...), so
-  `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
+  `near-duplicate-report` compares Rust functions with the same rules. `match` is a `statement` with `case`
   children; a block's last expression is a `return` in a function body.
   A node's `item` is the declared item its names stand for, and `converts` holds the types of a conversion.
 - `condition-rules --in <jsonl> --out <jsonl>`: finds the conditions that the code before them decides or

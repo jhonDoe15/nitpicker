@@ -2,7 +2,10 @@
 //! a class type `G<..>` when the bound B of G's parameter at that position is not `Object` and L is a type variable
 //! that is no subtype of B, or B is a proper subtype of L. A wildcard reaches a type only through a declaration, written
 //! in a source file or kept in a class file's `Signature`, so the gate looks at every such declaration of the run: if
-//! each one is safe, no file can have a row. The rules are in `site_is_safe`.
+//! each one is safe, no file can have a row. The rules are in `site_is_safe`, and those for a wildcard written in a
+//! source file in `wildcard_is_safe`.
+mod variables;
+
 use super::classfile::{self, Member};
 use super::index::TypeIndex;
 use super::model::Type;
@@ -13,6 +16,7 @@ use crate::engine::source::{SourceFile, named_children, walk};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use variables::variable_keeps_bound;
 
 /// A type parameter as a signature writes it: its name and its bounds, the class bound first, each as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -308,8 +312,13 @@ pub(super) trait Classes {
     fn type_parameters(&self, name: &str) -> Option<Arc<Vec<TypeParameter>>>;
     /// Whether `name` has `of` among its ancestors, itself included.
     fn inherits(&self, name: &str, of: &str) -> bool;
-    /// Whether a source class's type parameter at `position` has no bound but `Object`.
-    fn source_unbounded(&self, name: &str, position: usize) -> bool;
+    /// The class that bounds a source class's type parameter at `position`, `Object` when nothing else does; `None`
+    /// for a bound with type arguments, several bounds or another variable.
+    fn source_bound(&self, name: &str, position: usize) -> Option<String>;
+
+    fn source_unbounded(&self, name: &str, position: usize) -> bool {
+        self.source_bound(name, position).as_deref() == Some("java.lang.Object")
+    }
 }
 
 const OBJECT_BOUND: &str = "Ljava/lang/Object;";
@@ -535,10 +544,8 @@ impl Classes for Indexed<'_> {
         self.index.lineage(name).iter().any(|ancestor| ancestor == of)
     }
 
-    fn source_unbounded(&self, name: &str, position: usize) -> bool {
-        self.index
-            .get(name)
-            .is_some_and(|info| info.unbounded_parameters.get(position) == Some(&true))
+    fn source_bound(&self, name: &str, position: usize) -> Option<String> {
+        self.index.get(name)?.source_bounds.get(position)?.clone()
     }
 }
 
@@ -619,8 +626,9 @@ fn declared_locally(node: tree_sitter::Node, file: &SourceFile, name: &str) -> b
     found
 }
 
-/// Whether the `? super` wildcard is an argument of a generic type whose class has an unbounded parameter there, or
-/// whose lower bound is a class its parameter's bound cannot be a subtype of.
+/// Whether the `? super` wildcard is an argument of a generic type whose class has an unbounded parameter there, whose
+/// lower bound is a class its parameter's bound cannot be a subtype of, or whose lower bound is a type variable that
+/// keeps that bound (`variables`).
 fn wildcard_is_safe(resolver: &Resolver, classes: &Indexed, wildcard: tree_sitter::Node) -> bool {
     let Some(list) = wildcard.up().filter(|parent| parent.kind() == "type_arguments") else {
         return false;
@@ -635,7 +643,9 @@ fn wildcard_is_safe(resolver: &Resolver, classes: &Indexed, wildcard: tree_sitte
     if declared_locally(wildcard, resolver.file, &name) {
         return false;
     }
-    written_is_safe(&name, position, classes) || written_lower_is_safe(resolver, classes, &name, position, wildcard)
+    written_is_safe(&name, position, classes)
+        || written_lower_is_safe(resolver, classes, &name, position, wildcard)
+        || variable_keeps_bound(resolver, classes, &name, position, wildcard)
 }
 
 /// Whether a written `? super L` keeps the bound B of a class file's parameter whatever type holds it: L is a class
@@ -678,8 +688,9 @@ pub fn super_wildcard(node: tree_sitter::Node) -> bool {
             .any(|part| part.kind() == "super")
 }
 
-/// Whether every unicode escape of a file decodes to a character outside ASCII and sits in a string, character or
-/// comment, where it cannot spell a keyword, a name or a delimiter. Other escapes can change how javac reads the file.
+/// Whether every unicode escape of a file decodes to a character outside ASCII or a control character below space
+/// other than a line end, and sits in a string, character or comment, where it cannot spell a keyword, a name or a
+/// delimiter. Other escapes can change how javac reads the file.
 pub fn harmless_escapes(file: &SourceFile) -> bool {
     let bytes = file.text.as_bytes();
     let root = file.tree.root_node();
@@ -702,7 +713,7 @@ pub fn harmless_escapes(file: &SourceFile) -> bool {
         else {
             return false;
         };
-        if code < 0x80 {
+        if code < 0x80 && (code >= 0x20 || matches!(code, 0x0a | 0x0d)) {
             return false;
         }
         let Some(holder) = root.descendant_for_byte_range(start, digits + 4) else {
@@ -771,7 +782,7 @@ impl<'a> WrittenSafety<'a> {
         WrittenSafety(Indexed::new(index))
     }
 
-    /// Whether the wildcard fills a parameter bounded by `Object` only, of a class file's class.
+    /// Whether no type the wildcard stands for can break the bound it fills; see `wildcard_is_safe`.
     pub fn safe(&self, resolver: &Resolver, wildcard: tree_sitter::Node) -> bool {
         wildcard_is_safe(resolver, &self.0, wildcard)
     }
@@ -832,10 +843,9 @@ mod tests {
         fn type_parameters(&self, name: &str) -> Option<Arc<Vec<TypeParameter>>> {
             self.classes.get(name).map(|class| Arc::new(class.1.clone()))
         }
-        fn source_unbounded(&self, name: &str, position: usize) -> bool {
-            self.classes
-                .get(name)
-                .is_some_and(|(_, parameters, _)| parameters.get(position).is_some_and(unbounded))
+        fn source_bound(&self, name: &str, position: usize) -> Option<String> {
+            let parameter = self.classes.get(name)?.1.get(position)?;
+            unbounded(parameter).then(|| "java.lang.Object".to_string())
         }
 
         fn inherits(&self, name: &str, of: &str) -> bool {

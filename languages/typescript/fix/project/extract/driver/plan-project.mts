@@ -79,7 +79,7 @@ function foundIn(sourceFile: TypeScript.SourceFile, name: string, context: FixCo
   const units = nearDuplicateUnits(sourceFile, name);
   const isExcepted = context.inputs?.isExcepted ?? (() => false);
   return {
-    matches: nearDuplicateMatches(units, { isExcepted }),
+    ...nearDuplicateMatches(units, { isExcepted }),
     units,
     nodes: nearDuplicateUnitNodes(sourceFile),
   };
@@ -141,7 +141,7 @@ export function planFile<C extends Candidate, Input>(
       verified(strategy.extract(strategy.inputOf(candidate, found), env), unsafeOf),
     ),
   );
-  return collected(outcomes, notes);
+  return collected(outcomes, [...found.notes, ...notes]);
 }
 
 function eligibleNames(context: FixContext): string[] {

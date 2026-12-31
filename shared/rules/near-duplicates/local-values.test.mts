@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { javascriptUnits } from '../../near-duplicates/test-support/javascript.mts';
-import { localValueAdvice } from './local-values.mts';
 import { nearDuplicateFindings } from './near-duplicates.mts';
-import type { NearSide } from './near-types.mts';
-import { required } from '../../values/required.mts';
 
 const PASSED =
   'Extract one function that takes the differing values as parameters, and call it from both places.';
@@ -147,38 +144,5 @@ describe('the advice for values that a caller cannot pass', () => {
     );
 
     expect(advice).toBe(PASSED);
-  });
-});
-
-function unitOf(source: string): NearSide {
-  const [unit] = javascriptUnits(source, { file: 'src/copies.js' });
-  return { ...required(unit, 'a unit'), tokens: 10, final: false, side: 0 };
-}
-
-function bodyOf({ tree }: NearSide): NearSide['tree'] {
-  return required(tree.children.at(-1), 'a body');
-}
-
-function adviceAbout(body: string, copy: NearSide): string {
-  const read = bodyOf(unitOf(`function read(rows) {\n  ${body}\n}\n`));
-  return localValueAdvice([{ a: read, b: read, passable: true }], [copy]);
-}
-
-describe('the names a differing value declares or a copy passes in', () => {
-  const caller = unitOf('function open(rows) {\n  return rows;\n}\n');
-
-  it('leaves out the error that the value catches itself', () => {
-    const body = 'try { return rows[0]; } catch (error) { return error; }';
-
-    expect(adviceAbout(body, caller)).toBe('');
-  });
-
-  it('counts no parameter of a copy that is not a function', () => {
-    const block = { ...caller, tree: bodyOf(caller) };
-
-    expect(adviceAbout('return rows;', block)).toBe(
-      ' Pass the value that reads rows as a function, because only the extracted function has it.',
-    );
-    expect(adviceAbout('return rows;', caller)).toBe('');
   });
 });
