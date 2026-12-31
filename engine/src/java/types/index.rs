@@ -534,6 +534,15 @@ impl TypeIndex {
         found.into_iter().map(String::from).collect()
     }
 
+    /// Whether a class of the run's sources is a subtype of both types: for one type a class, for two an interface too.
+    pub fn common_below(&self, one: &str, two: &str) -> bool {
+        self.classes.own.values().any(|info| {
+            (one != two || !info.is_interface)
+                && self.is_subtype_seen(&info.name, one)
+                && self.is_subtype_seen(&info.name, two)
+        })
+    }
+
     /// The names of the member classes declared directly in a class, in no particular order.
     pub fn nested(&self, outer: &str) -> Vec<String> {
         self.classes.inside(outer).into_iter().map(String::from).collect()

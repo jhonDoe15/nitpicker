@@ -71,11 +71,13 @@ impl Walk<'_, '_> {
         if kinded.is_empty() {
             return;
         }
-        let (head, mark, frame, calls) = (self.env.clone(), self.found.len(), self.frame, self.equals.len());
+        let (head, mark, frame) = (self.env.clone(), self.found.len(), self.frame);
+        let (equals, calls) = (self.equals.len(), self.calls.len());
         pass(self);
         let end = std::mem::replace(&mut self.env, head);
         self.found.truncate(mark);
-        self.equals.truncate(calls);
+        self.equals.truncate(equals);
+        self.calls.truncate(calls);
         self.frame = frame;
         for (name, entry, fresh) in kinded {
             let left = end

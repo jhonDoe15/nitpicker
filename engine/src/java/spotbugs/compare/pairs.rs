@@ -4,6 +4,7 @@ use super::super::Context;
 use crate::java::types::model::Type;
 
 pub const BOXED_PATTERN: &str = "RC_REF_COMPARISON";
+pub const CONSTANT_PATTERN: &str = "RC_REF_COMPARISON_BAD_PRACTICE";
 pub const UNRELATED_PATTERN: &str = "EC_UNRELATED_TYPES_USING_POINTER_EQUALITY";
 const OBJECT: &str = "java.lang.Object";
 pub const BOXES: &[&str] = &[
@@ -128,7 +129,7 @@ fn arrays(context: &Context, one: &Type, two: &Type) -> Option<u8> {
 }
 
 /// Whether the run knows the class and every type above it.
-fn known(context: &Context, name: &str) -> bool {
+pub fn known(context: &Context, name: &str) -> bool {
     let index = context.resolver.index;
     index.get(name).is_some()
         && index

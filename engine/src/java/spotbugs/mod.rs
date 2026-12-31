@@ -111,6 +111,8 @@ pub struct Context<'a> {
     pub serial: RefCell<Vec<serial::Pending>>,
     /// Exposure findings of record components, kept until every construction of the records is read.
     recorded: RefCell<Vec<(exposure::Component, Finding)>>,
+    /// The classes of the file that cannot be hashed, and the signatures that hash a class.
+    hashing: RefCell<equality::unhashable::Noted>,
     /// SE_COMPARATOR_SHOULD_BE_SERIALIZABLE findings waiting for the classes the whole run knows.
     pub comparators: RefCell<Vec<(Finding, Vec<String>)>>,
     /// UC_USELESS_OBJECT findings on objects of classes of the run, waiting for what their methods do (`locals`).
@@ -174,6 +176,7 @@ impl<'a> Context<'a> {
             scopes: std::cell::OnceCell::new(),
             serial: RefCell::new(Vec::new()),
             recorded: RefCell::new(Vec::new()),
+            hashing: RefCell::default(),
             comparators: RefCell::new(Vec::new()),
             useless: RefCell::new(Vec::new()),
             random: RefCell::new(Vec::new()),
@@ -360,6 +363,8 @@ pub struct SpotBugs {
     sync: inconsistent::Sync,
     secrets: statements::random::Secrets,
     records: exposure::Records,
+    unhashable: equality::unhashable::Unhashable,
+    equalities: compare::calls::report::Equalities,
 }
 
 impl FileRule for SpotBugs {
@@ -409,7 +414,7 @@ impl FileRule for SpotBugs {
                 detector(&context, *node);
             }
         }
-        compare::ref_comparisons(&context);
+        compare::ref_comparisons(&context, &self.equalities);
         returns::returns(&context, &self.effects);
         formats::formats(&context);
         assign::comparisons(&context, &declared, &self.effects);
@@ -439,6 +444,9 @@ impl FileRule for SpotBugs {
             self.effects.wait(context.useless.take());
         }
         self.records.note(exposure::gather(&context), context.recorded.take());
+        if context.wants(equality::unhashable::PATTERNS) {
+            equality::unhashable::gather(&context, &self.unhashable);
+        }
         self.known
             .note(calls::gather(&context), known::gather(&context), context.waiting.take());
         if context.wants(attributes::PATTERNS) {
@@ -468,6 +476,8 @@ impl FileRule for SpotBugs {
             self.sync.settle(&self.known.visits(&project.index), out);
             self.secrets.settle(out);
             self.records.settle(out);
+            self.equalities.settle(out);
+            self.unhashable.settle(|| self.known.visits(&project.index), out);
         }
     }
 }

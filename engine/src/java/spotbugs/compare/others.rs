@@ -1,9 +1,10 @@
 //! The reference comparisons other than of two `Boolean` objects: two strings (ES_COMPARING_STRINGS_WITH_EQ,
-//! ES_COMPARING_PARAMETER_STRING_WITH_EQ), a boxed number or character (RC_REF_COMPARISON), two types no value can
+//! ES_COMPARING_PARAMETER_STRING_WITH_EQ), a boxed number or character (RC_REF_COMPARISON, or
+//! RC_REF_COMPARISON_BAD_PRACTICE with a static final field declared with a boxed type), two types no value can
 //! share (EC_UNRELATED_TYPES_USING_POINTER_EQUALITY), and `equals(null)` (EC_NULL_ARG). Every comparison is its own
 //! finding, placed where the `Boolean` one is; comparisons of one method with the same pattern, priority and notes
 //! are one finding, on the first one's line.
-use super::pairs::{BOXED_PATTERN, UNRELATED_PATTERN, shown};
+use super::pairs::{BOXED_PATTERN, CONSTANT_PATTERN, UNRELATED_PATTERN, shown};
 use super::values::{Hit, Note};
 use super::{Context, lines, names, place, reach};
 use crate::engine::source::named_children;
@@ -17,6 +18,7 @@ pub const PATTERNS: &[&str] = &[
     super::kinds::STRINGS,
     super::kinds::PARAMETER,
     BOXED_PATTERN,
+    CONSTANT_PATTERN,
     UNRELATED_PATTERN,
     NULL_ARGUMENT,
 ];
@@ -66,6 +68,15 @@ fn message(hit: &Hit, context: &Context, own: &str, label: &str) -> Option<(&'st
                 vec![named, label.to_string()],
             )
         }
+        Hit::Constant(kind) => {
+            let named = shown(context, kind, own);
+            (
+                CONSTANT_PATTERN,
+                format!("Suspicious comparison of a {named} reference to constant in {label}"),
+                2,
+                vec![named, label.to_string()],
+            )
+        }
         Hit::Unrelated(priority, right, left) => {
             let (right, left) = (shown(context, right, own), shown(context, left, own));
             let text = format!("Using pointer equality to compare a {right} with a {left} in {label}");
@@ -75,7 +86,7 @@ fn message(hit: &Hit, context: &Context, own: &str, label: &str) -> Option<(&'st
 }
 
 pub fn report(context: &Context, mut found: Vec<(Node, Vec<Note>, Hit)>) {
-    found.sort_by_key(|(node, _, _)| super::order(*node));
+    super::visits::sort(context, &mut found, |(node, _, _)| *node);
     let mut seen = std::collections::HashSet::new();
     for (node, notes, hit) in found {
         let Some(class) = enclosing_types(context.resolver.scope, node).into_iter().next() else {
@@ -96,7 +107,7 @@ pub fn report(context: &Context, mut found: Vec<(Node, Vec<Note>, Hit)>) {
     }
 }
 
-fn labels(context: &Context, node: Node, own: &str) -> Vec<String> {
+pub fn labels(context: &Context, node: Node, own: &str) -> Vec<String> {
     let mut labels = place::methods(context, node);
     if labels.is_empty() {
         labels.extend(super::constant_body(context, node, own));
@@ -130,7 +141,7 @@ pub fn null_arguments(context: &Context) {
             calls.push(node);
         }
     });
-    calls.sort_by_key(|node| super::order(*node));
+    super::visits::sort(context, &mut calls, |node| *node);
     let mut seen = std::collections::HashSet::new();
     for call in calls {
         let Some(class) = enclosing_types(context.resolver.scope, call).into_iter().next() else {
@@ -217,7 +228,7 @@ pub fn after_equals(
 ) -> bool {
     let wanted = |kind: &Option<Type>| match hit {
         Hit::Strings(..) => super::kinds::is_string(kind.as_ref()),
-        Hit::Boxed(_) => kind
+        Hit::Boxed(_) | Hit::Constant(_) => kind
             .as_ref()
             .is_some_and(|kind| super::pairs::BOXES.contains(&kind.name().as_str())),
         _ => false,

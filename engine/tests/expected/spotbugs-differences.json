@@ -14,7 +14,21 @@
 ["static_lazy/calls/V.java", "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE", 100, "Redundant nullcheck of calls.V.x97, which is known to be non-null in calls.V.m97(O, O, O[], List)"],
 ["static_lazy/calls/V.java", "UC_USELESS_OBJECT", 68, "Useless object stored in variable z of method calls.V.m65(O, O, O[], List)"],
 ["static_lazy/types/K.java", "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", 24, "Return value of java.util.function.Function.apply(Object) ignored, but method has no side effect"],
-["static_writes/holders/W.java", "UC_USELESS_VOID_METHOD", 79, "Method holders.W.m76(Object, long) seems to be useless"]
+["static_writes/holders/W.java", "UC_USELESS_VOID_METHOD", 79, "Method holders.W.m76(Object, long) seems to be useless"],
+["comparison_order/s/Os.java", "RC_REF_COMPARISON", 45, "Suspicious comparison of Integer references in s.Os.w(Integer, Integer, Object)"],
+["comparison_order/s/Os.java", "RC_REF_COMPARISON", 71, "Suspicious comparison of Integer references in s.Ot.i(Integer, Integer, int)"],
+["constant_references2/s/R.java", "SA_FIELD_SELF_COMPARISON", 25, "Self comparison of R.OWN with itself in s.R.a20()"],
+["constant_references2/s/R.java", "SA_FIELD_SELF_COMPARISON", 26, "Self comparison of K.A with itself in s.R.a21()"],
+["covariant_equals2/s/W.java", "HE_EQUALS_USE_HASHCODE", 0, "s.W$A13 defines equals and uses Object.hashCode()"],
+["unhashable_records/s/V.java", "UC_USELESS_OBJECT", 6, "Useless object stored in variable s of method s.V1.m(X1)"],
+["unhashable_records/s/V.java", "UC_USELESS_VOID_METHOD", 6, "Method s.V1.m(X1) seems to be useless"],
+["unrelated_contains2/s/H.java", "SA_LOCAL_SELF_COMPARISON", 57, "Self comparison of s.H$In.contains(Object) with itself s.H$In.q(Q)"],
+["unrelated_contains2/s/H.java", "SA_LOCAL_SELF_COMPARISON", 57, "Self comparison of this with itself s.H$In.q(Q)"],
+["unrelated_contains2/s/H.java", "SA_LOCAL_SELF_COMPARISON", 58, "Self comparison of s.H$Ig.contains(Object) with itself s.H$Ig.q(Q)"],
+["unrelated_contains2/s/H.java", "SA_LOCAL_SELF_COMPARISON", 58, "Self comparison of this with itself s.H$Ig.q(Q)"],
+["unrelated_contains2/s/H.java", "SA_LOCAL_SELF_COMPARISON", 75, "Self comparison of s.H$Os.contains(Object) with itself s.H.d7(H$Os)"],
+["unrelated_equals_generics/s/D.java", "EC_UNRELATED_TYPES", 84, "Call to java.util.List<java.lang.String>.equals(s.P) in s.D.c22(P)"],
+["unrelated_equals_mixed/s/M.java", "EC_NULL_ARG", 70, "Call to equals(null) in s.M.d2(P)"]
 ],
 "added": [
 ["equality_unusual/bindings/M.java", "DLS_DEAD_LOCAL_STORE", 65, "Dead store to s in bindings.Bare.equals(Object)"],
@@ -43,6 +57,13 @@
 ["puzzlers_libraries/merges/Merges.java", "INT_BAD_COMPARISON_WITH_NONNEGATIVE_VALUE", 38, "Bad comparison of nonnegative value with -1 in merges.Merges.a6(int, int)"],
 ["static_lazy/returns/V.java", "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", 10, "Return value of in() ignored, but method has no side effect"],
 ["static_locks/leaked/Leaked.java", "SSD_DO_NOT_USE_INSTANCE_LOCK_ON_SHARED_STATIC_DATA", 15, "Static field \"count\" is modified by an instance level synchronization lock."],
-["static_writes/after/V.java", "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE", 35, "Redundant nullcheck of after.V.x36, which is known to be non-null in after.V.m36(O, Object, Thread$State)"]
+["static_writes/after/V.java", "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE", 35, "Redundant nullcheck of after.V.x36, which is known to be non-null in after.V.m36(O, Object, Thread$State)"],
+["comparison_order/s/Os.java", "RC_REF_COMPARISON", 46, "Suspicious comparison of Integer references in s.Os.w(Integer, Integer, Object)"],
+["comparison_order/s/Os.java", "RC_REF_COMPARISON", 70, "Suspicious comparison of Integer references in s.Ot.i(Integer, Integer, int)"],
+["comparison_order/s/Os.java", "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", 70, "Return value of f(int) ignored, but method has no side effect"],
+["covariant_equals/s/Z.java", "EQ_COMPARETO_USE_OBJECT_EQUALS", 42, "s.Z$N59 defines compareTo(Object) and uses Object.equals()"],
+["covariant_equals2/s/W.java", "HE_EQUALS_USE_HASHCODE", 15, "s.W$A11 defines equals and uses Object.hashCode()"],
+["unrelated_contains2/s/H.java", "SA_LOCAL_SELF_COMPARISON", 75, "Self comparison of java.util.HashSet.contains(Object) with itself s.H.d7(H$Os)"],
+["unrelated_equals_generics/s/D.java", "EC_UNRELATED_TYPES", 84, "Call to java.util.List.equals(s.P) in s.D.c22(P)"]
 ]
 }

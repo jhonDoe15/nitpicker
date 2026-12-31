@@ -1,6 +1,6 @@
 //! What SpotBugs notes for the two values of a comparison it reports, and which pattern the comparison is.
 use super::kinds;
-use super::values::{Hit, Note, Origin, Value, Walk};
+use super::values::{Hit, Kept, Note, Origin, Value, Walk};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -14,7 +14,7 @@ impl<'a> Walk<'_, 'a> {
     }
 
     /// What SpotBugs notes for one compared value: none for an unnamed one.
-    fn note(&self, value: u32) -> Option<Note> {
+    pub fn note(&self, value: u32) -> Option<Note> {
         if let Some(name) = self.holder(value) {
             return Some(Note::Local(name));
         }
@@ -35,9 +35,10 @@ impl<'a> Walk<'_, 'a> {
         }
     }
 
-    fn constant(&self, value: u32) -> Option<Note> {
+    fn kept(&self, value: u32) -> Option<(Note, Kept)> {
         match &self.origins[value as usize] {
-            Origin::Field(name, declaring, true) => Some(Note::Field(name.clone(), declaring.clone())),
+            Origin::Field(_, _, Kept::No) => None,
+            Origin::Field(name, declaring, kept) => Some((Note::Field(name.clone(), declaring.clone()), *kept)),
             _ => None,
         }
     }
@@ -52,12 +53,16 @@ impl<'a> Walk<'_, 'a> {
             return;
         }
         let Some(hit) = self.hit(left, right) else { return };
-        let constant = self
-            .constant(left.0)
-            .or_else(|| self.constant(right.0))
-            .filter(|_| matches!(hit, Hit::Boolean));
-        let notes = if let Some(constant) = constant {
-            vec![constant]
+        let kept = self
+            .kept(left.0)
+            .or_else(|| self.kept(right.0))
+            .filter(|_| matches!(hit, Hit::Boolean | Hit::Boxed(_)));
+        let hit = match (hit, &kept) {
+            (Hit::Boxed(kind), Some((_, Kept::Constant))) => Hit::Constant(kind),
+            (hit, _) => hit,
+        };
+        let notes = if let Some((field, _)) = kept {
+            vec![field]
         } else {
             let mut notes: Vec<Note> = [right.0, left.0]
                 .into_iter()

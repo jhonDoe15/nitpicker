@@ -34,7 +34,6 @@
   "InconsistentAnnotations",
   "DroppedException",
   "FindSqlInjection",
-  "FindHEmismatch",
   "FindRunInvocations",
   "FindSpinLoop",
   "InitializationChain",
@@ -42,7 +41,6 @@
   "MutableLock",
   "Naming",
   "FindNullDerefsInvolvingNonShortCircuitEvaluation",
-  "FindRefComparison",
   "FindInconsistentSync2",
   "IncompatMask",
   "SuperfluousInstanceOf",
@@ -54,6 +52,5 @@
   "BadSyntaxForRegularExpression",
   "FindPuzzlers",
   "IntCast2LongAsInstant",
-  "FindUnrelatedTypesInGenericContainer",
   "CrossSiteScripting"
 ]

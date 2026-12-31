@@ -20,7 +20,7 @@ pub struct Shape<'t> {
 }
 
 pub fn class_shape(context: &Context, class: Node) {
-    let [equals, casts, incompatible, hashes, unusual] = super::equality::PATTERNS;
+    let [equals, casts, incompatible, hashes, unusual, covariant, unhashable] = super::equality::PATTERNS;
     let wanted = [
         singletons::PATTERNS,
         clones::PATTERNS,
@@ -29,6 +29,8 @@ pub fn class_shape(context: &Context, class: Node) {
         incompatible,
         hashes,
         unusual,
+        covariant,
+        unhashable,
         super::serial::PATTERNS,
         super::comparators::PATTERNS,
     ];

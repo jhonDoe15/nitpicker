@@ -1,3 +1,10 @@
+export const HIDDEN_MISMATCHES: readonly string[] = [
+  'EQ_ABSTRACT_SELF',
+  'CO_ABSTRACT_SELF',
+  'HE_HASHCODE_USE_OBJECT_EQUALS',
+  'HE_HASHCODE_NO_EQUALS',
+];
+
 const ANDROID: readonly string[] = [
   'AndroidSqlInjectionDetector',
   'BroadcastDetector',
@@ -129,4 +136,6 @@ export const FILTERED_PATTERNS: readonly string[] = [
 export const HIDDEN_AT_MEDIUM: readonly string[] = [
   'PA_PUBLIC_MUTABLE_OBJECT_ATTRIBUTE',
   'DM_FP_NUMBER_CTOR',
+  ...HIDDEN_MISMATCHES,
+  'GC_UNCHECKED_TYPE_IN_GENERIC_CALL',
 ];

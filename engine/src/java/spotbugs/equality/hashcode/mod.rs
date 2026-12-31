@@ -304,6 +304,27 @@ fn inherited(context: &Context, shape: &Shape) {
     );
 }
 
+/// Whether objects of the class are equal by an `equals(Object)` it writes and hashed by `Object`: not for an abstract
+/// class or an `equals` that does what that of `Object` does.
+pub fn unhashable(context: &Context, shape: &Shape) -> bool {
+    if !plain(shape) || has_modifier(shape.class, "abstract") || own_hash(context, shape) {
+        return false;
+    }
+    methods(context, shape, "equals")
+        .iter()
+        .any(|(method, parameters)| takes(parameters, OBJECT) && !declared(context, shape, *method).trivial)
+        && above(context.resolver.index, &shape.own).is_some_and(|found| matches!(found.hash, Hash::Object))
+}
+
+/// The priority of an `equals` of the class's own type where `equals(Object)` is that of `Object`: surer in a public
+/// class, and in a concrete one with a `hashCode` other than that of `Object`; `None` when it is hidden.
+pub fn self_equals_priority(context: &Context, shape: &Shape) -> Option<u8> {
+    let hashes = own_hash(context, shape)
+        || above(context.resolver.index, &shape.own).is_some_and(|found| !matches!(found.hash, Hash::Object));
+    let surer = u8::from(hashes && !has_modifier(shape.class, "abstract"));
+    Some(2 + u8::from(!public(shape)) - surer).filter(|priority| *priority <= 2)
+}
+
 pub fn check(context: &Context, shape: &Shape) {
     let written = lombok::written(context, &shape.own).any(|method| method.name == "equals");
     if !plain(shape) || written || own_hash(context, shape) {

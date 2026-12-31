@@ -38,7 +38,7 @@ pub fn takes(parameters: &[Type], name: &str) -> bool {
 }
 
 /// What the superclass chain of a class holds for `equals(Object)`.
-enum Above<'i> {
+pub enum Above<'i> {
     Object,
     Unknown,
     /// The class declares it, or javac writes a bridge for it into the class.
@@ -49,7 +49,7 @@ enum Above<'i> {
 }
 
 /// The `equals` above a class as SpotBugs sees the class path: a hidden superclass ends the chain with none above it.
-fn above_seen<'i>(index: &'i TypeIndex, own: &str) -> Above<'i> {
+pub fn above_seen<'i>(index: &'i TypeIndex, own: &str) -> Above<'i> {
     let Some(start) = index.get_seen(own) else {
         return Above::Unknown;
     };

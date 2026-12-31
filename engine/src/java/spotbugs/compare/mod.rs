@@ -5,7 +5,7 @@
 //! from or the method that returned it. A final `Boolean` field (`Boolean.TRUE`, a captured `val$x`) is the only
 //! value noted, the left one when both are. A value known to be null is never reported. Comparisons of one method
 //! with the same notes are one finding, on the first one's line.
-mod calls;
+pub mod calls;
 mod eval;
 mod flow;
 mod generics;
@@ -18,6 +18,7 @@ mod others;
 mod pairs;
 pub(super) mod reach;
 mod values;
+pub mod visits;
 
 use super::{Context, names, place};
 use crate::engine::source::named_children;
@@ -104,18 +105,39 @@ fn member_of(node: Node<'_>) -> Option<Node<'_>> {
     found
 }
 
-pub fn ref_comparisons(context: &Context) {
+pub fn ref_comparisons(context: &Context, equalities: &calls::report::Equalities) {
     let booleans = context.wants(&[PATTERN]);
     let others = context.wants(others::PATTERNS);
     if others {
         others::null_arguments(context);
     }
-    if !booleans && !others {
+    let asks = context.wants(calls::report::PATTERNS) || context.wants(calls::collections::PATTERNS);
+    if !booleans && !others && !asks {
         return;
     }
+    let tests = if context.wants(calls::report::PATTERNS) {
+        calls::report::tests(context)
+    } else {
+        HashMap::new()
+    };
     let mut wanted = HashSet::new();
     let mut members: Vec<Node> = Vec::new();
+    let mut held = HashSet::new();
+    let mut want = |node| {
+        let node: Node = node;
+        wanted.insert(node.id());
+        if let Some(member) = member_of(node).filter(|member| held.insert(member.id())) {
+            members.push(member);
+        }
+    };
     crate::engine::source::walk(context.file.tree.root_node(), |node| {
+        if asks && node.kind() == "method_invocation" {
+            let asked = calls::report::may_ask(context, node) && !calls::report::surely_same(context, node);
+            if asked && calls::report::runs(context, node) {
+                want(node);
+            }
+            return;
+        }
         if node.kind() != "binary_expression"
             || !node
                 .child_by_field_name("operator")
@@ -137,12 +159,10 @@ pub fn ref_comparisons(context: &Context) {
         {
             return;
         }
-        wanted.insert(node.id());
-        if let Some(member) = member_of(node).filter(|member| !members.iter().any(|known| known.id() == member.id())) {
-            members.push(member);
-        }
+        want(node);
     });
     if wanted.is_empty() {
+        equalities.note(tests, Vec::new());
         return;
     }
     let mut walk = values::Walk {
@@ -155,6 +175,7 @@ pub fn ref_comparisons(context: &Context) {
         kinds: HashMap::new(),
         public: false,
         equals: Vec::new(),
+        calls: Vec::new(),
     };
     for member in members {
         walk.env = Default::default();
@@ -162,6 +183,7 @@ pub fn ref_comparisons(context: &Context) {
         walk.member(member);
     }
     let calls = std::mem::take(&mut walk.equals);
+    let asked = std::mem::take(&mut walk.calls);
     value_safe(context, &mut walk.found);
     let (boolean, mut other): (Vec<_>, Vec<_>) = walk
         .found
@@ -175,6 +197,7 @@ pub fn ref_comparisons(context: &Context) {
         );
     }
     others::report(context, other);
+    equalities.note(tests, calls::report::report(context, asked));
 }
 
 const NO_CHECKS: &[String] = &[];
@@ -199,7 +222,12 @@ fn skewed(context: &Context, node: Node) -> bool {
 /// alone (`equality_skipped`: value-safe boxes, the fast path before a value test, the null branch) is not reported
 /// either, so the finding does not come back under SpotBugs' name. `--spotbugs-exact` keeps SpotBugs' answer.
 fn value_safe(context: &Context, found: &mut Vec<(Node, Vec<Note>, values::Hit)>) {
-    let boxes = |hit: &values::Hit| matches!(hit, values::Hit::Boolean | values::Hit::Boxed(_));
+    let boxes = |hit: &values::Hit| {
+        matches!(
+            hit,
+            values::Hit::Boolean | values::Hit::Boxed(_) | values::Hit::Constant(_)
+        )
+    };
     if !crate::java::spotbugs::hardened() {
         return;
     }
@@ -232,7 +260,7 @@ fn order(node: Node) -> (bool, usize) {
 }
 
 fn report(context: &Context, mut found: Vec<(Node, Vec<values::Note>)>) {
-    found.sort_by_key(|(node, _)| order(*node));
+    visits::sort(context, &mut found, |(node, _)| *node);
     let mut seen: HashMap<String, HashSet<Vec<values::Note>>> = HashMap::new();
     for (node, notes) in found {
         let Some(class) = enclosing_types(context.resolver.scope, node).into_iter().next() else {
@@ -297,11 +325,17 @@ fn shown(class: &str, own: &str) -> String {
     class.to_string()
 }
 
-/// A called method: the class of the value it is called on, else the class that declares it.
+/// A called method: the class of the value it is called on, else the class around that has it, else the class that
+/// declares it.
 pub fn called(context: &Context, call: Node, found: &Call) -> Option<String> {
     let owner = match call.child_by_field_name("object") {
         Some(object) if object.kind() != "super" => found.receiver.erased().name(),
-        _ => found.declaring.clone(),
+        Some(_) => found.declaring.clone(),
+        None => enclosing_types(context.resolver.scope, call)
+            .into_iter()
+            .find(|around| context.resolver.index.is_subtype(around, &found.declaring))
+            .filter(|_| !context.resolver.index.from_source(&found.declaring))
+            .unwrap_or_else(|| found.declaring.clone()),
     };
     let binary = names::binary(context, &owner);
     let written = binary.strip_prefix("java.lang.").map_or(binary.clone(), String::from);

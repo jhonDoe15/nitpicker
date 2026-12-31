@@ -103,6 +103,49 @@ impl<'t> Body<'_, '_, 't> {
     }
 }
 
+impl<'t> Body<'_, '_, 't> {
+    /// The type a node tests the `equals` argument for.
+    fn tested(&self, node: Node<'t>, parameter: &str) -> Option<Type> {
+        let context = self.context;
+        let alias = |node: Option<Node<'_>>| node.is_some_and(|node| self.holds(node, parameter, 0));
+        let tested = match node.kind() {
+            "instanceof_expression" if alias(node.child_by_field_name("left")) => instance_test(node),
+            "cast_expression" if alias(node.child_by_field_name("value")) => node.child_by_field_name("type"),
+            "method_invocation" => {
+                let called = node.child_by_field_name("name").map(|name| context.text(name));
+                let argument = node
+                    .child_by_field_name("arguments")
+                    .and_then(|list| named_children(list).into_iter().next());
+                let object = node
+                    .child_by_field_name("object")
+                    .and_then(|object| self.class_literal(object));
+                object.filter(|_| matches!(called, Some("isInstance" | "cast")) && alias(argument))
+            }
+            "switch_label" => {
+                let switch = crate::engine::source::ancestor(node, &["switch_statement", "switch_expression"]);
+                let on = switch
+                    .and_then(|switch| switch.child_by_field_name("condition"))
+                    .and_then(|condition| named_children(condition).into_iter().next().or(Some(condition)));
+                let pattern = children(node)
+                    .into_iter()
+                    .find(|part| matches!(part.kind(), "type_pattern" | "record_pattern" | "pattern"));
+                let pattern = pattern.map(|pattern| {
+                    if pattern.kind() == "pattern" {
+                        named_children(pattern).into_iter().next().unwrap_or(pattern)
+                    } else {
+                        pattern
+                    }
+                });
+                pattern.filter(|_| alias(on)).and_then(pattern_type)
+            }
+            _ => None,
+        };
+        tested
+            .and_then(|written| context.resolver.type_node(written))
+            .or_else(|| delegated(context, node, &alias))
+    }
+}
+
 /// `x.equals(o)` on a value whose type is a class: SpotBugs takes the call as a test for that class.
 fn delegated(context: &Context, node: Node, alias: &dyn Fn(Option<Node>) -> bool) -> Option<Type> {
     let called = node
@@ -187,15 +230,15 @@ pub fn instance_test(node: Node) -> Option<Node> {
     node.child_by_field_name("right").or(pattern).and_then(pattern_type)
 }
 
-pub fn check(context: &Context, shape: &Shape) {
-    let interface = matches!(
-        shape.class.kind(),
-        "interface_declaration" | "annotation_type_declaration"
-    );
-    if interface || !context.wants(PATTERNS) {
-        return;
-    }
-    for (method, parameters) in methods(context, shape, "equals") {
+/// An `equals(Object)` of a class: the method, its label, and every type its argument is tested for, with the test.
+struct Tests<'t> {
+    label: String,
+    found: Vec<(Node<'t>, Type)>,
+}
+
+fn tests<'t>(context: &Context, own: &str, methods: Vec<(Node<'t>, Vec<Type>)>) -> Vec<Tests<'t>> {
+    let mut all = Vec::new();
+    for (method, parameters) in methods {
         let boolean = method
             .child_by_field_name("type")
             .is_some_and(|kind| context.text(kind) == "boolean");
@@ -205,15 +248,13 @@ pub fn check(context: &Context, shape: &Shape) {
         else {
             continue;
         };
-        let Some(parameter) = method.child_by_field_name("parameters").and_then(|list| {
+        let parameter = method.child_by_field_name("parameters").and_then(|list| {
             named_children(list)
                 .into_iter()
                 .find(|part| part.kind() == "formal_parameter")
-        }) else {
-            continue;
-        };
+        });
         let Some(name) = parameter
-            .child_by_field_name("name")
+            .and_then(|parameter| parameter.child_by_field_name("name"))
             .map(|name| context.text(name).to_string())
         else {
             continue;
@@ -221,48 +262,57 @@ pub fn check(context: &Context, shape: &Shape) {
         let mut nodes = Vec::new();
         super::super::comparators::own_nodes(code, &mut nodes);
         let body = Body { context, nodes };
-        let label = names::method(context, &shape.own, method, None);
-        let alias = |node: Option<Node<'_>>| node.is_some_and(|node| body.holds(node, &name, 0));
+        let found = body
+            .nodes
+            .iter()
+            .filter_map(|node| Some((*node, body.tested(*node, &name)?)))
+            .collect();
+        all.push(Tests {
+            label: names::method(context, own, method, None),
+            found,
+        });
+    }
+    all
+}
+
+/// The classes the `equals(Object)` of a class tests its argument for.
+pub fn tested(context: &Context, own: &str, class: Node) -> Vec<String> {
+    let body = class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
+    let methods = body
+        .map_or_default(place::members)
+        .into_iter()
+        .filter(|member| {
+            let name = member.child_by_field_name("name");
+            member.kind() == "method_declaration" && name.is_some_and(|name| context.text(name) == "equals")
+        })
+        .map(|member| {
+            let list = member.child_by_field_name("parameters");
+            (member, context.resolver.parameters(list).0)
+        })
+        .collect();
+    tests(context, own, methods)
+        .into_iter()
+        .flat_map(|tests| tests.found)
+        .filter_map(|(_, kind)| match kind {
+            Type::Class(name, _) => Some(name),
+            _ => None,
+        })
+        .collect()
+}
+
+pub fn check(context: &Context, shape: &Shape) {
+    let interface = matches!(
+        shape.class.kind(),
+        "interface_declaration" | "annotation_type_declaration"
+    );
+    if interface || !context.wants(PATTERNS) {
+        return;
+    }
+    for Tests { label, found } in tests(context, &shape.own, methods(context, shape, "equals")) {
         let mut reported = HashSet::new();
-        for node in &body.nodes {
-            let tested = match node.kind() {
-                "instanceof_expression" if alias(node.child_by_field_name("left")) => instance_test(*node),
-                "cast_expression" if alias(node.child_by_field_name("value")) => node.child_by_field_name("type"),
-                "method_invocation" => {
-                    let called = node.child_by_field_name("name").map(|name| context.text(name));
-                    let argument = node
-                        .child_by_field_name("arguments")
-                        .and_then(|list| named_children(list).into_iter().next());
-                    let object = node
-                        .child_by_field_name("object")
-                        .and_then(|object| body.class_literal(object));
-                    object.filter(|_| matches!(called, Some("isInstance" | "cast")) && alias(argument))
-                }
-                "switch_label" => {
-                    let switch = crate::engine::source::ancestor(*node, &["switch_statement", "switch_expression"]);
-                    let on = switch
-                        .and_then(|switch| switch.child_by_field_name("condition"))
-                        .and_then(|condition| named_children(condition).into_iter().next().or(Some(condition)));
-                    let pattern = children(*node)
-                        .into_iter()
-                        .find(|part| matches!(part.kind(), "type_pattern" | "record_pattern" | "pattern"));
-                    let pattern = pattern.map(|pattern| {
-                        if pattern.kind() == "pattern" {
-                            named_children(pattern).into_iter().next().unwrap_or(pattern)
-                        } else {
-                            pattern
-                        }
-                    });
-                    pattern.filter(|_| alias(on)).and_then(pattern_type)
-                }
-                _ => None,
-            };
-            let Some(kind) = tested
-                .and_then(|written| context.resolver.type_node(written))
-                .or_else(|| delegated(context, *node, &alias))
-            else {
-                continue;
-            };
+        for (node, kind) in found {
             let Some((shown, priority)) = incompatible(context, shape, &kind).filter(|(_, priority)| *priority <= 2)
             else {
                 continue;
@@ -270,11 +320,11 @@ pub fn check(context: &Context, shape: &Shape) {
             if !reported.insert(shown.clone()) {
                 continue;
             }
-            let line = super::super::compare::lines::line(context, *node);
+            let line = super::super::compare::lines::line(context, node);
             let message = format!("{label} checks for operand being a {shown}");
             context.report_listed(
                 PATTERNS[0],
-                *node,
+                node,
                 line,
                 message,
                 place::function(&label),

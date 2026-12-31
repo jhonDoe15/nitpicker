@@ -1,4 +1,11 @@
 //! Calls and lambdas: the value a call gives, as javac boxes and unboxes, and a lambda body as its own method.
+pub mod collections;
+pub mod kinds;
+pub mod relate;
+pub mod report;
+
+pub use report::Found;
+
 use super::values::{BOOLEAN, Frame, Origin, Value, Walk};
 use crate::engine::source::named_children;
 use crate::java::types::expr::{Binding, Receiver};
@@ -21,6 +28,9 @@ impl<'a> Walk<'_, 'a> {
             return self.plain(self.kind_of(node));
         };
         self.note_equals(node, &found, held.as_ref(), &values);
+        if self.wanted.contains(&node.id()) {
+            self.judge(node, &found, held.as_ref(), &values);
+        }
         let boxing = found.declaring == BOOLEAN
             && found.method.name == "valueOf"
             && matches!(found.method.parameters.as_slice(), [Type::Primitive("boolean")]);
@@ -68,6 +78,9 @@ impl<'a> Walk<'_, 'a> {
                             });
                     let value = self.parameter(kind.clone());
                     self.declare(self.context.text(name), value, kind);
+                    if let Some(local) = self.env.locals.last_mut() {
+                        local.bare = true;
+                    }
                 }
             }
         }

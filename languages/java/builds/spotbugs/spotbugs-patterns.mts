@@ -21,6 +21,8 @@ import { HASH_COMPARISONS } from './spotbugs-placed.mts';
 import { INJECTIONS } from './taint/spotbugs-taint-placed.mts';
 import { MISUSED_PATTERNS } from './misused/spotbugs-misused-placed.mts';
 import { PRACTICE_PATTERNS } from './practice/spotbugs-practice-placed.mts';
+import { COLLECTION_PATTERNS, EQUALS_CALL_PATTERNS } from './equality/spotbugs-calls-placed.mts';
+import { COVARIANT_PATTERNS, UNHASHABLE_PATTERNS } from './equality/spotbugs-covariant-placed.mts';
 import { EQUALS_PATTERNS } from './equality/spotbugs-equals-placed.mts';
 import { PUZZLER_PATTERNS } from './puzzlers/spotbugs-puzzlers-placed.mts';
 import { STATIC_PATTERNS } from './statics/spotbugs-statics-placed.mts';
@@ -226,6 +228,10 @@ export const ON_ENGINE: readonly string[] = [
   ...PUZZLER_PATTERNS,
   ...STATIC_PATTERNS,
   ...EQUALS_PATTERNS,
+  ...EQUALS_CALL_PATTERNS,
+  ...COLLECTION_PATTERNS,
+  ...COVARIANT_PATTERNS,
+  ...UNHASHABLE_PATTERNS,
   ...COOKIE_PATTERNS,
   ...XML_PATTERNS,
   ...UNTRUSTED_INPUT_PATTERNS,
@@ -248,6 +254,8 @@ export const LOMBOK_WITHOUT_CLASSES: readonly string[] = [
   'UG_',
   'IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN',
   ...HASHCODE_PATTERNS,
+  ...COVARIANT_PATTERNS,
+  ...UNHASHABLE_PATTERNS,
 ];
 export const LOMBOK_WRITES: readonly string[] = [
   'AT_',

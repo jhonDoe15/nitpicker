@@ -1,4 +1,7 @@
+import { COLLECTION_PATTERNS, EQUALS_CALL_PATTERNS } from './spotbugs-calls-placed.mts';
+import { COVARIANT_PATTERNS, UNHASHABLE_PATTERNS } from './spotbugs-covariant-placed.mts';
 import { EQUALS_DETECTORS } from './spotbugs-equals-placed.mts';
+import { HIDDEN_MISMATCHES } from '../detectors/spotbugs-dropped.mts';
 import type { Placed } from '../typed/placement.mts';
 
 const NOTE = 'note';
@@ -11,6 +14,7 @@ export const REFERENCE_PATTERNS: readonly string[] = [
   'ES_COMPARING_PARAMETER_STRING_WITH_EQ',
   'EC_NULL_ARG',
   'RC_REF_COMPARISON',
+  'RC_REF_COMPARISON_BAD_PRACTICE',
   'EC_UNRELATED_TYPES_USING_POINTER_EQUALITY',
 ];
 
@@ -34,14 +38,20 @@ export const COMPARATOR_DETECTORS: Readonly<Record<string, readonly string[]>> =
   FindRefComparison: [
     ...REFERENCE_PATTERNS,
     'RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN',
-    'RC_REF_COMPARISON_BAD_PRACTICE',
-    'EC_UNRELATED_TYPES',
-    'EC_UNRELATED_CLASS_AND_INTERFACE',
-    'EC_UNRELATED_INTERFACES',
-    'EC_ARRAY_AND_NONARRAY',
-    'EC_BAD_ARRAY_COMPARE',
-    'EC_INCOMPATIBLE_ARRAY_COMPARE',
+    ...EQUALS_CALL_PATTERNS,
     'DMI_DOH',
+  ],
+  FindHEmismatch: [
+    ...HASHCODE_PATTERNS,
+    ...COVARIANT_PATTERNS,
+    ...UNHASHABLE_PATTERNS,
+    'EQ_DOESNT_OVERRIDE_EQUALS',
+    'EQ_COMPARETO_USE_OBJECT_EQUALS',
+    ...HIDDEN_MISMATCHES,
+  ],
+  FindUnrelatedTypesInGenericContainer: [
+    ...COLLECTION_PATTERNS,
+    'GC_UNCHECKED_TYPE_IN_GENERIC_CALL',
   ],
   ...EQUALS_DETECTORS,
 };
@@ -86,6 +96,11 @@ export const EQUALITY_PLACED: Readonly<Record<string, Placed>> = {
   RC_REF_COMPARISON: {
     text: 'Suspicious reference comparison',
     levels: { 1: ERROR },
+    placement: SHOWN,
+  },
+  RC_REF_COMPARISON_BAD_PRACTICE: {
+    text: 'Suspicious reference comparison to constant',
+    levels: { 2: NOTE },
     placement: SHOWN,
   },
   EC_UNRELATED_TYPES_USING_POINTER_EQUALITY: {

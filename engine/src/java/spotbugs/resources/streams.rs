@@ -387,6 +387,23 @@ impl Resource for Streams {
     }
 }
 
+/// Where a block goes on to, in the order SpotBugs takes them: where its test fails first.
+pub fn next_blocks(graph: &Cfg, block: usize) -> Vec<usize> {
+    match &graph.blocks[block].exit {
+        Exit::End => Vec::new(),
+        Exit::Jump(to) => vec![*to],
+        Exit::Branch(_, holds, fails) => vec![*fails, *holds],
+        Exit::Any(all) => {
+            let looped = all.len() == 2
+                && graph.blocks[all[0]]
+                    .steps
+                    .first()
+                    .is_some_and(|step| step.kind() == "enhanced_for_statement");
+            if looped { vec![all[1], all[0]] } else { all.clone() }
+        }
+    }
+}
+
 /// The order SpotBugs meets the blocks in: a branch's jump target before the code after it, handlers last.
 fn order(graph: &Cfg) -> Vec<usize> {
     let mut seen = vec![false; graph.blocks.len()];
@@ -405,20 +422,7 @@ fn order(graph: &Cfg) -> Vec<usize> {
     }) {
         found.push(block);
         let here = &graph.blocks[block];
-        let next: Vec<usize> = match &here.exit {
-            Exit::End => Vec::new(),
-            Exit::Jump(to) => vec![*to],
-            Exit::Branch(_, holds, fails) => vec![*fails, *holds],
-            Exit::Any(all) => {
-                let looped = all.len() == 2
-                    && graph.blocks[all[0]]
-                        .steps
-                        .first()
-                        .is_some_and(|step| step.kind() == "enhanced_for_statement");
-                if looped { vec![all[1], all[0]] } else { all.clone() }
-            }
-        };
-        for to in next.into_iter().map(|to| through(graph, to)) {
+        for to in next_blocks(graph, block).into_iter().map(|to| through(graph, to)) {
             if !seen[to] {
                 seen[to] = true;
                 queue.push_back(to);
@@ -430,7 +434,7 @@ fn order(graph: &Cfg) -> Vec<usize> {
 }
 
 /// The block after the empty blocks that only jump on: SpotBugs has no block for them.
-fn through(graph: &Cfg, mut block: usize) -> usize {
+pub fn through(graph: &Cfg, mut block: usize) -> usize {
     for _ in 0..graph.blocks.len() {
         match &graph.blocks[block].exit {
             Exit::Jump(to) if graph.blocks[block].steps.is_empty() => block = *to,

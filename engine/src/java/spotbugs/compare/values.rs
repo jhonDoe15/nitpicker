@@ -11,12 +11,22 @@ use tree_sitter::Node;
 pub const BOOLEAN: &str = "java.lang.Boolean";
 pub const STRING: &str = "java.lang.String";
 
+/// What a field read says of a comparison: a final field of a boxed type is the only value SpotBugs notes.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Kept {
+    No,
+    /// Final and declared with a boxed type.
+    Final,
+    /// Static too.
+    Constant,
+}
+
 #[derive(Clone, PartialEq)]
 pub enum Origin {
     Plain,
     Null,
-    /// A field read: its name, the binary name of the class that declares it, and whether it is a final `Boolean`.
-    Field(String, String, bool),
+    /// A field read: its name, the binary name of the class that declares it, and how it is kept.
+    Field(String, String, Kept),
     /// The result of a call, named as SpotBugs names the called method.
     Call(String),
     /// `Boolean.valueOf(boolean)` of another value, as javac boxes.
@@ -41,6 +51,8 @@ pub struct Local {
     pub value: u32,
     pub kind: Option<Rc<Type>>,
     pub declared: Option<Rc<Type>>,
+    /// Its type arguments are lost: a parameter javac adds or writes for a lambda.
+    pub bare: bool,
 }
 
 #[derive(Clone, Default)]
@@ -72,6 +84,8 @@ pub struct Walk<'c, 'a> {
     pub public: bool,
     /// Calls of `equals`: the call and the types of the two values it compares.
     pub equals: Vec<(Node<'a>, Option<Type>, Option<Type>)>,
+    /// The `equals` and collection calls to report.
+    pub calls: Vec<super::calls::Found<'a>>,
 }
 
 /// What a reported comparison is.
@@ -82,6 +96,8 @@ pub enum Hit {
     Strings(&'static str, u8),
     /// A boxed value: the left side's type.
     Boxed(Type),
+    /// A boxed value and a constant of a boxed type: the left side's type.
+    Constant(Type),
     /// Unrelated types: the priority, the right and the left side's type.
     Unrelated(u8, Type, Type),
 }
@@ -110,6 +126,7 @@ impl Walk<'_, '_> {
             value: value.0,
             kind: value.1.map(Rc::new),
             declared: declared.map(Rc::new),
+            bare: false,
         });
     }
 
@@ -136,7 +153,8 @@ impl Walk<'_, '_> {
             };
             let string = text(mine) || text(&theirs);
             let kind = self.met(mine.value, theirs.value);
-            mine.value = self.fresh(Origin::Plain);
+            let held = |local: &Local| (local.value, local.kind.as_deref().cloned());
+            mine.value = self.met_field(&held(mine), &held(&theirs));
             if let Some(kind) = kind {
                 self.kinds.insert(mine.value, kind);
             }
@@ -157,6 +175,29 @@ impl Walk<'_, '_> {
         }
         self.env.locals = locals;
         self.env.loads.retain(|load| other.loads.contains(load));
+    }
+
+    /// The value two values make where they meet: two final fields of a boxed type other than `Boolean` make the second
+    /// one, one that meets `null` stays, anything else makes a plain one.
+    pub fn met_field(&mut self, first: &Value, second: &Value) -> u32 {
+        let kept = |(value, kind): &Value| {
+            let boxed = kind
+                .as_ref()
+                .is_some_and(|kind| super::pairs::BOXES.contains(&kind.name().as_str()));
+            boxed
+                && matches!(
+                    self.origins[*value as usize],
+                    Origin::Field(_, _, Kept::Final | Kept::Constant)
+                )
+        };
+        let null = |(value, _): &Value| self.origins[*value as usize] == Origin::Null;
+        let chosen = match (kept(first), kept(second)) {
+            (_, true) if kept(first) || null(first) => Some(second.0),
+            (true, _) if null(second) => Some(first.0),
+            _ => None,
+        };
+        let origin = chosen.map_or(Origin::Plain, |chosen| self.origins[chosen as usize].clone());
+        self.fresh(origin)
     }
 
     /// The kind of the value two values make where they meet.
@@ -219,11 +260,17 @@ impl Walk<'_, '_> {
         if let Some(load) = known {
             return (load.3, kind);
         }
-        let constant = field.flags & flag::FINAL != 0 && field.kind.name() == BOOLEAN;
-        let origin = if constant && self.null_constant(declaring, &field.name) {
+        let held = field.kind.name();
+        let boxed = held == BOOLEAN || super::pairs::BOXES.contains(&held.as_str());
+        let kept = match (field.flags & flag::FINAL != 0 && boxed, field.flags & flag::STATIC != 0) {
+            (true, true) => Kept::Constant,
+            (true, false) => Kept::Final,
+            _ => Kept::No,
+        };
+        let origin = if kept != Kept::No && self.null_constant(declaring, &field.name) {
             Origin::Null
         } else {
-            Origin::Field(field.name.clone(), binary.clone(), constant)
+            Origin::Field(field.name.clone(), binary.clone(), kept)
         };
         let value = self.kinded(origin, kinds::of_field(field));
         self.env.loads.push((object, binary, field.name.clone(), value));
@@ -251,6 +298,7 @@ impl Walk<'_, '_> {
                         value,
                         kind: shared.clone(),
                         declared: shared,
+                        bare: true,
                     },
                 );
                 self.frame = Frame::Lambda(at + 1);
@@ -271,9 +319,11 @@ impl Walk<'_, '_> {
                 if let Some(load) = known {
                     return (load.3, kind);
                 }
-                let constant = kind.as_ref().is_some_and(|kind| kind.name() == BOOLEAN);
+                let boxed = kind.as_ref().map_or_default(Type::name);
+                let final_box = boxed == BOOLEAN || super::pairs::BOXES.contains(&boxed.as_str());
+                let kept = if final_box { Kept::Final } else { Kept::No };
                 let fixed = kinds::is_string(kind.as_ref()).then_some(Kind::Static);
-                let value = self.kinded(Origin::Field(field.clone(), binary.clone(), constant), fixed);
+                let value = self.kinded(Origin::Field(field.clone(), binary.clone(), kept), fixed);
                 self.env.loads.push((Some(0), binary, field, value));
                 (value, kind)
             }

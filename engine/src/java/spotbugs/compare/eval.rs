@@ -161,7 +161,10 @@ impl<'a> Walk<'_, 'a> {
             }
             Some(Binding::Field(_, declaring, field)) => {
                 let declaring = declaring.name.clone();
-                let kind = super::super::observed::observed(context, node).or_else(|| Some(field.kind.clone()));
+                let kind = Some(stored_kind(
+                    super::super::observed::observed(context, node),
+                    &field.kind,
+                ));
                 self.field(Some(0), &declaring, field, kind)
             }
             None => match self.env.locals.iter().rev().find(|local| &*local.name == name) {
@@ -223,7 +226,10 @@ impl<'a> Walk<'_, 'a> {
         let Some((_, field)) = context.resolver.index.field(&declaring, &name) else {
             return self.plain(self.kind_of(node));
         };
-        let kind = super::super::observed::observed(context, node).or_else(|| Some(field.kind.clone()));
+        let kind = Some(stored_kind(
+            super::super::observed::observed(context, node),
+            &field.kind,
+        ));
         self.field(holder, &declaring, field, kind)
     }
 
@@ -321,7 +327,11 @@ impl<'a> Walk<'_, 'a> {
             return (first.0, kind);
         }
         let met = self.met(first.0, second.0);
-        (self.kinded(Origin::Plain, met), kind)
+        let value = self.met_field(&first, &second);
+        if let Some(met) = met {
+            self.kinds.insert(value, met);
+        }
+        (value, kind)
     }
 
     fn binary(&mut self, node: Node<'a>) -> Value {
@@ -343,6 +353,14 @@ impl<'a> Walk<'_, 'a> {
             self.compared(node, &first, &second);
         }
         self.plain(self.kind_of(node))
+    }
+}
+
+/// The type a field read gives: that of the values stored in the field, boxed when the field is of a boxed type.
+fn stored_kind(observed: Option<Type>, declared: &Type) -> Type {
+    match (observed, declared) {
+        (Some(Type::Primitive(_)) | None, _) => declared.clone(),
+        (Some(kind), _) => kind,
     }
 }
 

@@ -4,7 +4,7 @@ mod locks;
 mod loops;
 mod obligations;
 mod screen;
-mod streams;
+pub mod streams;
 
 use super::Context;
 use crate::engine::source::walk;
