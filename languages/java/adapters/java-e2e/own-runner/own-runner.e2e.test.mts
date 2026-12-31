@@ -97,3 +97,32 @@ describe.skipIf(!enabled)('the projects a module requires', () => {
     ]);
   }, 120_000);
 });
+
+describe.skipIf(!enabled)("the answer with Gradle's configuration cache", () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-cached-answer-'));
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  function answered(cache: boolean): unknown {
+    writeTree(root, { 'gradle.properties': `org.gradle.configuration-cache=${String(cache)}\n` });
+    return askGradle(root, {
+      gradle,
+      environment: process.env,
+      tools: { pmd: ['net.sourceforge.pmd:pmd-java:7.0.0'] },
+    });
+  }
+
+  it('is the answer without it, also after files appear that no build script names', () => {
+    writeTree(root, UNUSUAL_BUILD);
+    answered(true);
+    writeTree(root, {
+      'app/src/main/java/demo/Added.java': 'package demo;\n\npublic class Added {}\n',
+      'testkit/src/test/java/demo/kit/KitTest.java': 'package demo.kit;\n\nclass KitTest {}\n',
+      'empty/src/main/resources/a.txt': 'a\n',
+    });
+    const cached = answered(true);
+
+    expect(cached).toEqual(answered(false));
+  }, 300_000);
+});

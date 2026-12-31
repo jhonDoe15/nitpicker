@@ -17,7 +17,7 @@ import { wantedTools } from '../../builds/gradle-answer/own-runner.mts';
 import { readPinnedTools } from '../../catalog/java-build.mts';
 
 const projectWith = useTempProjects('nitpicker-answered-run-');
-const ANSWER = '-Pnitpicker.answer=';
+const ANSWER = '-Dnitpicker.answer=';
 const SETS = ['main', 'test'].map((name) => ({ name, sources: [], processorOutput: null }));
 
 function gradleAnswering(files: Readonly<Record<string, string>>): JavaSpawn {

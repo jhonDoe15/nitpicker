@@ -1,7 +1,4 @@
-def argument = { String name -> gradle.startParameter.projectProperties[name] }
 def scriptDirectory = buildscript.sourceFile.parentFile
-def answerFolder = new File(argument('nitpicker.answer').toString())
-def toolsFile = new File(argument('nitpicker.answerTools').toString())
 def analysisRoot = gradle.startParameter.currentDir.toPath().toAbsolutePath().normalize()
 def json = { Object value -> groovy.json.JsonOutput.toJson(value) }
 def paths = { Iterable<File> files -> files.collect { it.absolutePath }.unique() }
@@ -52,10 +49,6 @@ def isPublished = { Project project ->
     project.extensions.findByName('publishing')?.publications?.isEmpty() == false ||
         publishPlugins.any { project.pluginManager.hasPlugin(it) }
 }
-def developmentClasspath = { Project project ->
-    paths(['developmentOnly', 'testAndDevelopmentOnly'].collect { project.configurations.findByName(it) }
-        .findAll { it != null && it.canBeResolved }.collectMany { it.files })
-}
 def namedProjects = [:]
 gradle.projectsEvaluated {
     if (gradle.parent == null) {
@@ -83,40 +76,38 @@ def requiredProjects = { Project project ->
         }
     ((namedProjects[project.path] + files) - [null, project.path]).sort()
 }
-def outsideBuild = { Project project, FileTree tree ->
+def nestedOutputs = { Project project ->
     def outputs = project.allprojects.collect { it.layout.buildDirectory.get().asFile }
     def nested = project.sourceSets.any { set ->
         declaredFolders(set).any { folder -> outputs.any { it.toPath().startsWith(folder.toPath()) } }
     }
-    nested ? tree.matching { exclude { it.file in outputs } } : tree
+    nested ? outputs : null
 }
-def javaFilesOf = { Project project, FileTree tree ->
-    paths(outsideBuild(project, tree).files.findAll { it.name.endsWith('.java') }).sort()
+def javaFiles = { FileTree tree, List<File> outputs ->
+    def kept = outputs == null ? tree : tree.matching { exclude { it.file in outputs } }
+    paths(kept.files.findAll { it.name.endsWith('.java') }).sort()
 }
 def javaHomeOf = { JavaCompile compile ->
     (compile.javaCompiler.orNull?.metadata?.installationPath?.asFile ?: new File(System.getProperty('java.home')))
 }
 
-def answeredSet = { Project project, sourceSet ->
+// Gradle may keep what these return in its configuration cache and hand it to a later run without configuring the
+// project again. So whatever the files on disk decide is kept as a file collection and read by the task itself.
+def setFacts = { Project project, sourceSet ->
     def compile = project.tasks.named(sourceSet.compileJavaTaskName).get()
-    def folders = sourceSet.allJava.srcDirs.findAll { it.exists() }
-    def output = compile.options.generatedSourceOutputDirectory.asFile.orNull
-    def sources = javaFilesOf(project, compile.source)
-    def listed = javaFilesOf(project, sourceSet.allJava)
     [
         name            : sourceSet.name,
         test            : sourceSet.name != 'main',
-        sources         : sources,
-        listed          : listed == sources ? null : listed,
-        sourceFolders   : paths(folders.findAll { insideAnalysisRoot(it) }),
-        outsideFolders  : paths(folders.findAll { !insideAnalysisRoot(it) }),
-        resourceFolders : paths(sourceSet.resources.srcDirs.findAll { insideAnalysisRoot(it) }),
-        classFolders    : paths(sourceSet.output.classesDirs.files),
+        sources         : compile.source,
+        listed          : sourceSet.allJava,
+        folders         : sourceSet.allJava.srcDirs as List,
+        resourceFolders : sourceSet.resources.srcDirs as List,
+        classFolders    : sourceSet.output.classesDirs,
         javaClasses     : compile.destinationDirectory.get().asFile.absolutePath,
-        compileClasspath: paths(compile.classpath.files),
-        runtimeClasspath: paths(sourceSet.runtimeClasspath.files),
-        processorPath   : paths(compile.options.annotationProcessorPath?.files ?: []),
-        processorOutput : output?.absolutePath,
+        compileClasspath: compile.classpath,
+        runtimeClasspath: sourceSet.runtimeClasspath,
+        processorPath   : compile.options.annotationProcessorPath ?: project.files(),
+        processorOutput : compile.options.generatedSourceOutputDirectory.asFile.orNull?.absolutePath,
         javac           : new File(javaHomeOf(compile), 'bin/javac').absolutePath,
         compiler        : [
             release : compile.options.release.orNull?.toString(),
@@ -127,6 +118,28 @@ def answeredSet = { Project project, sourceSet ->
         ],
     ]
 }
+def answeredSet = { Map set, List<File> outputs ->
+    def sources = javaFiles(set.sources.asFileTree, outputs)
+    def listed = javaFiles(set.listed.asFileTree, outputs)
+    def folders = set.folders.findAll { it.exists() }
+    [
+        name            : set.name,
+        test            : set.test,
+        sources         : sources,
+        listed          : listed == sources ? null : listed,
+        sourceFolders   : paths(folders.findAll { insideAnalysisRoot(it) }),
+        outsideFolders  : paths(folders.findAll { !insideAnalysisRoot(it) }),
+        resourceFolders : paths(set.resourceFolders.findAll { insideAnalysisRoot(it) }),
+        classFolders    : paths(set.classFolders.files),
+        javaClasses     : set.javaClasses,
+        compileClasspath: paths(set.compileClasspath.files),
+        runtimeClasspath: paths(set.runtimeClasspath.files),
+        processorPath   : paths(set.processorPath.files),
+        processorOutput : set.processorOutput,
+        javac           : set.javac,
+        compiler        : set.compiler,
+    ]
+}
 
 apply(from: new File(scriptDirectory, 'answered-dependencies.gradle'))
 
@@ -134,46 +147,66 @@ def moduleKey = { Project project ->
     project == project.rootProject
         ? 'root' : 'module-' + project.path.substring(1).replace('_', '_u').replace(':', '_c')
 }
-def writeModule = { Project project ->
+def moduleFacts = { Project project ->
     def main = project.tasks.named('compileJava').get()
-    def file = new File(answerFolder, "modules/${moduleKey(project)}.json")
+    [
+        key           : moduleKey(project),
+        outputs       : nestedOutputs(project),
+        buildScript   : project.buildFile,
+        answer        : [
+            version       : 1,
+            path          : project.path,
+            directory     : project.projectDir.absolutePath,
+            buildDirectory: project.layout.buildDirectory.get().asFile.absolutePath,
+            published     : isPublished(project),
+            javaHome      : javaHomeOf(main).absolutePath,
+            requires      : requiredProjects(project),
+            otherSets     : otherSets(project).collect {
+                [sourceFolders: paths(it.allJava.srcDirs), resourceFolders: paths(it.resources.srcDirs)]
+            },
+            dependencies  : gradle.ext.nitpickerAnsweredDependencies.call(project),
+        ],
+        sets          : answeredSets(project).collect { setFacts(project, it) },
+        writtenFolders: project.sourceSets.findAll { !isGeneratedSet(project, it) }.collectMany { it.allJava.srcDirs },
+        developmentClasspath: project.files(['developmentOnly', 'testAndDevelopmentOnly']
+            .collect { project.configurations.findByName(it) }.findAll { it != null && it.canBeResolved }),
+    ]
+}
+def writeModule = { File answerFolder, Map facts ->
+    def file = new File(answerFolder, "modules/${facts.key}.json")
     file.parentFile.mkdirs()
-    file.setText(json([
-        version       : 1,
-        path          : project.path,
-        directory     : project.projectDir.absolutePath,
-        buildDirectory: project.layout.buildDirectory.get().asFile.absolutePath,
-        buildFile     : project.buildFile.exists() ? project.buildFile.absolutePath : null,
-        published     : isPublished(project),
-        javaHome      : javaHomeOf(main).absolutePath,
-        requires      : requiredProjects(project),
-        sets          : answeredSets(project).collect { answeredSet(project, it) },
-        otherSets     : otherSets(project).collect {
-            [sourceFolders: paths(it.allJava.srcDirs), resourceFolders: paths(it.resources.srcDirs)]
-        },
-        writtenFolders: paths(project.sourceSets.findAll { !isGeneratedSet(project, it) }
-            .collectMany { it.allJava.srcDirs }.findAll { it.exists() }),
-        developmentClasspath: developmentClasspath(project),
-        dependencies  : gradle.ext.nitpickerAnsweredDependencies.call(project),
+    file.setText(json(facts.answer + [
+        buildFile     : facts.buildScript.exists() ? facts.buildScript.absolutePath : null,
+        sets          : facts.sets.collect { answeredSet(it, facts.outputs) },
+        writtenFolders: paths(facts.writtenFolders.findAll { it.exists() }),
+        developmentClasspath: paths(facts.developmentClasspath.files),
     ]), 'UTF-8')
 }
 
 def buildAsked = new java.util.concurrent.atomic.AtomicBoolean()
-def writeBuildFacts = { Project project ->
+def buildFacts = { Project project, File toolsFile ->
     def tools = new groovy.json.JsonSlurper().parse(toolsFile, 'UTF-8').collectEntries { name, coordinates ->
         def jars = project.configurations.detachedConfiguration(
             *coordinates.collect { project.dependencies.create(it) })
         jars.resolutionStrategy.disableDependencyVerification()
-        [(name): paths(jars.files)]
+        [(name): project.files(jars)]
     }
-    answerFolder.mkdirs()
-    new File(answerFolder, 'tools.json').setText(json(tools), 'UTF-8')
     def withoutJava = project.rootProject.allprojects.findAll {
         insideAnalysisRoot(it.projectDir) && !it.plugins.hasPlugin('java')
     }
-    new File(answerFolder, 'other-projects.json').setText(json(withoutJava.collect {
-        [path: it.path, directory: it.projectDir.absolutePath, requires: requiredProjects(it)]
+    [
+        tools : tools,
+        others: withoutJava.collect {
+            [path: it.path, directory: it.projectDir.absolutePath, requires: requiredProjects(it)]
+        },
+    ]
+}
+def writeBuildFacts = { File answerFolder, Map facts ->
+    answerFolder.mkdirs()
+    new File(answerFolder, 'tools.json').setText(json(facts.tools.collectEntries { name, jars ->
+        [(name): paths(jars.files)]
     }), 'UTF-8')
+    new File(answerFolder, 'other-projects.json').setText(json(facts.others), 'UTF-8')
 }
 
 allprojects { project ->
@@ -184,15 +217,21 @@ allprojects { project ->
         if (projectRepositories.allowed) {
             repositories { mavenCentral() }
         }
+        // Where to write is read by the task alone, so a new folder leaves a cached configuration valid.
+        def answerPath = project.providers.systemProperty('nitpicker.answer')
+        def toolsPath = project.providers.systemProperty('nitpicker.answerTools')
+        def module = project.provider { moduleFacts(project) }
+        def build = project.provider { buildFacts(project, new File(toolsPath.get())) }
         tasks.register('nitpickerAnswer') {
             group = 'nitpicker'
             description = "Writes what nitpicker needs to know about this module: folders, class paths, compilers."
             dependsOn { answeredSets(project).collect { tasks.named(it.classesTaskName) } }
             dependsOn { answeredSets(project).collectMany { [it.compileClasspath, it.runtimeClasspath] } }
             doLast {
-                writeModule(project)
+                def answerFolder = new File(answerPath.get())
+                writeModule(answerFolder, module.get())
                 if (buildAsked.compareAndSet(false, true)) {
-                    writeBuildFacts(project)
+                    writeBuildFacts(answerFolder, build.get())
                 }
             }
         }

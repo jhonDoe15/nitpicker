@@ -241,11 +241,14 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   says why, when it does not compile, when Gradle cannot answer for another
   reason, or when a project has classes of Kotlin, Groovy or Scala or a source folder outside its own folder. A run without
   `--quick` and the Kotlin preset always use the Gradle tasks. While the checks run, their reports are in
-  `target/nitpicker` of each project and of the checked folder; the run removes them at the end.
+  `target/nitpicker` of each project and of the checked folder; the run removes them at the end. A project that
+  turns Gradle's configuration cache on in `gradle.properties` is asked the question with it, so a later run with
+  unchanged build files skips configuring the build.
 - **Isolated Projects.** When the build's `gradle.properties` or the one in the Gradle user home
   turns Isolated Projects on (`org.gradle.isolated-projects`, or its earlier name
   `org.gradle.unsafe.isolated-projects`), nitpicker turns it off for its own run with the same
-  property set to `false` on the command line, since it runs with `--no-configuration-cache`.
+  property set to `false` on the command line: its tasks run with `--no-configuration-cache`, and its scripts are
+  not written for Isolated Projects.
 - **Dependency verification.** nitpicker's own tool configurations (its `nitpicker*`
   configurations, the JaCoCo agent it pins, and the Error Prone and PIT launcher classpaths) are
   not verified against the build's `gradle/verification-metadata.xml`, which does not list them; the
