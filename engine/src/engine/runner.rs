@@ -19,6 +19,8 @@ pub struct RunResult {
     pub duplicates: Vec<Duplicate>,
     /// The files the grammar could not read in full; their findings may be incomplete.
     pub broken_files: Vec<String>,
+    /// With a file broken, the findings that rules could make only once every file was read.
+    pub concluded: Vec<Finding>,
 }
 
 #[derive(serde::Serialize)]
@@ -222,6 +224,7 @@ pub fn assemble(
         functions: Vec::new(),
         duplicates: Vec::new(),
         broken_files: Vec::new(),
+        concluded: Vec::new(),
     };
     let mut token_files = Vec::new();
     for (findings, facts, lines, broken, path) in per_file {
@@ -233,8 +236,12 @@ pub fn assemble(
         }
         token_files.push((path, facts.tokens));
     }
+    let checked = result.findings.len();
     for rule in rules {
         rule.finish(project, &mut result.findings);
+    }
+    if !result.broken_files.is_empty() {
+        result.concluded = result.findings[checked..].to_vec();
     }
     result.findings.sort();
     if min_tokens > 0 {
