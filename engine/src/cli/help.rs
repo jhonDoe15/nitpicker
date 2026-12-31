@@ -121,6 +121,8 @@ nitpicker-engine typescript-runner --request <file> --out <file>
     public("typescript-typed", "checks that need the TypeScript 7 compiler's types", "\
 nitpicker-engine typescript-typed --compiler <tsc> --project <tsconfig.json> --checks <name,...>
   --all-reads  --input <check>=<file>  --out <file>  --server <address>"),
+    internal("java-reuse-ahead", "the Java reuse step, started while the build runs", "\
+nitpicker-engine java-reuse-ahead <folder> [--check <request> --out <file>]"),
     internal("java-sources", "the Java and Kotlin sources of the build modules, as JSON", "\
 nitpicker-engine java-sources --in <request> --out <file>"),
     internal("project-files", "the files of a project as nitpicker lists them, as JSON", "\

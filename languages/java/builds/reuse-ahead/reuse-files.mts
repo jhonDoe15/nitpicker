@@ -53,6 +53,8 @@ export type Started = {
   readonly since: number;
   readonly part: string;
   readonly planFile?: string;
+  /** The run is the engine's, not a Node helper. */
+  readonly engine?: boolean;
 };
 
 function startedRuns() {
@@ -87,7 +89,9 @@ export function launchIn(folder: string, launch: Launch): ChildProcess {
 }
 
 export function stop({ folder, child }: Started): void {
-  if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+  if (child.stdin !== null && child.stdin !== undefined) {
+    child.stdin.destroy();
+  } else if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
     child.kill();
   }
   removeQuietly(folder);

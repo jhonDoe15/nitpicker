@@ -126,6 +126,7 @@ fn run(command: &str, rest: &[String]) {
         "cpd" => java::cpd::run(rest),
         "java-structure" => java::structure::run(rest),
         "java-reuse" => cli::java::reuse(rest),
+        "java-reuse-ahead" => java::reuse::ahead::run(rest),
         "java-sources" => java::sources::command::run(rest),
         "java-reuse-rules" => java::reuse::whole::run(rest),
         "java-review" => java::review::run(rest),

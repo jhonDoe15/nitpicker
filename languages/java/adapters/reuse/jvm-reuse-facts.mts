@@ -4,7 +4,7 @@ import type { JavaFinding, JavaPolicy } from '../typed/java-values.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { jvmStatedValueFindings } from './jvm-stated-values.mts';
 import { pathInside, projectSourceFiles as sourceFilesOf } from '../review-rules/java-sources.mts';
-import { engineReuse, type ListedSource } from './units/engine-reuse.mts';
+import { engineReuse, type EngineReuse, type ListedSource } from './units/engine-reuse.mts';
 import { isGeneratedJvm } from '../generated/generated-sources.mts';
 import { entryPointFindings } from './kotlin/entry-points.mts';
 import type { ReuseOptions, ReusePart, ReuseProject } from './jvm-reuse-types.mts';
@@ -51,25 +51,24 @@ function baselineOf({ baseline, baselineRoot, baselineMovesFile }: JavaPolicy) {
     : undefined;
 }
 
-/**
- * The findings about reuse in the project's Java and Kotlin files, and what the rules about shared
- * code need of them. The engine reads the files; without its answer only the stated values are checked.
- */
-export function readReusePart(projectRoot: string, options: ReuseOptions): ReusePart {
-  const { projects, kotlin = false, policy = {} } = options;
-  const sources = listedSources(projectRoot, options);
+type Listed = {
+  readonly sources: readonly ListedSource[];
+  readonly reuse: () => EngineReuse | undefined;
+};
+
+/** The reuse part of the listed sources, from the answer the engine gives about them. */
+export function reusePartFrom(
+  projectRoot: string,
+  { projects, kotlin = false, policy = {} }: ReuseOptions,
+  { sources, reuse }: Listed,
+): ReusePart {
   const packages = projects.map((project) => ({
     root: project.qualifier ?? '',
     published: isPublished(project),
   }));
   const exceptions = policy.exceptions ?? [];
   const stated = jvmStatedValueFindings(projectRoot, kotlin ? [] : sources, policy);
-  const answer = engineReuse(projectRoot, {
-    files: sources,
-    packages,
-    exceptions,
-    baseline: baselineOf(policy),
-  });
+  const answer = reuse();
   if (answer === undefined) {
     return {
       findings: stated,
@@ -83,6 +82,20 @@ export function readReusePart(projectRoot: string, options: ReuseOptions): Reuse
     entryFindings: kotlin ? entryPointFindings(usage, exceptions) : [],
     usage,
   };
+}
+
+/**
+ * The findings about reuse in the project's Java and Kotlin files, and what the rules about shared
+ * code need of them. The engine reads the files; without its answer only the stated values are checked.
+ */
+export function readReusePart(projectRoot: string, options: ReuseOptions): ReusePart {
+  const { projects, policy = {} } = options;
+  const sources = listedSources(projectRoot, options);
+  const packages = projects.map((project) => ({ root: project.qualifier ?? '' }));
+  const baseline = baselineOf(policy);
+  const exceptions = policy.exceptions ?? [];
+  const reuse = () => engineReuse(projectRoot, { files: sources, packages, exceptions, baseline });
+  return reusePartFrom(projectRoot, options, { sources, reuse });
 }
 
 export function withSharedUsage(

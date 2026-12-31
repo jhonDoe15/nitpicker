@@ -19,6 +19,8 @@ import { uniqueFindings } from '../../../../../shared/rules/reuse/reuse-finding.
 import { once } from '../../../../../shared/values/caching/memoized.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { pathInside } from '../../review-rules/java-sources.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
+import type { JavaPolicy } from '../../typed/java-values.mts';
 import type { ReuseUsage } from '../jvm-reuse-types.mts';
 import { kotlinFunctions } from '../kotlin/kotlin-functions.mts';
 import {
@@ -75,11 +77,18 @@ function stepOf(step: string, what: string, rules: readonly string[]): NoticeSte
 const STEP = stepOf(COMMAND, 'reuse', [...DEFINITION_RULES, ...JVM_FUNCTION_RULES, ...USAGE_RULES]);
 const DEFINITIONS = stepOf('java-reuse-definitions', 'repeated and shared code', FILE_RULES);
 const FUNCTIONS = stepOf('java-reuse-functions', 'what functions do', JVM_FUNCTION_RULES);
-const NOTHING: EngineReuse = { findings: [], modules: [], imports: [] };
+export const NOTHING_REUSED: EngineReuse = { findings: [], modules: [], imports: [] };
 
 const parseLine: (text: string) => Line = JSON.parse;
 
-function baselineOf({ root, movesFile }: Baseline) {
+/** The project before the change as the engine takes it, when the run compares with it. */
+export function engineBaselineOf({ baseline, baselineRoot, baselineMovesFile }: JavaPolicy) {
+  return fieldOf(baseline, 'snapshot') === 'head' && baselineRoot !== undefined
+    ? movedBaseline({ root: baselineRoot, movesFile: baselineMovesFile })
+    : undefined;
+}
+
+function movedBaseline({ root, movesFile }: Baseline) {
   const moved = baselinePathsOf({ snapshot: 'head', baselineMovesFile: movesFile });
   return { root: path.resolve(root), moved: Object.fromEntries(moved) };
 }
@@ -123,7 +132,7 @@ function readAnswer(out: string): Read {
   const findings = uniqueFindings([...ofDefinitions, ...ofFunctions]);
   const { modules, imports, nearDuplicateFailures } = answer;
   const isWhole = answer.unread.length === 0;
-  const reuse = isWhole ? { findings, modules, imports } : { ...NOTHING, findings };
+  const reuse = isWhole ? { findings, modules, imports } : { ...NOTHING_REUSED, findings };
   return { reuse, nearDuplicateFailures };
 }
 
@@ -140,12 +149,12 @@ export function engineReuse(
   { files, packages, exceptions, baseline }: Request,
 ): EngineReuse | undefined {
   if (files.length === 0) {
-    return NOTHING;
+    return NOTHING_REUSED;
   }
   const request = {
     exceptions,
     packages: packages.map(({ root }) => ({ root })),
-    ...(baseline === undefined ? {} : { baseline: baselineOf(baseline) }),
+    ...(baseline === undefined ? {} : { baseline: movedBaseline(baseline) }),
   };
   const names = files.map(({ file }) => file);
   const functions = once(() => kotlinFunctions(projectRoot, names));
@@ -163,8 +172,17 @@ export function engineReuse(
     requireReport(`${COMMAND} gave no answer`);
     return undefined;
   }
-  for (const reason of answer.nearDuplicateFailures) {
+  return reported(answer);
+}
+
+function reported({ reuse, nearDuplicateFailures }: Read): EngineReuse {
+  for (const reason of nearDuplicateFailures) {
     noteReportFailure(reason);
   }
-  return answer.reuse;
+  return reuse;
+}
+
+/** What `java-reuse-rules` answered in the file `out`, with its notices. */
+export function answeredReuse(out: string): EngineReuse {
+  return reported(readAnswer(out));
 }

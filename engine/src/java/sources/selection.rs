@@ -8,15 +8,23 @@ use std::path::{Path, PathBuf};
 const BUILD_OUTPUTS: [&str; 3] = ["build", "target", ".gradle"];
 const BUILD_FILES: [&str; 3] = ["build.gradle", "build.gradle.kts", "pom.xml"];
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, Clone)]
 #[serde(rename_all = "camelCase", default)]
-pub struct Project {
+pub struct Module {
     qualifier: Option<String>,
     source_roots: Vec<String>,
     kotlin_source_roots: Vec<String>,
     test_source_roots: Vec<String>,
     kotlin_test_source_roots: Vec<String>,
     kotlin_excluded_files: Vec<String>,
+    published: bool,
+}
+
+impl Module {
+    /// The folder of the module as a package, and whether it is published.
+    pub fn package(&self) -> (String, bool) {
+        (self.qualifier.clone().unwrap_or_default(), self.published)
+    }
 }
 
 #[derive(Deserialize)]
@@ -24,12 +32,12 @@ pub struct Project {
 pub struct Request {
     pub root: String,
     #[serde(default)]
-    kotlin: bool,
-    projects: Vec<Project>,
+    pub kotlin: bool,
+    pub projects: Vec<Module>,
     #[serde(default)]
-    exclude: Vec<String>,
+    pub exclude: Vec<String>,
     #[serde(default)]
-    analyze_generated: bool,
+    pub analyze_generated: bool,
 }
 
 /// `path.posix.normalize` of a relative path.

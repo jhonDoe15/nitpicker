@@ -39,11 +39,13 @@ import { pause } from '../../../../shared/engine/module/session/session-launch.m
 import {
   partOf,
   requestOf,
+  REUSE_PART,
   reuseRequest,
   reviewPolicy,
   reviewRequest,
   sourceStamps,
 } from './reuse-request.mts';
+import { engineReusePart, launchEngineReuse } from './engine/engine-ahead.mts';
 
 type Result = {
   readonly part: unknown;
@@ -72,19 +74,23 @@ export function launchReuseProcess(
   });
 }
 
-/** Starts an ahead run for a request; it replaces any other ahead run of the same part. */
-export function startReuseAhead(
-  request: string,
-  launch: Launch = (folder) => launchReuseProcess(folder),
-): void {
+/**
+ * Starts an ahead run for a request; it replaces any other ahead run of the same part. The engine computes the
+ * Java reuse part itself, so no Node helper starts for it.
+ */
+export function startReuseAhead(request: string, launch?: Launch): void {
   if (started.has(request)) {
     return;
   }
   stopReuseAhead(partOf(request));
   const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-reuse-'));
   writeFileSync(path.join(folder, REQUEST_FILE), request);
-  const child = launchIn(folder, launch);
-  started.add(request, { folder, child, since: Date.now(), part: partOf(request) });
+  const part = partOf(request);
+  const own =
+    launch === undefined && part === REUSE_PART ? launchEngineReuse(folder, request) : undefined;
+  const child = own ?? launchIn(folder, launch ?? ((inFolder) => launchReuseProcess(inFolder)));
+  child.unref();
+  started.add(request, { folder, child, since: Date.now(), part, engine: own !== undefined });
 }
 
 /** Stops the ahead runs of one part, or of every part when none is named. */
@@ -138,7 +144,19 @@ export function takeAhead(request: string, waitMs = WAIT_LIMIT_MS): unknown {
 }
 
 export function takeReuseAhead(request: string): ReusePart | undefined {
-  return reusePartOf(takeAhead(request));
+  const run = started.take(request);
+  if (run?.engine !== true) {
+    if (run !== undefined) {
+      started.add(request, run);
+    }
+    return reusePartOf(takeAhead(request));
+  }
+  stopReuseAhead(REUSE_PART);
+  try {
+    return awaitStatus(run, WAIT_LIMIT_MS) ? engineReusePart(run, request) : undefined;
+  } finally {
+    stop(run);
+  }
 }
 
 function settled(run: Started, request: string, waitMs: number): Settled {

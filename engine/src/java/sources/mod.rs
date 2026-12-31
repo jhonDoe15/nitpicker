@@ -9,7 +9,7 @@ mod tests;
 
 use std::path::{Component, Path, PathBuf};
 
-pub use selection::{Request, select};
+pub use selection::{Module, Request, select};
 
 /// `path.resolve` of JavaScript for an absolute path: `.` and `..` taken out by their text alone.
 fn lexical(path: &Path) -> PathBuf {
