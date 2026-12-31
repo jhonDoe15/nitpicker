@@ -32,12 +32,15 @@ intrinsics, synthetic accessors, lambdas, `when` tables). It is therefore restri
 Gradle compiled from Java sources (`compileJava`'s output); detekt is the Kotlin source-level
 counterpart. The same restriction keeps PIT's Kotlin mutants out of this tool: PIT mutates the Java and the
 Kotlin classes (see [Mutation](mutation.md)), and jdeps reads every main class directory (see [Coupling](coupling.md)).
-A module without the Kotlin plugin
-(Gradle) or `kotlin-maven-plugin` (Maven) is checked as under the Java preset: the engine reports the SpotBugs
-patterns it has rebuilt and no SpotBugs JVM starts (see [How it works](../java-preset/how-it-works.md)).
 `tools.spotbugs` works as in the Java preset: with `"project"` listed, the exclude filters and the higher effort
 or lower threshold the build declares for SpotBugs apply to this Java-only run (see
 [Settings the build declares](../usage.md#settings-the-build-declares-java-and-kotlin-presets)).
 `tools.errorprone` likewise lays the Error Prone and NullAway flags the build declares over nitpicker's
 for the Java sources Error Prone compiles, and `tools.pit` passes the `pitest { }` settings to the PIT
 run of the Java and Kotlin classes (see [Mutation](mutation.md)).
+
+The restriction to `compileJava`'s output holds for Kotlin modules: in Gradle those that apply
+`org.jetbrains.kotlin.jvm` or `org.jetbrains.kotlin.multiplatform`, in Maven those that run
+`kotlin-maven-plugin`. Every other module of the build follows the Java preset's rules for what SpotBugs
+reads and when it starts (see [How it works](../java-preset/how-it-works.md)), so where the engine covers
+the module no SpotBugs JVM starts.

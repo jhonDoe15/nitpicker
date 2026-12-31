@@ -1251,8 +1251,10 @@ allprojects {
                 engineSarif.delete()
                 sarif.delete()
                 def sourcePath = mainSources.files.findAll { it.exists() }.join(File.pathSeparator)
-                def classDirs = analyzedClassDirs().findAll { it.exists() }
-                def kotlinModule = kotlinPreset && project.plugins.hasPlugin('org.jetbrains.kotlin.jvm')
+                def kotlinModule = kotlinPreset && ['org.jetbrains.kotlin.jvm', 'org.jetbrains.kotlin.multiplatform']
+                    .any { project.plugins.hasPlugin(it) }
+                def classDirs = (kotlinModule ? analyzedClassDirs() : sourceSets.main.output.classesDirs.files)
+                    .findAll { it.exists() }
                 def auxiliary = (kotlinModule ? sourceSets.main.runtimeClasspath.files
                         : sourceSets.main.compileClasspath.files.findAll {
                             it.toPath().toAbsolutePath().normalize().startsWith(buildRoot)

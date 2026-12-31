@@ -182,7 +182,7 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
 - **SpotBugs off by default.** When nitpicker's engine covers a module, no SpotBugs JVM starts: the
   engine's rebuilt patterns are the SpotBugs findings, and the patterns of the detectors not rebuilt
   yet are not reported (#4499). Set `NITPICKER_SPOTBUGS_JVM=1` to keep SpotBugs running beside the
-  engine for them. A module the engine does not cover (the Kotlin plugin under the Kotlin
+  engine for them. A module the engine does not cover (a Kotlin module under the Kotlin
   preset, annotation processors other than Lombok, project SpotBugs settings, no classes of `compileJava`, Java files
   that the Groovy or Scala compiler compiled) still runs
   SpotBugs, with a run note that says why, and so does a module the engine hands back. In a module with
