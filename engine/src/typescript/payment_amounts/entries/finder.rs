@@ -1,11 +1,24 @@
-use super::{Entries, Handler, Kind, decorator_name, routes::inputs_of, wrapped};
+use super::serverless::{takes_an_event, type_name};
+use super::{Entries, Handler, Kind, decorator_name, routes::inputs_of, top_function};
 use crate::typescript::value_flow::{Function, Module, Top, key_name};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Class, FormalParameter, FunctionBody, TSType, TSTypeName};
+use oxc_ast::ast::{Class, FormalParameter, FunctionBody};
 use oxc_semantic::NodeId;
 
 const VERBS: [&str; 7] = ["GET", "POST", "PUT", "PATCH", "DELETE", "ALL", "default"];
 const REQUEST_TYPES: [&str; 4] = ["Request", "NextRequest", "NextApiRequest", "FastifyRequest"];
+
+enum ExportKind {
+    Action,
+    Route,
+    Serverless,
+}
+
+struct ExportTarget<'s> {
+    name: &'s str,
+    local: &'s str,
+    kind: ExportKind,
+}
 
 fn names_around(module: &Module, node: NodeId) -> Vec<String> {
     let nodes = module.semantic.nodes();
@@ -35,13 +48,10 @@ fn takes_a_request(function: Function) -> bool {
     answered || typed.is_some_and(|name| REQUEST_TYPES.contains(&name))
 }
 
-fn type_name<'a>(parameter: &'a FormalParameter<'a>) -> Option<&'a str> {
-    let TSType::TSTypeReference(found) = &parameter.type_annotation.as_ref()?.type_annotation else {
-        return None;
-    };
-    match &found.type_name {
-        TSTypeName::IdentifierReference(name) => Some(name.name.as_str()),
-        _ => None,
+fn function_node(function: Function) -> NodeId {
+    match function {
+        Function::Declared(function) => function.node_id.get(),
+        Function::Arrow(arrow) => arrow.node_id.get(),
     }
 }
 
@@ -86,6 +96,28 @@ impl<'a> Finder<'_, 'a> {
         &mut handlers[at]
     }
 
+    fn collect_export(&mut self, target: ExportTarget<'_>) {
+        let mut gates = Vec::new();
+        let schemas = match self.source.tops.get(target.local) {
+            Some(Top::Variable(declarator)) => declarator.init.as_ref().map_or_else(Vec::new, |init| inputs_of(init)),
+            _ => Vec::new(),
+        };
+        let Some((function, typed_handler)) = top_function(self.source, target.local, &mut gates) else {
+            return;
+        };
+        if matches!(target.kind, ExportKind::Serverless) && !typed_handler && !takes_an_event(function) {
+            return;
+        }
+        let kind = match target.kind {
+            ExportKind::Action => Kind::Caller,
+            ExportKind::Route | ExportKind::Serverless => Kind::Request,
+        };
+        let handler = self.add(function, kind, function_node(function));
+        handler.gates.extend(gates);
+        handler.schemas.extend(schemas);
+        handler.names.push(target.name.to_string());
+    }
+
     fn exports(&mut self) {
         let path = self.source.path.to_string_lossy().replace('\\', "/");
         let file = path.rsplit('/').next().unwrap_or_default();
@@ -97,47 +129,26 @@ impl<'a> Finder<'_, 'a> {
             .directives
             .iter()
             .any(|one| one.directive.as_str() == "use server");
-        if !is_route && !is_action {
-            return;
-        }
         let exported: Vec<(String, String)> = self
             .source
             .exported_names()
             .map(|(name, local)| (name.to_string(), local.to_string()))
             .collect();
         for (name, local) in exported {
-            if !is_action && !VERBS.contains(&name.as_str()) {
+            let kind = if is_action {
+                ExportKind::Action
+            } else if is_route && VERBS.contains(&name.as_str()) {
+                ExportKind::Route
+            } else if name == "handler" {
+                ExportKind::Serverless
+            } else {
                 continue;
-            }
-            let kind = if is_action { Kind::Caller } else { Kind::Request };
-            let mut gates = Vec::new();
-            let mut schemas = Vec::new();
-            if let Some(Top::Variable(declarator)) = self.source.tops.get(&local)
-                && let Some(init) = &declarator.init
-            {
-                schemas = inputs_of(init);
-            }
-            let (function, node) = match self.source.tops.get(&local) {
-                Some(Top::Function(function)) => (Some(Function::Declared(function)), function.node_id.get()),
-                Some(Top::Variable(declarator)) => {
-                    let init = declarator.init.as_ref();
-                    (
-                        init.and_then(|init| wrapped(init, &mut gates)),
-                        declarator.node_id.get(),
-                    )
-                }
-                Some(Top::Expression(expression)) => {
-                    let node = self.source.program.node_id.get();
-                    (wrapped(expression, &mut gates), node)
-                }
-                _ => continue,
             };
-            if let Some(function) = function {
-                let handler = self.add(function, kind, node);
-                handler.gates.extend(gates);
-                handler.schemas.extend(schemas);
-                handler.names.push(name);
-            }
+            self.collect_export(ExportTarget {
+                name: &name,
+                local: &local,
+                kind,
+            });
         }
     }
 
@@ -197,9 +208,5 @@ pub fn collect<'a>(module: usize, source: &Module<'a>, found: &mut Entries<'a>) 
 }
 
 pub fn registered<'a>(module: usize, function: Function<'a>, source: &Module<'a>, found: &mut Entries<'a>) {
-    let node = match function {
-        Function::Declared(function) => function.node_id.get(),
-        Function::Arrow(arrow) => arrow.node_id.get(),
-    };
-    Finder { module, source, found }.add(function, Kind::Request, node);
+    Finder { module, source, found }.add(function, Kind::Request, function_node(function));
 }

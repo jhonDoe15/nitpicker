@@ -16,6 +16,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-inherited-git-environment', {}],
   ['no-head-cut-error-output', {}],
   ['no-nested-client-retry', {}],
+  ['no-ignored-cloud-batch-failure', {}],
   ['no-overflowing-backoff', {}],
   ['no-parse-held-across-project-read', {}],
   ['no-per-call-debounce', {}],

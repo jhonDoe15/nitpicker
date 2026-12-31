@@ -696,7 +696,7 @@
       "file": "languages/java/builds/host/calls/node-calls.mts",
       "kind": "repo-files",
       "calls": ["import(request.url)"],
-      "loads": ["languages/java/**", "!**/*.test.*"],
+      "loads": ["languages/java/**", "!**/*.test.*", "!**/test-support/**"],
       "reason": "Call server of the Java Node helpers: loads the module URL each request names, sent by the Gradle init script and the Maven tool calls."
     },
     {

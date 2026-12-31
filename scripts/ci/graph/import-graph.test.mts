@@ -126,8 +126,16 @@ describe('dynamicImports', () => {
 });
 
 describe('pathLiterals', () => {
+  it('ignores guide links only in the reference page table and keeps separate reads', () => {
+    const links = "  guide: 'docs/example.md',\n  guide: 'spec/checks.md',";
+    const source = links + "\nread('docs/example.md');";
+    expect(pathLiterals('shared/reference/pages.mts', source)).toEqual(['docs/example.md']);
+    expect(pathLiterals('reader.mts', links)).toEqual(['docs/example.md', 'spec/checks.md']);
+  });
+
   it('joins adjacent literal arguments and keeps each literal and each prefix', () => {
     const found = pathLiterals(
+      'reader.mts',
       "path.join(import.meta.dirname, 'fixtures', 'sub', 'a.json'); new URL('b.json', import.meta.url);",
     );
 
@@ -143,7 +151,10 @@ describe('pathLiterals', () => {
   });
 
   it('skips template literals with substitutions and text that is not a path', () => {
-    const found = pathLiterals(`f(\`\${dir}/a.json\`, 'two words', '--flag=1', 'x*');`);
+    const found = pathLiterals(
+      'reader.mts',
+      `f(\`\${dir}/a.json\`, 'two words', '--flag=1', 'x*');`,
+    );
 
     expect(found).toEqual([]);
   });

@@ -80,6 +80,19 @@ describe.skipIf(!hasEngine)('Rust function limits and near-duplicates from the e
     expect(rules.join('\n')).not.toContain('deep_in_tests');
   });
 
+  it('leaves generated files out of function limits and condition rules', () => {
+    const generatedRoot = tree({
+      'src/generated/pbjson.rs': `${nested('deep')}pub fn redundant(flag: bool) -> bool {\n    if flag {\n        if flag { return true; }\n    }\n    false\n}\n`,
+      'src/lib.rs': 'pub mod generated;\n',
+    });
+    const generatedSources = readRustSources(generatedRoot);
+    const given = context(generatedRoot, engine);
+    const functions = engineFunctions(given, generatedSources) ?? [];
+
+    expect(rustFunctionFindings(given, functions, generatedSources)).toEqual([]);
+    expect(rustUnitFindings(given, generatedSources, { policy: {}, functions })).toEqual([]);
+  });
+
   it('reports a pair of near-duplicate functions once, as near-duplicate', () => {
     const found = rustUnitFindings(context(root, engine), sources, {
       policy: {},
