@@ -24,7 +24,7 @@ const WINDOWS = process.platform === 'win32';
 const COMPILER = WINDOWS ? 'tsc.exe' : 'tsc';
 const PLATFORM_PACKAGE = `@typescript/typescript-${process.platform}-${process.arch}`;
 const TSRS_PACKAGE = 'tsrs';
-export const TSRS_VERSION = '7.1.0-rc.3';
+export const TSRS_VERSION = '7.1.0-rc.4';
 const TSRS_EXECUTABLE = WINDOWS ? 'tsrs.exe' : 'tsrs';
 const TSRS_OVERRIDE = 'TSRS_BINARY';
 
