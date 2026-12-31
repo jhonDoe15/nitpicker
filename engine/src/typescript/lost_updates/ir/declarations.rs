@@ -31,7 +31,10 @@ fn type_of(annotation: Option<&TSTypeAnnotation>) -> TypeName {
         Some(TSType::TSTypeReference(inner)) => Some(type_name(&inner.type_name)),
         _ => None,
     };
-    TypeName { name: type_name(&reference.type_name), argument }
+    TypeName {
+        name: type_name(&reference.type_name),
+        argument,
+    }
 }
 
 fn decorators(list: &[Decorator]) -> Vec<Node> {
@@ -53,24 +56,36 @@ pub fn arrow(arrow: &ArrowFunctionExpression) -> Arc<Function> {
         ArrowFunctionBody::FunctionBody(body) => statements(&body.statements),
         other => vec![Stmt::Return(other.as_expression().map(node))],
     };
-    Arc::new(Function { name: String::new(), params: params(&arrow.params), body, decorators: Vec::new() })
+    Arc::new(Function {
+        name: String::new(),
+        params: params(&arrow.params),
+        body,
+        decorators: Vec::new(),
+    })
 }
 
 pub fn function(function: &oxc_ast::ast::Function, name: &str) -> Arc<Function> {
     Arc::new(Function {
         name: name.to_string(),
         params: params(&function.params),
-        body: function.body.as_ref().map(|body| statements(&body.statements)).unwrap_or_default(),
+        body: function
+            .body
+            .as_ref()
+            .map(|body| statements(&body.statements))
+            .unwrap_or_default(),
         decorators: Vec::new(),
     })
 }
 
 pub fn class(class: &oxc_ast::ast::Class) -> Arc<Class> {
     use oxc_ast::ast::ClassElement;
-    let parent = class.heritage.as_ref().and_then(|parent| match node(&parent.expression).kind {
-        Kind::Name(name) => Some(name),
-        _ => None,
-    });
+    let parent = class
+        .heritage
+        .as_ref()
+        .and_then(|parent| match node(&parent.expression).kind {
+            Kind::Name(name) => Some(name),
+            _ => None,
+        });
     let (mut properties, mut methods) = (Vec::new(), Vec::new());
     for element in &class.body.body {
         match element {
@@ -116,7 +131,10 @@ pub fn handlers(element: &JSXElement) -> Vec<Node> {
 
 pub fn children(list: &[JSXChild]) -> Vec<Node> {
     let each = list.iter().filter_map(|child| match child {
-        JSXChild::Element(element) => Some(Node { at: element.span.start, kind: Kind::Many(handlers(element)) }),
+        JSXChild::Element(element) => Some(Node {
+            at: element.span.start,
+            kind: Kind::Many(handlers(element)),
+        }),
         JSXChild::ExpressionContainer(container) => match &container.expression {
             JSXExpression::EmptyExpression(_) => None,
             other => Some(other.as_expression().map_or_else(|| unknown(other.span().start), node)),
@@ -188,7 +206,9 @@ fn default_export(kind: &ExportDefaultDeclarationKind, found: &mut Module) {
                 found.exports.push((name, local.clone()));
                 return;
             }
-            found.body.push(Stmt::Let(super::Pattern::Name(name.clone()), Some(value)));
+            found
+                .body
+                .push(Stmt::Let(super::Pattern::Name(name.clone()), Some(value)));
             found.exports.push((name.clone(), name));
         }
     }
@@ -210,7 +230,11 @@ pub fn module(program: &Program) -> Module {
                         }
                         ImportDeclarationSpecifier::ImportNamespaceSpecifier(one) => (one.local.name.to_string(), None),
                     };
-                    found.imports.push(Import { local, source: source.clone(), name });
+                    found.imports.push(Import {
+                        local,
+                        source: source.clone(),
+                        name,
+                    });
                 }
             }
             Statement::ExportDeclaration(export) => declared_names(&export.declaration, &mut found),

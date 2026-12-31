@@ -18,7 +18,10 @@ fn set_fields(update: &Value) -> Value {
 impl Machine<'_> {
     fn session_client(&self, client: &Rc<Client>, options: Option<&Value>) -> Rc<Client> {
         match options.and_then(|options| options.get("session")) {
-            Some(Value::Client(session)) => Rc::new(Client { tx: self.tx_of(session), ..(**client).clone() }),
+            Some(Value::Client(session)) => Rc::new(Client {
+                tx: self.tx_of(session),
+                ..(**client).clone()
+            }),
             _ => client.clone(),
         }
     }
@@ -26,7 +29,10 @@ impl Machine<'_> {
     pub fn collection(&mut self, client: Rc<Client>, table: Rc<Table>, name: &str, values: Vec<Value>) -> Value {
         let first = values.first().cloned().unwrap_or_default();
         let second = values.get(1).cloned().unwrap_or_default();
-        let by_id = |id: Value| Condition { key: vec![("_id".to_string(), id)], limits: Vec::new() };
+        let by_id = |id: Value| Condition {
+            key: vec![("_id".to_string(), id)],
+            limits: Vec::new(),
+        };
         let reader = self.session_client(&client, values.get(2));
         match name {
             "findById" => Value::Row(self.read(&reader, Some(table), by_id(first))),
@@ -34,11 +40,18 @@ impl Machine<'_> {
             "find" => Value::Rows(self.read(&reader, Some(table), Condition::of(&first))),
             "create" | "insertOne" => self.fresh(&client, Some(table)),
             "updateOne" | "updateMany" | "findOneAndUpdate" | "findByIdAndUpdate" => {
-                let condition = if name == "findByIdAndUpdate" { by_id(first) } else { Condition::of(&first) };
+                let condition = if name == "findByIdAndUpdate" {
+                    by_id(first)
+                } else {
+                    Condition::of(&first)
+                };
                 let key = condition.key.clone();
                 let client = self.session_client(&client, values.get(2));
                 self.update(&client, &table.name, condition, &set_fields(&second), Via::ModelUpdate);
-                let read = Condition { key, limits: Vec::new() };
+                let read = Condition {
+                    key,
+                    limits: Vec::new(),
+                };
                 Value::Row(self.read(&client, Some(table), read))
             }
             _ => Value::Unknown,
@@ -75,7 +88,10 @@ impl Machine<'_> {
             return Value::Unknown;
         };
         let table = path.first().and_then(Value::text).map(named_table);
-        let condition = Condition { key: vec![("ref".to_string(), document.clone())], limits: Vec::new() };
+        let condition = Condition {
+            key: vec![("ref".to_string(), document.clone())],
+            limits: Vec::new(),
+        };
         Value::Row(self.read(client, table, condition))
     }
 
@@ -84,7 +100,10 @@ impl Machine<'_> {
             return;
         };
         let table = path.first().and_then(Value::text).unwrap_or_default().to_string();
-        let condition = Condition { key: vec![("ref".to_string(), document.clone())], limits: Vec::new() };
+        let condition = Condition {
+            key: vec![("ref".to_string(), document.clone())],
+            limits: Vec::new(),
+        };
         self.update(client, &table, condition, data, Via::Update);
     }
 

@@ -67,7 +67,12 @@ impl Machine<'_> {
             if let Some(reason) = self.unprotected(part.row, write) {
                 let id = identity(&**part);
                 let part = part.clone();
-                return Some(Hit { part, derived, reason, id });
+                return Some(Hit {
+                    part,
+                    derived,
+                    reason,
+                    id,
+                });
             }
         }
         None

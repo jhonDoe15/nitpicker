@@ -89,7 +89,9 @@ impl Machine<'_> {
             return Value::Unknown;
         }
         if lower.starts_with("set transaction") {
-            let level = lower.split_once("isolation level ").map(|(_, level)| level_named(level));
+            let level = lower
+                .split_once("isolation level ")
+                .map(|(_, level)| level_named(level));
             if let (Some(level), Some(tx)) = (level, self.tx_of(client)) {
                 self.transactions[tx].level = level;
             }
@@ -106,7 +108,11 @@ impl Machine<'_> {
                 .into_iter()
                 .filter_map(|(column, value)| {
                     let index: usize = value.strip_prefix('#')?.parse().ok()?;
-                    Some(Item { key: column.into(), value: values.get(index)?.clone(), at })
+                    Some(Item {
+                        key: column.into(),
+                        value: values.get(index)?.clone(),
+                        at,
+                    })
                 })
                 .collect();
             let data = Value::Object(Rc::new(data));
@@ -164,9 +170,10 @@ impl Machine<'_> {
                 }
             }
             "connect" | "getConnection" | "reserve" => match self.client(Library::Sql, client.database) {
-                Value::Client(connection) => {
-                    Value::Client(Rc::new(Client { level: client.level, ..(*connection).clone() }))
-                }
+                Value::Client(connection) => Value::Client(Rc::new(Client {
+                    level: client.level,
+                    ..(*connection).clone()
+                })),
                 other => other,
             },
             "beginTransaction" => {

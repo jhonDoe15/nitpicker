@@ -21,8 +21,22 @@ const NUMBERS: [&str; 24] = [
 /// The name says that the column holds a number.
 pub fn is_number(column: &str) -> bool {
     let column = plain(column);
-    let more = ["request", "processed", "attempt", "review", "use", "visit", "earning", "spent", "remaining", "karma"];
-    NUMBERS.iter().chain(&more).any(|number| column.ends_with(number) || column.ends_with(&format!("{number}s")))
+    let more = [
+        "request",
+        "processed",
+        "attempt",
+        "review",
+        "use",
+        "visit",
+        "earning",
+        "spent",
+        "remaining",
+        "karma",
+    ];
+    NUMBERS
+        .iter()
+        .chain(&more)
+        .any(|number| column.ends_with(number) || column.ends_with(&format!("{number}s")))
 }
 
 /// The words of a camel case or snake case name.
@@ -42,20 +56,35 @@ fn words(name: &str) -> Vec<String> {
 /// Numbers where adding twice would be wrong, or means nothing.
 pub fn is_left_alone(column: &str, shown: &str, table: &str) -> bool {
     let named = plain(column);
-    let is_date = ["At", "_at", "Date", "_date", "Time", "Timestamp", "Ends", "Expiry", "Until"]
-        .iter()
-        .any(|end| column.ends_with(end));
+    let is_date = [
+        "At",
+        "_at",
+        "Date",
+        "_date",
+        "Time",
+        "Timestamp",
+        "Ends",
+        "Expiry",
+        "Until",
+    ]
+    .iter()
+    .any(|end| column.ends_with(end));
     let words = words(column);
-    let ordinals = ["position", "step", "level", "streak", "retry", "retries", "turn", "price", "index"];
+    let ordinals = [
+        "position", "step", "level", "streak", "retry", "retries", "turn", "price", "index",
+    ];
     let stocked = words.iter().any(|word| word == "stock" || word == "inventory");
-    let ordinal =
-        words.iter().any(|word| ordinals.contains(&word.as_str()) || ordinals.contains(&word.trim_end_matches('s')))
-            && !stocked
-            || words.last().is_some_and(|word| word == "question");
+    let ordinal = words
+        .iter()
+        .any(|word| ordinals.contains(&word.as_str()) || ordinals.contains(&word.trim_end_matches('s')))
+        && !stocked
+        || words.last().is_some_and(|word| word == "question");
     let ordered = named == "order" || named.ends_with("order") || named.contains("sortorder");
     let against_a_person = || {
         let around = format!("{named} {} {}", plain(shown), plain(table));
-        ["login", "signin", "otp", "code", "password", "pin", "verif"].iter().any(|word| around.contains(word))
+        ["login", "signin", "otp", "code", "password", "pin", "verif"]
+            .iter()
+            .any(|word| around.contains(word))
     };
     let attempts = named.contains("attempt") && !against_a_person();
     is_date || ordinal || ordered || attempts || named.contains("version") || named == "best"

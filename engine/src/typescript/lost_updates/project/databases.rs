@@ -39,12 +39,21 @@ pub struct Settings {
 impl Settings {
     /// The database of the schema that shares the most folders with a file; unknown where two say otherwise.
     pub fn prisma_for(&self, relative: &str) -> Database {
-        let shared =
-            |folder: &str| folder.split('/').zip(relative.split('/')).take_while(|(left, right)| left == right).count();
+        let shared = |folder: &str| {
+            folder
+                .split('/')
+                .zip(relative.split('/'))
+                .take_while(|(left, right)| left == right)
+                .count()
+        };
         let best = self.schemas.iter().map(|(folder, _)| shared(folder)).max();
         let mut found = self.schemas.iter().filter(|(folder, _)| Some(shared(folder)) == best);
         let first = found.next().map_or(Database::Unknown, |(_, database)| *database);
-        if found.all(|(_, database)| *database == first) { first } else { Database::Unknown }
+        if found.all(|(_, database)| *database == first) {
+            first
+        } else {
+            Database::Unknown
+        }
     }
 
     /// What a client of `named` really talks to.

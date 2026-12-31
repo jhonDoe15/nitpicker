@@ -1,125 +1,109 @@
-//! A declared type on a value that was read from JSON says that a member is a `Date`, `Map` or `Set`, which JSON
-//! cannot hold.
-mod handled;
+//! A declared type on a value that was read from JSON says that a member is something JSON cannot hold, such as a
+//! `Date`, and something uses it as one.
+mod flow;
+mod message;
+mod project;
 mod reads;
 mod types;
 
+use crate::cli::typescript::ListedProject;
+use crate::stated::facts::is_test;
 use crate::typescript::ParsedFile;
 use crate::typescript::row_fetches::find::Module;
-use crate::typescript::support::each_file::{Check, each_file, has_extension};
-use crate::typescript::support::nodes::Nodes;
-use oxc_span::GetSpan;
-use reads::Reads;
-use std::collections::{BTreeMap, HashMap};
-use types::{Lost, lost};
+use crate::typescript::support::each_file::{Check, Told, each_file, has_extension};
+use flow::{Flow, Trail, Use};
+use project::{File, with_path};
+use reads::{Read, Start};
+use serde_json::{Map, json};
+use std::collections::BTreeMap;
+use types::Lost;
 
 const COMMAND: &str = "lossy-json-type";
 const EXTENSIONS: [&str; 4] = ["ts", "tsx", "mts", "cts"];
 const SUPPORT: [&str; 6] = [".stories.", ".d.ts", "__mocks__", "__mock__", "/mocks/", ".mock."];
-const NAMED: usize = 3;
-/// Packages that bring dates, maps and sets back themselves.
-const REVIVING: [&str; 4] = ["superjson", "devalue", "class-transformer", "serialize-javascript"];
+/// Text that a file holds when it may give a JSON value a type.
+const SIGNS: [&str; 6] = [".json", "JSON.parse(", "await ", ".then(", "useState", ">("];
 
 fn considered(relative: &str) -> bool {
-    has_extension(relative, &EXTENSIONS) && !SUPPORT.iter().any(|sign| relative.contains(sign))
+    let rooted = format!("/{relative}");
+    has_extension(relative, &EXTENSIONS) && !SUPPORT.iter().any(|sign| rooted.contains(sign))
 }
 
-fn shown(text: &str) -> String {
-    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let inner = flat
-        .strip_prefix("Promise<")
-        .and_then(|rest| rest.strip_suffix('>'))
-        .unwrap_or(&flat);
-    if inner.chars().count() > 60 {
-        "The type of this value".to_string()
-    } else {
-        format!("`{inner}`")
+/// Whether something uses the member as what its type says it is.
+fn needed(file: &File, read: &Read, lost: &Lost) -> bool {
+    if read.raw.all_revived || read.raw.revived.contains(&lost.kind) {
+        return false;
     }
-}
-
-/// Where the values that JSON cannot hold are, for each kind.
-fn places(lost: &[Lost], kinds: &[&str]) -> String {
-    let told = kinds.iter().map(|kind| {
-        let paths: Vec<&Lost> = lost
-            .iter()
-            .filter(|each| each.kind == *kind && !each.path.is_empty())
-            .collect();
-        if paths.is_empty() {
-            return format!("to hold a `{kind}`");
-        }
-        let named: Vec<String> = paths
-            .iter()
-            .take(NAMED)
-            .map(|each| format!("`{}`", each.path.join(".")))
-            .collect();
-        let more = if paths.len() > NAMED {
-            format!(" and {} more", paths.len() - NAMED)
-        } else {
-            String::new()
-        };
-        format!("with a `{kind}` in {}{more}", named.join(", "))
+    let trail = Trail::default();
+    let flow = Flow::new(file, &trail, lost.kind, read.raw.copied);
+    let path = &lost.path;
+    let written = read.held.is_some_and(|symbol| {
+        let before = Trail::default();
+        Flow::new(file, &before, lost.kind, read.raw.copied).binding(symbol, path) == Use::Written
     });
-    told.collect::<Vec<_>>().join(" and ")
+    if written {
+        return false;
+    }
+    let used = match &read.start {
+        Start::Node(id) => flow.node(*id, path),
+        Start::Pattern(pattern) => flow.pattern(pattern, path),
+        Start::Binding(symbol) => flow.binding(*symbol, path),
+        Start::Result(function) => flow.result(*function, path),
+        Start::Argument(id, call, at) => flow.argument(*id, call, *at, path),
+        Start::Prop(component, prop) => {
+            let mut longer = vec![prop.to_string()];
+            longer.extend_from_slice(path);
+            flow.named_function(component, 0, &longer, None)
+        }
+        Start::Gone => flow.gone(),
+        Start::Nowhere => Use::Silent,
+    };
+    used == Use::Needed
 }
 
-fn message(written: &str, lost: &[Lost]) -> String {
-    let mut kinds: Vec<&str> = Vec::new();
-    for each in lost {
-        if !kinds.contains(&each.kind) {
-            kinds.push(each.kind);
+fn rows(parsed: &ParsedFile) -> BTreeMap<u32, Told> {
+    let mut rows = BTreeMap::new();
+    let file = File::of(Module::of(parsed));
+    for read in reads::all(&file) {
+        let needed = read.lost.iter().filter(|lost| needed(&file, &read, lost));
+        let left: Vec<Lost> = needed
+            .map(|lost| Lost {
+                path: lost.path.iter().skip(read.around).cloned().collect(),
+                kind: lost.kind,
+            })
+            .collect();
+        if left.is_empty() {
+            continue;
         }
-    }
-    let real = kinds.iter().map(|kind| match *kind {
-        "Date" => "a `Date` arrives as a string".to_string(),
-        kind => format!("a `{kind}` arrives as a plain object"),
-    });
-    format!(
-        "{} is declared {}, but this value comes from JSON, where {}, so its methods throw. Convert it where the value \
-         is read, or declare what JSON holds.",
-        shown(written),
-        places(lost, &kinds),
-        real.collect::<Vec<_>>().join(" and "),
-    )
-}
-
-type Rows = BTreeMap<u32, String>;
-
-fn rows(parsed: &ParsedFile) -> Rows {
-    let mut rows = Rows::new();
-    if REVIVING.iter().any(|name| parsed.text.contains(name)) {
-        return rows;
-    }
-    let module = Module::of(parsed);
-    let nodes = Nodes::of(module.program);
-    let reads = Reads { nodes: &nodes, module };
-    let mut types: HashMap<&str, Vec<Lost>> = HashMap::new();
-    let mut revived: HashMap<u32, bool> = HashMap::new();
-    for read in reads.all() {
-        let written = nodes.text(read.written.span());
-        let all = types.entry(written).or_insert_with(|| lost(module, read.written));
-        let goes_on = |lost: &&Lost| match (&read.taken, lost.path.first()) {
-            (Some(taken), Some(first)) => taken.contains(&first.as_str()),
-            _ => true,
-        };
-        let left = all
-            .iter()
-            .filter(goes_on)
-            .filter(|lost| !reads.is_converted(read.region, lost));
-        let left: Vec<Lost> = left.cloned().collect();
-        let mut is_revived = || {
-            *revived
-                .entry(read.region.start)
-                .or_insert_with(|| reads.is_revived(read.region))
-        };
-        if !left.is_empty() && !is_revived() {
-            rows.entry(read.at.start).or_insert_with(|| message(written, &left));
-        }
+        let copied = read.raw.copied && !read.flattened;
+        rows.entry(read.at.start).or_insert_with(|| Told {
+            message: message::message(&read.written, &left, copied),
+            data: Map::from_iter([("subject".to_string(), json!(message::subject(&file, read.node)))]),
+        });
     }
     rows
 }
 
+/// What any file of the project does to the clients that others use.
+fn note_clients(args: &[String]) {
+    reads::clients::forget();
+    let ListedProject { project, names, .. } =
+        ListedProject::read(COMMAND, args, |name| considered(name) && !is_test(name));
+    for name in names {
+        let path = project.join(&name);
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        if ["interceptors", "defaults.", "Interceptor"]
+            .iter()
+            .any(|sign| text.contains(sign))
+        {
+            with_path(&path, reads::clients::note);
+        }
+    }
+}
+
 pub fn run(args: &[String]) {
-    let concerned = |text: &str| text.contains(".json()") || text.contains("JSON.parse(");
+    note_clients(args);
+    let concerned = |text: &str| SIGNS.iter().any(|sign| text.contains(sign));
     each_file(
         COMMAND,
         args,

@@ -198,7 +198,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       id: ids.lossyJsonType,
       ...IN_TYPESCRIPT,
       limit:
-        'report-only: a value read with `.json()` or `JSON.parse` is given a type in which a member is a `Date`, `Map` or `Set`, which JSON cannot hold; members the same function converts, a reviver, functions that say they revive, and libraries that bring the values back are left alone',
+        'report-only: a value read from JSON is given a type in which a member is something JSON cannot hold, such as a `Date`, `Map`, `Set`, `bigint` or a method of a class, and the member is used as one or the value is handed on; conversions, revivers, clients that read the answer themselves and members nobody needs are left alone',
     },
     ...failureAndWaitRules(ids),
     ...overwrittenRules(ids),

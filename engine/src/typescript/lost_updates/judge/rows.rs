@@ -10,7 +10,12 @@ fn same_column(left: &str, right: &str) -> bool {
 
 /// Two values that the code shows side by side and that are not one.
 fn differ(left: &Value, right: &Value) -> bool {
-    let shown = |value: &Value| matches!(value, Value::Input(_) | Value::Text(_) | Value::Number(_) | Value::Bool(_));
+    let shown = |value: &Value| {
+        matches!(
+            value,
+            Value::Input(_) | Value::Text(_) | Value::Number(_) | Value::Bool(_)
+        )
+    };
     shown(left) && shown(right) && !left.same(right)
 }
 
@@ -72,8 +77,11 @@ impl Machine<'_> {
             _ => None,
         };
         let one_session = write.key.iter().any(|(_, value)| {
-            signed_in(value)
-                .is_some_and(|owner| read.key.iter().any(|(_, known)| signed_in(known).as_ref() == Some(&owner)))
+            signed_in(value).is_some_and(|owner| {
+                read.key
+                    .iter()
+                    .any(|(_, known)| signed_in(known).as_ref() == Some(&owner))
+            })
         });
         one_session
             || share_key(&write.key, &read.key)

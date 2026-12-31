@@ -22,8 +22,10 @@ pub fn run(args: &[String]) {
         });
     let project = std::path::absolute(&project).unwrap_or(project);
     let (project, lost) = project::Project::read(&project, &names);
-    let hand_backs =
-        lost.iter().map(|name| report::fact_hand_back(name, Reason::Unparsed, Some("cannot parse"))).collect();
+    let hand_backs = lost
+        .iter()
+        .map(|name| report::fact_hand_back(name, Reason::Unparsed, Some("cannot parse")))
+        .collect();
     let findings: Vec<Value> = roots::findings(&project)
         .into_iter()
         .map(|((file, at), text)| {

@@ -1,0 +1,231 @@
+=== a_variable_that_gets_the_value_later
+--- load.ts
+import type { Ev } from './ev';
+export const load = async (response: Response) => {
+  let event: Ev;
+  «event = await response.json(); //~ at:Date
+  return event;
+};
+=== a_variable_that_starts_empty_and_gets_the_value_in_a_try
+--- load.ts
+import type { Ev } from './ev';
+export function load(text: string): Ev | null {
+  let event: Ev | null = null;
+  try {
+    «event = JSON.parse(text); //~ at:Date
+  } catch {
+    return null;
+  }
+  return event;
+}
+=== a_field_of_a_class_gets_the_value
+--- load.ts
+import type { Ev } from './ev';
+export class Store {
+  events: Ev[] = [];
+  load() {
+    «this.events = JSON.parse(localStorage.getItem('events') ?? '[]'); //~ at:Date
+  }
+}
+=== a_typed_parameter_of_the_next_step_gets_the_value
+--- load.ts
+import type { Ev } from './ev';
+export const load = (show: (events: Ev[]) => void) =>
+  fetch('/events').then((response) => response.json()).then((«events: Ev[]) => show(events)); //~ at:Date
+=== a_cast_in_the_next_step
+--- list.tsx
+import { useEffect, useState } from 'react';
+import type { Ev } from './ev';
+export function List() {
+  const [events, setEvents] = useState<Ev[]>([]);
+  useEffect(() => {
+    void fetch('/events').then((response) => response.json()).then((data) => setEvents(«data as Ev[])); //~ at:Date
+  }, []);
+  return <ul>{events.map((event) => <li key={event.id}>{event.at.toLocaleDateString()}</li>)}</ul>;
+}
+=== a_state_setter_gets_the_value_without_a_cast
+--- list.tsx
+import { useEffect, useState } from 'react';
+import type { Ev } from './ev';
+export function List() {
+  const [events, setEvents] = useState<Ev[]>([]);
+  useEffect(() => {
+    const load = async () => {
+      const response = await fetch('/events');
+      const data = await response.json();
+      «setEvents(data); //~ at:Date
+    };
+    void load();
+  }, []);
+  return <ul>{events.map((event) => <li key={event.id}>{event.at.toLocaleDateString()}</li>)}</ul>;
+}
+=== a_state_setter_is_the_next_step
+--- list.tsx
+import { useEffect, useState } from 'react';
+import type { Ev } from './ev';
+export function List() {
+  const [event, setEvent] = useState<Ev | null>(null);
+  useEffect(() => {
+    void fetch('/event').then((response) => response.json()).then(«setEvent); //~ at:Date
+  }, []);
+  return <p>{event?.at.getFullYear()}</p>;
+}
+=== a_state_without_a_written_type_says_nothing
+--- list.tsx
+import { useEffect, useState } from 'react';
+export function List() {
+  const [events, setEvents] = useState([]);
+  useEffect(() => {
+    void fetch('/events').then((response) => response.json()).then(setEvents);
+  }, []);
+  return <p>{events.length}</p>;
+}
+=== a_state_that_gets_converted_rows_is_fine
+--- list.tsx
+import { useEffect, useState } from 'react';
+import type { Ev } from './ev';
+export function List() {
+  const [events, setEvents] = useState<Ev[]>([]);
+  useEffect(() => {
+    void fetch('/events')
+      .then((response) => response.json())
+      .then((data) => setEvents(data.map((row: { id: string; at: string }) => ({ ...row, at: new Date(row.at) }))));
+  }, []);
+  return <ul>{events.map((event) => <li key={event.id}>{event.at.toLocaleDateString()}</li>)}</ul>;
+}
+=== a_state_that_starts_from_storage
+--- draft.tsx
+import { useState } from 'react';
+import type { Ev } from './ev';
+export function Draft() {
+  const [draft] = «useState<Ev>(() => JSON.parse(localStorage.getItem('draft') ?? '{}')); //~ at:Date
+  return <p>{draft.at.getFullYear()}</p>;
+}
+=== a_function_of_the_project_takes_the_value_as_its_typed_parameter
+--- show.ts
+import type { Ev } from './ev';
+export const show = (event: Ev) => event.at.toISOString();
+--- load.ts
+import { show } from './show';
+export const load = async (response: Response) => «show(await response.json()); //~ at:Date
+=== a_function_of_the_project_that_converts_its_parameter_is_fine
+--- show.ts
+import type { Ev } from './ev';
+export const show = (event: Ev) => new Date(event.at).toISOString();
+--- load.ts
+import { show } from './show';
+export const load = async (response: Response) => show(await response.json());
+=== rows_flattened_through_json_for_the_props_of_a_page
+--- pages/events.tsx
+import type { Ev } from '../ev';
+import { findEvents } from '../db';
+export default function Events({ events }: { events: Ev[] }) {
+  return <ul>{events.map((event) => <li key={event.id}>{event.at.toLocaleDateString()}</li>)}</ul>;
+}
+export const getServerSideProps = async () => {
+  const rows = await findEvents();
+  return { props: { events: «JSON.parse(JSON.stringify(rows)) } }; //~ at:Date
+};
+--- db.ts
+import type { Ev } from './ev';
+export declare function findEvents(): Promise<Ev[]>;
+=== the_props_of_a_page_that_says_what_json_holds
+--- pages/events.tsx
+import { findEvents } from '../db';
+export default function Events({ events }: { events: { id: string; at: string }[] }) {
+  return <ul>{events.map((event) => <li key={event.id}>{new Date(event.at).toLocaleDateString()}</li>)}</ul>;
+}
+export const getServerSideProps = async () => {
+  const rows = await findEvents();
+  return { props: { events: JSON.parse(JSON.stringify(rows)) } };
+};
+--- db.ts
+import type { Ev } from './ev';
+export declare function findEvents(): Promise<Ev[]>;
+=== a_row_flattened_through_json_for_a_client_component
+--- app/view.tsx
+'use client';
+import type { Ev } from '../ev';
+export function View({ event }: { event: Ev }) {
+  return <p>{event.at.toLocaleDateString()}</p>;
+}
+--- app/page.tsx
+import { View } from './view';
+import { findEvent } from '../db';
+export default async function Page() {
+  const event = await findEvent();
+  return <View event={«JSON.parse(JSON.stringify(event))} />; //~ at:Date
+}
+--- db.ts
+import type { Ev } from './ev';
+export declare function findEvent(): Promise<Ev>;
+=== a_choice_between_the_value_and_nothing
+--- load.ts
+import type { Ev } from './ev';
+export function load(text: string | null): Ev | null {
+  «return text ? JSON.parse(text) : null; //~ at:Date
+}
+=== a_double_cast_is_one_finding
+--- load.ts
+import type { Ev } from './ev';
+export const load = async (response: Response) => {
+  const events: Ev[] = «(await response.json()) as unknown as Ev[]; //~ at:Date
+  return events;
+};
+=== text_from_a_worker_or_a_file_is_json_too
+--- load.ts
+import { readFileSync } from 'node:fs';
+import type { Ev } from './ev';
+export const load = (path: string) => «JSON.parse(readFileSync(path, 'utf8')) as Ev[]; //~ at:Date
+=== a_message_of_a_worker_is_no_json
+--- load.ts
+import type { Ev } from './ev';
+export const listen = (worker: Worker, show: (event: Ev) => void) => {
+  worker.onmessage = (message) => show(message.data as Ev);
+};
+=== a_copy_made_with_structured_clone_keeps_its_dates
+--- load.ts
+import type { Ev } from './ev';
+export const copy = (event: Ev): Ev => structuredClone(event);
+=== a_state_whose_date_is_converted_where_it_is_shown_is_fine
+--- list.tsx
+import { useEffect, useState } from 'react';
+import type { Ev } from './ev';
+export function List() {
+  const [events, setEvents] = useState<Ev[]>([]);
+  useEffect(() => {
+    void fetch('/events').then((response) => response.json()).then(setEvents);
+  }, []);
+  return <ul>{events.map((event) => <li key={event.id}>{new Date(event.at).toLocaleDateString()}</li>)}</ul>;
+}
+=== a_client_component_that_converts_where_it_shows_is_fine
+--- app/view.tsx
+'use client';
+import type { Ev } from '../ev';
+export function View({ event }: { event: Ev }) {
+  return <p>{new Date(event.at).toLocaleDateString()}</p>;
+}
+--- app/page.tsx
+import { View } from './view';
+import { findEvent } from '../db';
+export default async function Page() {
+  const event = await findEvent();
+  return <View event={JSON.parse(JSON.stringify(event))} />;
+}
+--- db.ts
+import type { Ev } from './ev';
+export declare function findEvent(): Promise<Ev>;
+=== a_page_that_converts_or_never_reads_the_date_is_fine
+--- pages/events.tsx
+import type { Ev } from '../ev';
+import { findEvents } from '../db';
+export default function Events({ events, last }: { events: Ev[]; last: Ev }) {
+  return <p title={new Date(last.at).toDateString()}>{events.map((event) => event.id).join(', ')}</p>;
+}
+export const getServerSideProps = async () => {
+  const rows = await findEvents();
+  return { props: { events: JSON.parse(JSON.stringify(rows)), last: JSON.parse(JSON.stringify(rows[0])) } };
+};
+--- db.ts
+import type { Ev } from './ev';
+export declare function findEvents(): Promise<Ev[]>;
