@@ -71,3 +71,31 @@ fn tells_a_creation_from_a_call() {
     assert!(source.is_creation(7));
     assert!(!source.is_creation(10));
 }
+
+#[test]
+fn takes_parameters_only_from_typed_declarations() {
+    assert_eq!(frames("void f(value) { }", false), ["f() "]);
+    assert_eq!(frames("fun f(value) = 1", true), ["f() 1"]);
+}
+
+#[test]
+fn has_no_method_without_a_body_or_a_parameter_list() {
+    assert!(frames("fun", true).is_empty());
+    assert!(frames("interface A { fun f(): Int; val b: Int }", true).is_empty());
+}
+
+#[test]
+fn leaves_what_lies_between_parameters_and_body_out_of_a_method() {
+    let source = Source::read("void f(int a) throws E { g(); }", false);
+    assert_eq!(
+        [0, 3, 6, 9].map(|index| source.frame_at(index)),
+        [None, Some(0), None, Some(0)]
+    );
+}
+
+#[test]
+fn pairs_no_bracket_with_a_closer_that_nothing_opened() {
+    let source = Source::read(") (", false);
+    assert_eq!([0, 1, -1, 9].map(|index| source.partner(index)), [-1; 4]);
+    assert_eq!((source.opener(9), source.line(9), source.text(-1)), (-1, 0, ""));
+}

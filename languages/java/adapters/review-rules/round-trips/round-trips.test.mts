@@ -1,15 +1,14 @@
 import { ROUND_TRIP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
-import { roundTripFindings } from './round-trips.mts';
+import { readRoundTripFindings } from './round-trips.mts';
+import { PROJECT, useTempProjects } from '../test-support/temp-projects.mts';
 import { roundTripMessage } from '../../../../../shared/rules/round-trips/round-trips.mts';
-import type { TripSource } from './trip-types.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { findingFactory as untypedFindingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 
 const JAVA_MAIN = {
   file: 'src/main/java/shop/Codec.java',
-  kotlin: false,
   text: `package shop;
 public class Codec {
   public String toJson() { return ""; }
@@ -24,7 +23,6 @@ interface Format { String serialize(); Object deserialize(String text); }
 };
 const KOTLIN_MAIN = {
   file: 'src/main/kotlin/shop/Order.kt',
-  kotlin: true,
   text: `package shop
 class Order(val id: Int) {
   fun toJson(): String = "x"
@@ -37,16 +35,32 @@ fun loadOrder(text: String) = Order(1)
 `,
 };
 
-function summary(
-  main: readonly TripSource[],
-  tests: readonly Pick<TripSource, 'kotlin' | 'text'>[],
-): string[] {
-  return roundTripFindings(main, () => tests).map(
+type Source = { readonly file: string; readonly text: string };
+type TestText = { readonly kotlin: boolean; readonly text: string };
+
+const projectWith = useTempProjects('nitpicker-round-trips-');
+
+function findings(main: readonly Source[], tests: readonly TestText[]) {
+  const files = [
+    ...main.map(({ file, text }) => [file, text]),
+    ...tests.map(({ kotlin, text }, index) => [
+      `src/test/${kotlin ? 'kotlin' : 'java'}/T${String(index)}.${kotlin ? 'kt' : 'java'}`,
+      text,
+    ]),
+  ];
+  return readRoundTripFindings(projectWith(Object.fromEntries(files)), {
+    projects: [PROJECT],
+    kotlin: true,
+  });
+}
+
+function summary(main: readonly Source[], tests: readonly TestText[]): string[] {
+  return findings(main, tests).map(
     ({ rule, path, location, symbol }) => `${rule} ${path}:${String(location.line)} ${symbol}`,
   );
 }
 
-describe('roundTripFindings', () => {
+describe('UntestedRoundTrip', () => {
   it('reports each public pair of a class or file that no test calls on both sides', () => {
     const tests = [
       {
@@ -61,17 +75,16 @@ class CodecTest {
     ];
 
     expect(summary([JAVA_MAIN, KOTLIN_MAIN], tests)).toEqual([
-      `${ROUND_TRIP_RULE} src/main/java/shop/Codec.java:4 Codec.fromJson`,
-      `${ROUND_TRIP_RULE} src/main/java/shop/Codec.java:6 Codec.decode`,
       `${ROUND_TRIP_RULE} src/main/kotlin/shop/Order.kt:7 decodeOrder`,
       `${ROUND_TRIP_RULE} src/main/kotlin/shop/Order.kt:4 Order.fromJson`,
+      `${ROUND_TRIP_RULE} src/main/java/shop/Codec.java:4 Codec.fromJson`,
+      `${ROUND_TRIP_RULE} src/main/java/shop/Codec.java:6 Codec.decode`,
     ]);
   });
 
   it('skips the marshal and unmarshal callbacks of an adapter type, but not those of other types', () => {
     const adapter = {
       file: 'src/main/java/shop/MoneyAdapter.java',
-      kotlin: false,
       text: `package shop;
 public class MoneyAdapter extends XmlAdapter<String, Money> {
   public String marshal(Money money) { return ""; }
@@ -81,7 +94,6 @@ public class MoneyAdapter extends XmlAdapter<String, Money> {
     };
     const codec = {
       file: 'src/main/java/shop/MoneyCodec.java',
-      kotlin: false,
       text: `package shop;
 public class MoneyCodec {
   public String marshal(Money money) { return ""; }
@@ -95,7 +107,6 @@ public class MoneyCodec {
     ]);
     const named = {
       file: 'src/main/java/shop/RateCodec.java',
-      kotlin: false,
       text: `package shop;
 @Converter public class RateCodec<T extends Converter> extends Base<Converter> {
   public String marshal(Rate rate) { return ""; }
@@ -107,7 +118,7 @@ public class MoneyCodec {
   });
 
   it('names both halves, the allowed form and the exception route', () => {
-    const [found] = roundTripFindings([JAVA_MAIN], () => []);
+    const [found] = findings([JAVA_MAIN], []);
 
     expect(found?.message).toBe(
       fieldOf(
@@ -156,22 +167,9 @@ class OrderTest {
     expect(summary([JAVA_MAIN, KOTLIN_MAIN], tests)).toEqual([]);
   });
 
-  it('reads no tests when the main sources hold no pair', () => {
-    const main = [
-      { file: 'src/main/java/A.java', kotlin: false, text: 'class A { void run() {} }' },
-    ];
-
-    expect(
-      roundTripFindings(main, () => {
-        throw new Error('read');
-      }),
-    ).toEqual([]);
-  });
-
   it('scans nested types, skips toString and fromString and sees JUnit 3 and qualified tests', () => {
     const main = {
       file: 'src/main/java/shop/Money.java',
-      kotlin: false,
       text: `package shop;
 public class Money {
   public String toString() { return ""; }

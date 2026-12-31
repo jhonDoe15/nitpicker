@@ -4,15 +4,21 @@
 mod call_texts;
 mod copied_constants;
 mod copied_tests;
+mod delegate_defaults;
 mod fixed_delays;
+mod hidden_fields;
 mod max_values;
+mod mutating_methods;
 mod null_branches;
 mod nullable_returns;
+mod round_trips;
 mod self_recursion;
 mod source;
+mod spring_contexts;
 mod string_calls;
 #[cfg(test)]
 mod tests;
+mod types;
 mod value_checks;
 
 use crate::cli::args::{self, Args};
@@ -50,6 +56,11 @@ pub enum Check {
     PreconditionMessageNamesOtherValue,
     MalformedQueryText,
     UnpagedListing,
+    UntestedRoundTrip,
+    SpringContextPerMockSet,
+    MutatingMethodInDomain,
+    DelegateSkipsDefaultMethod,
+    HiddenInheritedField,
 }
 
 #[derive(Deserialize)]
@@ -57,7 +68,7 @@ struct Request {
     checks: Vec<Check>,
 }
 
-/// The rules a file is listed for. Copied constants skip other folders than the rest, so they list their own files.
+/// The rules a file is listed for. Rules that read tests skip other folders than each other, so they list their own.
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum Part {
@@ -65,6 +76,8 @@ enum Part {
     Test,
     Constants,
     ConstantTests,
+    RoundTripTests,
+    ContextTests,
 }
 
 #[derive(Deserialize)]
@@ -72,6 +85,9 @@ struct Listed {
     path: String,
     display: String,
     part: Part,
+    /// The module of the build that a test of `context-tests` belongs to.
+    #[serde(default)]
+    module: usize,
 }
 
 impl Listed {
@@ -117,6 +133,10 @@ fn file_rows(main: &Main, wanted: &[Check]) -> Rows {
         let found = self_recursion::rows(main.display, &main.source);
         rows.extend(found.into_iter().map(|row| (Check::SelfRecursion, row)));
     }
+    if wanted.contains(&Check::MutatingMethodInDomain) {
+        let found = mutating_methods::rows(main);
+        rows.extend(found.into_iter().map(|row| (Check::MutatingMethodInDomain, row)));
+    }
     if wanted.contains(&Check::NullBranchFallThrough) {
         let found = null_branches::rows(main.display, &main.source);
         rows.extend(found.into_iter().map(|row| (Check::NullBranchFallThrough, row)));
@@ -125,7 +145,7 @@ fn file_rows(main: &Main, wanted: &[Check]) -> Rows {
 }
 
 /// The rows of all wanted rules, those of one rule in the order the files are listed.
-fn review(files: &[(Listed, Arc<str>)], wanted: &[Check]) -> Rows {
+fn review(files: &[File], wanted: &[Check]) -> Rows {
     let main: Vec<Main> = files
         .par_iter()
         .filter(|(listed, _)| listed.part == Part::Main)
@@ -136,20 +156,36 @@ fn review(files: &[(Listed, Arc<str>)], wanted: &[Check]) -> Rows {
         })
         .collect();
     let mut rows: Rows = main.par_iter().flat_map_iter(|main| file_rows(main, wanted)).collect();
-    if wanted.contains(&Check::MaxValueOverflow) {
-        rows.extend(
-            max_values::rows(&main)
-                .into_iter()
-                .map(|row| (Check::MaxValueOverflow, row)),
-        );
+    let mut add = |check: Check, find: &dyn Fn() -> Vec<Row>| {
+        if wanted.contains(&check) {
+            rows.extend(find().into_iter().map(|row| (check, row)));
+        }
+    };
+    add(Check::MaxValueOverflow, &|| max_values::rows(&main));
+    add(Check::NullableReturnUse, &|| nullable_returns::rows(&main));
+    add(Check::UntestedRoundTrip, &|| {
+        let tests: Vec<&str> = part_of(files, Part::RoundTripTests).map(|(_, text)| &**text).collect();
+        round_trips::rows(&main, &tests)
+    });
+    if wanted.contains(&Check::DelegateSkipsDefaultMethod) || wanted.contains(&Check::HiddenInheritedField) {
+        let types = types::declared(&main);
+        let index = types::Index::new(&types);
+        add(Check::DelegateSkipsDefaultMethod, &|| {
+            delegate_defaults::rows(&main, &index)
+        });
+        add(Check::HiddenInheritedField, &|| hidden_fields::rows(&main, &index));
     }
-    if wanted.contains(&Check::NullableReturnUse) {
-        rows.extend(
-            nullable_returns::rows(&main)
-                .into_iter()
-                .map(|row| (Check::NullableReturnUse, row)),
-        );
-    }
+    add(Check::SpringContextPerMockSet, &|| {
+        let tests = part_of(files, Part::ContextTests).map(|(listed, text)| spring_contexts::Test {
+            display: &listed.display,
+            text,
+            module: listed.module,
+        });
+        spring_contexts::rows(&tests.collect::<Vec<_>>())
+    });
+    add(Check::CopiedConstantInTest, &|| {
+        copied_constants::rows(&texts_of(files, Part::Constants), &texts_of(files, Part::ConstantTests))
+    });
     if wanted.contains(&Check::CopyPastedTest) {
         rows.par_extend(
             files
@@ -162,16 +198,17 @@ fn review(files: &[(Listed, Arc<str>)], wanted: &[Check]) -> Rows {
                 .map(|row| (Check::CopyPastedTest, row)),
         );
     }
-    if wanted.contains(&Check::CopiedConstantInTest) {
-        let found = copied_constants::rows(&texts_of(files, Part::Constants), &texts_of(files, Part::ConstantTests));
-        rows.extend(found.into_iter().map(|row| (Check::CopiedConstantInTest, row)));
-    }
     rows
 }
 
-fn texts_of(files: &[(Listed, Arc<str>)], part: Part) -> Vec<copied_constants::Text<'_>> {
-    let listed = files.iter().filter(|(listed, _)| listed.part == part);
-    listed
+type File = (Listed, Arc<str>);
+
+fn part_of(files: &[File], part: Part) -> impl Iterator<Item = &File> {
+    files.iter().filter(move |(listed, _)| listed.part == part)
+}
+
+fn texts_of(files: &[File], part: Part) -> Vec<copied_constants::Text<'_>> {
+    part_of(files, part)
         .map(|(listed, text)| copied_constants::Text {
             display: &listed.display,
             text,
@@ -181,7 +218,7 @@ fn texts_of(files: &[(Listed, Arc<str>)], part: Part) -> Vec<copied_constants::T
 }
 
 /// The text of each listed file, read once however many parts list it.
-fn read_texts(listed: Vec<Listed>) -> Vec<(Listed, Arc<str>)> {
+fn read_texts(listed: Vec<Listed>) -> Vec<File> {
     let paths: FxHashSet<&str> = listed.iter().map(|listed| listed.path.as_str()).collect();
     let texts: FxHashMap<String, Arc<str>> = paths
         .into_par_iter()

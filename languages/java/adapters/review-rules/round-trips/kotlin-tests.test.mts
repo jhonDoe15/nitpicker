@@ -1,25 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { javaTestNames, kotlinTestNames } from './test-names.mts';
+import { kotlinTestNames } from './kotlin-tests.mts';
 
 function sorted(found: readonly ReadonlySet<string>[]): string[][] {
   return found.map((names) => [...names].toSorted());
 }
 
-describe('the names a test reaches', () => {
-  it('follows a helper held in a field and skips a method without a body', () => {
-    const names = sorted(
-      javaTestNames(`class CodecTest {
-  private Runnable prepare = () -> { encode(); };
-  abstract void later();
-  @Test
-  void roundTrips() {
-    prepare.run();
-  }
-}`),
-    );
-    expect(names).toEqual([['encode', 'prepare', 'run']]);
-  });
-
+describe('the names a Kotlin test reaches', () => {
   it('reads a Kotlin helper with an empty body', () => {
     const names = sorted(
       kotlinTestNames(`class CodecTest {
