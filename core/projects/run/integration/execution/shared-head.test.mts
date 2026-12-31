@@ -104,17 +104,22 @@ describe('one head worktree for the projects of a monorepo run', () => {
 
   it('asks git no more questions about the repository for one project more', async () => {
     const root = services();
-    const options = { withoutBase: true, environment: emptyCache() } as const;
     writeFiles(root, { 'web/src/new.ts': 'export const b = 1;\n' });
     const questions = tracedGit(temporaryRoot, PROJECT_QUESTIONS);
 
-    const shared = await run(root, ['--all', '--jobs', '1'], options);
+    const shared = await run(root, ['--all', '--jobs', '1'], {
+      withoutBase: true,
+      environment: emptyCache(),
+    });
     const forTwo = questions().length;
     writeFiles(root, {
       'nitpicker.config.json': JSON.stringify({ projects: ['web', 'admin', 'shop'] }),
       ...projectFiles('shop', { 'package.json': '{"name":"shop","version":"1.0.0"}\n' }),
     });
-    await run(root, ['--all', '--jobs', '1'], options);
+    await run(root, ['--all', '--jobs', '1'], {
+      withoutBase: true,
+      environment: emptyCache(),
+    });
 
     expect(questions()).toHaveLength(2 * forTwo);
     expect(fieldOf(shared.json('web/summary.json'), 'projectPath')).toBe('web');
