@@ -45,7 +45,7 @@ const fetchesOnDemand = memoized((repositoryRoot: string): boolean =>
 export function commitSource({
   repositoryRoot,
   commitSha,
-  shared = false,
+  listing = 'project',
   projectRoot,
 }: CommitRef & { readonly projectRoot: string }): ConventionSource {
   const projectRelativePath = path.relative(repositoryRoot, projectRoot);
@@ -53,7 +53,7 @@ export function commitSource({
     projectRelativePath === '' ? '' : `${projectRelativePath.split(path.sep).join('/')}/`;
   const blobs = new Map<string, Blob>();
   const entries =
-    shared && !fetchesOnDemand(repositoryRoot)
+    listing === 'repository' && !fetchesOnDemand(repositoryRoot)
       ? entriesOfTree([repositoryRoot, commitSha].join('\0'))
       : listedEntries(repositoryRoot, commitSha, prefix);
   for (const entry of entries) {

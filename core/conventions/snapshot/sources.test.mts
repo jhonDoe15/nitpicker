@@ -69,35 +69,38 @@ describe('a symbolic link in the sources', () => {
   });
 });
 
-  function changedAfterCommit(): ReturnType<typeof headCommit> {
-    const { root } = createGitRepository({
-      'app/kept.txt': 'kept',
-      'app/edited.txt': 'before',
-      'app/removed.txt': 'gone',
-      'apps/other.txt': 'other',
-    });
-    writeFiles(root, { 'app/edited.txt': 'behind' });
-    rmSync(path.join(root, 'app/removed.txt'));
-    return headCommit(root);
-  }
+function changedAfterCommit(): ReturnType<typeof headCommit> {
+  const { root } = createGitRepository({
+    'app/kept.txt': 'kept',
+    'app/edited.txt': 'before',
+    'app/removed.txt': 'gone',
+    'apps/other.txt': 'other',
+  });
+  writeFiles(root, { 'app/edited.txt': 'behind' });
+  rmSync(path.join(root, 'app/removed.txt'));
+  return headCommit(root);
+}
 
 describe('the files of a commit', () => {
-  it.each([false, true])('are read as committed (commit shared by projects: %s)', (shared) => {
-    const ref = changedAfterCommit();
-    const source = commitSource({
-      ...ref,
-      shared,
-      projectRoot: path.join(ref.repositoryRoot, 'app'),
-    });
+  it.each(['project', 'repository'] as const)(
+    'are read as committed (listed per %s)',
+    (listing) => {
+      const ref = changedAfterCommit();
+      const source = commitSource({
+        ...ref,
+        listing,
+        projectRoot: path.join(ref.repositoryRoot, 'app'),
+      });
 
-    const files = source.paths();
+      const files = source.paths();
 
-    expect(Object.fromEntries(source.readMany(files))).toEqual({
-      'edited.txt': 'before',
-      'kept.txt': 'kept',
-      'removed.txt': 'gone',
-    });
-  });
+      expect(Object.fromEntries(source.readMany(files))).toEqual({
+        'edited.txt': 'before',
+        'kept.txt': 'kept',
+        'removed.txt': 'gone',
+      });
+    },
+  );
 
   it('ask git for no text that the working tree still holds', () => {
     const { repositoryRoot, commitSha } = changedAfterCommit();
@@ -119,7 +122,7 @@ describe('the files of a commit', () => {
       commitSource({
         repositoryRoot,
         commitSha,
-        shared: true,
+        listing: 'repository',
         projectRoot: path.join(repositoryRoot, project),
       }).paths(),
     );
@@ -136,12 +139,12 @@ describe('the files of a commit', () => {
     const listed = commitSource({
       repositoryRoot,
       commitSha,
-      shared: true,
+      listing: 'repository',
       projectRoot: path.join(repositoryRoot, 'app'),
     }).paths();
 
     expect(listed).toHaveLength(3);
-    expect(questions().join('')).toMatch(/ app\/$/u);
+    expect(questions().map((question) => question.split(' ').at(-1))).toEqual(['app/']);
   });
 });
 

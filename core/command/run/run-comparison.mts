@@ -34,7 +34,11 @@ export async function runComparisonCli(cli: ComparisonCli): Promise<unknown> {
   const { analyzers } = selection;
   clearDiffReports(outputRoot);
   const headPolicy = comparisonPolicy(
-    { ...cli, repositoryRoot, sharedCommit: cli.sharedComparison !== undefined },
+    {
+      ...cli,
+      repositoryRoot,
+      listing: cli.sharedComparison === undefined ? 'project' : 'repository',
+    },
     compared,
   );
   const fixResult = await fixIfRequested({ ...cli, headPolicy, outputRoot }, repositoryRoot, base);
