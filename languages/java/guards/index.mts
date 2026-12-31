@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { readCpdFindings } from './cpd-duplicates.mts';
 import { readDependencyFindings } from './dependencies.mts';
+import type { DependencyUsage } from '../builds/classes/usage/engine-usage.mts';
 import { readForbiddenApiFindings } from './forbidden-apis.mts';
 import { readLintFindings } from './javac-lint.mts';
 import {
@@ -22,6 +23,7 @@ type GuardReports = {
   readonly manifest: JavaManifest;
   readonly module?: GuardModule | undefined;
   readonly locate: Parameters<typeof readForbiddenApiFindings>[1]['locate'];
+  readonly dependencyUsage?: DependencyUsage | undefined;
 };
 
 /** A clone names two files, so it is read from the root of the whole build; only its own path is the module's. */
@@ -57,6 +59,7 @@ export function readGuardFindings({
   manifest,
   module,
   locate,
+  dependencyUsage,
 }: GuardReports): JavaFinding[] {
   const sourceRoots = textsOf(manifest.sourceRoots);
   const findings: readonly JavaFinding[] = [
@@ -68,7 +71,7 @@ export function readGuardFindings({
     }),
     ...readForbiddenApiFindings(reportRoot, { locate, projectRoot }),
     ...readClones({ reportRoot, projectRoot, reactorRoot, manifest, module }),
-    ...readDependencyFindings(reportRoot),
+    ...readDependencyFindings(reportRoot, dependencyUsage),
   ];
   const inProject = memoized((file: string) => liesInProject(file, module));
   return findings.filter((finding) => inProject(finding.path));
