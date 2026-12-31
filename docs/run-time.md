@@ -186,8 +186,10 @@ Each was measured once or twice on 4 cores. Do not repeat these without a new re
 | Clippy with `CARGO_INCREMENTAL=0`                                 | 152 s against 158 s                                                                                                             |
 | One `git grep -F` over everything the sibling import search needs | that one search took 20 s (#7025)                                                                                               |
 
-Not settled: both Kafka projects at once (`--jobs 2`) took 570 s against 546 s, inside the spread of single
-runs, and `api-checker` failed both times (#7032). An AOT cache for the compile JVMs was not measured, because the
+Two projects at once: on a repository of two Java projects (531 and 92 files, 4 CPUs) running the small one beside
+the large one took 49.6 s against 62.2 s (mean of three alternating pairs, the same 13,461 findings, 120 against
+116 CPU s), and that is the default since #7032. On Kafka it is not settled: 570 s with `--jobs 2` against 546 s, one
+run each, and `api-checker` failed both times. An AOT cache for the compile JVMs was not measured, because the
 JVMs rejected the cache that the trial wrote.
 
 ## Runs without `--quick`
