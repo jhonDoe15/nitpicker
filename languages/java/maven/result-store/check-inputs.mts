@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import { chainOf } from '../../../../shared/traversal.mts';
-import { listOf, parseJson } from '../../../../shared/values/readers.mts';
+import { parseJson } from '../../../../shared/values/readers.mts';
 import { isFile } from '../../../../shared/filesystem.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import type { ToolTask } from '../parallel/concurrent-tools.mts';
@@ -68,6 +68,12 @@ function contentOf(file: string | undefined): string | undefined {
   return isFile(file) ? readFileSync(file, 'utf8') : 'unreadable';
 }
 
+function append(target: unknown[], items: readonly unknown[]): void {
+  for (const item of items) {
+    target.push(item);
+  }
+}
+
 function namedFiles(value: unknown): string[] {
   const found: string[] = [];
   const pending: unknown[] = [value];
@@ -75,9 +81,7 @@ function namedFiles(value: unknown): string[] {
     if (typeof next === 'string' && path.isAbsolute(next) && isFile(next)) {
       found.push(next);
     } else if (typeof next === 'object' && next !== null) {
-      for (const nested of listOf(Object.values(next))) {
-        pending.push(nested);
-      }
+      append(pending, Object.values(next));
     }
   }
   return found;
