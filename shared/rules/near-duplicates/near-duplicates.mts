@@ -155,8 +155,9 @@ export function nearDuplicateFindings(
   context: RuleContext,
   search: NearDuplicateSearch = {},
 ): Finding[] {
-  const isInjected = search.search !== undefined || search.proveLogic !== undefined;
+  const staysHere =
+    search.search !== undefined || search.proveLogic !== undefined || search.searched !== undefined;
   const exactCopiesReported = search.exactCopies === WITH_CLONES.exactCopies;
-  const reported = isInjected ? undefined : engineReport(units, context, exactCopiesReported);
+  const reported = staysHere ? undefined : engineReport(units, context, exactCopiesReported);
   return reported ?? javascriptFindings(units, context, search);
 }

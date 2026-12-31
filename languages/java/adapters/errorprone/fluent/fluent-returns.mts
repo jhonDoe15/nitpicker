@@ -8,12 +8,13 @@ type Declaration = {
   readonly body: string;
 };
 type Call = { readonly name: string; readonly arity: number | undefined };
+type Written = { readonly name: string; readonly index: number };
 type Head = { readonly parenStart: number; readonly parenEnd: number; readonly tail: string };
 type Found = Declaration & { readonly fluent: boolean };
 type Declarations = Map<string, Found[]>;
 type FileDeclarations = {
   readonly text: string;
-  readonly written: ReadonlyMap<string, readonly RegExpExecArray[]>;
+  readonly written: ReadonlyMap<string, readonly number[]>;
   readonly methods: Map<string, readonly Declaration[]>;
   readonly accessors: ReadonlyMap<string, readonly Declaration[]>;
 };
@@ -78,7 +79,7 @@ function recordAccessors(text: string): Declaration[] {
   });
 }
 
-function isTypeEnd(text: string, match: RegExpExecArray): boolean {
+function isTypeEnd(text: string, match: Written): boolean {
   const start = Math.max(0, match.index - LOOKBEHIND);
   const before = text.slice(start, match.index).trimEnd();
   if (!TYPE_END.test(before.slice(-1))) {
@@ -87,11 +88,11 @@ function isTypeEnd(text: string, match: RegExpExecArray): boolean {
   return !NOT_A_TYPE_END.has(String(TRAILING_WORD.exec(before)?.[0]));
 }
 
-function declarationHead(text: string, match: RegExpExecArray): Head | undefined {
+function declarationHead(text: string, match: Written): Head | undefined {
   if (!isTypeEnd(text, match)) {
     return undefined;
   }
-  const parenStart = match.index + match[0].length - 1;
+  const parenStart = text.indexOf('(', match.index);
   const parenEnd = matchingClose(text, parenStart, '()');
   if (parenEnd === -1) {
     return undefined;
@@ -101,14 +102,14 @@ function declarationHead(text: string, match: RegExpExecArray): Head | undefined
   return /^[{;]/u.test(tail) ? { parenStart, parenEnd, tail } : undefined;
 }
 
-function declarationAt(text: string, match: RegExpExecArray): Declaration | undefined {
+function declarationAt(text: string, match: Written): Declaration | undefined {
   const head = declarationHead(text, match);
   if (head === undefined) {
     return undefined;
   }
   const parameters = splitTopLevel(text.slice(head.parenStart + 1, head.parenEnd));
   const declared = {
-    name: String(match[1]),
+    name: match.name,
     arity: parameters.length,
     varargs: (parameters.at(-1) ?? '').includes('...'),
   };
@@ -145,17 +146,24 @@ function byName(declarations: readonly Declaration[]): Map<string, Declaration[]
 }
 
 function fileDeclarations(text: string): FileDeclarations {
-  const written = Map.groupBy(text.matchAll(NAMED_PARENTHESIS), (match) => String(match[1]));
+  const written = new Map<string, number[]>();
+  for (const match of text.matchAll(NAMED_PARENTHESIS)) {
+    const name = String(match[1]);
+    const at = written.get(name) ?? [];
+    at.push(match.index);
+    written.set(name, at);
+  }
   return { text, written, methods: new Map(), accessors: byName(recordAccessors(text)) };
 }
 
 function methodsNamed(file: FileDeclarations, name: string): readonly Declaration[] {
-  const matches = file.written.get(name);
-  if (matches === undefined) {
+  const written = file.written.get(name);
+  if (written === undefined) {
     return [];
   }
   const read =
-    file.methods.get(name) ?? matches.flatMap((match) => declarationAt(file.text, match) ?? []);
+    file.methods.get(name) ??
+    written.flatMap((index) => declarationAt(file.text, { name, index }) ?? []);
   file.methods.set(name, read);
   return read;
 }
