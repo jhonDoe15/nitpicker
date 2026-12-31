@@ -6,6 +6,7 @@ pub mod newlines;
 
 pub use lexer::Kind;
 use lexer::Piece;
+pub use literals::is_number;
 use regex::Regex;
 use std::sync::LazyLock;
 

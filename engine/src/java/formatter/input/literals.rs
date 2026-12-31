@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 pub fn is_number(text: &str, negated: bool) -> bool {
     static SHAPE: LazyLock<Regex> = LazyLock::new(|| {
         let whole = "0[xX][0-9a-fA-F_]+[lL]?|0[bB][01_]+[lL]?|[0-9][0-9_]*[lL]?";
-        let hex = "0[xX][0-9a-fA-F_]*\\.?[0-9a-fA-F_]*[pP][+-]?[0-9_]+[fFdD]?";
+        let hex = "0[xX](?:[0-9a-fA-F_]+\\.?[0-9a-fA-F_]*|\\.[0-9a-fA-F_]+)[pP][+-]?[0-9_]+[fFdD]?";
         let decimal = "[0-9][0-9_]*\\.?[0-9_]*([eE][+-]?[0-9_]+)?[fFdD]?|\\.[0-9][0-9_]*([eE][+-]?[0-9_]+)?[fFdD]?";
         Regex::new(&format!("^(?:(?P<whole>{whole})|{hex}|{decimal})$")).expect("pattern")
     });
@@ -110,4 +110,27 @@ pub fn is_quoted(text: &str) -> bool {
         }
     }
     !text.starts_with('\'') || units == 1
+}
+
+/// Whether each Unicode escape is one, and none stands for a sign that ends a line, a comment or a literal, or that
+/// starts an escape: javac reads such a sign as if it was written.
+pub fn has_plain_escapes(text: &str) -> bool {
+    let mut rest = text;
+    while let Some(at) = rest.find('\\') {
+        let behind = &rest[at + 1..];
+        if !behind.starts_with('u') {
+            rest = behind.strip_prefix('\\').unwrap_or(behind);
+            continue;
+        }
+        let digits = behind.trim_start_matches('u');
+        let code = digits
+            .get(..4)
+            .filter(|code| code.bytes().all(|digit| digit.is_ascii_hexdigit()));
+        let sign = code.and_then(|code| u32::from_str_radix(code, 16).ok());
+        if sign.is_none_or(|sign| [0x0a, 0x0d, 0x22, 0x27, 0x2a, 0x2f, 0x5c].contains(&sign)) {
+            return false;
+        }
+        rest = &digits[4..];
+    }
+    true
 }

@@ -1,5 +1,5 @@
 use super::{MAX_CHAIN, Parser};
-use crate::java::formatter::input::Kind;
+use crate::java::formatter::input::{Kind, is_number};
 use crate::java::formatter::syntax::{Child, Node, NodeKind};
 
 const ASSIGNMENTS: [&str; 12] = [
@@ -136,6 +136,7 @@ impl<'t> Parser<'_, 't> {
         let start = self.start();
         let text = self.text();
         match self.kind_at(self.at) {
+            Kind::Number if !is_number(text, false) => return None,
             Kind::Number | Kind::Quoted => {
                 self.at += 1;
                 return Some(self.node(start, NodeKind::Literal));

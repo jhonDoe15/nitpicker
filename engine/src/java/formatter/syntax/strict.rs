@@ -1,6 +1,6 @@
 //! What javac's parser refuses although it has the shape of Java. Such a file is an error of the original, so it must
 //! not be answered here.
-use super::{Method, Node, NodeKind, TypeKind, Variable, flattened};
+use super::{Case, Method, Node, NodeKind, TypeKind, Variable, flattened};
 
 fn is_statement_expression(node: &Node) -> bool {
     matches!(
@@ -115,6 +115,13 @@ fn is_method_of(owner: &Node, method: &Method) -> bool {
         && method.throws.iter().all(is_class_type)
 }
 
+/// Whether only patterns come before the `when` of a case.
+fn is_case(case: &Case) -> bool {
+    let is_pattern = |label: &Node| matches!(label.kind, NodeKind::Binding(_) | NodeKind::RecordPattern(..));
+    let is_guarded = !case.labels.is_empty() && case.labels.iter().all(is_pattern);
+    case.guard.is_none() || is_guarded
+}
+
 /// Whether something is selected on a node, as only that is said of `super`.
 fn is_owner(node: &Node, parent: &Node) -> bool {
     match &parent.kind {
@@ -147,13 +154,22 @@ fn is_allowed(node: &Node, parent: &Node) -> bool {
         }
         NodeKind::Generic(_, arguments) => !arguments.iter().any(is_var),
         NodeKind::Select(on, "class") => is_plain_type(on),
-        NodeKind::Select(on, "this" | "super") => is_plain_name(on),
+        NodeKind::Select(on, "this") => is_plain_name(on),
+        NodeKind::Select(on, "super") => is_plain_name(on) && is_owner(node, parent),
         NodeKind::Identifier("super") => is_owner(node, parent),
-        NodeKind::Call { on: Some(_), name, .. } => *name != "this",
+        NodeKind::Call { on: Some(on), name, .. } => {
+            *name != "this" && !(*name == "super" && matches!(on.kind, NodeKind::Identifier("super")))
+        }
+        NodeKind::Cast(of_type, _) => !is_var(of_type),
         NodeKind::Select(_, "*") => matches!(parent.kind, NodeKind::Import(_)),
         NodeKind::Primitive("void") => {
             matches!(parent.kind, NodeKind::Method(_) | NodeKind::Select(_, "class"))
         }
+        NodeKind::Switch(_, cases) => {
+            let is_ruled = |case: &Case| case.is_rule == cases[0].is_rule;
+            cases.iter().all(|case| is_ruled(case) && is_case(case))
+        }
+        NodeKind::Binding(Variable { of_type: None, .. }) => matches!(parent.kind, NodeKind::RecordPattern(..)),
         NodeKind::Method(method) => is_method_of(parent, method),
         NodeKind::Type(declared) => {
             !is_restricted(declared.name)

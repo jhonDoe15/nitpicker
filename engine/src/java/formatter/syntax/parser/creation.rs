@@ -2,13 +2,24 @@ use super::Parser;
 use super::types::annotated;
 use crate::java::formatter::syntax::{Child, Modifiers, Node, NodeKind, Variable};
 
+#[derive(PartialEq, Eq)]
+enum ParameterKind {
+    Name,
+    Var,
+    Typed,
+}
+
 impl<'t> Parser<'_, 't> {
     pub fn lambda(&mut self) -> Option<Node<'t>> {
         let start = self.start();
         let mut parameters = Vec::new();
         if self.takes("(") {
             if !self.is(")") {
-                parameters = self.separated(",", Self::lambda_parameter)?;
+                let kind = self.parameter_kind();
+                parameters = self.separated(",", |parser| {
+                    let is_same = parser.parameter_kind() == kind;
+                    is_same.then(|| parser.lambda_parameter()).flatten()
+                })?;
             }
             self.expect(")")?;
         } else {
@@ -33,7 +44,6 @@ impl<'t> Parser<'_, 't> {
         let start = self.start();
         let name = self.variable_name()?;
         let modifiers = Modifiers {
-            start,
             annotations: Vec::new(),
         };
         Some(self.node(
@@ -48,9 +58,23 @@ impl<'t> Parser<'_, 't> {
         ))
     }
 
+    /// All parameters of a lambda are names alone, or have `var`, or have a type.
+    fn parameter_kind(&mut self) -> ParameterKind {
+        if self.is_name() && matches!(self.text_at(self.at + 1), "," | ")") {
+            return ParameterKind::Name;
+        }
+        let start = self.at;
+        let is_var = self.modifiers().is_some() && self.is("var") && self.is_name_at(self.at + 1);
+        self.at = start;
+        if is_var {
+            ParameterKind::Var
+        } else {
+            ParameterKind::Typed
+        }
+    }
+
     fn lambda_parameter(&mut self) -> Option<Node<'t>> {
-        let is_untyped = self.is_name() && matches!(self.text_at(self.at + 1), "," | ")");
-        if is_untyped {
+        if self.parameter_kind() == ParameterKind::Name {
             self.untyped_parameter()
         } else {
             self.parameter()
@@ -66,6 +90,11 @@ impl<'t> Parser<'_, 't> {
         };
         let annotations = self.annotations()?;
         let of_type = self.element_type()?;
+        let is_simple = matches!(&of_type.kind, NodeKind::Identifier(_))
+            || matches!(&of_type.kind, NodeKind::Generic(of, _) if matches!(of.kind, NodeKind::Identifier(_)));
+        if outer.is_some() && (!is_simple || self.is("[")) {
+            return None;
+        }
         if self.is("[") || self.is("@") {
             return self.array(start, *annotated(of_type, annotations));
         }

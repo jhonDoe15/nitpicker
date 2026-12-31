@@ -34,7 +34,7 @@ impl<'t> Parser<'_, 't> {
             } else if let Some(declared) = self.attempt(Self::module) {
                 module = Some(declared);
             } else {
-                self.member("", &mut members)?;
+                self.member("", None, &mut members)?;
             }
         }
         let is_implicit = !members
@@ -43,7 +43,6 @@ impl<'t> Parser<'_, 't> {
         if is_implicit {
             members.retain(|member| !matches!(member.kind, NodeKind::Empty));
             let modifiers = Modifiers {
-                start,
                 annotations: Vec::new(),
             };
             let mut implicit = TypeDeclaration::new(TypeKind::Implicit, modifiers, "");
@@ -143,7 +142,7 @@ impl<'t> Parser<'_, 't> {
             let mut declared = TypeDeclaration::new(kind, modifiers, name);
             declared.parameters = parser.type_parameters()?;
             if kind == TypeKind::Record {
-                declared.components = parser.parameters()?.1;
+                declared.components = parser.components()?;
             }
             if kind == TypeKind::Interface {
                 declared.interfaces = parser.types_behind("extends")?;
@@ -161,7 +160,7 @@ impl<'t> Parser<'_, 't> {
             if kind == TypeKind::Enum {
                 declared.constants = parser.constants()?;
             }
-            declared.members = parser.members(name)?;
+            declared.members = parser.members(name, Some(kind))?;
             Some(parser.node(start, NodeKind::Type(declared)))
         })
     }
@@ -193,23 +192,29 @@ impl<'t> Parser<'_, 't> {
 
     pub fn class_body(&mut self) -> Option<Vec<Node<'t>>> {
         self.expect("{")?;
-        self.deeper(|parser| parser.members(""))
+        self.deeper(|parser| parser.members("", None))
     }
 
-    fn members(&mut self, class: &str) -> Option<Vec<Node<'t>>> {
+    fn members(&mut self, class: &str, kind: Option<TypeKind>) -> Option<Vec<Node<'t>>> {
         let mut members = Vec::new();
         while !self.takes("}") {
             if !self.takes(";") {
-                self.member(class, &mut members)?;
+                self.member(class, kind, &mut members)?;
             }
         }
         Some(members)
     }
 
-    fn member(&mut self, class: &str, members: &mut Vec<Node<'t>>) -> Option<()> {
+    fn member(&mut self, class: &str, kind: Option<TypeKind>, members: &mut Vec<Node<'t>>) -> Option<()> {
         let start = self.start();
         if self.is("{") || self.is("static") && self.is_at(self.at + 1, "{") {
             let is_static = self.takes("static");
+            let has_block = match kind {
+                Some(TypeKind::Record) => is_static,
+                Some(TypeKind::Interface | TypeKind::Annotation) => false,
+                _ => true,
+            };
+            has_block.then_some(())?;
             let statements = self.statements_in_braces()?;
             members.push(self.node(start, NodeKind::Block { is_static, statements }));
             return Some(());
@@ -222,6 +227,7 @@ impl<'t> Parser<'_, 't> {
         if has_sealing(&self.modifier_words) {
             return None;
         }
+        let is_field_of_record = kind == Some(TypeKind::Record) && !self.modifier_words.contains(&"static");
         let type_parameters = self.type_parameters()?;
         modifiers.annotations.extend(self.annotations()?);
         if self.is_name() && matches!(self.text_at(self.at + 1), "(" | "{") {
@@ -236,6 +242,9 @@ impl<'t> Parser<'_, 't> {
             let method = Method::new(modifiers, type_parameters, Some(of_type), false);
             members.push(self.method_of(start, type_start, method)?);
             return Some(());
+        }
+        if is_field_of_record {
+            return None;
         }
         members.extend(self.variables(start, modifiers, of_type)?);
         self.expect(";")

@@ -24,7 +24,6 @@ pub type Child<'t> = Box<Node<'t>>;
 
 #[derive(Clone, Debug, Default)]
 pub struct Modifiers<'t> {
-    pub start: usize,
     pub annotations: Vec<Node<'t>>,
 }
 
@@ -91,7 +90,6 @@ pub struct Method<'t> {
 
 #[derive(Clone, Debug)]
 pub struct Case<'t> {
-    pub start: usize,
     /// Nothing for `default`.
     pub labels: Vec<Node<'t>>,
     pub guard: Option<Child<'t>>,

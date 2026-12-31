@@ -41,7 +41,7 @@ impl<'t> Parser<'_, 't> {
     fn local_type(&mut self) -> Option<Node<'t>> {
         let start = self.start();
         let modifiers = self.modifiers()?;
-        let is_local = |word: &&str| matches!(*word, "abstract" | "final" | "static" | "strictfp");
+        let is_local = |word: &&str| matches!(*word, "abstract" | "final" | "strictfp");
         (self.is_type_declaration() && self.modifier_words.iter().all(is_local)).then_some(())?;
         self.type_declaration(start, modifiers)
     }
@@ -74,13 +74,15 @@ impl<'t> Parser<'_, 't> {
         self.separated(",", |parser| {
             let name = parser.variable_name()?;
             let own_type = parser.dimensions(start, of_type.clone())?;
+            if is_var && matches!(own_type.kind, NodeKind::Array(_)) {
+                return None;
+            }
             let value = if parser.takes("=") {
                 Some(Box::new(parser.initializer()?))
             } else {
                 None
             };
             let modifiers = modifiers.take().unwrap_or(Modifiers {
-                start,
                 annotations: Vec::new(),
             });
             let of_type = (!is_var).then_some(own_type);

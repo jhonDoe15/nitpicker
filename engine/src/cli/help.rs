@@ -226,7 +226,7 @@ nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
 nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] \
 [--release <n>]"),
     internal("java-format", "the files that google-java-format would write in another way", "\
-nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp] [--jdk <n>] \
+nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp] [--formatter-jdk <n>] \
 [--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]
   --out gets the files as its --dry-run prints them, --left the ones it has to judge itself;
   --replace writes the formatted files, like its flag of that name"),

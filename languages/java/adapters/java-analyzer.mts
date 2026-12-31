@@ -89,6 +89,7 @@ const RESOURCE_FILES = [
   'languages/java/gradle/review/review-plan.gradle',
   'languages/java/builds/write-rules/write-rules.mjs',
   'languages/java/builds/tools/tool-commands.json',
+  'languages/java/builds/format/engine-formatter.json',
   'languages/java/builds/rulesets/engine/marks/context-marks.json',
   'languages/java/builds/tools/tool-commands.mjs',
   'languages/java/adapters/gradle-reports/gradle-guards.mjs',

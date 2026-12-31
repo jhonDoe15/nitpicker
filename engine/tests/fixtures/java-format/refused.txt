@@ -1,0 +1,210 @@
+class A { void f() { switch (x) { case 1 -> return; } } }
+class A { void f() { switch (x) { case 1 -> y : a(); } } }
+class A { void f() { switch (x) { case 1, default -> a(); } } }
+class A { void f() { switch (x) { case default -> a(); } } }
+class A { void f() { switch (x) { case default, null -> a(); } } }
+class A { void f() { switch (x) { case null, 1, default -> a(); } } }
+class A { void f() { switch (x) { case 1 when b -> a(); } } }
+class A { void f() { switch (x) { default when b -> a(); } } }
+class A { void f() { switch (x) { case null when b -> a(); } } }
+class A { void f() { int y = switch (x) { case 1 -> if (a) b(); }; } }
+class A { void f() { switch (x) { case 1 -> ; } } }
+class A { void f() { switch (x) { case 1 -> x + 1; } } }
+class A { void f() { switch (x) { case (A a) -> d(); } } }
+class A { void f() { switch (x) { case x -> y -> d(); } } }
+class A { void f() { switch (x) { case A[] a -> d(); case int i -> e(); case var v -> f(); } } }
+class A { void f() { switch (x) { a(); case 1: b(); } } }
+class A { void f() { do a(); while (b) c(); } }
+class A { void f() { if (a) int b = 1; } }
+class A { void f() { if (a) class B {} } }
+class A { void f() { for (int i : x, y) a(); } }
+class A { void f() { for (i : x) a(); } }
+class A { void f() { for (int i = 1 : x) a(); } }
+class A { void f() { for (int i, j : x) a(); } }
+class A { void f() { for (int i = 0, a(); ; ) e(); } }
+class A { void f() { int a[] = {1, 2,,}; } }
+class A { void f() { a = {1}; } }
+class A { void f() { new int[2]{1}; } }
+class A { void f() { new int[]; } }
+class A { void f() { int[] a() [] b; } }
+class A { void f() { <A>b(); } }
+class A { void f() { A.<B>new(); } }
+class A { void f() { A::<B>new; } }
+class A { void f() { var x = (a, int b) -> c; } }
+class A { void f() { var x = (var a, b) -> c; } }
+class A { void f() { var x = (var a, int b) -> c; } }
+class A { void f() { var x = (int a, b) -> c; } }
+class A { void f() { var a = 1, b = 2; } }
+class A { void f() { var a[] = b; } }
+class A { void f() { record A(int a) { A { } int b; } } }
+class A { void f() { record A(final int a) {} } }
+class A { void f() { sealed interface I permits A {} } }
+class A { void f() { static class A {} } }
+class A { void f() { public class A {} } }
+class A { void f() { final int a; final final int b; } }
+class A { void f() { static int a = 1; } }
+class A { void f() { int a = 09; } }
+class A { void f() { int a = 0_9; } }
+class A { void f() { double a = 1e, b = 2; } }
+class A { void f() { double a = 0x1.8; } }
+class A { void f() { char a = 'ab'; } }
+class A { void f() { char a = ''; } }
+class A { void f() { String a = "\u000a"; } }
+class A { void f() { A.super::b; } }
+class A { void f() { super::b; } }
+class A { void f() { try (a()) {} } }
+class A { void f() { try (A a) {} } }
+class A { void f() { try {} catch (A a, B b) {} } }
+class A { void f() { try {} finally {} catch (A a) {} } }
+class A { void f() { assert a : b : c; } }
+class A { void f() { synchronized (a) b(); } }
+class A { void f() { throw; } }
+class A { void f() { return a, b; } }
+class A { void f() { break 1; } }
+class A { void f() { goto a; } }
+class A { void f() { const int a; } }
+class A { void f() { new int[1][][2]; } }
+class A { void f() { A<B<C<D>>> a; A<B<C>> b; A<? extends B & C> c; } }
+class A { void f() { A<>[] a; } }
+class A { void f() { new A @X [1]; } }
+class A { void f() { int... a; } }
+class A { void f() { -a; } }
+class A { void f() { a; } }
+class A { void f() { (a()); } }
+class A { void f() { a() + b(); } }
+class A { void f() { a.b; } }
+class A { void f() { a[1]; } }
+class A { void f() { a -> b; } }
+class A { void a(int... b[]) {} }
+class A { /* \user */ int a; }
+class A { /* \u002a/ */ int a; }
+class A { Object a = b instanceof var c; }
+class A { Object a = 1 - 2147483648; }
+class A { interface A { { } } }
+class A { interface A { static { } } }
+class A { record A(int b) { int c; } }
+class A { record A(int b) { { } } }
+class A { record A(int b[]) { } }
+class A { @interface A { static { } } }
+class A { Object a = "\q"; }
+class A { Object a = "\u00g1"; }
+class A { Object a = '\u0027'; }
+class A { Object a = 'é' + ''; }
+class A { int a = 0xg; }
+class A { int a = 0b12; }
+class A { int a = 0b; }
+class A { int a = 0777 + 0778; }
+class A { int a = 0x1p; }
+class A { int a = 1L2; }
+class A { int a = 1a; }
+class A { int a = 1_; }
+class A { int a = 1._0; }
+class A { int a = 1_.0; }
+class A { int a = 1.0e_1; }
+class A { int a = 1.0L; }
+class A { int a = 0x.p1; }
+class A { int a = 4294967296; }
+class A { int a = 040000000000; }
+class A { int a = 3.5e38f; }
+class A { int a = 1e-50f; }
+class A { void a() { super = 1; } }
+class A { void a() { new B(); new B[1]; } }
+class A { void a() { new B().c; } }
+class A { void a() { b ? c : d; } }
+class A { void a() { b instanceof C; } }
+class A { void a() { (b++); } }
+class A { void a() { "a".b(); 1.b(); } }
+class A { void a() { b -> c; } }
+class A { void a() { B::c; } }
+class A { void a() { switch (c) { default -> 1; } } }
+class A { void a() { switch (c) { default -> 1; }.d(); } }
+class A { int a = switch (c) { default -> { yield; } }; }
+class A { int a = switch (c) { default -> }; }
+class A { void a() { if (b) else c(); } }
+class A { void a() { if b c(); } }
+class A { void a() { if () c(); } }
+class A { void a() { else b(); } }
+class A { void a() { do b() while (c); } }
+class A { void a() { for (; b) c(); } }
+class A { void a() { for (b; ; ) d(); } }
+class A { void a() { for (;; b) d(); } }
+class A { void a() { for (static int b : c) d(); } }
+class A { void a() { try (b = c) { } } }
+class A { void a() { try () { } finally { } } }
+class A { void a() { try (new B()) { } } }
+class A { void a() { catch (B b) { } } }
+class A { void a() { case 1: b(); } }
+class A { void a() { b: int c; } }
+class A { void a() { if (b) class C {} } }
+class A { void a() { while (b) int c = 1; } }
+class A { void a() { static int b; } }
+class A { void a() { public int b; } }
+class A { void a() { private class B {} } }
+class A { void a() { static interface B {} } }
+class A { void a() { static enum B {} } }
+class A { void a() { static record B() {} } }
+class A { void a() { sealed class B permits C {} } }
+class A { void a() { record b = c; record.d(); record = e; } }
+class A { void a() { enum = 1; } }
+class A { void a() { int assert = 1; } }
+class A { void a() { var b = 1, c = 2; } }
+class A { void a() { var<B> c = d; } }
+class A { void a() { var[] b = c; } }
+class A { void a() { A<var> b = c; } }
+class A { void a() { b = (var) c; } }
+class A { void a() { B<C> d = e; b < c; } }
+class A { void a() { int b(); } }
+class A { void a() { void b() {} } }
+class A { void a() { import b; } }
+class A { void a() { @X; } }
+class A { void a() { @X b(); } }
+class A { void a() { final b(); } }
+class A { void a() { b() c(); } }
+class A { void a() { b() }
+class A { void a() { ) } }
+class A { void a() { this; } }
+class A { void a() { super.b; } }
+class A { void a() { super(); super.super(); } }
+class A { void a() { b.this(); } }
+class A { void a() { b.new C.D(); } }
+class A { void a() { b.new int[1]; } }
+class A { void a() { new b.C[] {{1}, {}}; } }
+class A { void a() { b((c, d)); } }
+class A { void a() { b(c,); } }
+class A { void a() { b(final c -> d); } }
+class A { void a() { b((C... c, D d) -> e); } }
+class A { void a() { b((c[]) -> d); b((C c[]) -> d); } }
+class A { void a() { b((this) -> d); } }
+class A { void a() { b((C this) -> d); } }
+class A { void a() { int _; } }
+class A { void a() { _ = 1; _(); } }
+class A { void a() { b(_); } }
+class A { int _; }
+class A { void _() {} }
+class A { class _ {} }
+class A { void a(int _) {} }
+class A { void a() { assert b; assert (c) : (d); assert b : ; } }
+class A { void a() { return int; } }
+class A { void a() { goto b; const c; } }
+class A { void a() { synchronized { } } }
+class A { void a() { synchronized (b, c) { } } }
+class A { int a() { return 1 }  }
+class A { int a() { return 1; } } }
+class A { 113.java }
+class A { 12.java }
+class A { 136.java }
+class A { 148.java }
+class A { 183.java }
+class A { 186.java }
+class A { 224.java }
+class A { 228.java }
+class A { 238.java }
+class A { 240.java }
+class A { 244.java }
+class A { 4.java }
+class A { 50.java }
+class A { 51.java }
+class A { 86.java }
+class A { 90.java }
+class A { 92.java }
+class A { 95.java }

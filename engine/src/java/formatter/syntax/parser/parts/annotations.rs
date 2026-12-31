@@ -95,7 +95,6 @@ impl<'t> Parser<'_, 't> {
 
     pub fn modifiers(&mut self) -> Option<Modifiers<'t>> {
         let mut modifiers = Modifiers {
-            start: self.start(),
             annotations: Vec::new(),
         };
         let mut words = Vec::new();

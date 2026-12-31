@@ -15,12 +15,18 @@ impl<'t> Parser<'_, 't> {
     }
 
     pub fn case(&mut self, is_statement: bool) -> Option<Case<'t>> {
-        let start = self.start();
         let mut labels = Vec::new();
         self.case_arrow = self.arrow_behind_labels();
         if !self.takes("default") {
             self.expect("case")?;
+            let is_null = self.is("null");
             labels = self.separated(",", Self::label)?;
+            let default = labels
+                .iter()
+                .position(|label| matches!(label.kind, NodeKind::DefaultLabel));
+            if default.is_some_and(|at| !is_null || at != 1 || labels.len() != 2) {
+                return None;
+            }
         }
         let guard = if self.takes("when") {
             Some(Box::new(self.ternary()?))
@@ -34,14 +40,18 @@ impl<'t> Parser<'_, 't> {
             while !matches!(self.text(), "}" | "case" | "default") {
                 self.block_statement(&mut body)?;
             }
-        } else if is_statement || matches!(self.text(), "{" | "throw") {
+        } else if matches!(self.text(), "{" | "throw") {
             body.push(self.statement()?);
+        } else if is_statement {
+            body.push(
+                self.statement()
+                    .filter(|body| matches!(body.kind, NodeKind::Expression(_)))?,
+            );
         } else {
             body.push(self.expression()?);
             self.expect(";")?;
         }
         Some(Case {
-            start,
             labels,
             guard,
             is_rule,

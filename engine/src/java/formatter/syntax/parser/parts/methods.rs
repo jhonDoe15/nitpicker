@@ -42,6 +42,26 @@ impl<'t> Parser<'_, 't> {
         Some((receiver, parameters))
     }
 
+    /// The components of a record, which have no modifiers.
+    pub fn components(&mut self) -> Option<Vec<Node<'t>>> {
+        self.expect("(")?;
+        if self.takes(")") {
+            return Some(Vec::new());
+        }
+        let components = self.separated(",", |parser| {
+            let start = parser.at;
+            parser.annotations()?;
+            if parser.is_modifier() {
+                return None;
+            }
+            parser.at = start;
+            let component = parser.parameter()?;
+            (parser.text_at(parser.at - 1) != "]").then_some(component)
+        })?;
+        self.expect(")")?;
+        Some(components)
+    }
+
     pub fn parameter(&mut self) -> Option<Node<'t>> {
         let start = self.start();
         let modifiers = self.local_modifiers()?;
@@ -63,13 +83,16 @@ impl<'t> Parser<'_, 't> {
                 let on = self.child(name_start, receiver);
                 receiver = NodeKind::Select(on, self.any_word());
             }
+            if self.text_at(self.at - 1) != "this" {
+                return None;
+            }
             variable.receiver = Some(self.child(name_start, receiver));
         } else {
             variable.name = self.variable_name()?;
         }
         let is_var = matches!(of_type.kind, NodeKind::Identifier("var"));
         let of_type = self.dimensions(type_start, of_type)?;
-        if is_spread && self.is(",") {
+        if is_spread && (self.is(",") || self.text_at(self.at - 1) == "]") {
             return None;
         }
         variable.of_type = (!is_var).then_some(of_type);

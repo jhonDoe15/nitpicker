@@ -90,6 +90,10 @@ guard. A
 `java.formatter` pin in `nitpicker.config.json` ignores the build file's version and options. `--fix`
 formats with the same release and flags. The Kotlin preset's Java sources are handled the same way.
 
+nitpicker's engine formats like google-java-format 1.28.0 to 1.35.0 itself, for the check and for `--fix`. The few
+files it does not read for certain, and every file with another version or with palantir-java-format, go to the
+formatter's own release, so the findings and the written files are the formatter's in both cases.
+
 The build files are read from the same snapshot as the measured conventions, the formatter version and
 options included: the merge base in a
 comparison (so a pull request that adds `palantirJavaFormat()` is still judged at the limits of its

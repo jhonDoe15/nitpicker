@@ -1,4 +1,4 @@
-use super::literals::{is_number, is_quoted};
+use super::literals::{has_plain_escapes, is_number, is_quoted};
 use super::newlines::{line_ending, lines};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -116,7 +116,8 @@ pub fn pieces(text: &str) -> Option<Vec<Piece>> {
         };
         let is_read = match kind {
             Kind::Number => is_number(&text[at..end], text[..at].trim_end().ends_with('-')),
-            Kind::Quoted => is_quoted(&text[at..end]),
+            Kind::Quoted => is_quoted(&text[at..end]) && has_plain_escapes(&text[at..end]),
+            Kind::LineComment | Kind::BlockComment => has_plain_escapes(&text[at..end]),
             _ => true,
         };
         if !is_read {

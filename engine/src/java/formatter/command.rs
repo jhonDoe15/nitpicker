@@ -1,4 +1,4 @@
-//! `java-format --files <list> --out <file> --left <file> [--aosp] [--jdk <n>] [--skip-javadoc-formatting]
+//! `java-format --files <list> --out <file> --left <file> [--aosp] [--formatter-jdk <n>] [--skip-javadoc-formatting]
 //! [--skip-reflowing-long-strings] [--replace]`: the files that google-java-format would write in another way, one path
 //! a line, as its `--dry-run` prints them. `--left` gets the files that this formatter does not read, for the original
 //! to judge. With `--replace` the files are written as well.
@@ -47,7 +47,7 @@ pub fn run(rest: &[String]) {
             "--files" => list = Some(arguments.value("--files")),
             "--out" => out = Some(arguments.value("--out")),
             "--left" => left = Some(arguments.value("--left")),
-            "--jdk" => options.has_markdown = arguments.number::<u32>("--jdk") >= MARKDOWN_JDK,
+            "--formatter-jdk" => options.has_markdown = arguments.number::<u32>("--formatter-jdk") >= MARKDOWN_JDK,
             "--aosp" => options.unit = 2,
             "--skip-javadoc-formatting" => options.javadoc = false,
             "--skip-reflowing-long-strings" => options.reflows = false,
