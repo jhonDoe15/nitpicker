@@ -192,9 +192,9 @@ describe('transpileProfile', () => {
     transpileProfile({ tsConfig: { options } });
 
   it('tells the engine when a decorator can change what a file imports', () => {
-    expect(profile({ experimentalDecorators: true })).toBe('legacy-decorators');
-    expect(profile({ emitDecoratorMetadata: true })).toBe('legacy-decorators');
-    expect(profile({ experimentalDecorators: false })).toBe('');
+    expect(profile({ experimentalDecorators: true })).toBe('mts-fields,legacy-decorators');
+    expect(profile({ emitDecoratorMetadata: true })).toBe('mts-fields,legacy-decorators');
+    expect(profile({ experimentalDecorators: false })).toBe('mts-fields');
     expect(profile({ experimentalDecorators: true, preserveValueImports: true })).toBeUndefined();
   });
 });
