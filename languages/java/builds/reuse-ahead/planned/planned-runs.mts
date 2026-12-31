@@ -3,7 +3,7 @@ import path from 'node:path';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { pause } from '../../../../../shared/engine/module/session/session-launch.mts';
 import { launchReuseProcess } from '../reuse-ahead.mts';
-import { launchPlannedEngineReuse } from '../engine/engine-ahead.mts';
+import { isEngineRunOutdated, launchPlannedEngineReuse } from '../engine/engine-ahead.mts';
 import type { JavaPolicy } from '../../../adapters/typed/java-values.mts';
 import {
   GRADLE_PLAN_FILE,
@@ -115,10 +115,12 @@ function isOutdated({ folder }: Started, request: string): boolean {
   );
 }
 
-/** An engine run is checked against the request when it is taken, since it builds none of its own. */
+/** An engine run builds no request of its own: what it read is compared with the request instead. */
 function isUsable(run: Started, request: string): boolean {
   if (run.engine === true) {
-    return run.planFile !== undefined && existsSync(run.planFile);
+    return (
+      run.planFile !== undefined && existsSync(run.planFile) && !isEngineRunOutdated(run, request)
+    );
   }
   return plannedRequest(run) === request && !isOutdated(run, request);
 }

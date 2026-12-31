@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { withEngineSetting } from '../../../../../shared/engine/setting/engine-setting.mts';
@@ -14,7 +14,7 @@ import {
   type ListedSource,
 } from '../../../adapters/reuse/units/engine-reuse.mts';
 import { runnerEnvironment } from '../../../maven/parallel/calls/call-environment.config.mts';
-import { REQUEST_FILE, type Started } from '../reuse-files.mts';
+import { REQUEST_FILE, STAMPS_FILE, type Started } from '../reuse-files.mts';
 import { requestOf } from '../reuse-request.mts';
 
 const COMMAND = 'java-reuse-ahead';
@@ -94,11 +94,21 @@ function isCurrent(folder: string, request: string, engine: Engine): boolean {
 }
 
 function selectedIn(folder: string): ListedSource[] {
-  const selection: unknown = JSON.parse(readFileSync(path.join(folder, 'selection.json'), 'utf8'));
+  const selection: unknown = JSON.parse(readFileSync(path.join(folder, STAMPS_FILE), 'utf8'));
   return listOf(fieldOf(selection, 'files')).map((entry) => {
     const [file, module] = listOf(entry);
     return { file: textOf(file), module: textOf(module) };
   });
+}
+
+/** Whether the run has read its sources and they are no longer the ones of `request`. */
+export function isEngineRunOutdated({ folder }: Started, request: string): boolean {
+  if (!existsSync(path.join(folder, STAMPS_FILE))) {
+    return false;
+  }
+  const { kotlin, policy } = requestOf(request);
+  const engine = engineFor(kotlin, policy);
+  return engine === undefined || !isCurrent(folder, request, engine);
 }
 
 /**

@@ -97,8 +97,12 @@ export function stop({ folder, child }: Started): void {
   removeQuietly(folder);
 }
 
-export function isRunning({ folder, since }: Started): boolean {
+/** How long the engine may take to write its first heartbeat before its run counts as dead. */
+const ENGINE_START_LIMIT_MS = 5 * HEARTBEAT_MS;
+
+export function isRunning({ folder, since, engine }: Started): boolean {
   const beat = path.join(folder, HEARTBEAT_FILE);
   const last = existsSync(beat) ? statSync(beat).mtimeMs : since;
-  return Date.now() - last < SILENCE_LIMIT_MS;
+  const silent = engine === true && !existsSync(beat) ? ENGINE_START_LIMIT_MS : SILENCE_LIMIT_MS;
+  return Date.now() - last < silent;
 }

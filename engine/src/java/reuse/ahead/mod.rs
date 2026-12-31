@@ -15,11 +15,14 @@ use std::path::Path;
 
 pub const COMMAND: &str = "java-reuse-ahead";
 const COMPUTE: &str = "--compute";
+/// What the run read: written before the rules run, so a claim can tell early whether it is outdated.
+const STAMPS: &str = "stamps.json";
 
 /// Writes the answer about the request of `folder` into it.
 fn compute(folder: &Path) -> Result<(), String> {
     let request = request::awaited(folder)?;
     let selection = request.selection()?;
+    request::write_whole(&folder.join(STAMPS), &selection)?;
     let input = folder.join("in.jsonl");
     let lines = request.lines(&selection);
     std::fs::write(&input, lines).map_err(|problem| format!("cannot write the input: {problem}"))?;
@@ -31,12 +34,12 @@ fn compute(folder: &Path) -> Result<(), String> {
     } else {
         std::fs::write(&out, "").map_err(|problem| format!("cannot write the answer: {problem}"))?;
     }
-    request::write_whole(&folder.join("selection.json"), &selection)
+    Ok(())
 }
 
 fn checked(folder: &Path, request: &str, out: &str) -> Result<(), String> {
     let request: Request = args::json(COMMAND, &args::read(request));
-    let stored = std::fs::read_to_string(folder.join("selection.json"))
+    let stored = std::fs::read_to_string(folder.join(STAMPS))
         .map_err(|problem| format!("cannot read the selection: {problem}"))?;
     let now = serde_json::to_string(&request.selection()?).map_err(|problem| problem.to_string())?;
     request::write_whole(Path::new(out), &(now == stored))
