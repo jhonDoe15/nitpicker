@@ -19,7 +19,7 @@ import {
 } from '../../adapters/typed/java-values.mts';
 import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
-import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { required } from '../../../../shared/logic/typed/term-parts.mts';
 import {
   REQUEST_FILE,
@@ -35,15 +35,18 @@ import {
   type Started,
   stop,
 } from './reuse-files.mts';
+import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 import { pause } from '../../../../shared/engine/module/session/session-launch.mts';
 import {
   partOf,
   requestOf,
+  REUSE_PART,
   reuseRequest,
   reviewPolicy,
   reviewRequest,
   sourceStamps,
 } from './reuse-request.mts';
+import { engineReusePart, launchEngineReuse } from './engine/engine-ahead.mts';
 
 type Result = {
   readonly part: unknown;
@@ -72,19 +75,29 @@ export function launchReuseProcess(
   });
 }
 
-/** Starts an ahead run for a request; it replaces any other ahead run of the same part. */
-export function startReuseAhead(
-  request: string,
-  launch: Launch = (folder) => launchReuseProcess(folder),
-): void {
+/**
+ * Starts an ahead run for a request; it replaces any other ahead run of the same part. The engine computes the
+ * Java reuse part itself, so no Node helper starts for it.
+ */
+export function startReuseAhead(request: string, launch?: Launch): void {
   if (started.has(request)) {
     return;
   }
   stopReuseAhead(partOf(request));
   const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-reuse-'));
   writeFileSync(path.join(folder, REQUEST_FILE), request);
-  const child = launchIn(folder, launch);
-  started.add(request, { folder, child, since: Date.now(), part: partOf(request) });
+  const part = partOf(request);
+  const own =
+    launch === undefined && part === REUSE_PART ? launchEngineReuse(folder, request) : undefined;
+  const child = own ?? launchIn(folder, launch ?? ((inFolder) => launchReuseProcess(inFolder)));
+  own?.unref();
+  started.add(request, {
+    folder,
+    child,
+    since: Date.now(),
+    part,
+    ...(own === undefined ? {} : { kind: 'engine' as const }),
+  });
 }
 
 /** Stops the ahead runs of one part, or of every part when none is named. */
@@ -103,7 +116,7 @@ function awaitStatus(run: Started, waitMs: number): boolean {
   for (const milliseconds of pollsWhile(waiting, POLL_MS)) {
     pause(milliseconds);
   }
-  return existsSync(status) && fieldOf(JSON.parse(readFileSync(status, 'utf8')), 'passed') === true;
+  return existsSync(status) && fieldOf(parseJson(readFileSync(status, 'utf8')), 'passed') === true;
 }
 
 function readResult(folder: string, request: string): Result | undefined {
@@ -138,7 +151,20 @@ export function takeAhead(request: string, waitMs = WAIT_LIMIT_MS): unknown {
 }
 
 export function takeReuseAhead(request: string): ReusePart | undefined {
-  return reusePartOf(takeAhead(request));
+  const run = started.get(request);
+  if (run?.kind !== 'engine') {
+    return reusePartOf(takeAhead(request));
+  }
+  started.take(request);
+  stopReuseAhead(REUSE_PART);
+  try {
+    const part = attempt(() =>
+      awaitStatus(run, WAIT_LIMIT_MS) ? engineReusePart(run, request) : undefined,
+    );
+    return part.ok ? part.value : undefined;
+  } finally {
+    stop(run);
+  }
 }
 
 function settled(run: Started, request: string, waitMs: number): Settled {

@@ -1,0 +1,167 @@
+def pinRetries = { Task testTask, int maxRetries ->
+    def develocity = testTask.extensions.findByName('develocity')
+    def retryExtensions = [testTask.extensions.findByName('retry'),
+                           develocity != null && develocity.hasProperty('testRetry') ? develocity.testRetry : null]
+    retryExtensions.findAll { it != null && it.hasProperty('maxRetries') }.each { retry ->
+        retry.maxRetries = maxRetries
+        if (maxRetries == 0 && retry.hasProperty('failOnPassedAfterRetry')) {
+            retry.failOnPassedAfterRetry = true
+        }
+    }
+}
+
+def maxRetries = {
+    def file = gradle.startParameter.projectProperties['nitpicker.tests.settings']
+    def settings = file == null ? ([:]) : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
+    (settings.maxRetries ?: 0) as int
+}
+
+def checkedTests = { Project project ->
+    def seen = new LinkedHashSet<Task>()
+    def pending = [project.tasks.named('check').get()]
+    while (!pending.isEmpty()) {
+        def task = pending.remove(0)
+        task.taskDependencies.getDependencies(task).findAll { it.project == project && seen.add(it) }
+            .findAll { !(it instanceof JacocoReportBase) && !it.name.startsWith('nitpicker') }
+            .each { pending << it }
+    }
+    ([project.tasks.named('test').get()] + seen.findAll { it instanceof Test })
+        .findAll { !it.name.startsWith('nitpickerArchunit') }.unique()
+}
+
+// The XML names a test after its own display name only. A Kotest test nested in contexts is named by its whole path
+// on Maven, so the containers between the spec class and the test go to a side file.
+def recordResults = { Test testTask ->
+    testTask.reports.junitXml.outputPerTestCase = true
+    def nested = []
+    testTask.afterTest { descriptor, result ->
+        def containers = []
+        def parent = descriptor.parent
+        while (parent != null && parent.className == descriptor.className && parent.name != descriptor.className) {
+            containers.add(0, parent.name)
+            parent = parent.parent
+        }
+        if (!containers.isEmpty()) {
+            nested << [className: descriptor.className, name: descriptor.name, containers: containers]
+        }
+    }
+    testTask.doLast {
+        def directory = testTask.reports.junitXml.outputLocation.get().asFile
+        def containersFile = new File(directory, 'nitpicker-containers.json')
+        if (nested.isEmpty()) {
+            containersFile.delete()
+        } else {
+            directory.mkdirs()
+            containersFile.text = groovy.json.JsonOutput.toJson(nested)
+        }
+    }
+}
+
+def archunitOnJUnit4 = { Collection<String> declared, Test followed ->
+    def junit5Rules = declared.any { it.startsWith('archunit-junit5') }
+    def junit4Rules = declared.contains('archunit-junit4')
+    junit4Rules == junit5Rules
+        ? followed.options instanceof org.gradle.api.tasks.testing.junit.JUnitOptions : junit4Rules
+}
+
+def verifyArchunitRan = { Project project, String taskName, Collection<File> classesDirs,
+        Collection<String> includes, File reports ->
+    def archunitClasses = classesDirs.findAll { it.exists() }.collectMany { dir ->
+        project.fileTree(dir) { include includes }.files.collect {
+            dir.toPath().relativize(it.toPath()).toString().replace('\\', '/')
+                .replaceAll(/\.class$/, '').replace('/', '.').replaceAll(/\$.*/, '')
+        }
+    }.unique().sort()
+    def reported = (reports.listFiles() ?: [])*.name
+    if (!archunitClasses.isEmpty() && !archunitClasses.any { reported.contains("TEST-${it}.xml".toString()) }) {
+        throw new GradleException("${taskName} ran none of the ArchUnit classes in ${project.path} " +
+            "(${archunitClasses.join(', ')}). archunit-junit4 rules run on JUnit 4 and archunit-junit5 " +
+            'rules on the JUnit Platform; declare the one the classes use in the test dependencies')
+    }
+}
+
+def pitTestClasses = { Project project, Test source, Object excluded ->
+    source.testClassesDirs.files.findAll { it.exists() }.collectMany { dir ->
+        def classes = project.fileTree(dir).matching { include '**/*.class' }
+        if (excluded != null) {
+            classes = classes.matching { exclude excluded }
+        }
+        if (!source.includes.isEmpty()) {
+            classes = classes.matching { include source.includes }
+        }
+        if (!source.excludes.isEmpty()) {
+            classes = classes.matching { exclude source.excludes }
+        }
+        classes.files.collect {
+            dir.toPath().relativize(it.toPath()).toString().replace('\\', '/')
+                .replaceAll(/\.class$/, '').replace('/', '.').replaceAll(/\$.*/, '')
+        }
+    }.unique()
+}
+
+def jacocoArgumentProvider = 'org.gradle.testing.jacoco.plugins.JacocoPluginExtension$JacocoAgent'
+def testJvmArgs = { Test source ->
+    (source.jvmArgs ?: []) +
+        source.systemProperties.collect { key, value ->
+            (value == null ? "-D${key}" : "-D${key}=${value}").toString() } +
+        [source.minHeapSize ? "-Xms${source.minHeapSize}" : null,
+         source.maxHeapSize ? "-Xmx${source.maxHeapSize}" : null].findAll { it != null }*.toString() +
+        source.jvmArgumentProviders.findAll { it.getClass().name != jacocoArgumentProvider }
+            .collectMany { provider -> provider.asArguments().collect { it.toString() } }
+}
+
+def pitTagArguments = { Test source ->
+    def arguments = []
+    if (source.options instanceof org.gradle.api.tasks.testing.junitplatform.JUnitPlatformOptions) {
+        if (!source.options.includeTags.isEmpty()) {
+            arguments += ['--includedGroups', source.options.includeTags.toList().sort().join(',')]
+        }
+        if (!source.options.excludeTags.isEmpty()) {
+            arguments += ['--excludedGroups', source.options.excludeTags.toList().sort().join(',')]
+        }
+    }
+    arguments
+}
+
+def aotModeMentions = [:]
+def aotModeDeclared = { Project project ->
+    synchronized (aotModeMentions) {
+        aotModeMentions.computeIfAbsent(project.rootDir.absolutePath) {
+            project.fileTree(project.rootDir) {
+                include '**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', '**/spring.properties'
+                exclude '**/build/**', '**/.gradle/**', '**/node_modules/**'
+            }.files.any { it.getText('UTF-8').contains('spring.aot.enabled') }
+        }
+    }
+}
+def gateAotTasks = { Project project ->
+    def aotFlag = { value -> value.toString().toLowerCase().contains('-dspring.aot.enabled=true') }
+    def runsAotTests = { Test test -> test.allJvmArgs.any(aotFlag) || test.environment.values().any(aotFlag) }
+    def runsInAotMode = { aotModeDeclared(project) || project.tasks.withType(Test).any(runsAotTests) }
+    project.tasks.configureEach(new NitpickerAotGate(runsInAotMode))
+}
+
+gradle.ext.nitpickerTestSetup = [
+    pinRetries: pinRetries, maxRetries: maxRetries, checkedTests: checkedTests, recordResults: recordResults,
+    archunitOnJUnit4: archunitOnJUnit4, verifyArchunitRan: verifyArchunitRan, pitTestClasses: pitTestClasses,
+    testJvmArgs: testJvmArgs, pitTagArguments: pitTagArguments, gateAotTasks: gateAotTasks,
+    archunitIncludes: { Project project ->
+        (project.findProperty('nitpicker.archunit.includes') ?: '**/*ArchTest.class,**/*ArchitectureTest.class')
+            .toString().split(',')*.trim().findAll { it }
+    },
+]
+
+@groovy.transform.CompileStatic
+class NitpickerAotGate implements Action<Task> {
+    private final Closure<Boolean> runs
+
+    NitpickerAotGate(Closure<Boolean> runs) {
+        this.runs = runs
+    }
+
+    void execute(Task task) {
+        if (task.getClass().getName().startsWith('org.springframework.boot.gradle.tasks.aot.')) {
+            task.onlyIf(runs)
+        }
+    }
+}
