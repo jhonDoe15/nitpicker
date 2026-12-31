@@ -1,0 +1,1 @@
+package org.apache.wicket.util.upload; public interface FileItem { String getName(); String getFileName(); String getOriginalFileName(); String getFilesystemName(); String getClientFileName(); }

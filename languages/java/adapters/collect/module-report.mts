@@ -19,6 +19,7 @@ import {
   textsOf,
   optionalText,
 } from '../../../../shared/values/readers.mts';
+import { coveredByCpd, cpdParser } from '../../guards/cpd-duplicates.mts';
 import { joinedPart } from './after-build/joined-part.mts';
 import type { ReportPolicy } from '../reporting/typed/module-context.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
@@ -57,14 +58,19 @@ function readModule(moduleDir: string, options: ReportOptions): ModuleFindings {
   });
 }
 
+function reportRootsOf(
+  moduleDirs: readonly string[],
+  { reportDirectory }: ReportOptions,
+): { readonly reportRoot: string }[] {
+  return moduleDirs.map((dir) => ({ reportRoot: path.join(dir, reportDirectory) }));
+}
+
 function withReactorFormat(
   findings: readonly JavaFinding[],
   moduleDirs: readonly string[],
   options: ReportOptions,
 ): JavaFinding[] {
-  const modules = moduleDirs.map((dir) => ({
-    reportRoot: path.join(dir, options.reportDirectory),
-  }));
+  const modules = reportRootsOf(moduleDirs, options);
   return withoutRefutedFormat([() => findings], { modules, options });
 }
 
@@ -82,6 +88,7 @@ export function readModuleReport(
     options['completeBuild'] === true
       ? lazyStartupFacts({ projectRoot, sourceRoots: [...new Set(sourceRoots)] })
       : undefined;
+  const parseCpd = cpdParser();
   const moduleFindings = moduleDirs.flatMap((moduleDir) => {
     const prefix = prefixOf(projectRoot, moduleDir);
     return readModule(moduleDir, {
@@ -91,6 +98,7 @@ export function readModuleReport(
       modulePath: prefix,
       reactorRoot: projectRoot,
       startupFacts,
+      cpdParser: parseCpd,
     }).findings.map((finding) => prefixedFinding(finding, prefix));
   });
   const wide = projectWideReport(projectRoot, {
@@ -105,6 +113,7 @@ export function readModuleReport(
   const duplicates = readProjectDuplicateFindings(path.join(projectRoot, options.reportDirectory), {
     preset: options.preset ?? 'java',
     projectRoot,
+    skip: coveredByCpd(reportRootsOf(moduleDirs, options), projectRoot, parseCpd),
   });
   return {
     findings: [

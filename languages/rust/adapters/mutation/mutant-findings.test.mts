@@ -127,4 +127,24 @@ describe('mutationFindings', () => {
   it('reports nothing when the change has no mutant', () => {
     expect(mutationFindings(parseOutcomes(JSON.stringify({ outcomes: [] })), ROOTS)).toEqual([]);
   });
+
+  it('leaves generated files out of mutant findings and summaries', () => {
+    const run = parseOutcomes(
+      outcomes('Success', [
+        mutant('MissedMutant', BODY, { file: 'src/generated/pbjson.rs' }),
+        mutant('CaughtMutant', BODY, { file: 'src/generated/pbjson.rs' }),
+        mutant('MissedMutant', BODY, { file: 'src/lookup.rs' }),
+      ]),
+    );
+
+    const findings = mutationFindings(run, {
+      ...ROOTS,
+      generated: new Set(['src/generated/pbjson.rs']),
+    });
+
+    expect(findings.map(({ rule, path }) => [rule, path])).toEqual([
+      ['mutant-survived', 'src/lookup.rs'],
+      ['mutation-summary', '.'],
+    ]);
+  });
 });

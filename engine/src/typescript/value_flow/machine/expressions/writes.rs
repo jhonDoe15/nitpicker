@@ -104,7 +104,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 }
             }
             BindingPattern::AssignmentPattern(assigned) => {
-                let given = value.stored || !value.reaching().is_empty();
+                let given = value.stored || !value.reaching().is_empty() || matches!(value.shape, Shape::Request(_));
                 let value = if given { value } else { self.evaluate(&assigned.right) };
                 self.bind(&assigned.left, value);
             }

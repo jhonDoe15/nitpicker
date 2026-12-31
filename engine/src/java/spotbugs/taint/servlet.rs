@@ -108,3 +108,13 @@ pub fn answers(context: &Context, class: Node) -> bool {
     }
     false
 }
+
+/// Whether the class is one a JSP compiles to, which alone FindSecBugs checks for XSS_JSP_PRINT.
+pub fn page(context: &Context, own: &str) -> bool {
+    context
+        .resolver
+        .index
+        .superclasses(own)
+        .iter()
+        .any(|above| above == "org.apache.jasper.runtime.HttpJspBase")
+}

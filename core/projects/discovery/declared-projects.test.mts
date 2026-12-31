@@ -48,6 +48,18 @@ describe('the projects a config lists', () => {
     expect(resolve(root, [{ path: 'services/*' }])[0]).not.toHaveProperty('preset');
   });
 
+  it('finds Go modules under a glob', () => {
+    const root = repository({
+      'services/billing/go.mod': 'module example.com/billing\n',
+      'services/billing/tools/go.mod': 'module example.com/billing/tools\n',
+      'services/notes/readme.md': '',
+    });
+
+    expect(resolve(root, [{ path: 'services/**' }]).map(({ path: p }) => p)).toEqual([
+      'services/billing',
+    ]);
+  });
+
   it('gives the members of a listed workspace the preset and settings of its entry', () => {
     const root = repository({
       'tools/package.json': JSON.stringify({ workspaces: ['packages/*'] }),
@@ -144,8 +156,8 @@ describe('the projects a config lists', () => {
     expect(() => resolve(root, [{ path: 'apps/*' }])).toThrow(
       new Error(
         'nitpicker.config.json: "projects" entry apps/* matches no folder with a package.json, ' +
-          'Nx project.json, Python project file, Cargo.toml, build file or nitpicker.config.json that is not a module of ' +
-          'another Gradle or Maven build',
+          'Nx project.json, Python project file, Cargo.toml, go.mod, build file or ' +
+          'nitpicker.config.json that is not a module of another Gradle or Maven build',
       ),
     );
   });

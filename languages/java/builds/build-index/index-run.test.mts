@@ -7,6 +7,8 @@ import { useTempProjects } from '../../../../shared/test-support/temp-projects.m
 import type { EngineLaunch } from '../../../../shared/engine/engine-run.mts';
 import { parseJson } from '../../../../shared/values/readers.mts';
 import { startGradleIndex } from './gradle-index.mts';
+import { moduleOf } from '../gradle-answer/read-answer.mts';
+import { answeredModuleFields } from '../gradle-answer/test-support/gradle-files.mts';
 import { startMavenIndex } from './maven-index.mts';
 import { settledByIndex } from './settle.mts';
 import { INDEX_REPORT, startIndexBuild } from './index-run.mts';
@@ -250,6 +252,72 @@ describe('startMavenIndex', () => {
           { id: 'app', needs: ['lib'] },
           { id: 'profile:extra', needs: ['lib', 'app'] },
           { id: 'profile:tools', needs: ['lib', 'app'] },
+        ],
+        report: path.join(root, 'target/nitpicker', INDEX_REPORT),
+      },
+    ]);
+  });
+
+  it('sends every source set the build tool answered for, and the sources of the others', () => {
+    const root = projectWith({
+      engine: '',
+      'app/build/classes/java/main/.keep': '',
+      'app/src/main/java/.keep': '',
+      'app/src/test/java/.keep': '',
+      'app/src/jmh/java/.keep': '',
+      'app/pom.xml':
+        '<project><profiles><profile><modules><module>../extra</module></modules></profile></profiles></project>',
+    });
+    const at = path.join(root, 'app');
+    const { sets } = moduleOf(
+      answeredModuleFields(at, { name: 'app', sets: [{ name: 'main' }, { name: 'test' }] }),
+    );
+    const otherSets = [{ sourceRoots: [path.join(at, 'src/jmh/java')], resourceRoots: [] }];
+    const app = moduleIn(root, 'app', {
+      answered: {
+        sets,
+        otherSets,
+        writtenFolders: [],
+        dependencies: [],
+        projectRoot: at,
+        buildFolders: [],
+      },
+    });
+
+    startMavenIndex(
+      {
+        mavenRoot: root,
+        ...{ reactor: [app], built: [app], checked: [app] },
+        unread: [{ coordinates: ':phone', requires: ['demo:app'] }],
+      },
+      environmentIn(root),
+      engine,
+    ).awaitBuildIndex();
+
+    const main = {
+      role: 'main',
+      classes: [path.join(at, 'build/classes/java/main')],
+      sources: [path.join(at, 'src/main/java')],
+      generated: [],
+    };
+    expect(sentRequests()).toEqual([
+      {
+        id: 'app',
+        needs: [],
+        published: false,
+        sets: [
+          main,
+          { ...main, role: 'test', classes: [], sources: [path.join(at, 'src/test/java')] },
+          { ...main, classes: [], sources: [path.join(at, 'src/jmh/java')] },
+        ],
+        resources: [],
+      },
+    ]);
+    expect(sentPlans()).toEqual([
+      {
+        modules: [
+          { id: 'app', needs: [] },
+          { id: 'unread::phone', needs: ['app'] },
         ],
         report: path.join(root, 'target/nitpicker', INDEX_REPORT),
       },

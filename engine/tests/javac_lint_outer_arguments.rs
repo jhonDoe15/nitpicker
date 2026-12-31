@@ -1,10 +1,25 @@
-//! A lambda parameter typed as a member class of a generic class: the engine does not keep the outer type arguments, so
+//! What the lint reads from class files. A call on `<T extends B> T` with `B` a variable of the class resolves. A
+//! lambda parameter typed as a member class of a generic class: the engine does not keep the outer type arguments, so
 //! it answers only when the class file that declares the parameter writes none that is deprecated.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const LIBRARY: &[(&str, &str)] = &[
-    ("Gone", "package lib; @Deprecated(forRemoval = true) public class Gone {}"),
+    (
+        "Client",
+        "package lib;
+         public interface Client {
+             static Builder<?> bind() { return null; }
+             interface Builder<B extends Builder<B>> {
+                 <T extends B> T url(String url);
+                 Client build();
+             }
+         }",
+    ),
+    (
+        "Gone",
+        "package lib; @Deprecated(forRemoval = true) public class Gone {}",
+    ),
     (
         "Config",
         "package lib; import java.util.function.Consumer;
@@ -22,6 +37,7 @@ const LIBRARY: &[(&str, &str)] = &[
 ];
 
 const USES: &[(&str, &str)] = &[
+    ("Linked", "lib.Client built = lib.Client.bind().url(\"\").build();"),
     ("Kept", "lib.Config.kept(registry -> {});"),
     ("Deprecated_", "lib.Config.gone(registry -> {});"),
     ("Open", "lib.Config.open(\"\", registry -> {});"),

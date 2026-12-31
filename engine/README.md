@@ -597,6 +597,7 @@ engine is found.
 | repeated definitions, colliding names, copied neighbours and near duplicates in Java and Kotlin                                                                                             | `java-reuse-rules`: `duplicate-definition`, `exported-name-collision`, `sibling-copy-edit`, `near-duplicate`, the rules of `condition-rules` and what `shared-used-by-one-feature` and `public-alternative-bypass` read | never: no other tool has them; with the engine off they leave a notice                                                                                                                                                                                                                                      |                                                                                     |
 | the annotations that silence PMD, SpotBugs or Error Prone                                                                                                                                   | `java-suppressions`: reported as `InlineSuppression`                                                                                                                                                                    | never: with the engine off they leave a notice                                                                                                                                                                                                                                                              |
 | `decided-condition` and `shorter-condition` for Java, Kotlin, Python, Go and Rust, `integer-slip` for Java, Kotlin and Go, `result-slip` and `duplicate-branch` for every language but Rust | `condition-rules` (for Java and Kotlin inside `java-reuse-rules`): conditions that are decided or have a shorter form, numbers that are misread and branches that do the same                                           | never: no other tool has it; with the engine off it leaves a notice                                                                                                                                                                                                                                         |
+| lazy to-one relations that only mirror a collection (`JpaLazyFetching`)                                                                                                                     | `java-back-references`: PMD findings that only guard a back reference are dropped                                                                                                                                       | the engine is off or has no binary, a source is not UTF-8, a pattern gives up, or the command fails                                                                                                                                                                                                         | the same check stays for those cases                                                |
 | which declared dependencies a module's classes use                                                                                                                                          | `java-class-usage`: the names in the class files against the entries of each dependency's archives, for every module in one call                                                                                        | the engine is off, has no binary, cannot read a class folder or report, or fails                                                                                                                                                                                                                            | none left                                                                           |
 | annotation facts of class path jars (test-only classes, unbound Spring keys)                                                                                                                | `java-jar-annotations`: meta-annotations and the Spring property keys, read from the class files                                                                                                                        | the engine is off, has no binary, leaves a jar out (it cannot read the archive or a class) or fails                                                                                                                                                                                                         | none left                                                                           |
 | the formatter, detekt, Kotlin PSI                                                                                                                                                           | nothing                                                                                                                                                                                                                 | always                                                                                                                                                                                                                                                                                                      | not moved                                                                           |
@@ -636,8 +637,8 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   on the parameters of a bean that is not `@Validated`.
   `ValidationProviderMissing` (`pmd/ValidationProviderMissing`) reports a Spring Boot application whose
   class path (`--main-classpath`, the module's compile and runtime class path, which the plan gives as
-  `mainClasspath`) has no Bean Validation provider. When the engine does not run,
-  none of them runs: PMD has no
+  `mainClasspath`) has no Bean Validation provider. When a project ruleset sends every rule to PMD, these rules and
+  the four above run in an engine call of their own. When the engine does not run, none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
@@ -2298,8 +2299,8 @@ rejects (`DontUseEnum`), a sink config nitpicker never passes (`CustomInjectionD
 forms and components (`StrutsValidatorFormDetector`, `WicketXssComponentDetector`), and the Struts 1, Tapestry and
 Wicket endpoint markers, whose documented patterns `exclude.xml` already hides (`Struts1EndpointDetector`,
 `TapestryEndpointDetector`, `WicketEndpointDetector`; no single-detector run has confirmed they report nothing
-else). `XssJspDetector` keeps running until the 11 `XSS_SERVLET` rows #3041 names are traced to it or to
-`XssServletDetector`.
+else). `XssJspDetector` is omitted with both its patterns on the engine; on lab code it reports no `XSS_SERVLET` of
+its own, which leaves the rows #3041 names to `XssServletDetector`.
 `DROPPED_PATTERNS` are filtered out of every run and count as covered: `UUF_UNUSED_FIELD` and
 `UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD` belong to `UnreadFields`, which stays, and the five
 `US_USELESS_SUPPRESSION_ON_*` patterns are what SpotBugs reports for a `@SuppressFBWarnings` that matched no row,
@@ -3377,10 +3378,15 @@ same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not 
 `EXTERNAL_CONFIG_CONTROL`, `SMTP_HEADER_INJECTION`, `HTTP_PARAMETER_POLLUTION`, `BEAN_PROPERTY_INJECTION`,
 `SPRING_FILE_DISCLOSURE`, `STRUTS_FILE_DISCLOSURE`, `FORMAT_STRING_MANIPULATION` and `TRUST_BOUNDARY_VIOLATION` use the
 same layer (fixtures `taint_log_forging`, `taint_more_sinks`, `taint_new_objects`, `taint_typed_values`,
-`taint_kept_objects` and `taint_static_fields`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
-each public method of the libraries a tainted value at every position. Three detectors stay in `spotbugs-left.json` for
-what the engine does not have yet: `ScriptInjectionDetector` (`SEAM_LOG_INJECTION`, `OGNL_INJECTION`),
-`FileDisclosureDetector` (`REQUESTDISPATCHER_FILE_DISCLOSURE`) and `SpelViewDetector`. What was measured:
+`taint_kept_objects`, `taint_static_fields` and `handled_pages`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
+each public method of the libraries a tainted value at every position. Two detectors stay in `spotbugs-left.json` for
+what the engine does not have yet: `ScriptInjectionDetector` (`SEAM_LOG_INJECTION`, `OGNL_INJECTION`) and
+`SpelViewDetector`. What was measured:
+
+- `REQUESTDISPATCHER_FILE_DISCLOSURE` is an `include` or `forward` of a `javax.servlet.RequestDispatcher`, reported for a
+  dispatcher of a path that is no constant. The `jakarta` one is not reported, as by FindSecBugs.
+- `XSS_JSP_PRINT` is a `print`, `println` or `write` on a `JspWriter` in a class that extends `HttpJspBase`, which is
+  what a JSP compiles to. `XSS_SERVLET` is not reported in such a class, as in FindSecBugs.
 
 - `CRLF_INJECTION_LOGS` is reported at priority 2 for a tainted value and 3 for an unknown one. A value counts as clean
   only with both line breaks taken out. A parameter whose callers in the run hand it only safe values stays a priority 3
@@ -3427,6 +3433,25 @@ patterns and the two of the next section give 8,862 rows that match SpotBugs. Th
   to `System.out`, `System.err`, or through a writer made in the same method into a `StringWriter` or
   `ByteArrayOutputStream`, because none of them reaches a client by itself. One written to memory stays when the method
   uses a servlet response.
+
+#### Uploads, templates, permissions, redirects and entities (#2520)
+
+`handled/` holds nine FindSecBugs detectors (fixtures `handled` and `handled_pages`); the module comments give what was measured:
+
+- `FILE_UPLOAD_FILENAME` (priority 2), `WEAK_FILENAMEUTILS` (3), `TEMPLATE_INJECTION_FREEMARKER` and
+  `TEMPLATE_INJECTION_VELOCITY` (2), each a call judged by its class, its name and at most one constant argument.
+- `JSP_INCLUDE` (1): a `JspRuntimeLibrary.include` of a path that is not a known text, even one joined from a text and a number.
+- `OVERLY_PERMISSIVE_FILE_PERMISSION` (2): a permission or a `chmod` command that grants every user access.
+- `SPRING_UNVALIDATED_REDIRECT` (2): a `redirect:` target joined to a value, in a class with a request mapping.
+- `ENTITY_LEAK` and `ENTITY_MASS_ASSIGNMENT` (2): a persistence class returned or taken by a request mapping method.
+
+Known differences, also with `--spotbugs-exact`:
+
+- FindSecBugs misses a redirect written with `+` in a class compiled for Java 9 or later; the engine reports it.
+- FindSecBugs judges `PosixFilePermissions.fromString` by the last constant the method loaded; the engine judges the
+  argument, and reports nothing for one that is no constant.
+
+The hardened engine also leaves out a redirect whose `+` joins the prefix to numbers only.
 
 #### Assertions, resource lookups, unsafe settings and tags (#2520)
 

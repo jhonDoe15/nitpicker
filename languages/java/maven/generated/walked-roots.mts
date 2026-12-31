@@ -13,6 +13,12 @@ import {
 type SourceLocation = GeneratedLocation & {
   readonly sourceRoots?: unknown;
   readonly testSourceRoots?: unknown;
+  readonly answered?:
+    | {
+        readonly writtenFolders?: readonly string[];
+        readonly buildFolders?: readonly string[];
+      }
+    | undefined;
 };
 
 const JVM_SOURCE = /\.(?:java|kt)$/u;
@@ -41,6 +47,8 @@ export function walkedRoots(module: SourceLocation, roots: readonly string[]): s
     buildDirectoryOf(module),
     ...textsOf(module.sourceRoots),
     ...textsOf(module.testSourceRoots),
+    ...(module.answered?.writtenFolders ?? []),
+    ...(module.answered?.buildFolders ?? []),
   ].map((directory) => path.resolve(module.basedir, directory));
   return roots.flatMap((root) => withoutInner(root, apart));
 }

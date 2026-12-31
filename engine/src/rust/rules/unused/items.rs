@@ -73,8 +73,8 @@ pub struct Item {
 }
 
 /// Whether the file is generated or allows dead code as a whole.
-pub fn left_alone(text: &str) -> bool {
-    crate::stated::facts::is_generated(text) || kept::in_text(text)
+pub fn left_alone(path: &str, text: &str) -> bool {
+    crate::stated::facts::is_generated_rust(path, text) || kept::in_text(text)
 }
 
 pub fn of(view: &View) -> Vec<Item> {

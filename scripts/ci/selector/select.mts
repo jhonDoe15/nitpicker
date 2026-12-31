@@ -53,7 +53,7 @@ function chain(model: Model, link: Link): string {
 
 function literalReaders(model: Model, deleted: string): string[] {
   return scannedFiles(model.repoFiles).filter((file) =>
-    pathLiterals(model.read(file)).some((literal) =>
+    pathLiterals(file, model.read(file)).some((literal) =>
       literalCandidates(file, literal).includes(deleted),
     ),
   );

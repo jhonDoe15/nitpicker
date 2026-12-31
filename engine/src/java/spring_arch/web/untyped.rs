@@ -3,6 +3,7 @@
 //! are bound in.
 use super::super::Classes;
 use super::types::{Bound, Scope, Ty, name};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 const OBJECT: &str = "java.lang.Object";
@@ -61,6 +62,34 @@ fn resolve(ty: &Ty, scope: &Rc<Scope>, depth: usize, classes: &Classes) -> Optio
     }
 }
 
+/// What a type argument stands for in a scope. A variable stands for what the scope has for it, and a type without
+/// variables needs no scope, so that equal types read the same however deep they were reached.
+fn bound_argument(argument: &Ty, scope: &Rc<Scope>) -> Bound {
+    if let Ty::Variable(variable, _) = argument
+        && let Some(bound) = scope.get(variable)
+    {
+        return bound.clone();
+    }
+    Bound {
+        ty: argument.clone(),
+        scope: if names_variable(argument) {
+            scope.clone()
+        } else {
+            Rc::default()
+        },
+    }
+}
+
+fn names_variable(ty: &Ty) -> bool {
+    match ty {
+        Ty::Variable(..) => true,
+        Ty::Class(_) => false,
+        Ty::Parameterized(_, arguments) => arguments.iter().any(names_variable),
+        Ty::Wildcard(upper, lower) => upper.iter().chain(lower).any(names_variable),
+        Ty::GenericArray(component) => names_variable(component),
+    }
+}
+
 fn is_open(argument: &Ty) -> bool {
     let Ty::Wildcard(upper, lower) = argument else {
         return false;
@@ -74,10 +103,12 @@ impl Untyped<'_> {
     }
 
     pub fn is_untyped(&self, ty: &Ty, scope: &Rc<Scope>) -> bool {
-        self.untyped(ty, scope, 0)
+        self.untyped(ty, scope, 0, &mut HashMap::new())
     }
 
-    fn untyped(&self, declared: &Ty, outer: &Rc<Scope>, depth: usize) -> bool {
+    /// `asked` holds the depth this question last went through each class's supertypes at: only a shallower visit
+    /// reaches further, and can add a yes.
+    fn untyped(&self, declared: &Ty, outer: &Rc<Scope>, depth: usize, asked: &mut HashMap<String, usize>) -> bool {
         let Some(Bound { ty, scope }) = resolve(declared, outer, 0, self.classes) else {
             return false;
         };
@@ -85,11 +116,11 @@ impl Untyped<'_> {
             return false;
         }
         if let Ty::GenericArray(component) = &ty {
-            return self.untyped(component, &scope, depth + 1);
+            return self.untyped(component, &scope, depth + 1, asked);
         }
         let raw = self.classes.erasure(&ty);
         if let Some(component) = component_of(&raw) {
-            return self.untyped(&Ty::Class(component), &scope, depth + 1);
+            return self.untyped(&Ty::Class(component), &scope, depth + 1, asked);
         }
         if raw == OBJECT || JSON_NODES.iter().any(|node| self.classes.assignable(&raw, node)) {
             return true;
@@ -104,22 +135,26 @@ impl Untyped<'_> {
         }
         let Ty::Parameterized(_, arguments) = &ty else {
             return !self.classes.type_parameters(&raw).is_empty()
-                || (self.project(&raw) && self.untyped_supertype(&raw, depth));
+                || (self.project(&raw) && self.untyped_supertype(&raw, depth, asked));
         };
         if map {
-            return arguments.len() > MAP_VALUE && self.untyped(&arguments[MAP_VALUE], &scope, depth + 1);
+            return arguments.len() > MAP_VALUE && self.untyped(&arguments[MAP_VALUE], &scope, depth + 1, asked);
         }
         arguments
             .iter()
-            .any(|argument| self.untyped(argument, &scope, depth + 1))
+            .any(|argument| self.untyped(argument, &scope, depth + 1, asked))
     }
 
-    fn untyped_supertype(&self, raw: &str, depth: usize) -> bool {
+    fn untyped_supertype(&self, raw: &str, depth: usize, asked: &mut HashMap<String, usize>) -> bool {
+        if asked.get(raw).is_some_and(|at| *at <= depth) {
+            return false;
+        }
+        asked.insert(raw.to_string(), depth);
         let (superclass, mut supertypes) = self.classes.supertypes(raw);
         supertypes.extend(superclass);
         supertypes
             .iter()
-            .any(|supertype| self.untyped(supertype, &Rc::default(), depth + 1))
+            .any(|supertype| self.untyped(supertype, &Rc::default(), depth + 1, asked))
     }
 
     /// `projectTypes`: each project class the type holds, with the bindings of its type parameters.
@@ -172,10 +207,7 @@ impl Untyped<'_> {
                     scope: Rc::default(),
                 }
             } else {
-                Bound {
-                    ty: argument.clone(),
-                    scope: scope.clone(),
-                }
+                bound_argument(argument, scope)
             };
             bound.insert(parameter, value);
         }

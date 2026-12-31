@@ -22,7 +22,7 @@ import {
   RUST_REPORT_ONLY_RULE_IDS,
   RUST_TEST_RULE_IDS,
 } from '../../catalog/rules/rule-ids.mts';
-import { isTestLine } from '../structure/rust-sources.mts';
+import { isGeneratedRust, isTestLine } from '../structure/rust-sources.mts';
 import { rustBoundaryFindings } from './boundary-rules.mts';
 import { rustDepthFindings } from './depth-rules.mts';
 import type { FindingRow, RustContext, RustPolicy, RustSource } from '../rust-types.mts';
@@ -91,7 +91,7 @@ function rows(
   const nextOccurrence = occurrenceCounter();
   return found.flatMap(({ file, rule, line, column, message }) => {
     const source = sources.get(file);
-    if (source !== undefined && isTestLine(source, line) !== inTests) {
+    if (source !== undefined && (isTestLine(source, line) !== inTests || isGeneratedRust(source))) {
       return [];
     }
     const subject = hash(`${message.replace(LINE_REFERENCE, '')}\0${lineText(source, line)}`);

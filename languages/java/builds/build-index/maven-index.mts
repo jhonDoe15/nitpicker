@@ -2,29 +2,47 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs
 import path from 'node:path';
 import { childrenAt, parseXml } from '../../../../shared/ingest/report-records.mts';
 import type { EngineEnvironment, EngineLaunch } from '../../../../shared/engine/engine-run.mts';
-import { MAVEN_REPORT_DIRECTORY, type MavenModule } from '../../maven/typed/maven-values.mts';
+import { generatedRoots } from '../../maven/generated/generated-roots.mts';
+import {
+  type AnsweredParts,
+  MAVEN_REPORT_DIRECTORY,
+  type MavenModule,
+} from '../../maven/typed/maven-values.mts';
 import {
   INDEX_REPORT,
   startIndexBuild,
   startedOrWarned,
   type IndexJoin,
   type IndexModule,
+  type IndexSet,
   type PlannedModule,
 } from './index-run.mts';
+
+type PlacedModule = Pick<MavenModule, 'coordinates' | 'requires'> & { readonly basedir?: string };
 
 export type MavenBuild = {
   readonly mavenRoot: string;
   readonly reactor: readonly MavenModule[];
   readonly built: readonly MavenModule[];
   readonly checked: readonly MavenModule[];
+  /** Projects with code that no check reads, so what they use counts as used. */
+  readonly unread?: readonly PlacedModule[];
 };
 
-function idOf(mavenRoot: string, { basedir }: MavenModule): string {
-  return path.relative(mavenRoot, basedir).replaceAll('\\', '/') || '.';
+function idOf(mavenRoot: string, { basedir, coordinates }: PlacedModule): string {
+  return basedir === undefined
+    ? `unread:${coordinates}`
+    : path.relative(mavenRoot, basedir).replaceAll('\\', '/') || '.';
 }
 
-function plannedOf({ mavenRoot, built }: MavenBuild): (module: MavenModule) => PlannedModule {
-  const ids = new Map(built.map((module) => [module.coordinates, idOf(mavenRoot, module)]));
+function plannedOf({
+  mavenRoot,
+  built,
+  unread = [],
+}: MavenBuild): (module: PlacedModule) => PlannedModule {
+  const ids = new Map(
+    [...built, ...unread].map((module) => [module.coordinates, idOf(mavenRoot, module)]),
+  );
   return (module) => ({
     id: idOf(mavenRoot, module),
     needs: module.requires.flatMap((required) => {
@@ -59,7 +77,9 @@ function profileModules(basedir: string): string[] {
 
 function inactiveModules(mavenRoot: string, reactor: readonly MavenModule[]): string[] {
   const active = new Set(reactor.map(({ basedir }) => path.resolve(basedir)));
-  const listed = reactor.flatMap(({ basedir }) => profileModules(basedir));
+  const listed = reactor
+    .filter(({ answered }) => answered === undefined)
+    .flatMap(({ basedir }) => profileModules(basedir));
   return [...new Set(listed)]
     .filter((directory) => !active.has(directory))
     .map((directory) => path.relative(mavenRoot, directory).replaceAll('\\', '/'));
@@ -69,7 +89,37 @@ function rootsOf(module: MavenModule, name: 'sourceRoots' | 'testSourceRoots'): 
   return [...module[name], ...(module.kotlin?.[name] ?? [])];
 }
 
+function answeredModule(
+  module: MavenModule,
+  { sets, otherSets: others }: AnsweredParts,
+): Omit<IndexModule, keyof PlannedModule> {
+  return {
+    published: module.published,
+    sets: [
+      ...sets.map((set): IndexSet => {
+        const processed = set.processorOutput === undefined ? [] : [set.processorOutput];
+        return {
+          role: set.test ? 'test' : 'main',
+          classes: set.classFolders,
+          sources: [...set.sourceRoots, ...processed],
+          generated: [...generatedRoots(module, set.sourceRoots), ...processed],
+        };
+      }),
+      ...others.map(({ sourceRoots }): IndexSet => ({
+        role: 'main',
+        classes: [],
+        sources: sourceRoots,
+        generated: generatedRoots(module, sourceRoots),
+      })),
+    ],
+    resources: [...sets, ...others].flatMap(({ resourceRoots }) => resourceRoots),
+  };
+}
+
 function moduleOf(module: MavenModule, planned: PlannedModule): IndexModule {
+  if (module.answered !== undefined) {
+    return { ...planned, ...answeredModule(module, module.answered) };
+  }
   const mainGenerated = foldersIn(path.join(module.buildDirectory, 'generated-sources'));
   const testGenerated = foldersIn(path.join(module.buildDirectory, 'generated-test-sources'));
   return {
@@ -113,7 +163,7 @@ function sendMavenBuild(build: MavenBuild, { report, environment, launch }: Send
   }));
   return startIndexBuild(
     {
-      planned: [...build.built.map(planned), ...inactive],
+      planned: [...[...build.built, ...(build.unread ?? [])].map(planned), ...inactive],
       modules: build.checked.map((module) => moduleOf(module, planned(module))),
       report,
     },
