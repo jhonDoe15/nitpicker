@@ -12,7 +12,7 @@
     "--out",
     "{out}"
   ],
-  "expect": "Reports a delete or a write on a Mongoose document or Sequelize instance that the library drops. No wrong reports.",
+  "expect": "Reports a delete or a write on a Mongoose document or Sequelize instance that the library drops. No wrong reports. corpus.tsv lists every public project the rule was run on; the cases are the ones with findings, each with the fewest files that give the same findings.",
   "cases": [
     {
       "name": "abdussalam-sultan-safetrip-backend",
@@ -115,7 +115,6 @@
       "repo": "https://github.com/AyrtonGonsallo/concepts-et-travaux-api",
       "commit": "de36db1eeb9289731037b2439cab272c67c9e7a7",
       "files": [
-        "Categorie_piece.js",
         "DevisPiece.js",
         "DevisTache.js",
         "Galerie.js",
@@ -128,9 +127,7 @@
         "package.json",
         "routes/partie1.js",
         "routes/partie11.js",
-        "routes/partie14.js",
-        "routes/partie6.js",
-        "routes/partie7.js"
+        "routes/partie14.js"
       ]
     },
     {
@@ -221,8 +218,11 @@
         "server-js/database/db.js",
         "server-js/models/Environment.js",
         "server-js/models/EnvironmentShare.js",
+        "server-js/models/EnvironmentUserFeedbackChannels.js",
         "server-js/models/GitHubInstallations.js",
         "server-js/models/User.js",
+        "server-js/models/VotingUser.js",
+        "server-js/models/VotingUserEnvironment.js",
         "server-js/package.json",
         "server-js/repository/User.js"
       ]
@@ -269,19 +269,6 @@
         "model/register.js",
         "model/userModel.js",
         "package.json"
-      ]
-    },
-    {
-      "name": "fatj0n-ecommerce-backend-ts",
-      "kind": "sample",
-      "repo": "https://github.com/Fatj0n/ecommerce-backend-ts",
-      "commit": "38d4aad7241a4466fd4a5f73f3fe54e542f8e755",
-      "files": [
-        "package.json",
-        "src/models/relational/Replenishment.model.ts",
-        "src/models/relational/index.ts",
-        "src/services/subscription_service/Worker.service.ts",
-        "tsconfig.json"
       ]
     },
     {
@@ -548,7 +535,6 @@
         "backend/models/DriverProfile.js",
         "backend/models/EcommercePayout.js",
         "backend/models/FinanceLead.js",
-        "backend/models/GroupMember.js",
         "backend/models/InventoryManagement.js",
         "backend/models/Invoice.js",
         "backend/models/MatrimonialProfile.js",
@@ -828,6 +814,7 @@
       "commit": "01d53c119b26b5a264ff7376625d524cd91f8329",
       "files": [
         "lms-backend/controllers/fcmController.js",
+        "lms-backend/models/Course.js",
         "lms-backend/models/FCMToken.js",
         "lms-backend/package.json",
         "lms-frontend/package.json",
@@ -870,19 +857,6 @@
         "models-sequelize/index.js",
         "package.json",
         "routes/cups.js"
-      ]
-    },
-    {
-      "name": "ralphsleigh-bookings",
-      "kind": "sample",
-      "repo": "https://github.com/RalphSleigh/bookings",
-      "commit": "ca559078fa54e08e5d43f77735e0ba63fe2fad47",
-      "files": [
-        "package.json",
-        "server/api/events.js",
-        "server/models/event.js",
-        "server/orm.js",
-        "tsconfig.json"
       ]
     },
     {
@@ -943,7 +917,7 @@
       "name": "shivam-patel22-legal-partner",
       "kind": "sample",
       "repo": "https://github.com/Shivam-Patel22/Legal-Partner-",
-      "commit": "a25a3c1c2aa0b8afd5e23d3a39ba92d9e4df9bb9",
+      "commit": "55b7bae5a26b8943d2e413e06bec84f520d233bb",
       "files": [
         "client/package.json",
         "client/tsconfig.json",
@@ -1058,27 +1032,6 @@
         "controllers/userController.js",
         "models/models.js",
         "package.json"
-      ]
-    },
-    {
-      "name": "umarkhan110-ropero",
-      "kind": "sample",
-      "repo": "https://github.com/umarkhan110/ropero",
-      "commit": "ebeed03f29ce4efa683a4e2d268d33aefadea4e7",
-      "files": [
-        "models/Brand.js",
-        "models/Category.js",
-        "models/Colors.js",
-        "models/Material.js",
-        "models/NestedSubcategory.js",
-        "models/PostImages.js",
-        "models/Posts.js",
-        "models/Size.js",
-        "models/SubNestedSubcategory.js",
-        "models/Subcategory.js",
-        "models/User.js",
-        "package.json",
-        "routes/post.js"
       ]
     },
     {

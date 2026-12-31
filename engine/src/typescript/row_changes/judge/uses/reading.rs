@@ -1,8 +1,9 @@
 //! What the files of a project read, whatever row it is.
 use crate::typescript::row_changes::models::World;
 use crate::typescript::row_changes::project::Project;
-use crate::typescript::row_changes::values::syntax::key;
+use crate::typescript::row_changes::values::syntax::{argument, key, string};
 use oxc_ast::AstKind;
+use oxc_ast::ast::Expression;
 use oxc_span::GetSpan;
 use std::collections::{HashMap, HashSet};
 
@@ -46,6 +47,14 @@ fn reads<'a>(project: &Project<'a>, file: usize) -> HashSet<&'a str> {
                 let target = matches!(parent, AstKind::AssignmentExpression(made) if made.left.span() == member.span);
                 if !target {
                     names.insert(member.property.name.as_str());
+                }
+            }
+            AstKind::ComputedMemberExpression(member) => names.extend(string(&member.expression)),
+            AstKind::CallExpression(call) => {
+                let got = matches!(&call.callee, Expression::StaticMemberExpression(member)
+                    if matches!(member.property.name.as_str(), "get" | "getDataValue"));
+                if got {
+                    names.extend(argument(&call.arguments, 0).and_then(string));
                 }
             }
             AstKind::ObjectPattern(pattern) => {

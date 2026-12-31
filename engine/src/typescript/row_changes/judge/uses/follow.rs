@@ -12,6 +12,8 @@ const SENDING: [&str; 3] = ["json", "send", "jsonp"];
 const ANSWERS: [&str; 5] = ["res", "response", "reply", "NextResponse", "Response"];
 const ROUTES: [&str; 6] = ["Get", "Post", "Put", "Patch", "Delete", "All"];
 const COPYING: [&str; 2] = ["toObject", "toJSON"];
+/// What these give is the row again, or a promise of it, and so is what they hand a callback.
+const GIVING: [&str; 7] = ["save", "reload", "populate", "set", "$set", "then", "depopulate"];
 const PASSING: [&str; 6] = ["filter", "sort", "toSorted", "slice", "find", "at"];
 
 fn is_answer(callee: &Expression) -> bool {
@@ -41,6 +43,12 @@ fn is_global(callee: &Expression, object: &str, method: &str) -> bool {
 
 fn calls_one_of(callee: &Expression, methods: &[&str]) -> bool {
     matches!(callee, Expression::StaticMemberExpression(member) if methods.contains(&member.property.name.as_str()))
+}
+
+/// `this.name`, by which a class calls its own method.
+fn is_own_call(kind: AstKind, name: &str) -> bool {
+    matches!(kind, AstKind::StaticMemberExpression(member) if member.property.name == name
+        && matches!(member.object, Expression::ThisExpression(_)))
 }
 
 impl<'a> Judge<'_, '_, 'a> {
@@ -77,22 +85,25 @@ impl<'a> Judge<'_, '_, 'a> {
                         walk.seen.used = true;
                         return true;
                     }
+                    if matches!(name, "get" | "getDataValue") {
+                        return argument(&call.arguments, 0)
+                            .and_then(string)
+                            .is_some_and(|got| got != walk.field);
+                    }
                     if name == "save" {
                         walk.seen.used = true;
                         walk.seen.saved = true;
-                        return true;
                     }
-                    if name == "get" && argument(&call.arguments, 0).and_then(string) == Some(walk.field) {
-                        return false;
+                    if GIVING.contains(&name) {
+                        self.items(walk, call);
+                        return self.follow_call(walk, call);
                     }
                     if OVER.contains(&name) {
                         self.items(walk, call);
                     }
-                    let found = &self.flow.project.files[walk.file];
                     let returns_row = matches!(name, "map" | "flatMap") && self.returns_holder(walk, call);
                     if PASSING.contains(&name) || returns_row {
-                        let Some(id) = found.id(call.span) else { return false };
-                        return self.follow(walk, id);
+                        return self.follow_call(walk, call);
                     }
                     return true;
                 }
@@ -177,6 +188,11 @@ impl<'a> Judge<'_, '_, 'a> {
         false
     }
 
+    fn follow_call(&mut self, walk: &mut Walk, call: &'a CallExpression<'a>) -> bool {
+        let id = self.flow.project.files[walk.file].id(call.span);
+        id.is_some_and(|id| self.follow(walk, id))
+    }
+
     fn declared(&mut self, walk: &mut Walk, pattern: &'a BindingPattern<'a>) -> bool {
         match pattern {
             BindingPattern::BindingIdentifier(id) => {
@@ -210,8 +226,8 @@ impl<'a> Judge<'_, '_, 'a> {
             Expression::FunctionExpression(function) => &function.params,
             _ => return,
         };
-        let sorting = calls_one_of(&call.callee, &["sort", "toSorted"]);
-        for parameter in parameters.items.iter().take(if sorting { 2 } else { 1 }) {
+        let two = calls_one_of(&call.callee, &["sort", "toSorted", "save"]);
+        for parameter in parameters.items.iter().take(if two { 2 } else { 1 }) {
             match &parameter.pattern {
                 BindingPattern::BindingIdentifier(id) => walk.hold(id.symbol_id.get()),
                 pattern => {
@@ -261,7 +277,11 @@ impl<'a> Judge<'_, '_, 'a> {
                 let answers = names.contains(&"Controller")
                     && own.iter().any(|name| ROUTES.contains(name))
                     && !names.iter().chain(&own).any(reads)
-                    && !self.reading.intercepted;
+                    && !self.reading.intercepted
+                    && !key(&method.key).is_some_and(|name| {
+                        let region = class.span;
+                        nodes.within(region).any(|(_, kind)| is_own_call(kind, name))
+                    });
                 walk.seen.used |= answers;
                 answers
             }

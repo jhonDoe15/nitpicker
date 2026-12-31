@@ -1,7 +1,9 @@
 //! `delete` of a field that the model stores.
 use super::{Change, Judge};
 use crate::typescript::row_changes::models::{Field, Inside};
-use crate::typescript::row_changes::values::syntax::{argument, bare, is_empty, string, strings};
+use crate::typescript::row_changes::values::syntax::{
+    argument, bare, is_empty, object as object_of, property, string, strings,
+};
 use crate::typescript::row_changes::values::{Doc, Library};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{AssignmentTarget, ChainElement, Expression, UnaryOperator};
@@ -69,6 +71,9 @@ impl<'a> Judge<'_, '_, 'a> {
             Expression::ChainExpression(chain) => match &chain.expression {
                 ChainElement::StaticMemberExpression(member) => {
                     Some((&member.object, vec![member.property.name.as_str()]))
+                }
+                ChainElement::ComputedMemberExpression(member) => {
+                    Some((&member.object, self.spelled_names(file, bare(&member.expression))?))
                 }
                 _ => None,
             },
@@ -144,7 +149,7 @@ impl<'a> Judge<'_, '_, 'a> {
         let selection = &doc.selection;
         let first = doc.path.first().map_or(name, String::as_str);
         let asked = selection.with.contains(first) || selection.with.contains(&dotted);
-        if shape.unselected.contains(&dotted) && !asked && !doc.made {
+        if shape.unselected.contains(&dotted) && !asked && !doc.made && !selection.unscoped {
             return false;
         }
         let chosen = selection
@@ -176,10 +181,16 @@ impl<'a> Judge<'_, '_, 'a> {
             },
             AstKind::CallExpression(call) => match &call.callee {
                 Expression::StaticMemberExpression(member) => {
-                    member.property.name == "set"
+                    let first = argument(&call.arguments, 0);
+                    let listed = || {
+                        let given = first.and_then(object_of).and_then(|found| property(found, field));
+                        given.is_some_and(is_empty)
+                    };
+                    let named =
+                        || first.and_then(string) == Some(field) && argument(&call.arguments, 1).is_some_and(is_empty);
+                    matches!(member.property.name.as_str(), "set" | "setDataValue")
                         && same(&member.object)
-                        && argument(&call.arguments, 0).and_then(string) == Some(field)
-                        && argument(&call.arguments, 1).is_some_and(is_empty)
+                        && (named() || listed())
                 }
                 _ => false,
             },

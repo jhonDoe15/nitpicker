@@ -4,7 +4,7 @@
   "status": "supported-seeded-only",
   "reasons": [],
   "counts": {
-    "true": 187,
+    "true": 176,
     "false": 0,
     "debatable": 1,
     "same": 0,
@@ -159,7 +159,7 @@
     {
       "name": "ayrtongonsallo-concepts-et-travaux-api",
       "kind": "sample",
-      "total": 14,
+      "total": 10,
       "findings": [
         {
           "key": "cdf16ecc7da1",
@@ -183,22 +183,6 @@
           "file": "ancien-app.js",
           "line": 2803,
           "message": "`Images` is not a column of `Galerie`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...nouvelleGalerie.toJSON(), Images }`.",
-          "verdict": "true"
-        },
-        {
-          "key": "b85c65682fa4",
-          "rule": "row-change-without-effect",
-          "file": "ancien-app.js",
-          "line": 2940,
-          "message": "`GalerieID` is not a column of `Piece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...nouvellePiece.toJSON(), GalerieID }`.",
-          "verdict": "true"
-        },
-        {
-          "key": "dba99708f39e",
-          "rule": "row-change-without-effect",
-          "file": "ancien-app.js",
-          "line": 3027,
-          "message": "`GalerieID` is not a column of `Piece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...piece.toJSON(), GalerieID }`.",
           "verdict": "true"
         },
         {
@@ -255,22 +239,6 @@
           "file": "routes/partie14.js",
           "line": 401,
           "message": "`Utilisateur` is not a column of `DevisPiece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...devis.toJSON(), Utilisateur }`.",
-          "verdict": "true"
-        },
-        {
-          "key": "c1b2888e0895",
-          "rule": "row-change-without-effect",
-          "file": "routes/partie6.js",
-          "line": 338,
-          "message": "`GalerieID` is not a column of `Piece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...nouvellePiece.toJSON(), GalerieID }`.",
-          "verdict": "true"
-        },
-        {
-          "key": "c6b98b8f6070",
-          "rule": "row-change-without-effect",
-          "file": "routes/partie7.js",
-          "line": 93,
-          "message": "`GalerieID` is not a column of `Piece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...piece.toJSON(), GalerieID }`.",
           "verdict": "true"
         }
       ],
@@ -516,27 +484,6 @@
           "file": "functions/api.js",
           "line": 142,
           "message": "`delete` removes nothing here: `selleruser` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `selleruser.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
-          "verdict": "true"
-        }
-      ],
-      "after": [],
-      "today": [],
-      "caught": "not-asked",
-      "newVsToday": "not-asked",
-      "silentAfterFix": "not-asked",
-      "unread": []
-    },
-    {
-      "name": "fatj0n-ecommerce-backend-ts",
-      "kind": "sample",
-      "total": 1,
-      "findings": [
-        {
-          "key": "6f659e8102cd",
-          "rule": "row-change-without-effect",
-          "file": "src/services/subscription_service/Worker.service.ts",
-          "line": 146,
-          "message": "`orderId` is not a column of `Replenishment`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...replenishment.toJSON(), orderId }`.",
           "verdict": "true"
         }
       ],
@@ -1107,7 +1054,7 @@
     {
       "name": "milinthms13-star-super-app",
       "kind": "sample",
-      "total": 88,
+      "total": 87,
       "findings": [
         {
           "key": "2c958fa65027",
@@ -1513,16 +1460,8 @@
     {
       "name": "nikhilsahu07-authverse-mern",
       "kind": "sample",
-      "total": 2,
+      "total": 1,
       "findings": [
-        {
-          "key": "6ba334bcad33",
-          "rule": "row-change-without-effect",
-          "file": "server/src/models/User.ts",
-          "line": 177,
-          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `passwordResetToken` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
-          "verdict": "true"
-        },
         {
           "key": "59a9ff696922",
           "rule": "row-change-without-effect",
@@ -1786,16 +1725,8 @@
     {
       "name": "platinum-saber-mecha-24",
       "kind": "sample",
-      "total": 2,
+      "total": 1,
       "findings": [
-        {
-          "key": "13d5eb987aa4",
-          "rule": "row-change-without-effect",
-          "file": "backend/index.js",
-          "line": 398,
-          "message": "`snack_id` is not a column of `CalorieDiary`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...calorieDiary.toJSON(), snack_id }`.",
-          "verdict": "true"
-        },
         {
           "key": "bd19df2234f0",
           "rule": "row-change-without-effect",
@@ -1836,7 +1767,7 @@
     {
       "name": "praveenkanna16-lms-final",
       "kind": "sample",
-      "total": 2,
+      "total": 1,
       "findings": [
         {
           "key": "aa6a4f598d05",
@@ -1844,14 +1775,6 @@
           "file": "lms-backend/controllers/fcmController.js",
           "line": 19,
           "message": "`deviceType` is not a column of `FCMToken`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...existingToken.toJSON(), deviceType }`.",
-          "verdict": "true"
-        },
-        {
-          "key": "a3ffc6c8647f",
-          "rule": "row-change-without-effect",
-          "file": "lms-backend/controllers/fcmController.js",
-          "line": 20,
-          "message": "`deviceId` is not a column of `FCMToken`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...existingToken.toJSON(), deviceId }`.",
           "verdict": "true"
         }
       ],
@@ -1955,27 +1878,6 @@
           "file": "routes/cups.js",
           "line": 207,
           "message": "`claveInterna` is not a column of `CupsCatalogo`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...codigoExistente.toJSON(), claveInterna }`.",
-          "verdict": "true"
-        }
-      ],
-      "after": [],
-      "today": [],
-      "caught": "not-asked",
-      "newVsToday": "not-asked",
-      "silentAfterFix": "not-asked",
-      "unread": []
-    },
-    {
-      "name": "ralphsleigh-bookings",
-      "kind": "sample",
-      "total": 1,
-      "findings": [
-        {
-          "key": "ad9748240f0d",
-          "rule": "row-change-without-effect",
-          "file": "server/api/events.js",
-          "line": 100,
-          "message": "`userId` is not a column of `event`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...event.toJSON(), userId }`.",
           "verdict": "true"
         }
       ],
@@ -2377,35 +2279,6 @@
           "file": "controllers/userController.js",
           "line": 354,
           "message": "`status` is not a column of `user`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...u.toJSON(), status }`.",
-          "verdict": "true"
-        }
-      ],
-      "after": [],
-      "today": [],
-      "caught": "not-asked",
-      "newVsToday": "not-asked",
-      "silentAfterFix": "not-asked",
-      "unread": []
-    },
-    {
-      "name": "umarkhan110-ropero",
-      "kind": "sample",
-      "total": 2,
-      "findings": [
-        {
-          "key": "451f3f4b8855",
-          "rule": "row-change-without-effect",
-          "file": "routes/post.js",
-          "line": 676,
-          "message": "`colorId` is not a column of `Posts`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...postExist.toJSON(), colorId }`.",
-          "verdict": "true"
-        },
-        {
-          "key": "dcd6543b8e3a",
-          "rule": "row-change-without-effect",
-          "file": "routes/post.js",
-          "line": 678,
-          "message": "`materialId` is not a column of `Posts`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...postExist.toJSON(), materialId }`.",
           "verdict": "true"
         }
       ],

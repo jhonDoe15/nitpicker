@@ -3,6 +3,7 @@ use super::{Field, Fields, Shape};
 use crate::typescript::row_changes::flow::Flow;
 use crate::typescript::row_changes::values::syntax::{bare, entries, is_false, is_true, object, property, string};
 use crate::typescript::row_changes::values::{At, Library, Value};
+use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, NewExpression, ObjectExpression};
 use oxc_span::GetSpan;
 
@@ -27,7 +28,7 @@ pub fn joined(prefix: &str, name: &str) -> String {
 }
 
 impl<'a> Flow<'_, 'a> {
-    /// The fields an object spells out. `false` in the shape means that there may be others.
+    /// The fields an object spells out. A spread or a computed name leaves the shape open to others.
     pub fn fields(&mut self, file: usize, given: &'a ObjectExpression<'a>, shape: &mut Shape, prefix: &str) -> Fields {
         let (entries, open) = entries(given);
         shape.open_fields |= open;
@@ -42,27 +43,7 @@ impl<'a> Flow<'_, 'a> {
 
     fn schema_field(&mut self, file: usize, value: &'a Expression<'a>, shape: &mut Shape, at: &str) -> Field {
         match bare(value) {
-            Expression::ObjectExpression(inner) => match property(inner, "type") {
-                Some(kind) if object(kind).is_some_and(|kind| property(kind, "type").is_none()) => Field::Free,
-                Some(kind) => {
-                    if property(inner, "select").is_some_and(is_false) {
-                        shape.unselected.insert(at.to_string());
-                    }
-                    if let Some(alias) = property(inner, "alias").and_then(string) {
-                        shape.fields.insert(alias.to_string(), Field::Virtual);
-                    }
-                    let target = property(inner, "ref").and_then(string);
-                    match self.schema_field(file, kind, shape, at) {
-                        Field::List(element) if target.is_some() && matches!(*element, Field::Leaf) => {
-                            Field::List(Box::new(Field::Ref(target.unwrap_or_default().to_string())))
-                        }
-                        Field::Leaf => target.map_or(Field::Leaf, |name| Field::Ref(name.to_string())),
-                        found => found,
-                    }
-                }
-                None if inner.properties.is_empty() => Field::Free,
-                None => Field::Nested(self.fields(file, inner, shape, at)),
-            },
+            Expression::ObjectExpression(inner) => self.object_field(file, inner, shape, at),
             Expression::ArrayExpression(array) => {
                 let element = array.elements.first().and_then(|element| element.as_expression());
                 let element = match element {
@@ -82,10 +63,38 @@ impl<'a> Flow<'_, 'a> {
             Expression::Identifier(name) if name.name == "Map" => Field::Map,
             Expression::Identifier(name) if PRIMITIVES.contains(&name.name.as_str()) => Field::Leaf,
             other => match self.eval(file, other) {
+                Value::Object((file, id)) => match self.project.files[file].kind(id) {
+                    AstKind::ObjectExpression(found) => self.object_field(file, found, shape, at),
+                    _ => Field::Free,
+                },
                 Value::Schema(at) => Field::Sub(self.schema_shape(at)),
                 Value::Imported(Library::Mongoose, name) if PRIMITIVES.contains(&&*name) => Field::Leaf,
                 _ => Field::Free,
             },
+        }
+    }
+
+    fn object_field(&mut self, file: usize, inner: &'a ObjectExpression<'a>, shape: &mut Shape, at: &str) -> Field {
+        match property(inner, "type") {
+            Some(kind) if object(kind).is_some_and(|kind| property(kind, "type").is_none()) => Field::Free,
+            Some(kind) => {
+                if property(inner, "select").is_some_and(is_false) {
+                    shape.unselected.insert(at.to_string());
+                }
+                if let Some(alias) = property(inner, "alias").and_then(string) {
+                    shape.fields.insert(alias.to_string(), Field::Virtual);
+                }
+                let target = property(inner, "ref").and_then(string);
+                match self.schema_field(file, kind, shape, at) {
+                    Field::List(element) if target.is_some() && matches!(*element, Field::Leaf) => {
+                        Field::List(Box::new(Field::Ref(target.unwrap_or_default().to_string())))
+                    }
+                    Field::Leaf => target.map_or(Field::Leaf, |name| Field::Ref(name.to_string())),
+                    found => found,
+                }
+            }
+            None if inner.properties.is_empty() => Field::Free,
+            None => Field::Nested(self.fields(file, inner, shape, at)),
         }
     }
 
@@ -95,7 +104,7 @@ impl<'a> Flow<'_, 'a> {
         }
         let index = self.world.add_shape(Shape::default());
         self.world.schema_at.insert(at, index);
-        if let oxc_ast::AstKind::NewExpression(made) = self.project.files[at.0].kind(at.1) {
+        if let AstKind::NewExpression(made) = self.project.files[at.0].kind(at.1) {
             let shape = self.new_schema(at.0, made);
             self.world.shapes[index] = shape;
         }
@@ -129,7 +138,7 @@ impl<'a> Flow<'_, 'a> {
         }
         match self.eval(file, value) {
             Value::Object((file, id)) => match self.project.files[file].kind(id) {
-                oxc_ast::AstKind::ObjectExpression(found) => Some((file, found)),
+                AstKind::ObjectExpression(found) => Some((file, found)),
                 _ => None,
             },
             _ => None,
@@ -148,6 +157,17 @@ impl<'a> Flow<'_, 'a> {
                 "timestamps" => shape.timestamps = timestamps(value),
                 "strict" => shape.loose = !is_true(value),
                 "toJSON" => self.transform(file, value, shape),
+                "versionKey" => shape.no_version = is_false(value),
+                "methods" => self.methods(file, value, shape),
+                "virtuals" => match self.spelled(file, value) {
+                    Some((_, virtuals)) => {
+                        let (virtuals, open) = entries(virtuals);
+                        shape.open_fields |= open;
+                        let names = virtuals.into_iter().map(|(name, _)| (name.to_string(), Field::Virtual));
+                        shape.fields.extend(names);
+                    }
+                    None => shape.open_fields = true,
+                },
                 _ => {}
             }
         }

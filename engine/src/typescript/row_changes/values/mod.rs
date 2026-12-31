@@ -21,6 +21,8 @@ pub struct Selection {
     pub without: BTreeSet<String>,
     pub with: BTreeSet<String>,
     pub unsure: bool,
+    /// `unscoped()` leaves the default scope out.
+    pub unscoped: bool,
 }
 
 /// A row of a model, or a nested object, subdocument or map inside one.
@@ -140,14 +142,18 @@ impl Value {
     pub fn element(self) -> Value {
         match self.awaited() {
             Value::List(element) => (*element).clone(),
-            Value::Tuple(values) => values.iter().cloned().fold(Value::Nothing, Value::join),
+            Value::Tuple(values) => values
+                .iter()
+                .cloned()
+                .map(Value::awaited)
+                .fold(Value::Nothing, Value::join),
             _ => Value::Unknown,
         }
     }
 
     pub fn item(self, index: usize) -> Value {
         match self.awaited() {
-            Value::Tuple(values) => values.get(index).cloned().unwrap_or(Value::Unknown),
+            Value::Tuple(values) => values.get(index).cloned().map_or(Value::Unknown, Value::awaited),
             value => value.element(),
         }
     }

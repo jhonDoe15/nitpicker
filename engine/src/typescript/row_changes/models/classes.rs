@@ -2,7 +2,7 @@
 use super::schema::timestamps;
 use super::{Field, Model, Shape};
 use crate::typescript::row_changes::flow::Flow;
-use crate::typescript::row_changes::values::syntax::{bare, is_false, object, property, string};
+use crate::typescript::row_changes::values::syntax::{bare, is_false, is_true, object, property, string};
 use crate::typescript::row_changes::values::{At, Library, Value};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Class, ClassElement, Decorator, Expression, MethodDefinitionKind, PropertyDefinition, TSType};
@@ -157,7 +157,7 @@ impl<'a> Flow<'_, 'a> {
                     }
                     if name == "toJSON" {
                         let body = (at.0, method.value.node_id.get());
-                        self.removed(body, None, &mut shape.unsent);
+                        shape.all_unsent |= !self.removed(body, None, &mut shape.unsent);
                     }
                 }
                 _ => {}
@@ -175,6 +175,7 @@ impl<'a> Flow<'_, 'a> {
         if let Some(value) = property(options, "strict") {
             shape.loose = is_false(value) || string(value).is_some();
         }
+        shape.no_version |= property(options, "versionKey").is_some_and(is_false);
         if let Some(value) = property(options, "toJSON") {
             self.transform(file, value, shape);
         }
@@ -208,6 +209,13 @@ impl<'a> Flow<'_, 'a> {
             {
                 shape.unselected.insert(name.to_string());
             }
+            if let Some(given) = options.and_then(object) {
+                shape.no_id |= name != "id" && property(given, "primaryKey").is_some_and(is_true);
+                if property(given, "get").is_some() {
+                    shape.unsent.insert(name.to_string());
+                }
+            }
+            shape.no_id |= kind == "PrimaryKey" && name != "id";
             let annotation = found
                 .type_annotation
                 .as_ref()

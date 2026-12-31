@@ -42,6 +42,12 @@ pub struct Shape {
     pub columns_known: bool,
     /// `strict: false`.
     pub loose: bool,
+    /// A hook or method of the model is a function that the files do not show, so it may read anything.
+    pub hooks_unread: bool,
+    /// `versionKey: false`.
+    pub no_version: bool,
+    /// The primary key has another name than `id`.
+    pub no_id: bool,
     pub lean: bool,
     /// Left out of queries unless asked for.
     pub unselected: BTreeSet<String>,
@@ -118,6 +124,13 @@ pub struct World {
     pub global_unsent: BTreeSet<String>,
     pub all_global_unsent: bool,
     pub global_plugin: bool,
+    /// `mongoose.set('strict', false)`.
+    pub loose: bool,
+    /// An association that cannot be resolved may add a foreign key to any model.
+    pub unknown_keys: bool,
+    pub given_keys: BTreeSet<String>,
+    /// The connection switches timestamps off for every model.
+    pub no_timestamps: bool,
 }
 
 impl World {
@@ -129,6 +142,11 @@ impl World {
     pub fn add_model(&mut self, model: Model) -> usize {
         self.models.push(model);
         self.models.len() - 1
+    }
+
+    /// Whether an association that is not followed may have made this column.
+    pub fn may_be_a_key(&self, name: &str) -> bool {
+        self.given_keys.contains(name) || self.unknown_keys && name.to_lowercase().ends_with("id")
     }
 
     pub fn shape(&self, model: usize) -> &Shape {
@@ -166,11 +184,12 @@ impl World {
     pub fn is_own(&self, model: usize, name: &str) -> bool {
         let shape = self.shape(model);
         let sequelize = self.models[model].library == Library::Sequelize;
-        shape.timestamps.iter().any(|found| found == name)
+        let timestamp = !(sequelize && self.no_timestamps) && shape.timestamps.iter().any(|found| found == name);
+        timestamp
             || if sequelize {
-                name == "id"
+                name == "id" && !shape.no_id
             } else {
-                matches!(name, "_id" | "__v")
+                name == "_id" || name == "__v" && !shape.no_version
             }
     }
 

@@ -1,12 +1,12 @@
 //! A Sequelize model, from `define` or `init`.
 use super::{Field, Shape};
 use crate::typescript::row_changes::flow::Flow;
-use crate::typescript::row_changes::values::syntax::{entries, is_false, property, strings};
+use crate::typescript::row_changes::values::syntax::{entries, is_false, is_true, property, strings};
 use crate::typescript::row_changes::values::{Library, Value};
 use oxc_ast::ast::{Expression, ObjectExpression};
 use std::collections::BTreeSet;
 
-const HOOKS: [&str; 2] = ["JSON", "JSONB"];
+const JSON_TYPES: [&str; 2] = ["JSON", "JSONB"];
 
 pub fn excluded<'a>(options: &'a ObjectExpression<'a>) -> Option<BTreeSet<String>> {
     let attributes = property(options, "attributes")?;
@@ -31,7 +31,15 @@ impl<'a> Flow<'_, 'a> {
             let kind = crate::typescript::row_changes::values::syntax::object(value)
                 .and_then(|found| property(found, "type"))
                 .unwrap_or(value);
-            let free = HOOKS.iter().any(|json| super::schema::mentions(source, kind, json));
+            if let Some(given) = crate::typescript::row_changes::values::syntax::object(value) {
+                shape.no_id |= name != "id" && property(given, "primaryKey").is_some_and(is_true);
+                if property(given, "get").is_some() {
+                    shape.unsent.insert(name.to_string());
+                }
+            }
+            let free = JSON_TYPES
+                .iter()
+                .any(|json| super::schema::mentions(source, kind, json));
             let field = if free { Field::Free } else { Field::Leaf };
             shape.fields.insert(name.to_string(), field);
         }
@@ -45,11 +53,23 @@ impl<'a> Flow<'_, 'a> {
         if property(options, "timestamps").is_some_and(is_false) {
             shape.timestamps.clear();
         }
-        if let Some(default) = property(options, "defaultScope")
-            && let Some((_, default)) = self.spelled(file, default)
-            && let Some(hidden) = excluded(default)
-        {
-            shape.unselected.extend(hidden);
+        for stamp in ["createdAt", "updatedAt"] {
+            if property(options, stamp).is_some_and(is_false) {
+                shape.timestamps.retain(|found| found != stamp);
+            }
+        }
+        if let Some(default) = property(options, "defaultScope") {
+            match self.spelled(file, default) {
+                Some((_, default)) if property(default, "attributes").is_none() => {}
+                Some((_, default)) => match excluded(default) {
+                    Some(hidden) => shape.unselected.extend(hidden),
+                    None => shape.all_unsent = true,
+                },
+                None => shape.all_unsent = true,
+            }
+        }
+        if let Some(hooks) = property(options, "hooks") {
+            self.hook(file, hooks, shape);
         }
         if let Some(scopes) = property(options, "scopes")
             && let Some((file, scopes)) = self.spelled(file, scopes)

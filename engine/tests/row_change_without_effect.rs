@@ -52,6 +52,12 @@ cases!(
     right_and_wrong_changes_of_a_sequelize_app_are_told_apart,
     "mixed/sequelize-app"
 );
+cases!(
+    a_field_that_is_hidden_or_read_elsewhere_is_silent,
+    "mixed/hidden-or-read"
+);
+cases!(rows_that_leave_in_other_ways_are_silent, "mixed/silent-elsewhere");
+cases!(changes_that_are_easy_to_miss_are_reported, "mixed/easy-to-miss");
 
 /// Each step below doubles the number of paths to the row, so only a remembered answer finishes in time.
 #[test]

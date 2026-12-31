@@ -96,6 +96,13 @@ impl<'a> Flow<'_, 'a> {
         match self.eval(file, &made.callee) {
             Value::Imported(Library::Mongoose, name) if &*name == "Schema" => Value::Schema((file, made.node_id.get())),
             Value::Imported(Library::Sequelize, name) if &*name == "Sequelize" || &*name == "*" => {
+                self.world.no_timestamps |= made.arguments.iter().filter_map(|one| one.as_expression()).any(|one| {
+                    object(one)
+                        .and_then(|options| property(options, "define"))
+                        .and_then(object)
+                        .and_then(|define| property(define, "timestamps"))
+                        .is_some_and(is_false)
+                });
                 let raw = made.arguments.iter().filter_map(|one| one.as_expression()).any(|one| {
                     object(one)
                         .and_then(|options| property(options, "query"))

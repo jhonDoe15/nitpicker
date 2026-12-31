@@ -76,7 +76,11 @@ impl<'a> Judge<'_, '_, 'a> {
         let doc = self.row(file, held)?;
         let field = names.iter().copied().find(|name| self.is_unknown(&doc, name))?;
         let shape = self.flow.world.shape(doc.model);
-        let loose = shape.loose;
+        if shape.hooks_unread {
+            return None;
+        }
+        let mongoose = self.flow.world.models[doc.model].library == Library::Mongoose;
+        let loose = shape.loose || mongoose && self.flow.world.loose;
         if loose && (how == How::Set || doc.made) {
             return None;
         }
@@ -120,7 +124,7 @@ impl<'a> Judge<'_, '_, 'a> {
             return false;
         }
         let first = name.split('.').next().unwrap_or(name);
-        if World::is_reserved(first) || world.is_own(doc.model, first) {
+        if World::is_reserved(first) || world.is_own(doc.model, first) || !mongoose && world.may_be_a_key(first) {
             return false;
         }
         match world.at(doc.model, &doc.path) {

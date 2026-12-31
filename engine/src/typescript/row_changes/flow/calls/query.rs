@@ -1,7 +1,7 @@
 //! What a method of a model gives.
 use super::options::{is_function, select};
 use crate::typescript::row_changes::flow::Flow;
-use crate::typescript::row_changes::values::syntax::{argument, bare, string};
+use crate::typescript::row_changes::values::syntax::{argument, bare, is_true, object, property, string};
 use crate::typescript::row_changes::values::{Library, Query, Selection, Value};
 use oxc_ast::ast::{Argument, Expression};
 
@@ -14,6 +14,17 @@ fn mongoose_places(method: &str) -> Option<(bool, Option<usize>, usize)> {
         "findByIdAndDelete" | "findOneAndDelete" | "findByIdAndRemove" | "findOneAndRemove" => (false, None, 1),
         _ => return None,
     })
+}
+
+fn returns_rows<'a>(arguments: &'a [Argument<'a>]) -> bool {
+    let options = argument(arguments, 1).and_then(object);
+    options
+        .and_then(|found| property(found, "returning"))
+        .is_some_and(is_true)
+}
+
+fn is_all(callee: &Expression) -> bool {
+    matches!(callee, Expression::StaticMemberExpression(member) if member.property.name == "all")
 }
 
 impl<'a> Flow<'_, 'a> {
@@ -93,8 +104,12 @@ impl<'a> Flow<'_, 'a> {
             }
             "unscoped" => Value::Model {
                 model: query.doc.model,
-                selection: Selection::default(),
+                selection: Selection {
+                    unscoped: true,
+                    ..Selection::default()
+                },
             },
+            "update" if returns_rows(arguments) => Value::Tuple(vec![Value::Plain, row(&mut query, true)].into()),
             "scope" => {
                 let shape = self.world.shape(query.doc.model);
                 let mut selection = Selection::default();
@@ -124,6 +139,10 @@ impl<'a> Flow<'_, 'a> {
         let nodes = &project.files[file].nodes;
         for use_at in nodes.uses(symbol).collect::<Vec<_>>() {
             let (member_at, member) = nodes.above(use_at);
+            if let oxc_ast::AstKind::CallExpression(call) = member {
+                query.broken |= !is_all(&call.callee);
+                continue;
+            }
             let oxc_ast::AstKind::StaticMemberExpression(member) = member else {
                 continue;
             };
