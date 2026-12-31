@@ -64,11 +64,13 @@ describe('coveredAnswer', () => {
     expect(coveredAnswer(root, {}, () => answer)).toEqual({ answer });
   });
 
-  it('leaves a project with classes of another language to the Gradle tasks', () => {
+  it('takes a quick run of a project with classes of another language, not yet a full one', () => {
     const root = projectWith({ 'kotlin/demo/A.class': '' });
+    const answer = answerOf(root, [`${root}/kotlin`]);
 
-    expect(coveredAnswer(root, {}, () => answerOf(root, [`${root}/kotlin`]))).toEqual({
-      left: ':p holds classes of a language other than Java',
+    expect(coveredAnswer(root, { policy: { quick: true } }, () => answer)).toEqual({ answer });
+    expect(coveredAnswer(root, {}, () => answer)).toEqual({
+      left: ':p holds classes of a language other than Java, which a full run does not cover yet',
     });
   });
 
