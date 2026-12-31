@@ -40,36 +40,49 @@ fn normalize(path: &str) -> String {
     if absolute { format!("/{out}") } else { out }
 }
 
-/// The globs a glob with alternatives in braces stands for. Braces without a comma are left in place: they are literal
-/// or a range, neither of which is ported.
+const MOST_ALTERNATIVES: usize = 256;
+
+/// The globs a glob with alternatives in braces stands for. Braces that are literal or a range (without a comma, or
+/// after a `$`) are left in place, and so is a whole glob that stands for more than `MOST_ALTERNATIVES`.
 pub fn alternatives(pattern: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut open = vec![pattern.to_string()];
+    while let Some(glob) = open.pop() {
+        match first_alternatives(&glob) {
+            Some(expanded) => open.extend(expanded.into_iter().rev()),
+            None => found.push(glob),
+        }
+        if found.len() + open.len() > MOST_ALTERNATIVES {
+            return vec![pattern.to_string()];
+        }
+    }
+    found
+}
+
+fn first_alternatives(pattern: &str) -> Option<Vec<String>> {
     let mut depth = 0;
-    let mut open = 0;
     let mut cuts: Vec<usize> = Vec::new();
     for (at, sign) in pattern.char_indices() {
         match sign {
+            '{' if pattern[..at].ends_with('$') => return None,
             '{' => {
                 if depth == 0 {
-                    open = at;
-                    cuts.clear();
+                    cuts = vec![at];
                 }
                 depth += 1;
             }
             ',' if depth == 1 => cuts.push(at),
-            '}' if depth == 1 && !cuts.is_empty() => {
-                let starts = std::iter::once(open).chain(cuts.iter().copied());
-                let ends = cuts.iter().copied().chain(std::iter::once(at));
-                return starts
-                    .zip(ends)
-                    .map(|(from, to)| format!("{}{}{}", &pattern[..open], &pattern[from + 1..to], &pattern[at + 1..]))
-                    .flat_map(|glob| alternatives(&glob))
-                    .collect();
+            '}' if depth == 1 && cuts.len() > 1 => {
+                let (before, after) = (&pattern[..cuts[0]], &pattern[at + 1..]);
+                cuts.push(at);
+                let choices = cuts.windows(2).map(|cut| &pattern[cut[0] + 1..cut[1]]);
+                return Some(choices.map(|choice| format!("{before}{choice}{after}")).collect());
             }
             '}' if depth > 0 => depth -= 1,
             _ => {}
         }
     }
-    vec![pattern.to_string()]
+    None
 }
 
 /// A glob the engine can match exactly like Node: literal text, `*`, `?` and `**` as a whole segment that is
@@ -145,7 +158,16 @@ mod tests {
         assert_eq!(alternatives("/{a,b/{c,d}}/*.ts"), ["/a/*.ts", "/b/c/*.ts", "/b/d/*.ts"]);
         assert_eq!(alternatives("/{a,b}.{c,d}"), ["/a.c", "/a.d", "/b.c", "/b.d"]);
         assert_eq!(alternatives("/a{,.test}.ts"), ["/a.ts", "/a.test.ts"]);
-        for kept in ["/a/*.ts", "/a/{b}.ts", "/a/{1..3}.ts", "/a/{b,c.ts", "/a/b}.ts"] {
+        let many = "{a,b}".repeat(9);
+        for kept in [
+            "/a/*.ts",
+            "/a/{b}.ts",
+            "/a/{1..3}.ts",
+            "/a/{b,c.ts",
+            "/a/b}.ts",
+            "/${a,b}.ts",
+            &many,
+        ] {
             assert_eq!(alternatives(kept), [kept]);
         }
     }

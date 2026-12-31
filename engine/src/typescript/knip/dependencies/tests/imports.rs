@@ -264,7 +264,10 @@ fn an_entry_in_a_linked_package_is_not_read_and_an_imported_file_there_is_follow
         ("app/src/named.ts", ""),
         ("cli/package.json", r#"{"name":"@x/cli","version":"1.0.0"}"#),
         ("app/src/behind_entry.ts", ""),
-        ("cli/assets.d.ts", "import 'react';\nimport '../app/src/behind_entry';\n"),
+        (
+            "cli/assets.d.ts",
+            "import 'react';\nimport '../app/src/behind_entry';\n",
+        ),
         ("cli/loader.js", "require('missing');\nrequire('../app/src/named');\n"),
     ];
     let top = workspace("linked", &files);
@@ -275,7 +278,10 @@ fn an_entry_in_a_linked_package_is_not_read_and_an_imported_file_there_is_follow
     let issues = issues_in(&app, &analysed, &none()).expect("the issues");
     std::fs::remove_dir_all(&top).expect("clean");
     let is_reached = |name: &str| analysed.reached.contains(&app.join(name));
-    assert_eq!([is_reached("src/named.ts"), is_reached("src/behind_entry.ts")], [true, false]);
+    assert_eq!(
+        [is_reached("src/named.ts"), is_reached("src/behind_entry.ts")],
+        [true, false]
+    );
     let files: Vec<&str> = issues.iter().filter_map(|issue| issue["file"].as_str()).collect();
     assert_eq!(files, ["src/own.ts"]);
 }
