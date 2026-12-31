@@ -16,14 +16,10 @@ pub fn bare<'a, 'e>(mut expression: &'e Expression<'a>) -> &'e Expression<'a> {
 }
 
 pub fn string<'a>(expression: &Expression<'a>) -> Option<&'a str> {
-    match bare_of(expression) {
+    match bare(expression) {
         Expression::StringLiteral(text) => text.value.as_str(),
         _ => None,
     }
-}
-
-fn bare_of<'a, 'e>(expression: &'e Expression<'a>) -> &'e Expression<'a> {
-    bare(expression)
 }
 
 pub fn key<'a>(key: &PropertyKey<'a>) -> Option<&'a str> {

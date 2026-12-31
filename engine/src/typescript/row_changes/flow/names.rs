@@ -82,7 +82,6 @@ impl<'a> Flow<'_, 'a> {
                 _ => Value::Unknown,
             },
             Some(Exported::From(source, imported)) => self.from(file, source, imported),
-            // A CommonJS module without `module.exports` is its own default.
             None if name == "default" => Value::Module(file),
             None => {
                 if let Some(value) = found.exported("default") {

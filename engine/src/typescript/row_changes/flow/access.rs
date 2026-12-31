@@ -78,7 +78,6 @@ impl<'a> Flow<'_, 'a> {
         if let Some((_, value)) = found.into_iter().find(|(found, _)| *found == name) {
             return self.eval(at.0, value);
         }
-        // Properties set later on the name that holds the object, as in the index file of the Sequelize command line.
         let parent = file.nodes.semantic.nodes().parent_node(at.1);
         let AstKind::VariableDeclarator(declarator) = parent.kind() else {
             return Value::Unknown;
