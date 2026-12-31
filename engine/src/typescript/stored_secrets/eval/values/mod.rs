@@ -2,4 +2,5 @@
 pub mod copies;
 mod members;
 mod objects;
+mod pipelines;
 mod writes;

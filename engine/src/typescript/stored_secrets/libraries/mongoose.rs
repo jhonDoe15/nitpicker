@@ -85,51 +85,6 @@ impl Machine<'_> {
     }
 
     /// `aggregate([{ $lookup }, { $project }])`: the rows that are joined in.
-    fn aggregated(&mut self, model: &Model, stages: Option<&Value>, query: &str, module: usize) -> Value {
-        let base = self.fetch(model, &Selection::default(), query, module, 0);
-        let Some(Value::Ref(id)) = stages else {
-            return Value::Unknown;
-        };
-        let Object::Tuple(stages) = self.heap.get(*id).clone() else {
-            return Value::Unknown;
-        };
-        let mut joined = Vec::new();
-        for stage in &stages {
-            if let Some(lookup) = self.entry(stage, "$lookup") {
-                let from = self
-                    .entry(&lookup, "from")
-                    .map(|from| self.texts(&from).concat())
-                    .unwrap_or_default();
-                let field = self
-                    .entry(&lookup, "as")
-                    .map(|field| self.texts(&field).concat())
-                    .unwrap_or_default();
-                let found = self.models.all().iter().find(|model| {
-                    let name = model.name.to_lowercase();
-                    from == name || from == format!("{name}s")
-                });
-                let Some(found) = found.cloned() else {
-                    continue;
-                };
-                let row = self.fetch(&found, &Selection::default(), query, module, 1);
-                joined.push((field, row));
-            }
-            if let Some(projection) = self.entry(stage, "$project") {
-                let kept = self.entries(&projection).unwrap_or_default();
-                let excluding = kept.iter().all(|(_, value)| matches!(value, Value::Flag(false)));
-                if !excluding {
-                    joined.retain(|(field, _)| kept.iter().any(|(name, _)| name == field));
-                }
-            }
-        }
-        if let Value::Ref(id) = base
-            && let Object::Row(row) = self.heap.get_mut(id)
-        {
-            row.fields.extend(joined);
-        }
-        self.heap.list(base)
-    }
-
     /// The rows a value holds, through lists.
     pub fn held_rows(&self, value: &Value, depth: usize) -> Vec<usize> {
         let mut found = Vec::new();

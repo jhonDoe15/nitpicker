@@ -241,3 +241,19 @@ export const Profile = model('Profile', new Schema({ bio: String, user: { type: 
 --- src/profiles.ts
 import { Profile } from './models/user';
 export const list = async (_req, res) => res.json(await Profile.find().populate('user', ['email']));
+=== an aggregation that names the fields to keep
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+export const User = model('User', new Schema({ email: String, password: String }));
+export const Team = model('Team', new Schema({ name: String }));
+--- src/users.ts
+import { Team, User } from './models/user';
+export const profile = async (req, res) =>
+  res.json(await User.aggregate([{ $match: { email: req.query.email } }, { $project: { email: 1 } }]));
+export const teams = async (_req, res) =>
+  res.json(
+    await Team.aggregate([
+      { $lookup: { from: 'users', as: 'owners', pipeline: [{ $project: { email: 1 } }] } },
+    ]),
+  );
+export const counted = async (_req, res) => res.json(await User.aggregate([{ $group: { _id: '$email' } }]));
