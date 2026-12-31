@@ -1,7 +1,7 @@
 import { engineEnvironment } from '../../engine/engine-environment.config.mts';
 import { engineStepLines } from '../../engine/engine-files.mts';
 import { readEngineLinesSync } from '../../engine/engine-rows.mts';
-import { isUnanswered } from '../../engine/notices/notice-scope.mts';
+import { isUnanswered, noteEngineFailure } from '../../engine/notices/notice-scope.mts';
 import { treeJson } from '../../near-duplicates/tree/json/tree-json.mts';
 import { RULE_IDS } from '../../policy.mts';
 import { required } from '../../values/required.mts';
@@ -37,8 +37,9 @@ type BranchRow = RowPlace & {
   readonly repeat: boolean;
 };
 type CrashRow = { readonly rule: string; readonly unit: number; readonly crash: string };
-type Row = DecidedRow | ShorterRow | SlipRow | BranchRow | CrashRow;
-type InUnit<Found> = Omit<Found, 'unit'> & { readonly unit: DecidedUnit };
+export type ConditionRow = DecidedRow | ShorterRow | SlipRow | BranchRow | CrashRow;
+type FoundUnit = Pick<DecidedUnit, 'file' | 'name'>;
+type InUnit<Found> = Omit<Found, 'unit'> & { readonly unit: FoundUnit };
 export type FoundCondition = InUnit<DecidedRow>;
 export type FoundShorter = InUnit<ShorterRow>;
 export type FoundSlip = InUnit<SlipRow>;
@@ -62,7 +63,7 @@ export const CONDITION_RULES: readonly string[] = [
 ];
 
 const COMMAND = 'condition-rules';
-const parseLine: (text: string) => Row = JSON.parse;
+const parseLine: (text: string) => ConditionRow = JSON.parse;
 
 type UnitInput = { readonly unit: DecidedUnit; readonly rules: readonly string[] };
 
@@ -80,7 +81,7 @@ function unitLines({ unit, rules }: UnitInput): string {
   return `${JSON.stringify({ file, name, final, imports, rules })}\n${treeJson(tree)}`;
 }
 
-function rowsOf(lines: readonly UnitInput[], rules: readonly string[]): readonly Row[] {
+function rowsOf(lines: readonly UnitInput[], rules: readonly string[]): readonly ConditionRow[] {
   const rows = engineStepLines(
     COMMAND,
     { lines, lineOf: unitLines, environment: engineEnvironment(), step: stepOf(rules) },
@@ -89,7 +90,16 @@ function rowsOf(lines: readonly UnitInput[], rules: readonly string[]): readonly
   return rows === undefined || isUnanswered(rows) ? [] : rows;
 }
 
-function answerOf(rows: readonly Row[], units: readonly DecidedUnit[]): ConditionAnswer {
+/** Says that the engine answered the rest of a call but none of these rules. */
+export function noteConditionFailure(reason: string): void {
+  noteEngineFailure(stepOf(CONDITION_RULES), `the engine failed: ${reason}`);
+}
+
+/** The rows sorted by rule, each with the unit it points to by number. */
+export function answerOf(
+  rows: readonly ConditionRow[],
+  unitAt: (at: number) => FoundUnit | undefined,
+): ConditionAnswer {
   const answer = {
     decided: Array.of<FoundCondition>(),
     shorter: Array.of<FoundShorter>(),
@@ -99,7 +109,7 @@ function answerOf(rows: readonly Row[], units: readonly DecidedUnit[]): Conditio
   };
   for (const row of rows) {
     const unit = required(
-      units[row.unit],
+      unitAt(row.unit),
       `the unit ${String(row.unit)} that ${COMMAND} answered for`,
     );
     if ('crash' in row) {
@@ -129,7 +139,7 @@ export function conditionAnswer(
       unit.tree.kind === 'function' ? rules.filter((rule) => !isExcepted(rule, unit.file)) : [],
   }));
   const isAsked = lines.some((line) => line.rules.length > 0);
-  return answerOf(isAsked ? rowsOf(lines, rules) : [], units);
+  return answerOf(isAsked ? rowsOf(lines, rules) : [], (at) => units[at]);
 }
 
 /** A finding for each file with a unit that the rule crashed on. */

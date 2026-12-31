@@ -98,3 +98,17 @@ fn hands_back_what_the_linter_would_answer_in_another_program() {
     let unlisted = linted(&linked, "other/unlisted.ts", RULES);
     assert_eq!(unlisted[0][1], "!types");
 }
+
+#[test]
+fn leaves_an_assertion_alone_after_a_guard_that_skips() {
+    let Some((linked, _)) = compilers() else {
+        return;
+    };
+    let rules = concat!(
+        r#"type-aware=[{"name":"no-floating-promises"},{"name":"await-thenable"},"#,
+        r#"{"name":"no-unnecessary-type-assertion"}]"#
+    );
+    let rows = linted(&linked, "src/guarded.ts", rules);
+    let lines: Vec<&Value> = rows.iter().map(|row| &row[2]).collect();
+    assert_eq!(lines, [&json!(12), &json!(20)]);
+}

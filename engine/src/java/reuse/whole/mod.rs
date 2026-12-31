@@ -1,22 +1,25 @@
 //! `java-reuse-rules`: the rules over the definitions of all Java and Kotlin files of a project (copied definitions,
-//! names that collide, copies edited apart), with the near-duplicate units of its Java files and what the files take
-//! from each other. It reads each file once for all of them.
+//! names that collide, copies edited apart), over their functions (near duplicates, conditions, branches), and what
+//! the files take from each other. It reads each file once for all of them.
 mod baseline;
+mod functions;
 #[cfg(test)]
 mod tests;
 
 use super::definitions::{self, Definition};
 use super::links::{Bindings, Entry, Index, Reexport, definition_key, imports_of};
 use crate::cli::args;
-use crate::engine::{guard, report};
+use crate::engine::guard;
 use crate::project::exceptions::Exceptions;
 use crate::project::facts::{self, Import, Listed, Module, Package, Role};
 use crate::project::rows::Row;
 use baseline::Baseline;
+use functions::{Checked, Function};
 use rayon::iter::Either;
 use rayon::prelude::*;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::io::{self, Write};
@@ -24,7 +27,6 @@ use std::sync::OnceLock;
 
 const COMMAND: &str = "java-reuse-rules";
 const JAVA_COLLISION_FIX: &str = "Rename one, or use both by their fully qualified names.";
-const BATCH: usize = 256;
 
 #[derive(Deserialize)]
 struct Request {
@@ -36,13 +38,39 @@ struct Request {
     baseline: Option<Baseline>,
 }
 
+/// The line of a file.
 #[derive(Deserialize)]
-struct Source {
+struct Line<'l> {
     path: String,
     display: String,
     module: String,
-    #[serde(skip)]
+    /// The functions of a Kotlin file, which the engine does not parse itself.
+    #[serde(borrow)]
+    functions: Option<Vec<&'l RawValue>>,
+}
+
+struct Source {
+    display: String,
+    module: String,
     text: String,
+    functions: Option<Result<Vec<Function>, String>>,
+}
+
+impl Source {
+    fn read(line: &str) -> Source {
+        let Line {
+            path,
+            display,
+            module,
+            functions,
+        } = serde_json::from_str(line).unwrap_or_else(|problem| args::fail(&format!("{COMMAND}: {problem} in {line}")));
+        Source {
+            text: String::from_utf8_lossy(&args::read_bytes(&path)).into_owned(),
+            functions: functions.map(|given| functions::given(&given, &display)),
+            display,
+            module,
+        }
+    }
 }
 
 /// A file as the rules in Node that read who imports what see it.
@@ -222,58 +250,40 @@ fn answer<'f>(files: &'f [Source], request: &Request, exceptions: &Exceptions) -
     }
 }
 
-/// The line of a Java file: its near-duplicate units, or a hand-back when they cannot be read.
-fn units_line(source: &Source) -> String {
-    let units = || super::parse_units(&source.text, &source.display);
-    guard::file(COMMAND, &source.display, units)
-        .and_then(|units| units)
-        .map_or_else(
-            |reason| report::fact_hand_back_line(&source.display, report::Reason::Unparsed, Some(&reason)).to_string(),
-            |units| json!({ "path": source.display, "nearDuplicateUnits": units }).to_string(),
-        )
-}
-
-fn write_answer(files: &[Source], answer: &Answer, out: &mut dyn Write) -> io::Result<()> {
-    let line = json!({
+fn write_answer(answer: &Answer, checked: &Checked, out: &mut dyn Write) -> io::Result<()> {
+    for line in &checked.lines {
+        writeln!(out, "{line}")?;
+    }
+    let last = json!({
         "findings": answer.findings,
         "modules": answer.modules,
         "imports": answer.imports,
-        "testCode": answer.test_code,
         "unread": answer.unread,
+        "unreadFunctions": checked.unread,
+        "functions": checked.functions,
+        "nearDuplicateFailures": checked.near_duplicate_failure.as_slice(),
+        "conditionFailures": checked.condition_failure.as_slice(),
     });
-    writeln!(out, "{line}")?;
-    let java: Vec<&Source> = files
-        .iter()
-        .filter(|source| source.display.ends_with(".java"))
-        .collect();
-    for batch in java.chunks(BATCH) {
-        let lines: Vec<String> = batch.par_iter().map(|source| units_line(source)).collect();
-        for line in lines {
-            writeln!(out, "{line}")?;
-        }
-    }
+    writeln!(out, "{last}")?;
     out.flush()
 }
 
 /// `java-reuse-rules --in <file> --out <file>`: the first line of the input is the request, each other line a file.
 pub fn run(rest: &[String]) {
     let (input, out) = crate::cli::in_and_out(COMMAND, rest);
-    let lines = args::lines(&input);
+    let text = args::read(&input);
+    let lines: Vec<&str> = text.lines().collect();
     let Some((first, listed)) = lines.split_first() else {
         args::fail(&format!("{COMMAND}: the input is empty"))
     };
     let request: Request = args::json(COMMAND, first);
     let exceptions = Exceptions::read(&request.exceptions).unwrap_or_else(|problem| args::fail(&problem));
-    let files: Vec<Source> = listed
-        .par_iter()
-        .map(|line| {
-            let source: Source = args::json(COMMAND, line);
-            let text = String::from_utf8_lossy(&args::read_bytes(&source.path)).into_owned();
-            Source { text, ..source }
-        })
-        .collect();
+    let files: Vec<Source> = listed.par_iter().map(|line| Source::read(line)).collect();
+    drop(text);
     let answer = answer(&files, &request, &exceptions);
+    let checked = functions::checked(files, &answer.test_code, &exceptions);
     let mut sink = args::sink(Some(&out));
     crate::cli::typescript::write_header(&mut sink, COMMAND);
-    write_answer(&files, &answer, &mut sink).unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
+    write_answer(&answer, &checked, &mut sink)
+        .unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
 }

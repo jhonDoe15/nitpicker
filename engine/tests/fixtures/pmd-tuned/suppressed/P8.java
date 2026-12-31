@@ -1,0 +1,1 @@
+record P8(int a) { @SuppressWarnings("PMD.CommentSize") P8 { /** jerkjerkjerkjerkjerkjerkjerkjerk */ int x; } }

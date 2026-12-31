@@ -41,6 +41,7 @@ fn found(units: &[(Value, Value)]) -> Vec<Value> {
         .collect();
     let rows = rows(&units_in(&lines.concat()));
     rows.iter()
+        .flatten()
         .map(|row| serde_json::from_str(row).expect("a row"))
         .collect()
 }

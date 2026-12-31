@@ -17,6 +17,9 @@ pub fn port(class: &str) -> Option<Port> {
         "FinalFieldCouldBeStaticRule" => fields::final_field_could_be_static,
         "UselessOverridingMethodRule" => overriding::useless_overriding_method,
         "SingularFieldRule" => singular::singular_field,
+        "AtLeastOneConstructorRule" => constructors::at_least_one_constructor,
+        "FieldDeclarationsShouldBeAtStartOfClassRule" => fields::fields_at_start_of_class,
+        "OnlyOneReturnRule" => returns::only_one_return,
         _ => return None,
     })
 }

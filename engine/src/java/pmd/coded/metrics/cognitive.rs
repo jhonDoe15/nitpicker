@@ -6,7 +6,6 @@ use crate::java::types::model::Type;
 use std::collections::{HashMap, HashSet};
 
 const LEVEL: Limit = ("reportLevel", 15);
-pub const LIMITS: &[Limit] = &[LEVEL];
 
 pub fn cognitive_complexity(ctx: &Ctx, out: &mut Vec<Hit>) {
     let level = limit(ctx, LEVEL);

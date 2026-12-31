@@ -6,8 +6,7 @@ use crate::java::pmd::coded::naming::printable_kind;
 
 const METHOD: Limit = ("methodReportLevel", 60);
 const CLASS: Limit = ("classReportLevel", 1500);
-pub const LIMITS: &[Limit] = &[METHOD, CLASS];
-pub const OPTIONS: (&str, &[&str]) = ("ncssOptions", &["countImports"]);
+const OPTIONS: &str = "ncssOptions";
 
 /// What PMD shows as the highest count of a type without methods: the maximum of no numbers, cut to an `int`.
 const NO_METHOD: i64 = i32::MIN as i64;

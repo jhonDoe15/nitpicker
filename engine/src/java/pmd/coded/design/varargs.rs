@@ -159,9 +159,9 @@ pub fn confusing_argument_to_varargs_method(ctx: &Ctx, out: &mut Vec<Hit>) {
         let start = "Unclear if a varargs or non-varargs call is intended.";
         let pattern = format!("{start} Cast to {{0}} or {{0}}[]{advice} to clarify intent.");
         out.push(Hit {
-            node: last,
             args: vec![shown],
             message: Some(pattern),
+            ..hit(last)
         });
     }
 }
