@@ -41,7 +41,6 @@ const PRESET_GUIDES: readonly PresetGuide[] = [
       'the-maven-build-fails',
       'error-prone-cannot-find-a-jdk',
       'a-step-did-not-run-because-the-engine-is-off-or-failed',
-      'design-facts-cannot-find-a-jdk-21',
     ],
     others: [PROJECT_TOOL_CONFIG],
   },

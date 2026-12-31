@@ -13,7 +13,6 @@ import {
 
 export type AfterBuildRun = Surroundings & { readonly aside: boolean };
 
-const USES_INJECTED_SPAWN: readonly AfterBuildPart[] = ['gradle-design', 'maven-design'];
 const IN_PROCESS: AfterBuildRun = { aside: false };
 
 export function afterBuildRun(
@@ -37,8 +36,7 @@ export function startAfterBuild<Part extends AfterBuildPart>(
     return AFTER_BUILD_PARTS[part](inputs, surroundings);
   }
   const request = { part, inputs };
-  const needsThisProcess = surroundings.spawn !== undefined && USES_INJECTED_SPAWN.includes(part);
-  if (!aside || needsThisProcess || !survivesJson(request)) {
+  if (!aside || !survivesJson(request)) {
     return once(compute);
   }
   const written = JSON.stringify(request);

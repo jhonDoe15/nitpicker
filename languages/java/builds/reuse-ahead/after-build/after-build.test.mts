@@ -106,14 +106,13 @@ describe('a part of the report computed after the build', () => {
     expect(join()).toBe(join());
   });
 
-  it('leaves a design part to its own process unless the caller hands in how to start programs', () => {
+  it('computes a design part in its own process', () => {
     const projectRoot = springProject();
     const reportBase = path.join(projectRoot, 'build/nitpicker');
     const inputs = { projectRoot, policy: undefined, modules: [], reportBase };
 
-    startAfterBuild('gradle-design', inputs, { aside: true, spawn: vi.fn() });
-    expect(partsAside()).toEqual([]);
     startAfterBuild('gradle-design', inputs, { aside: true });
+
     expect(partsAside()).toEqual(['gradle-design']);
   });
 
