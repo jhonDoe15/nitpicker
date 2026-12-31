@@ -1,8 +1,8 @@
 //! DM_DEFAULT_ENCODING: a call of a JDK method or constructor that turns bytes into text, or text into bytes,
 //! with the platform's default charset. The list is what SpotBugs 4.9.8 reports on test code. SpotBugs looks the
 //! called method up again from the type it tracks for the receiver (what was stored, `this` for `super.m()` and
-//! `super(...)`) and names that type; it reports when the lookup still lands on the JDK's own. A call that names a
-//! subclass counts only in a class whose code also calls a listed JDK member directly. One finding per method and
+//! `super(...)`) and names that type; it reports when the lookup still lands on the JDK's own. It looks only at a class whose
+//! code names a method that takes or gives an object on one of the listed classes themselves, such as `text.trim()`. One finding per method and
 //! called method, at its first call. Outside `--spotbugs-exact`, `getBytes()` on an ASCII constant, and a `String`
 //! built from those bytes, are not reported, as by `errorprone/DefaultCharset` (#5139).
 use super::super::observed::{field_stores, local_values};
@@ -23,6 +23,8 @@ const FILE: &str = "java.io.File";
 const NAME: &str = "java.lang.String";
 const DESCRIPTOR: &str = "java.io.FileDescriptor";
 const BOOLEAN: &str = "boolean";
+/// From this release on javac joins strings with one dynamic call and turns their objects into strings before it.
+const INDY_SINCE: u32 = 9;
 
 /// Constructors that take the default charset, by class and erased parameters.
 const CONSTRUCTORS: &[(&str, &[&str])] = &[
@@ -262,24 +264,63 @@ fn wanted_call<'a>(context: &Context<'a>, node: Node) -> Option<(&'a str, crate:
     call.method.takes_only_receiver().then_some((name, call))
 }
 
-/// Whether the code calls a listed JDK member by name, as the class file then refers to it.
+fn listed_class(class: &str) -> bool {
+    CONSTRUCTORS.iter().any(|(listed, _)| *listed == class) || METHODS.iter().any(|(listed, _)| *listed == class)
+}
+
+/// Whether javac hands a part of a string `+` to `String.valueOf(Object)` first: any object but a string or a box.
+fn joined(context: &Context, node: Node) -> bool {
+    let resolver = context.resolver;
+    let plus = node
+        .child_by_field_name("operator")
+        .is_some_and(|operator| matches!(context.text(operator), "+" | "+="));
+    let text = |kind: &Type| kind.name() == NAME;
+    plus && resolver.index.source_level >= INDY_SINCE
+        && resolver.type_of(node).is_some_and(|kind| text(&kind))
+        && ["left", "right"]
+            .into_iter()
+            .filter_map(|side| node.child_by_field_name(side))
+            .filter(|side| unwrap(*side).kind() != "null_literal")
+            .filter_map(|side| resolver.type_of(side))
+            .any(|kind| {
+                !matches!(kind, Type::Primitive(_))
+                    && !text(&kind)
+                    && !matches!(kind.clone().unboxed_or_same(), Type::Primitive(_))
+            })
+}
+
+/// Whether the compiled code names a method of a listed class that takes or gives an object, which is when SpotBugs
+/// looks at the class at all.
 fn direct(context: &Context, own: &str, node: Node) -> bool {
     let resolver = context.resolver;
+    let object = |kind: &Type| !matches!(kind, Type::Primitive(_));
     match node.kind() {
         "object_creation_expression" => resolver
             .resolve_constructor(node)
-            .is_some_and(|call| listed_constructor(&call.declaring, &call.method.parameters)),
+            .is_some_and(|call| listed_class(&call.declaring) && call.method.parameters.iter().any(object)),
         "explicit_constructor_invocation" => {
             let up = node
                 .child_by_field_name("constructor")
                 .is_some_and(|part| part.kind() == "super");
             up && resolver
                 .call_formals(node)
-                .is_some_and(|(call, _)| listed_constructor(&call.declaring, &call.method.parameters))
+                .is_some_and(|(call, _)| listed_class(&call.declaring) && call.method.parameters.iter().any(object))
         }
-        "method_invocation" => wanted_call(context, node).is_some_and(|(name, _)| {
-            written_owner(context, own, node).is_some_and(|owner| METHODS.contains(&(owner.as_str(), name)))
+        "method_invocation" => resolver.resolve_call(node).is_some_and(|call| {
+            let owner = if call.method.is_static {
+                Some(call.declaring.clone())
+            } else {
+                written_owner(context, own, node)
+            };
+            call.declaring != "java.lang.Object"
+                && owner.is_some_and(|owner| listed_class(&owner))
+                && (object(&call.method.returns) || call.method.parameters.iter().any(object))
         }),
+        "binary_expression" | "assignment_expression" => joined(context, node),
+        "switch_expression" => node
+            .child_by_field_name("condition")
+            .and_then(|value| resolver.type_of(unwrap(value)))
+            .is_some_and(|kind| kind.name() == NAME),
         _ => false,
     }
 }
@@ -316,11 +357,6 @@ fn reliance(context: &Context, own: &str, node: Node) -> Option<String> {
         }
         "method_invocation" => {
             let (name, _) = wanted_call(context, node)?;
-            let owner = written_owner(context, own, node)?;
-            let declaring = lands(context, &owner, name, &[])?;
-            if !METHODS.contains(&(declaring.as_str(), name)) {
-                return None;
-            }
             let receiver = match node.child_by_field_name("object") {
                 None => own.to_string(),
                 Some(object) if matches!(object.kind(), "this" | "super") => own.to_string(),
@@ -329,7 +365,8 @@ fn reliance(context: &Context, own: &str, node: Node) -> Option<String> {
                     _ => return None,
                 },
             };
-            if lands(context, &receiver, name, &[])? != declaring {
+            let declaring = lands(context, &receiver, name, &[])?;
+            if !METHODS.contains(&(declaring.as_str(), name)) {
                 return None;
             }
             Some(super::called(context, &receiver, name, &[]))

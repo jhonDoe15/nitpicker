@@ -35,7 +35,6 @@ const STYLE_AND_DECLARATIONS: readonly string[] = [
   'FinalizerNullsFields',
   'FindEmptySynchronizedBlock',
   'FindFinalizeInvocations',
-  'FindMaskedFields',
   'FindRoughConstants',
   'FindUncalledPrivateMethods',
   'OverridingMethodsMustInvokeSuperDetector',
@@ -129,4 +128,7 @@ export const FILTERED_PATTERNS: readonly string[] = [
 export const HIDDEN_AT_MEDIUM: readonly string[] = [
   'PA_PUBLIC_MUTABLE_OBJECT_ATTRIBUTE',
   'DM_FP_NUMBER_CTOR',
+  'NM_CONFUSING',
+  'DE_MIGHT_DROP',
+  'MF_METHOD_MASKS_FIELD',
 ];

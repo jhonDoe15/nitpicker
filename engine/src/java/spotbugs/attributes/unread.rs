@@ -49,16 +49,23 @@ const SOURCE_ONLY: &[&str] = &[
     "javax.annotation.processing.Generated",
 ];
 
+/// Whether the class file keeps an annotation.
+pub fn kept(index: &TypeIndex, name: &str) -> bool {
+    !SOURCE_ONLY.contains(&name)
+        && index
+            .get(name)
+            .is_none_or(|info| info.flags & flag::SOURCE_RETENTION == 0)
+}
+
+/// Whether SpotBugs leaves the fields of a class alone because native code may use them.
+pub fn native(info: &ClassInfo) -> bool {
+    info.methods.iter().any(|method| method.detail.access & NATIVE != 0)
+}
+
 /// Whether an annotation of the field makes SpotBugs take it as read by a framework: one named above, or one whose
 /// simple name starts with `Inject`, in any package; not one javac drops (`@Retention(SOURCE)`).
 fn framework_read(index: &TypeIndex, annotations: &[String]) -> bool {
-    let kept = |name: &&String| {
-        !SOURCE_ONLY.contains(&name.as_str())
-            && index
-                .get(name)
-                .is_none_or(|info| info.flags & flag::SOURCE_RETENTION == 0)
-    };
-    annotations.iter().filter(kept).any(|name| {
+    annotations.iter().filter(|name| kept(index, name)).any(|name| {
         let simple = name.rsplit(['.', '$']).next().unwrap_or(name);
         FRAMEWORK_NAMES.contains(&name.as_str())
             || FRAMEWORK_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
@@ -85,8 +92,7 @@ pub fn unread(
     {
         return None;
     }
-    let native = info.methods.iter().any(|method| method.detail.access & NATIVE != 0);
-    if native
+    if native(info)
         || literals.contains(&info.name)
         // SpotBugs skips a Serializable class only when it can see the ancestor; the complete guard stays on the full
         // view.
@@ -105,6 +111,11 @@ pub fn unread(
 
 /// The store SpotBugs meets first.
 pub fn first_store(accesses: &[Write], visits: &Visits) -> Option<Write> {
+    first(accesses.iter().filter(|access| access.store), visits)
+}
+
+/// The access SpotBugs meets first.
+pub fn first<'w>(accesses: impl Iterator<Item = &'w Write>, visits: &Visits) -> Option<Write> {
     let rank = |write: &Write| {
         (
             visits.rank(&write.by).unwrap_or((true, u32::MAX)),
@@ -112,11 +123,7 @@ pub fn first_store(accesses: &[Write], visits: &Visits) -> Option<Write> {
             write.file.clone(),
         )
     };
-    accesses
-        .iter()
-        .filter(|access| access.store)
-        .min_by_key(|write| rank(write))
-        .cloned()
+    accesses.min_by_key(|write| rank(write)).cloned()
 }
 
 pub fn message(rule: &str, name: &str) -> String {

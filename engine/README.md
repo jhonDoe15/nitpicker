@@ -2288,7 +2288,7 @@ engine failure, still runs them, as for every omission): Android (`AndroidSqlInj
 `ReflectionIncreaseAccessibility`, `StdXmlTransformDetector`, `XSSRequestWrapperDetector`), and serialization
 declarations and style (`CheckImmutableAnnotation`, `CheckTypeQualifiers`, `DontCatchIllegalMonitorStateException`,
 `DontUseFloatsAsLoopCounters`, `DuplicateBranches`, `FinalizerNullsFields`, `FindEmptySynchronizedBlock`,
-`FindFinalizeInvocations`, `FindMaskedFields`, `FindRoughConstants`, `FindUncalledPrivateMethods`,
+`FindFinalizeInvocations`, `FindRoughConstants`, `FindUncalledPrivateMethods`,
 `OverridingMethodsMustInvokeSuperDetector`, `SerializableIdiom`, `SuspiciousThreadInterrupted`,
 `UncallableMethodOfAnonymousClass`, `UnnecessaryEnvUsage`, `UselessSuppressionDetector`, `XMLFactoryBypass`).
 The same list holds the detectors #3041 drops because they cannot fire on what nitpicker analyses: precompiled
@@ -2823,13 +2823,14 @@ longer runs the detector. Measured with SpotBugs 4.9.3 on compiled fixtures (`te
   stop the finding. `StringBuffer`, `LinkedHashMap` and the `java.util.concurrent` classes are not followed.
 - The same objects made and changed in one statement, `new ArrayList<String>().add(x);`, are
   `UC_USELESS_OBJECT_STACK`, on the statement's line; a longer chain is not.
-- A `void` method holding nothing but such objects (plain collections and `StringBuilder`, no arrays or
-  `LinkedList`), the calls changing them with call-free arguments, and `if` and counting `for` statements around
-  them is `UC_USELESS_VOID_METHOD`, on the line of its closing brace (SpotBugs' SARIF line). SpotBugs gives other
-  priorities for the shapes left out; they are not learned yet.
+- A `void` method that only makes and changes such objects and its own locals, with conditions, loops and `try`
+  statements around that, is `UC_USELESS_VOID_METHOD` (`locals/nothing.rs`, fixture `useless_methods`), on the line of
+  its closing brace (SpotBugs' SARIF line). It is priority 1 above 40 bytes of code, 2 from 16 bytes and 3, not
+  shown, below.
 - Not covered yet, so SpotBugs reports more: objects of other classes that are only configured (`SearchControls`
-  setters, a `+=` on an element), aliases, an object reassigned, and `void` methods that only call methods that do
-  nothing (recursion, empty helpers).
+  setters, a `+=` on an element), aliases, an object reassigned, and `void` methods without any such object or that
+  call methods of the run that do nothing (recursion, empty helpers, constructors without side effects). SpotBugs shows
+  eight such methods in 41 libraries, six of them generated (#7437).
 
 ### Unreleased locks
 
@@ -3530,6 +3531,41 @@ find nothing there. Class files whose sources are not in the source jar are not 
 
 The eighteen patterns cost 1.2 of 49.9 CPU seconds on solr-core (349,000 lines) and 0.5 of 26.1 on hadoop-common
 (309,000 lines), SpotBugs rules alone on the quicker engine build.
+
+#### Names, start order, unset fields and ignored exceptions (#2520, #4583, #4584)
+
+Nineteen patterns, measured on lab code; the module comments give the rules.
+
+- `naming/` (fixtures `names_*`): `NM_WRONG_PACKAGE`, `NM_VERY_CONFUSING` and their `_INTENTIONAL` twins,
+  `NM_LCASE_HASHCODE`, `NM_LCASE_TOSTRING`, `NM_BAD_EQUAL`, `NM_METHOD_CONSTRUCTOR_CONFUSION` and
+  `NM_CLASS_NAMING_CONVENTION`. `NM_CONFUSING` is always priority 3, so it stays hidden.
+- `sequence/` (fixture `start_order`): `IC_INIT_CIRCULARITY` and `SI_INSTANCE_BEFORE_FINALS_ASSIGNED`.
+- `attributes/` (fixtures `unset_fields`, `masked_fields`): `UWF_UNWRITTEN_FIELD`, `UWF_NULL_FIELD`,
+  `NP_UNWRITTEN_FIELD`, the two `_PUBLIC_OR_PROTECTED_FIELD` twins, and `MF_CLASS_MASKS_FIELD`, whose detector was on
+  the list of dropped ones (#3024) and is off it again.
+- `catches/ignored/` (fixtures `ignored_exceptions*`): `DE_MIGHT_IGNORE`.
+- `puzzlers/entries.rs` (fixture `reused_entries`): `DMI_ENTRY_SETS_MAY_REUSE_ENTRY_OBJECTS`.
+
+A field is unset only when the run never stores into it. The hardened engine counts two more things as a store: the
+field's name handed to a lookup by name (`AtomicReferenceFieldUpdater`, `Class.getDeclaredField` and the like), and a
+store into a field of that name on an object whose type is not known (`tests/spotbugs_unset_fields.rs`).
+
+Known differences, also with `--spotbugs-exact`:
+
+- SpotBugs does not take a load or store of a `long[]` or `double[]` element for a dereference of the array; the engine
+  does (`NP_UNWRITTEN_FIELD`).
+- A field set to `null` only, where the `null` comes from a choice with two `null` arms, and one that a constructor may
+  leave before the store, can get another priority or be missed.
+- A field that only another file dereferences is `UWF_NULL_FIELD` at priority 2 in some orders of the files, 1 in
+  SpotBugs.
+- A `switch` whose other groups leave the method, and the `finally` copy javac writes before the `catch`, can move the
+  end of the range `DE_MIGHT_IGNORE` reads.
+- The bridge methods javac adds for generic and covariant overrides are not looked at for `NM_VERY_CONFUSING`, and a
+  class of the run called `Object` is not told from `java.lang.Object` for `NM_BAD_EQUAL`.
+- SpotBugs reports `OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE` for a lambda made while a stream is open, which cannot
+  throw. The engine does not.
+
+@@NUM@@
 
 ### Untrusted input patterns (FindSecBugs)
 
@@ -4444,7 +4480,7 @@ exception table that covers the `try` is judged alone: a range ends at a `return
 that leaves the `try`, and its size in bytes is worked out from the source as javac 21 writes it
 (`catches/size.rs`, `code.rs`, `resources.rs`, `slots.rs`). Priority is 4, plus 1 when the handler reads the
 exception and 1 when the `try` has another `catch`, minus 1 when the range throws two or more exception types,
-minus 1 at 30 bytes and minus 1 more at 300 bytes; one finding per method and priority, on the `catch` line, at
+minus 1 at 30 bytes and minus 1 more above 300 bytes; one finding per method and priority, on the `catch` line, at
 priority 1 or 2.
 
 On the six comparison code bases, SARIF results, same / missed / extra: MyBatis 4 / 0 / 0, Nacos 23 / 0 / 0,
@@ -4459,8 +4495,7 @@ labs (`no_side_effect` and the lab notes):
   without the instance around them.
 - Methods of the classpath are not judged; a call of one has an effect.
 - The table is for JDK 21; another JDK can differ.
-- Byte sizes leave out `ldc_w` for big constant pools, the outer-instance hop of an inner class reading a field
-  of its outer class, the captured values of a lambda, and the copies javac makes of a nested `finally`.
+- Byte sizes leave out `ldc_w` for big constant pools and the copies javac makes of a nested `finally`.
   `switch` statements on `int`-like, boxed and enum selectors with constant labels are modelled (table or lookup
   switch with its padding, `$SwitchMap` for enums of other classes, the slots of earlier `case` groups); `switch`
   expressions and `String`, pattern, `null`-label and qualified-enum switches still count as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
@@ -5113,9 +5148,6 @@ with `-low` and `low-priority.xml`:
   outside quotes, `h` or `K` without `a`, `H` or `k` with `a`, or week year `Y` without `w` beside `M` or `d`. Every such
   call is reported, identical rows merged; the string may be a constant, a final local, a sum of constants that is
   a `String`, an `int`, `char` or `boolean` literal in such a sum, or `.trim()` of one of these.
-
-Not ported, still on SpotBugs with `NITPICKER_SPOTBUGS_JVM`: `DE_MIGHT_IGNORE` (#4584), whose priority in lab code follows
-a rule not yet pinned down. `MF_CLASS_MASKS_FIELD` is dropped (#3024).
 
 Compared with SpotBugs 4.9.8 on the `spring-boot` 3.4.1 release jar and its sources jar (782 files), the engine
 reports the same 69 findings of these patterns (35 `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION`, 23

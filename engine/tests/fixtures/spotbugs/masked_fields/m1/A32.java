@@ -1,0 +1,1 @@
+package m1;  class A32 extends Base { void m() { int pr = 1; System.out.println(pr); Object ob = "s"; System.out.println(ob); } void n(int pr) { System.out.println(pr); } int o() { int pr = this.pr; return pr; } int p() { int unused = u(); return unused; } void q() { String str = "x"; System.out.println(str + str); } }

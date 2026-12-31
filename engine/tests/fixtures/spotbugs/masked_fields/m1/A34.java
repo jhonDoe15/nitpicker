@@ -1,0 +1,1 @@
+package m1;  class A34 { Object ob; int cnt; int g() { return cnt; } Object h() { return ob; } void m() { Object ob = h(); if (ob != null) System.out.println(ob); } void n(Object ob) { System.out.println(ob); } int o() { int cnt = 2; cnt++; return cnt; } }

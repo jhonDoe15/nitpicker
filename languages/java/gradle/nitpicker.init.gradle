@@ -1324,6 +1324,8 @@ allprojects {
                             .findAll { it != null }*.absolutePath,
                         generatedRoots: generatedRoots*.absolutePath,
                         analyzeGenerated: analyzeGenerated,
+                        release      : compileTask.options.release.orNull?.toString(),
+                        source       : compileTask.sourceCompatibility,
                         javaHome     : projectJava.absolutePath,
                     ])
                 }

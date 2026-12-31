@@ -2,11 +2,12 @@
 //! type, with nothing compiled in between. The boxing is the conversion of an expression to a reference type (a
 //! declaration, assignment, argument, return, lambda result, array element, cast or reference conditional) or an
 //! explicit `Box.valueOf(value)`; the value ends in an unboxing when it is `box.xValue()`, a value of the box type
-//! itself, a cast of one to the primitive, or a conditional whose second branch ends so (the first one jumps over
+//! itself, a cast of one (or of an object of a wider type) to the primitive, or a conditional whose second branch ends so (the first one jumps over
 //! the second). Priority 2, once per method, on the line where the boxed expression starts (the line of the
 //! `valueOf` call when it is written out).
 use super::super::{Context, place};
-use crate::engine::source::{parent, walk};
+use crate::engine::source::{ancestor, parent, walk};
+use crate::java::helpers::arguments;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use std::collections::HashSet;
@@ -88,14 +89,19 @@ fn ends_unboxed(context: &Context, node: Node, kind: &str, boxed: &str) -> bool 
             .child_by_field_name("alternative")
             .is_some_and(|other| ends_unboxed(context, other, kind, boxed)),
         "cast_expression" => {
-            let to_box = node
+            let to = node
                 .child_by_field_name("type")
-                .and_then(|kind| context.resolver.type_node(kind))
-                .is_some_and(|kind| matches!(kind, Type::Class(ref name, _) if name == boxed));
+                .and_then(|kind| context.resolver.type_node(kind));
+            let to_box = matches!(to, Some(Type::Class(ref name, _)) if name == boxed);
             let Some(value) = node.child_by_field_name("value") else {
                 return false;
             };
-            to_box || ends_unboxed(context, value, kind, boxed)
+            let to_kind = matches!(to, Some(Type::Primitive(to)) if to == kind);
+            let from_object = to_kind
+                && context.resolver.type_of(value).is_some_and(|from| {
+                    !matches!(from, Type::Primitive(_)) && BOXES.iter().all(|(_, other)| from.name() != *other)
+                });
+            to_box || from_object || ends_unboxed(context, value, kind, boxed)
         }
         "method_invocation" => {
             let named = node
@@ -121,6 +127,30 @@ fn is_box(context: &Context, node: Node, boxed: &str) -> bool {
         .is_some_and(|kind| matches!(kind, Type::Class(ref name, _) if name == boxed))
 }
 
+/// The erased type a lambda's result is converted to when the lambda is an argument whose own type is still to be
+/// inferred: what the method of the parameter's functional interface returns.
+fn lambda_result(context: &Context, result: Node, holder: Node) -> Option<Type> {
+    let lambda = match holder.kind() {
+        "return_statement" => ancestor(holder, &["lambda_expression", "method_declaration", "class_body"])?,
+        _ => holder,
+    };
+    let body = lambda.child_by_field_name("body");
+    if lambda.kind() != "lambda_expression" || (holder == lambda && body != Some(result)) {
+        return None;
+    }
+    let list = parent(lambda).filter(|list| list.kind() == "argument_list")?;
+    let call = parent(list)?;
+    let at = arguments(call).iter().position(|given| *given == lambda)?;
+    let resolved = match call.kind() {
+        "method_invocation" => context.resolver.resolve_call(call)?,
+        "object_creation_expression" => context.resolver.resolve_constructor(call)?,
+        _ => return None,
+    };
+    let interface = resolved.method.parameters.get(at)?.erased().name();
+    let (_, method) = context.resolver.index.functional_method(&interface)?;
+    Some(method.returns.clone())
+}
+
 /// The box an expression of a primitive type is converted to by its place, when the place asks for a reference.
 fn boxed_by_place(context: &Context, node: Node, kind: &str) -> Option<&'static str> {
     let mut holder = parent(node)?;
@@ -144,7 +174,11 @@ fn boxed_by_place(context: &Context, node: Node, kind: &str) -> Option<&'static 
             .and_then(|kind| context.resolver.type_node(kind))
             .filter(Type::is_class_or_variable),
         "expression_statement" | "binary_expression" | "unary_expression" => None,
-        _ => context.resolver.expected(node).filter(Type::is_class_or_variable),
+        _ => context
+            .resolver
+            .expected(node)
+            .or_else(|| lambda_result(context, inner, holder))
+            .filter(Type::is_class_or_variable),
     };
     asked.and_then(|_| box_of(kind))
 }

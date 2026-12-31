@@ -13,6 +13,7 @@ import { THREADS_PLACED } from './threads/spotbugs-threads-placed.mts';
 import { MISUSED_PLACED } from './misused/spotbugs-misused-placed.mts';
 import { EQUALS_PLACED } from './equality/spotbugs-equals-placed.mts';
 import { PUZZLER_PLACED } from './puzzlers/spotbugs-puzzlers-placed.mts';
+import { UNSET_PLACED } from './unset/spotbugs-unset-placed.mts';
 import { STATIC_PLACED } from './statics/spotbugs-statics-placed.mts';
 import { PRACTICE_PLACED } from './practice/spotbugs-practice-placed.mts';
 import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
@@ -290,6 +291,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...PUZZLER_PLACED,
   ...STATIC_PLACED,
   ...EQUALS_PLACED,
+  ...UNSET_PLACED,
   ...COOKIE_PLACED,
   ...XML_PLACED,
   ...FIELD_PLACED,

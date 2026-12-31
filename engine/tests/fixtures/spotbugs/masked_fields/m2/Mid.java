@@ -1,0 +1,1 @@
+package m2; class Mid extends Base { }

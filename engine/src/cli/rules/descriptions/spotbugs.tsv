@@ -354,3 +354,22 @@ EQ_ALWAYS_FALSE	own	An `equals` that always returns false.
 EQ_GETCLASS_AND_CLASS_CONSTANT	own	An `equals` that compares the class with a class literal, so it fails for subclasses.
 EQ_COMPARING_CLASS_NAMES	own	An `equals` that compares the names of classes, which can be equal for classes of different class loaders.
 EQ_UNUSUAL	own	An `equals` that never checks that its argument is of its own class.
+IC_INIT_CIRCULARITY	own	Two classes whose static initializers need each other, so one of them sees the other half started.
+NM_CLASS_NAMING_CONVENTION	own	A class name that starts with a lower case letter.
+NM_WRONG_PACKAGE	own	A method that misses the superclass method it looks like, because a parameter has a class of the same name from another package.
+NM_WRONG_PACKAGE_INTENTIONAL	own	A method whose parameter has a class of the same name from another package than the superclass method, beside one that does override it.
+NP_UNWRITTEN_FIELD	own	A call on or access through a field that is never given a value, which throws a `NullPointerException`.
+NP_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD	own	A call on or access through a public or protected field that is never given a value.
+UWF_NULL_FIELD	own	A field the code only ever sets to `null`.
+UWF_UNWRITTEN_FIELD	own	A field the code reads and never gives a value.
+UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD	own	A public or protected field the code reads and never gives a value.
+NM_VERY_CONFUSING	own	A method that misses the superclass method it looks like, because its name is written with other capitals.
+NM_VERY_CONFUSING_INTENTIONAL	own	A method named like a superclass method but for the capitals, beside one that does override it.
+NM_LCASE_HASHCODE	own	A method `hashcode()`, which does not override `hashCode()`.
+NM_LCASE_TOSTRING	own	A method `tostring()`, which does not override `toString()`.
+NM_BAD_EQUAL	own	A method `equal(Object)`, which does not override `equals(Object)`.
+NM_METHOD_CONSTRUCTOR_CONFUSION	own	A `void` method named like its class, which was probably meant to be a constructor.
+SI_INSTANCE_BEFORE_FINALS_ASSIGNED	own	A static initializer that makes an instance of its class before it set every static final field the constructor reads.
+DE_MIGHT_IGNORE	own	A `catch` that does nothing with a checked exception or with `Exception`.
+DMI_ENTRY_SETS_MAY_REUSE_ENTRY_OBJECTS	own	The entries of a map copied with `addAll` or into a new set, which a map that reuses one entry object spoils.
+MF_CLASS_MASKS_FIELD	own	A field with the name of a visible field of a superclass, which hides it.

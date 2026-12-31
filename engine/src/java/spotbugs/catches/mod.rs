@@ -4,12 +4,15 @@
 //! silent when one of them is `Exception`, when the code neither calls nor throws anything, and when another
 //! `catch` of the same `try` takes `RuntimeException`. Each range of the exception table the `catch` covers is
 //! judged alone (`code.rs`): the priority starts at 4, one less when the range throws two types or more, one less at
-//! 30 bytes and one more less at 300; one more when the handler reads the exception, one more when the `try` has
+//! 30 bytes and one more less above 300; one more when the handler reads the exception, one more when the `try` has
 //! other `catch` clauses. Reported at priority 2 or less, once per method and priority, on the line of the caught
 //! type; the `try` statements are taken in the order of javac's exception table, by where their first `catch` starts.
 mod code;
+pub mod ignored;
+mod jumps;
 mod resources;
 mod size;
+pub use code::method_bytes;
 pub use size::store_gap;
 pub(super) mod slots;
 mod switches;
@@ -118,7 +121,7 @@ pub fn catches(context: &Context) {
                 .into_iter()
                 .filter_map(|(bytes, start, end)| {
                     let types = thrown.within(start, end)?;
-                    Some(4 + others - u8::from(types.len() >= 2) - u8::from(bytes >= 30) - u8::from(bytes >= 300))
+                    Some(4 + others - u8::from(types.len() >= 2) - u8::from(bytes >= 30) - u8::from(bytes > 300))
                 })
                 .filter(|priority| *priority <= 2)
                 .collect();

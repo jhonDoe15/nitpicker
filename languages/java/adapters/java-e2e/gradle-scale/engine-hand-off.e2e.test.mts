@@ -6,6 +6,7 @@ import { temporaryProjectMaker } from '../../../../../core/test-support/temporar
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { SPOTBUGS_NOTICE } from '../../../builds/test-support/engine-writing.mts';
+import { SPOTBUGS_ENGINE_SARIF } from '../../../builds/spotbugs/results/spotbugs-engine-notice.mts';
 import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { GRADLE_STEP_TIMEOUT_MS } from '../../test-support/gradle-e2e.mts';
 
@@ -215,6 +216,39 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
           'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
         ),
       );
+    },
+    TEST_TIMEOUT_MS,
+  );
+});
+
+const TILL =
+  'package demo;\n\npublic final class Till {\n  final class Slot {\n    int coins;\n  }\n}\n';
+
+function innerClassesIn(root: string, module: string): number {
+  const file = path.join(root, module, 'build', 'nitpicker', SPOTBUGS_ENGINE_SARIF);
+  return readFileSync(file, 'utf8').split('"ruleId":"SIC_INNER_SHOULD_BE_STATIC"').length - 1;
+}
+
+describe.skipIf(!enabled)('the Java version the engine gets for a Gradle module', () => {
+  it(
+    'is the one the module compiles for, not the one of the JDK',
+    (context) => {
+      context.skip(findEngine(process.env) === undefined, 'the engine reports the inner class');
+      const root = project({
+        'settings.gradle': "rootProject.name = 'tills'\ninclude 'release', 'source', 'newest'\n",
+        'build.gradle':
+          "subprojects {\n  apply plugin: 'java'\n  repositories { mavenCentral() }\n}\n",
+        'release/build.gradle': "tasks.named('compileJava') { options.release = 17 }\n",
+        'source/build.gradle': "java { sourceCompatibility = '17' }\n",
+        'release/src/main/java/demo/Till.java': TILL,
+        'source/src/main/java/demo/Till.java': TILL,
+        'newest/src/main/java/demo/Till.java': TILL,
+      });
+
+      runTask(root, { task: 'nitpickerSpotbugs' });
+
+      const found = ['release', 'source', 'newest'].map((module) => innerClassesIn(root, module));
+      expect(found).toEqual([1, 1, 0]);
     },
     TEST_TIMEOUT_MS,
   );

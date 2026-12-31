@@ -1,5 +1,5 @@
 //! The Naming patterns that fire on real code: NM_METHOD_NAMING_CONVENTION, NM_FIELD_NAMING_CONVENTION,
-//! NM_CLASS_NOT_EXCEPTION, NM_SAME_SIMPLE_NAME_AS_SUPERCLASS and NM_SAME_SIMPLE_NAME_AS_INTERFACE.
+//! NM_CLASS_NAMING_CONVENTION, NM_CLASS_NOT_EXCEPTION, NM_WRONG_PACKAGE, NM_VERY_CONFUSING, NM_SAME_SIMPLE_NAME_AS_SUPERCLASS and NM_SAME_SIMPLE_NAME_AS_INTERFACE.
 //! Measured on test code:
 //! - A method or field name is reported when its first letter is upper case, its second lower case and it has no
 //!   `_`. A final field is never reported, nor a method of an interface or one named like its class. Public and
@@ -9,20 +9,40 @@
 //!   first line of code.
 //! - NM_CLASS_NOT_EXCEPTION: a class, enum or record whose binary name ends in `Exception` and that does not extend
 //!   `java.lang.Exception`, unless a part of its package name is a single character. Priority 2.
+//! - NM_CLASS_NAMING_CONVENTION: a class, enum or record, not a local one, whose own name starts with a lower case
+//!   letter, `$` aside, and has no `_`. Priority 2 when its class file is public or it is protected, else 3, which
+//!   `-medium` hides. Not when a part of its package name is a single character.
+//! - NM_WRONG_PACKAGE and NM_VERY_CONFUSING: see `overrides`.
+//! - NM_LCASE_HASHCODE, NM_LCASE_TOSTRING, NM_BAD_EQUAL and NM_METHOD_CONSTRUCTOR_CONFUSION: see `typos`.
 //! - NM_SAME_SIMPLE_NAME_*: the binary name without the package equals that of the direct superclass (priority 1)
 //!   or of a directly implemented interface (priority 2). The SARIF place is the supertype.
 mod members;
+mod overrides;
+mod typos;
 
+use super::attributes::compiled_public;
 use super::classes::lines;
 use super::{Context, names, place};
+use crate::engine::source::parent;
 use crate::java::types::model::OBJECT;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
 
+const CLASS: &str = "NM_CLASS_NAMING_CONVENTION";
+
 pub const PATTERNS: &[&str] = &[
     members::METHOD,
     members::FIELD,
+    CLASS,
     "NM_CLASS_NOT_EXCEPTION",
+    overrides::WRONG,
+    overrides::WRONG_ON_PURPOSE,
+    overrides::CAPITALS,
+    overrides::CAPITALS_ON_PURPOSE,
+    typos::HASH_CODE,
+    typos::TO_STRING,
+    typos::EQUALS,
+    typos::CONSTRUCTOR,
     "NM_SAME_SIMPLE_NAME_AS_SUPERCLASS",
     "NM_SAME_SIMPLE_NAME_AS_INTERFACE",
 ];
@@ -61,6 +81,32 @@ fn not_exception(context: &Context, own: &str, class: Node, binary: &str, first:
     let message = format!("Class {binary} is not derived from an Exception, even though it is named as such");
     context.report_listed(
         "NM_CLASS_NOT_EXCEPTION",
+        class,
+        line_of(first),
+        message,
+        format!("type:{binary}"),
+        2,
+        vec![binary.to_string()],
+    );
+}
+
+/// The part of a class's own name SpotBugs tests: what follows the last `$` of its binary name.
+fn lower_case(context: &Context, own: &str, class: Node, binary: &str, first: Option<usize>) {
+    let kinds = ["class_declaration", "enum_declaration", "record_declaration"];
+    let local = parent(class).is_some_and(|holder| holder.kind() == "block");
+    let name = names::short(binary).rsplit('$').next().unwrap_or_default();
+    let starts_low = name
+        .chars()
+        .next()
+        .is_some_and(|letter| letter.is_alphabetic() && !letter.is_uppercase());
+    let index = context.resolver.index;
+    let open = index.get(own).is_some_and(|info| compiled_public(index, info));
+    if !kinds.contains(&class.kind()) || local || !starts_low || name.contains('_') || !open || short_package(binary) {
+        return;
+    }
+    let message = format!("The class name {binary} doesn't start with an upper case letter");
+    context.report_listed(
+        CLASS,
         class,
         line_of(first),
         message,
@@ -125,6 +171,9 @@ pub fn naming<'a>(context: &Context<'a>, class: Node<'a>) {
     if named {
         not_exception(context, &own, class, &binary, first);
         shadows(context, &own, class, &binary, first);
+        lower_case(context, &own, class, &binary, first);
     }
     members::check(context, &own, class, &members, &binary);
+    overrides::check(context, &own, class, &members);
+    typos::check(context, &own, class, &members);
 }
