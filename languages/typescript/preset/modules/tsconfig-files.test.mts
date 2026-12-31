@@ -5,6 +5,7 @@ import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files
 import {
   checksJavascript,
   configFileNames,
+  includedFileNames,
   parsedTsconfig,
   projectRootFiles,
   projectTsconfigs,
@@ -62,6 +63,27 @@ describe('configs that cannot be read', () => {
     expect(
       projectTsconfigs(root, [PROJECT_TSCONFIG, `dist/node_modules/${PROJECT_TSCONFIG}`]),
     ).toEqual([PROJECT_TSCONFIG]);
+  });
+});
+
+describe('the files a config includes', () => {
+  it('leaves out those that running checks keep in the project', () => {
+    const root = temporaryRoot('nitpicker-included-files-');
+    const include = ['src', '.*.mjs'];
+    writeFiles(root, {
+      'tsconfig.json': JSON.stringify({ compilerOptions: { allowJs: true }, include }),
+      'src/a.ts': '',
+      '.own.config.mjs': '',
+      '.nitpicker-diff-graph-1.config.mjs': '',
+      '.nitpicker-diff-graph-2.config.mts': '',
+      '.own.config.mts': '',
+    });
+    const own = ['src/a.ts', '.own.config.mjs'].map((file) => path.join(root, file));
+
+    expect(configFileNames(path.join(root, PROJECT_TSCONFIG)).toSorted()).toEqual(own.toSorted());
+    expect(includedFileNames(root, { include: ['.*.mts'], exclude: [] })).toEqual([
+      path.join(root, '.own.config.mts'),
+    ]);
   });
 });
 
