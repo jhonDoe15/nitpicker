@@ -1,5 +1,7 @@
 import { compareText } from '../../near-duplicates/tree/keys.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
+import { engineNoticeMessage } from '../../engine/notices/engine-notices.mts';
+import { collectEngineNotices } from '../../engine/notices/notice-scope.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { FactUnit, RuleContext } from '../facts/typed/fact-types.mts';
 import {
@@ -26,15 +28,19 @@ function sides(finding: NearFinding, units: ReadonlyMap<string, FactUnit>): Near
   return [present(first).unit, present(second).unit];
 }
 
+/** The kept pairs, and a note when the engine did not judge them, which a fix has no other way to say. */
 export function nearDuplicateMatches(
   units: readonly FactUnit[],
   { isExcepted, exactCopies }: MatchOptions,
-): NearMatch[] {
+): { readonly matches: NearMatch[]; readonly notes: string[] } {
   const byId = identifiedUnits(units);
-  return engineMatches(units, isExcepted, exactCopies === 'reported').map((finding) => ({
-    finding,
-    pair: sides(finding, byId),
-  }));
+  const { value, notices } = collectEngineNotices(() =>
+    engineMatches(units, isExcepted, exactCopies === 'reported'),
+  );
+  return {
+    matches: value.map((finding) => ({ finding, pair: sides(finding, byId) })),
+    notes: notices.map(engineNoticeMessage),
+  };
 }
 
 export function nearDuplicateFindings(

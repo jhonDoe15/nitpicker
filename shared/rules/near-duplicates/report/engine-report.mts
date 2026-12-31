@@ -15,6 +15,7 @@ import type { FactUnit, RuleContext } from '../../facts/typed/fact-types.mts';
 import { reuseFinding } from '../../reuse/reuse-finding.mts';
 import type { ReuseFindingDetails } from '../../reuse/typed/reuse-types.mts';
 import type { NearFinding } from '../near-types.mts';
+import { treeLine } from './tree-line.mts';
 
 const SWITCH = 'NITPICKER_NEAR_DUPLICATE_ENGINE';
 const SWITCHED_OFF = `the near-duplicate engine is off (${SWITCH}=off)`;
@@ -31,7 +32,16 @@ const checkOptional = requiredSwitchCheck(SWITCH);
 export type ReportLine = Omit<ReuseFindingDetails, 'key'>;
 type Line = ReportLine;
 
-const parseLine: (text: string) => Line = JSON.parse;
+const parseReport: (text: string) => Line = JSON.parse;
+
+function parseLine(text: string): Line {
+  const line = parseReport(text);
+  if (typeof line.identity !== 'string') {
+    throw new TypeError('the engine answered without findings: it is not the one nitpicker ships');
+  }
+  return line;
+}
+
 const parseJson: (text: string) => NearFinding = JSON.parse;
 
 function parseFinding(text: string): NearFinding {
@@ -49,7 +59,7 @@ function inputLines(
 ): string[] {
   const rows = units.flatMap(({ tree, ...header }) => {
     const excepted = isExcepted(RULE_IDS.nearDuplicate, header.file);
-    return [JSON.stringify({ ...header, excepted }), JSON.stringify(tree)];
+    return [JSON.stringify({ ...header, excepted }), treeLine(tree)];
   });
   return [JSON.stringify(options), ...rows];
 }

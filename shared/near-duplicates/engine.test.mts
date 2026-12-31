@@ -1,9 +1,4 @@
-import { withJavascriptOracle } from '../engine/notices/javascript-oracle.mts';
-import { withEngineNotices } from '../engine/notices/notice-scope.mts';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { judgedPairs } from './test-support/prove.mts';
 import type { NearFinding } from '../rules/near-duplicates/near-types.mts';
 import { normalizeTree } from './tree/shape.mts';
@@ -25,19 +20,6 @@ const MARKED = [
 function functionsOf(source: string): string[] {
   return source.split(/\n(?=function )/u);
 }
-
-const ENGINE_SCRIPT = [
-  "const fs = require('node:fs');",
-  "const rows = fs.readFileSync(process.argv[4], 'utf8').split('\\n').filter(Boolean);",
-  'const [header, ...trees] = rows.map((row) => JSON.parse(row));',
-  'const lines = trees.map((tree) => ({ size: 40, tree }));',
-  'for (const list of header.lists) {',
-  '  const members = list.map((item) => item[0]);',
-  '  const pairs = members.flatMap((one, at) => members.slice(at + 1).map((other, step) => [at, at + 1 + step]));',
-  '  lines.push({ members, pairs });',
-  '}',
-  "fs.writeFileSync(process.argv[6], lines.map((line) => JSON.stringify(line)).join('\\n') + '\\n');",
-].join('\n');
 
 describe('finding near-duplicate functions', () => {
   it('reads a break that carries a value, as Rust trees do', () => {

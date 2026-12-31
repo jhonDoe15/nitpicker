@@ -79,9 +79,8 @@ export function kotlinExtractions(
 ): Collected {
   const strategy = present(STRATEGIES[mode]);
   const units = sources.flatMap(({ rootNode, file }) => kotlinUnits(rootNode, file));
-  const { candidates, notes } = strategy.candidatesOf(
-    nearDuplicateMatches(units, { isExcepted: () => false }),
-  );
+  const near = nearDuplicateMatches(units, { isExcepted: () => false });
+  const { candidates, notes } = strategy.candidatesOf(near.matches);
   const byFile = new Map(
     sources.map((source): [string, FileSource] => [
       source.file,
@@ -100,5 +99,5 @@ export function kotlinExtractions(
       }),
     );
   });
-  return collected(outcomes, notes);
+  return collected(outcomes, [...near.notes, ...notes]);
 }

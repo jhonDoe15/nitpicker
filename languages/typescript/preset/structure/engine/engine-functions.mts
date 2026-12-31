@@ -52,6 +52,9 @@ export function functionsQuestion(
 /** The functions in the answer to `functionsQuestion`. */
 export function functionsIn(answer: unknown): ProjectFunctions {
   const kept = listOf(answer).filter((line) => isLine(line));
+  if (kept.length < listOf(answer).length) {
+    throw new TypeError(`${FUNCTIONS_STEP.step} answered with lines that are not its own`);
+  }
   return {
     units: kept.flatMap(({ unit }) => unit ?? []),
     reported: kept.flatMap(({ report }) => report ?? []),
