@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { NOT_CHECKED_PREFIX } from '../../../../../core/diff/comparison/run-notes/run-notes.mts';
 import {
   fieldOf,
   listOf,
@@ -46,7 +47,7 @@ function handBackMessage(record: unknown, set: string, root: string): string | u
   const entries = listOf(fieldOf(record, 'handedBack')).map((entry) => {
     const file = textOf(fieldOf(entry, 'file') ?? '');
     const shown = root === '' ? file : path.relative(root, file).split(path.sep).join('/');
-    return `${shown} (${textsOf(fieldOf(entry, 'checks')).join(', ')})`;
+    return `${shown} (${checksText(textsOf(fieldOf(entry, 'checks')))})`;
   });
   if (entries.length === 0) {
     return undefined;
@@ -54,8 +55,9 @@ function handBackMessage(record: unknown, set: string, root: string): string | u
   const hidden = entries.length - SHOWN_FILES;
   const more = hidden > 0 ? ` and ${String(hidden)} more` : '';
   return (
-    `Error Prone did not start for ${set}. The engine cannot check ${String(entries.length)} of its files exactly ` +
-    `for the checks named, so those checks were not run there: ${entries.slice(0, SHOWN_FILES).join(', ')}${more}.`
+    `${NOT_CHECKED_PREFIX}Error Prone did not start for ${set}. ` +
+    `The engine cannot check ${String(entries.length)} of its files exactly for the checks named, ` +
+    `so those checks were not run there: ${entries.slice(0, SHOWN_FILES).join(', ')}${more}.`
   );
 }
 
