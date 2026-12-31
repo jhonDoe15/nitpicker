@@ -20,6 +20,8 @@ const SHOP: Readonly<Record<string, string>> = {
   'src/main/java/demo/Shop.java':
     'package demo;\n\npublic final class Shop {\n  public Price price() {\n    return new Price(5);\n  }\n}\n',
 };
+const KOTLIN_BUILD =
+  "plugins { id 'java'; id 'org.jetbrains.kotlin.jvm' version '2.4.21' }\nrepositories { mavenCentral() }\n";
 const SHOP_TEST: Readonly<Record<string, string>> = {
   'src/test/java/demo/ShopCheck.java':
     'package demo;\n\nfinal class ShopCheck {\n  Price price() {\n    return new Shop().price();\n  }\n}\n',
@@ -177,6 +179,13 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
       expect(noticeIn(root, 'joint')).toEqual(
         ranInstead('in module joint, SpotBugs reads class folders that compileJava does not write'),
       );
+
+      const joint = noticeIn(root, 'joint');
+      runTask(root, {
+        task: 'nitpickerSpotbugs',
+        properties: ['-Pnitpicker.kotlin=true', '--rerun-tasks'],
+      });
+      expect(noticeIn(root, 'joint')).toEqual(joint);
     },
     TEST_TIMEOUT_MS,
   );
@@ -196,6 +205,10 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
         ranInstead('the run uses SpotBugs settings of the project'),
       );
 
+      runTask(root, { task: 'nitpickerSpotbugs', properties: ['-Pnitpicker.kotlin=true'] });
+      expect(noticeIn(root, '.')).toBeUndefined();
+
+      writeFileSync(path.join(root, 'build.gradle'), KOTLIN_BUILD);
       runTask(root, { task: 'nitpickerSpotbugs', properties: ['-Pnitpicker.kotlin=true'] });
       expect(noticeIn(root, '.')).toEqual(
         ranInstead(
