@@ -1,4 +1,5 @@
 use oxc_ast::ast::{CallExpression, Expression, TaggedTemplateExpression};
+use oxc_span::GetSpan;
 
 pub struct Link<'a> {
     pub name: &'a str,
@@ -74,21 +75,11 @@ pub fn chain<'a>(expression: &'a Expression<'a>) -> (&'a Expression<'a>, Vec<Lin
             name: "",
             call: Some(direct),
             tagged: None,
-            end: at.span_end(),
+            end: at.span().end,
         });
     }
     links.reverse();
     (at, links)
-}
-
-trait SpanEnd {
-    fn span_end(&self) -> u32;
-}
-
-impl SpanEnd for Expression<'_> {
-    fn span_end(&self) -> u32 {
-        oxc_span::GetSpan::span(self).end
-    }
 }
 
 pub fn root_of<'a>(expression: &'a Expression<'a>) -> &'a Expression<'a> {

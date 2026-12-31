@@ -2,8 +2,8 @@ use super::super::openers;
 use super::super::report;
 use super::super::things::{Callable, Env, Library, Thing};
 use super::taint::Taint;
-use super::{Effect, Sink, Walk, span_of};
-use oxc_ast::ast::{Argument, BindingPattern, CallExpression, FormalParameters};
+use super::{Effect, Sink, Walk};
+use oxc_ast::ast::{Argument, BindingPattern, CallExpression, Expression, FormalParameters};
 use oxc_span::GetSpan;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -59,7 +59,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
         true
     }
 
-    fn bind(
+    pub(super) fn bind(
         &mut self,
         module: usize,
         parameters: &'a FormalParameters<'a>,
@@ -69,6 +69,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
         let mut key = String::new();
         for (index, parameter) in parameters.items.iter().enumerate() {
             let given = call.arguments.get(index).and_then(Argument::as_expression);
+            let given = given.filter(|given| !matches!(given, Expression::Identifier(id) if id.name == "undefined"));
             let thing = given.map(|given| match self.world.eval(self.module, given, &self.env, 0) {
                 Thing::Function(..) => Thing::Unknown(format!("callback:{module}:{index}")),
                 found => found,
@@ -101,17 +102,13 @@ impl<'a> Walk<'_, '_, 'a, '_> {
         this: Option<Rc<Thing<'a>>>,
         call: &'a CallExpression<'a>,
     ) -> Rc<Vec<Effect>> {
-        let span = span_of(function);
+        let span = function.span();
         let place = (module, span.start);
-        let looks_up = self.world.module(module).text.contains("AsyncLocalStorage");
+        let looks_up = self.world.looks_up(module);
         if looks_up || self.shared.stack.len() >= MAX_DEPTH || self.shared.stack.contains(&place) {
             return Rc::default();
         }
-        let parameters = match function {
-            Callable::Function(function) => &function.params,
-            Callable::Arrow(arrow) => &arrow.params,
-        };
-        let (env, arguments) = self.bind(module, parameters, call);
+        let (env, arguments) = self.bind(module, function.params(), call);
         let receiver = match this.as_deref() {
             Some(Thing::Instance(at, class)) => format!("{at}:{}", class.span.start),
             _ => String::new(),
@@ -141,7 +138,8 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             in_catch: false,
             survives: false,
             written: HashSet::new(),
-            inlined: Vec::new(),
+            inlined: HashSet::new(),
+            ends: None,
         };
         walk.function(function, true);
         let found = match walk.sink {

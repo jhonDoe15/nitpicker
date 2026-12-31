@@ -1,0 +1,158 @@
+=== seq_savepoint_option @sequelize
+export const run = () =>
+  sequelize.transaction(async (t) => {
+    await sequelize.transaction({ transaction: t }, async (sp) => {
+      await Order.create({}, { transaction: sp });
+    });
+  });
+=== seq_options_assigned_nospace @sequelize
+export const run = () =>
+  sequelize.transaction(async (t) => {
+    const options: any = {};
+    Object.assign(options, { transaction: t });
+    await Order.create({}, options);
+    await Order.findAll(options);
+  });
+=== seq_options_reassigned @sequelize
+export const run = () =>
+  sequelize.transaction(async (t) => {
+    let options = {};
+    options = { transaction: t };
+    await Order.create({}, options);
+  });
+=== seq_options_nullish_assign @sequelize
+export const run = (opts) =>
+  sequelize.transaction(async (t) => {
+    const options: any = { where: {} };
+    options.transaction ??= t;
+    await Order.findAll(options);
+    const o2: any = {};
+    o2['transaction'] = t;
+    await Order.create({}, o2);
+  });
+=== seq_second_database @sequelize
+const analytics = new Sequelize(process.env.ANALYTICS_URL);
+const Event = analytics.define('Event', {});
+export const run = () =>
+  sequelize.transaction(async (t) => {
+    await Order.create({}, { transaction: t });
+    await Event.create({ kind: 'x' });
+  });
+=== drizzle_client_object_pg_client
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Client } from 'pg';
+import { users } from './s';
+const client = new Client();
+const db = drizzle({ client });
+export const run = () => db.transaction(async (tx) => { await db.insert(users).values({}); });
+=== drizzle_positional_pg_client_control
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Client } from 'pg';
+import { users } from './s';
+const client = new Client();
+const db = drizzle(client);
+export const run = () => db.transaction(async (tx) => { await db.insert(users).values({}); });
+=== drizzle_client_object_bettersqlite_control
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { users } from './s';
+const db = drizzle({ client: null });
+export const run = () => db.transaction(async (tx) => { await db.insert(users).values({}); });
+=== drizzle_durable_sqlite
+import { drizzle } from 'drizzle-orm/durable-sqlite';
+import { users } from './s';
+const db = drizzle(storage);
+export const run = () => db.transaction(async (tx) => { await db.insert(users).values({}); });
+=== raw_empty_table_helper_read @prisma
+const flag = () => prisma.$queryRaw`SELECT current_setting('x')`;
+export const run = () =>
+  prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SET LOCAL lock_timeout = 100`;
+    await flag();
+  });
+=== sentry_start @prisma
+import * as Sentry from '@sentry/node';
+export const run = async () => {
+  const s = Sentry.startTransaction({ name: 'x' });
+  await prisma.a.create({});
+};
+=== empty_table_match_typeorm @typeorm
+const config = (ds: DataSource) => ds.query('SELECT 1');
+export class S {
+  constructor(private readonly dataSource: DataSource) {}
+  async ping() { return this.dataSource.query('SELECT now()'); }
+  run(user) {
+    return this.dataSource.transaction(async (em) => {
+      await em.save(user);
+      await this.ping();
+    });
+  }
+}
+=== empty_table_match_typeorm_reads_other_entity @typeorm
+export class S {
+  constructor(private readonly dataSource: DataSource) {}
+  async settings(where) { return this.dataSource.manager.findOne(where.target, where); }
+  run(user) {
+    return this.dataSource.transaction(async (em) => {
+      await em.save(user);
+      await this.settings({});
+    });
+  }
+}
+=== byhand_commit_in_one_liner_if @sequelize
+export const run = async () => {
+  const t = await sequelize.transaction();
+  if (x) await t.commit();
+};
+=== useCLS_elsewhere @sequelize
+import { Sequelize } from 'sequelize';
+Sequelize.useCLS(ns);
+export const run = () => sequelize.transaction(async (t) => { await Order.create({}); });
+=== typeorm_qb_with_runner_arg @typeorm
+export class S {
+  constructor(private readonly ds: DataSource, @InjectRepository(User) private users: Repository<User>) {}
+  async run() {
+    const qr = this.ds.createQueryRunner();
+    await qr.connect();
+    await qr.startTransaction();
+    try {
+      await this.users.createQueryBuilder('u', qr).getMany();
+      await this.users.manager.withRepository(this.users).find();
+      const repo = qr.manager.withRepository(this.users);
+      await repo.find();
+      await this.users.createQueryBuilder().setQueryRunner(qr).delete().execute();
+      await qr.commitTransaction();
+    } finally { await qr.release(); }
+  }
+}
+=== typeorm_withRepository @typeorm
+export class S {
+  constructor(private readonly ds: DataSource, @InjectRepository(User) private users: Repository<User>) {}
+  run() {
+    return this.ds.transaction(async (em) => {
+      const repo = em.withRepository(this.users);
+      await repo.find();
+      await em.withRepository(this.users).delete({});
+    });
+  }
+}
+=== prisma_raw_sql_that_changes_the_schema @prisma
+export const run = () =>
+  prisma.$transaction(async (tx) => {
+    await prisma.$executeRawUnsafe('CREATE TABLE x (id int)');
+  });
+=== knex_migration_written_as_an_arrow
+export const up = async (knex) => {
+  await knex.transaction(async (trx) => {
+    await trx('t').del();
+    await knex('users').update({ a: 1 });
+  });
+};
+=== mikro_orm_transaction_inside_a_transaction @mikro
+export class S {
+  constructor(private readonly em: EntityManager) {}
+  async run() {
+    await this.em.transactional(async (em) => {
+      await this.em.transactional(async () => {});
+    });
+  }
+}

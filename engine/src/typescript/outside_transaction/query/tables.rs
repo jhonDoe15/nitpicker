@@ -4,10 +4,9 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 static WRITTEN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r#"(?i)\b(?:insert\s+(?:ignore\s+)?into|update|delete\s+from|merge\s+into)\s+["`]?(?:\w+["`]?\.["`]?)?(\w+)"#,
-    )
-    .expect("valid")
+    let verbs = r"insert\s+(?:ignore\s+)?into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?";
+    let table = r#"\s+["`]?(?:\w+["`]?\.["`]?)?(\w+)"#;
+    Regex::new(&format!(r"(?i)\b(?:{verbs}){table}")).expect("valid")
 });
 static READ: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"(?i)\bfrom\s+["`]?(?:\w+["`]?\.["`]?)?(\w+)"#).expect("valid"));

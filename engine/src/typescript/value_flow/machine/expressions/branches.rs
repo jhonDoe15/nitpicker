@@ -1,11 +1,11 @@
 //! `?:`, `&&`, `||` and `??`.
 use super::fallback;
-use crate::typescript::value_flow::machine::{Machine, Rules};
 use crate::typescript::value_flow::{Shape, Value};
+use crate::typescript::value_flow::machine::{Machine, Rules};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{ConditionalExpression, Expression, IdentifierReference, LogicalExpression, LogicalOperator};
-use oxc_span::GetSpan;
 use oxc_syntax::operator::BinaryOperator;
+use oxc_span::GetSpan;
 
 impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
     pub(super) fn logical(&mut self, logical: &'a LogicalExpression<'a>) -> Value<'a> {

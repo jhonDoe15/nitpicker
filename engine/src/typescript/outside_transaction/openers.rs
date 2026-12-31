@@ -2,7 +2,7 @@ use super::report::Findings;
 use super::things::{Callable, Client, Env, Library, Source, Thing, World};
 use super::walk::{self, Transaction};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Argument, CallExpression, Expression};
+use oxc_ast::ast::{Argument, AssignmentTarget, CallExpression, Expression, IdentifierReference};
 use oxc_span::GetSpan;
 use regex::Regex;
 use std::rc::Rc;
@@ -18,13 +18,17 @@ pub struct Opening<'a> {
     pub callback: Callback<'a>,
 }
 
-fn function_like(expression: &Expression) -> bool {
+fn inline(expression: &Expression) -> bool {
     matches!(
         expression.get_inner_expression(),
-        Expression::ArrowFunctionExpression(_)
-            | Expression::FunctionExpression(_)
-            | Expression::Identifier(_)
-            | Expression::ArrayExpression(_)
+        Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_) | Expression::ArrayExpression(_)
+    )
+}
+
+fn named(expression: &Expression) -> bool {
+    matches!(
+        expression.get_inner_expression(),
+        Expression::Identifier(_) | Expression::StaticMemberExpression(_)
     )
 }
 
@@ -47,11 +51,11 @@ pub fn opening<'a>(call: &'a CallExpression<'a>) -> Option<Opening<'a>> {
         return None;
     };
     let method = member.property.name.as_str();
-    let callback = call
-        .arguments
-        .iter()
-        .filter_map(Argument::as_expression)
-        .find(|given| function_like(given));
+    let mut arguments = call.arguments.iter().filter_map(Argument::as_expression);
+    let callback = arguments.clone().find(|given| inline(given)).or_else(|| match method {
+        "transaction" => arguments.filter(|given| named(given)).last(),
+        _ => arguments.find(|given| named(given)),
+    });
     let given = callback.map_or(Callback::ByHand, Callback::Given);
     let found = |object, callback| {
         Some(Opening {
@@ -121,11 +125,10 @@ fn declaring_module(client: &Client) -> Option<usize> {
     client.id.split(':').nth(1)?.split('.').next()?.parse().ok()
 }
 
-pub fn ignored(world: &World, client: &Client) -> bool {
+pub fn ignored(world: &mut World, client: &Client) -> bool {
     let library = client.library;
     let settings = world.settings;
-    let looks_up =
-        declaring_module(client).is_some_and(|module| world.project.modules[module].text.contains("AsyncLocalStorage"));
+    let looks_up = declaring_module(client).is_some_and(|module| world.looks_up(module));
     looks_up
         || client.follows_transactions
         || (library == Some(Library::Sequelize) && settings.sequelize_cls)
@@ -134,7 +137,15 @@ pub fn ignored(world: &World, client: &Client) -> bool {
 }
 
 fn migration(text: &str, client: &Client) -> bool {
-    let migrates = text.contains("exports.up") || text.contains("function up(");
+    let names = [
+        "exports.up",
+        "exports.down",
+        "function up(",
+        "function down(",
+        "const up",
+        "const down",
+    ];
+    let migrates = names.iter().any(|name| text.contains(name));
     client.library == Some(Library::Knex) && client.id.starts_with("param:") && migrates
 }
 
@@ -158,7 +169,10 @@ pub fn check<'a>(world: &mut World<'_, 'a>, module: usize, file: &str, findings:
             continue;
         };
         let transaction = match found.callback {
-            Callback::Given(given) => callback(world, module, given, client),
+            Callback::Given(given) => callback(world, module, given, client.clone()).or_else(|| {
+                let unmanaged = found.method == "transaction" && named(given);
+                unmanaged.then(|| by_hand(world, module, call, &found, client))?
+            }),
             Callback::ByHand => by_hand(world, module, call, &found, client),
         };
         let Some(transaction) = transaction else { continue };
@@ -186,14 +200,7 @@ fn callback<'a>(
     let Thing::Function(at, function, _) = world.eval(module, given, &Env::new(), 0) else {
         return None;
     };
-    let (parameters, span) = match function {
-        Callable::Function(function) => (&function.params, function.span),
-        Callable::Arrow(arrow) => (&arrow.params, arrow.span),
-    };
-    let first = parameters
-        .items
-        .first()
-        .and_then(|parameter| parameter.pattern.get_binding_identifier());
+    let (first, span) = (function.first_binding(), function.span());
     let text = world.module(at).text;
     let handle = first.map(|id| id.name.to_string());
     let body = &text[span.start as usize..span.end as usize];
@@ -224,8 +231,17 @@ fn by_hand<'a>(
         AstKind::ArrowFunctionExpression(arrow) => Some(Callable::Arrow(arrow)),
         _ => None,
     })?;
+    let scoping = current.semantic.scoping();
+    let declared = |id: &IdentifierReference| scoping.get_reference(id.reference_id.get()?).symbol_id();
     let bound = nodes.ancestors(node).take(3).find_map(|above| match above.kind() {
-        AstKind::VariableDeclarator(declarator) => declarator.id.get_binding_identifier(),
+        AstKind::VariableDeclarator(declarator) => {
+            let id = declarator.id.get_binding_identifier()?;
+            Some((id.name.to_string(), id.symbol_id.get()?))
+        }
+        AstKind::AssignmentExpression(assigned) => match &assigned.left {
+            AssignmentTarget::AssignmentTargetIdentifier(id) => Some((id.name.to_string(), declared(id)?)),
+            _ => None,
+        },
         _ => None,
     });
     let (handle, symbol) = match (found.method, bound) {
@@ -233,17 +249,11 @@ fn by_hand<'a>(
             let Expression::Identifier(runner) = found.object.get_inner_expression() else {
                 return None;
             };
-            let reference = runner.reference_id.get()?;
-            let symbol = current.semantic.scoping().get_reference(reference).symbol_id()?;
-            (runner.name.to_string(), symbol)
+            (runner.name.to_string(), declared(runner)?)
         }
-        (_, Some(id)) => (id.name.to_string(), id.symbol_id.get()?),
-        _ => return None,
+        (_, bound) => bound?,
     };
-    let span = match function {
-        Callable::Function(function) => function.span,
-        Callable::Arrow(arrow) => arrow.span,
-    };
+    let span = function.span();
     let body = &current.text[span.start as usize..span.end as usize];
     Some(Transaction {
         client: with_library(client, body, Some(&handle))?,

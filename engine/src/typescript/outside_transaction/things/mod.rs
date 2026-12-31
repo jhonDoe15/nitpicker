@@ -6,9 +6,11 @@ pub mod packages;
 pub use eval::key_name;
 
 use super::settings::Settings;
+use crate::typescript::lines::LineTable;
 use crate::typescript::value_flow::{Module, Project};
-use oxc_ast::ast::{ArrowFunctionExpression, Class, Function, ObjectExpression};
-use oxc_semantic::SymbolId;
+use oxc_ast::AstKind;
+use oxc_ast::ast::{ArrowFunctionExpression, BindingIdentifier, Class, FormalParameters, Function, ObjectExpression};
+use oxc_semantic::{ScopeId, SymbolId};
 use oxc_span::Span;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -80,6 +82,27 @@ pub enum Thing<'a> {
     Missing,
 }
 
+impl<'a> Callable<'a> {
+    pub fn params(self) -> &'a FormalParameters<'a> {
+        match self {
+            Callable::Function(function) => &function.params,
+            Callable::Arrow(arrow) => &arrow.params,
+        }
+    }
+
+    pub fn span(self) -> Span {
+        match self {
+            Callable::Function(function) => function.span,
+            Callable::Arrow(arrow) => arrow.span,
+        }
+    }
+
+    pub fn first_binding(self) -> Option<&'a BindingIdentifier<'a>> {
+        let first = self.params().items.first();
+        first.and_then(|parameter| parameter.pattern.get_binding_identifier())
+    }
+}
+
 pub type Env<'a> = HashMap<(usize, SymbolId), Thing<'a>>;
 
 pub struct World<'p, 'a> {
@@ -88,6 +111,10 @@ pub struct World<'p, 'a> {
     pub settings: Settings,
     pub steps: usize,
     classes: HashMap<usize, Vec<&'a Class<'a>>>,
+    lines: HashMap<usize, Rc<LineTable>>,
+    looks_up: HashMap<usize, bool>,
+    pub nodes: HashMap<usize, Rc<Vec<(u32, ScopeId, AstKind<'a>)>>>,
+    pub model_owners: HashMap<String, String>,
 }
 
 impl<'p, 'a> World<'p, 'a> {
@@ -98,6 +125,10 @@ impl<'p, 'a> World<'p, 'a> {
             settings,
             steps: 0,
             classes: HashMap::new(),
+            lines: HashMap::new(),
+            looks_up: HashMap::new(),
+            nodes: HashMap::new(),
+            model_owners: HashMap::new(),
         }
     }
 
@@ -111,9 +142,17 @@ impl<'p, 'a> World<'p, 'a> {
         relative.to_string_lossy().replace('\\', "/")
     }
 
-    pub fn place(&self, module: usize, at: u32) -> (usize, usize) {
+    pub fn looks_up(&mut self, module: usize) -> bool {
         let text = self.project.modules[module].text;
-        let lines = crate::typescript::lines::LineTable::of(text);
+        *self
+            .looks_up
+            .entry(module)
+            .or_insert_with(|| text.contains("AsyncLocalStorage"))
+    }
+
+    pub fn place(&mut self, module: usize, at: u32) -> (usize, usize) {
+        let text = self.project.modules[module].text;
+        let lines = self.lines.entry(module).or_insert_with(|| Rc::new(LineTable::of(text)));
         (lines.line(at) as usize, lines.column_utf16(text, at) as usize + 1)
     }
 
@@ -123,7 +162,7 @@ impl<'p, 'a> World<'p, 'a> {
             let nodes = current.semantic.nodes().iter();
             nodes
                 .filter_map(|node| match node.kind() {
-                    oxc_ast::AstKind::Class(class) => Some(class),
+                    AstKind::Class(class) => Some(class),
                     _ => None,
                 })
                 .collect()

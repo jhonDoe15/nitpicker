@@ -122,7 +122,10 @@ impl<'a> Walk<'_, '_, 'a, '_> {
                 other => self.is_outer_path(other),
             },
             Some(Library::Sequelize) => match thing {
-                Thing::Model(_) | Thing::Row(_) => true,
+                Thing::Model(name) | Thing::Row(name) => {
+                    let owner = self.world.model_owners.get(name);
+                    owner.is_none_or(|owner| !outer.id.starts_with("site:") || *owner == outer.id)
+                }
                 other => self.world.client_of(other).is_some_and(|client| {
                     client.id == outer.id || (client.library == outer.library && outer.id.starts_with("type:"))
                 }),

@@ -260,6 +260,8 @@ case_files! {
     a_shop_mixes_right_and_wrong_queries "realistic/shop.txt"
     a_workspace_api_mixes_right_and_wrong_queries "realistic/workspace.txt"
     a_booking_service_mixes_right_and_wrong_queries "realistic/booking.txt"
+    queries_that_reviews_found_are_reported "reviewed/reported.txt"
+    shapes_that_reviews_found_stay_silent "reviewed/silent.txt"
 }
 
 /// The messages of the cases of a text file, in the order of the code.

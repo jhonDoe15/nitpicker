@@ -5,15 +5,30 @@ use oxc_ast::ast::Expression;
 use oxc_span::GetSpan;
 
 impl<'a> Walk<'_, '_, 'a, '_> {
+    fn connection_alias(&self, root: &Expression) -> bool {
+        let Expression::Identifier(id) = root else { return false };
+        let current = self.world.module(self.module);
+        let scoping = current.semantic.scoping();
+        let symbol = id
+            .reference_id
+            .get()
+            .and_then(|reference| scoping.get_reference(reference).symbol_id());
+        let Some(symbol) = symbol else { return false };
+        let declared = scoping.symbol_declaration(symbol);
+        let span = current.semantic.nodes().kind(declared).span();
+        current.text[span.start as usize..span.end as usize].contains(".getConnection()")
+    }
+
     pub(super) fn mikro(&mut self, expression: &'a Expression<'a>, runs: bool) -> bool {
         let (root, links) = query::chain(expression);
         let connection = links
             .iter()
             .position(|link| link.name == "getConnection" && link.call.is_some());
-        let Some(execute) = connection
-            .and_then(|at| links.get(at + 1))
-            .filter(|link| link.name == "execute")
-        else {
+        let at = match connection {
+            Some(at) => links.get(at + 1),
+            None => links.first().filter(|_| self.connection_alias(root)),
+        };
+        let Some(execute) = at.filter(|link| link.name == "execute") else {
             return false;
         };
         let short = execute.call.is_some_and(|call| call.arguments.len() < 4);

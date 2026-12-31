@@ -12,7 +12,8 @@ use std::rc::Rc;
 const CLAIMS: &str = "claims:";
 pub const VERIFIED: &str = "verified:";
 const IGNORED: [&str; 12] = [
-    "typ", "exp", "iat", "nbf", "jti", "kid", "header", "alg", "iss", "locale", "lang", "language",
+    "typ",
+    "exp", "iat", "nbf", "jti", "kid", "header", "alg", "iss", "locale", "lang", "language",
 ];
 /// Written only by a proxy in front of the server, or kept by the server itself.
 const KEPT: [&str; 3] = ["req.session", "req.user", "req.locals"];

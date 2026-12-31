@@ -1,12 +1,12 @@
 use super::super::openers::{self, Callback, Opening};
 use super::super::query::chain;
 use super::super::report;
-use super::super::things::{Callable, Env, Thing};
+use super::super::things::{Callable, Env, Library, Thing};
 use super::{Effect, Sink, Walk};
-use oxc_ast::ast::{Argument, CallExpression, Expression};
+use oxc_ast::ast::{Argument, CallExpression, Expression, IdentifierReference};
 use oxc_span::GetSpan;
 
-const OVER_ARRAYS: &[&str] = &[
+pub(super) const OVER_ARRAYS: &[&str] = &[
     "map",
     "forEach",
     "filter",
@@ -69,7 +69,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             }
             return;
         }
-        if self.local(call, runs) || self.helper(call, runs) {
+        if self.inline_call(call, runs) || self.helper(call, runs) {
             self.arguments(&call.arguments);
             return;
         }
@@ -81,9 +81,10 @@ impl<'a> Walk<'_, '_, 'a, '_> {
 
     fn callbacks(&mut self, call: &'a CallExpression<'a>, returns_run: bool) {
         for given in call.arguments.iter().filter_map(Argument::as_expression) {
-            match callable(given) {
-                Some(function) => self.function(function, returns_run),
-                None => self.expression(given, false),
+            match (callable(given), given.get_inner_expression()) {
+                (Some(function), _) => self.function(function, returns_run),
+                (None, Expression::Identifier(id)) if self.local(id, None, returns_run) => {}
+                _ => self.expression(given, false),
             }
         }
     }
@@ -97,7 +98,9 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             Callback::Given(given) => callable(given),
             Callback::ByHand => return false,
         };
-        if self.taint.refers(found.object.span()) {
+        let mut given = call.arguments.iter().filter_map(Argument::as_expression);
+        let joins = given.any(|given| callable(given).is_none() && self.taint.refers(given.span()));
+        if joins || client.library == Some(Library::Mikro) || self.taint.refers(found.object.span()) {
             if let Some(function) = callback {
                 self.taint.parameter_of(function);
                 self.function(function, true);
@@ -132,23 +135,12 @@ impl<'a> Walk<'_, '_, 'a, '_> {
     }
 
     fn bind_first(&mut self, function: Callable<'a>, thing: Thing<'a>) {
-        let parameters = match function {
-            Callable::Function(function) => &function.params,
-            Callable::Arrow(arrow) => &arrow.params,
-        };
-        let first = parameters
-            .items
-            .first()
-            .and_then(|parameter| parameter.pattern.get_binding_identifier());
-        if let Some(symbol) = first.and_then(|id| id.symbol_id.get()) {
+        if let Some(symbol) = function.first_binding().and_then(|id| id.symbol_id.get()) {
             self.env.insert((self.module, symbol), thing);
         }
     }
 
-    fn local(&mut self, call: &'a CallExpression<'a>, runs: bool) -> bool {
-        let Expression::Identifier(id) = call.callee.get_inner_expression() else {
-            return false;
-        };
+    fn local(&mut self, id: &IdentifierReference, call: Option<&'a CallExpression<'a>>, runs: bool) -> bool {
         let current = self.world.module(self.module);
         let scoping = current.semantic.scoping();
         let symbol = id
@@ -166,11 +158,23 @@ impl<'a> Walk<'_, '_, 'a, '_> {
         let Thing::Function(_, function, _) = self.world.declared(self.module, symbol, &Env::new(), 0) else {
             return false;
         };
-        if !self.inlined.contains(&symbol) {
-            self.inlined.push(symbol);
+        let (env, arguments) = match call {
+            Some(call) => self.bind(self.module, function.params(), call),
+            None => (Env::new(), String::new()),
+        };
+        let state = [runs, self.active, self.in_catch, self.survives];
+        if self.inlined.insert((symbol, state, arguments)) {
+            self.env.extend(env);
             self.function(function, runs);
         }
         true
+    }
+
+    fn inline_call(&mut self, call: &'a CallExpression<'a>, runs: bool) -> bool {
+        match call.callee.get_inner_expression() {
+            Expression::Identifier(id) => self.local(id, Some(call), runs),
+            _ => false,
+        }
     }
 
     pub(super) fn record(&mut self, effect: Effect) {

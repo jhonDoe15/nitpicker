@@ -166,7 +166,11 @@ impl<'a> World<'_, 'a> {
             client.source = source;
             return Some(Thing::Client(Rc::new(client)));
         }
-        if let Some(call) = decorated(decorators, "InjectModel") {
+        let mongoose = |world: &Self| {
+            let import = world.module(module).imports.get("InjectModel").cloned();
+            import.is_some_and(|import| import.source.contains("mongoose"))
+        };
+        if let Some(call) = decorated(decorators, "InjectModel").filter(|_| !mongoose(self)) {
             return Some(Thing::Model(first(call).to_string()));
         }
         let TSType::TSTypeReference(reference) = annotation? else {

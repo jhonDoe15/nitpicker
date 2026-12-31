@@ -93,10 +93,7 @@ impl<'a> Value<'a> {
             (Shape::Plain, _) if self.is_unsourced() => other,
             (Shape::Literal(one), Shape::Literal(another)) if one != another => {
                 let shape = Shape::Plain;
-                Value {
-                    shape,
-                    ..self.with(&other)
-                }
+                Value { shape, ..self.with(&other) }
             }
             (Shape::Literal(_), _) if !matches!(other.shape, Shape::Plain) => other,
             (_, Shape::Literal(_)) => self,

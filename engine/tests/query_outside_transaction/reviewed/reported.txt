@@ -1,0 +1,130 @@
+=== typed_truncate_in_helper @prisma
+const wipe = () => prisma.$executeRawUnsafe('TRUNCATE TABLE items');
+export const run = () =>
+  prisma.$transaction(async (tx) => {
+    await «wipe();
+  });
+=== byhand_assigned_in_try @sequelize
+export const run = async () => {
+  let t;
+  try {
+    t = await sequelize.transaction();
+    await «Order.create({});
+    await t.commit();
+  } catch (e) {
+    await t.rollback();
+  }
+};
+=== identifier_options_first @sequelize
+const opts = { isolationLevel: 'SERIALIZABLE' };
+export const run = () =>
+  sequelize.transaction(opts, async (t) => {
+    await «Order.create({});
+  });
+=== method_as_callback @prisma
+class S {
+  async work(tx) { await «prisma.a.create({}); }
+  run() { return prisma.$transaction(this.work); }
+}
+=== local_first_call_before_start @sequelize
+export const run = async () => {
+  const touch = async () => { await «Order.update({}, { where: {} }); };
+  await touch();
+  const t = await sequelize.transaction();
+  await touch();
+  await t.commit();
+};
+=== local_first_call_in_throwing_branch @prisma
+export const run = () =>
+  prisma.$transaction(async (tx) => {
+    const mark = async () => { await «prisma.item.update({}); };
+    if (bad) { await mark(); throw new Error(); }
+    await mark();
+    await tx.a.create({});
+  });
+=== local_first_call_unawaited @prisma
+export const run = () =>
+  prisma.$transaction(async (tx) => {
+    const mark = () => «prisma.item.update({});
+    const p = mark();
+    await mark();
+  });
+=== local_fn_given_outer @prisma
+export const run = () =>
+  prisma.$transaction(async (tx) => {
+    const put = async (c) => { await «c.item.create({}); };
+    await put(prisma);
+  });
+=== deferred_started_outside @drizzle
+export const run = () => {
+  const all = db.select().from(users);
+  return db.transaction(async (tx) => { return await «all; });
+};
+=== local_first_call_in_catch @prisma
+export const run = () =>
+  prisma.$transaction(async (tx) => {
+    const mark = async () => { await «prisma.item.update({}); };
+    try { await tx.a.create({}); } catch (e) { await mark(); }
+    await mark();
+  });
+=== write_in_try_then_catch_rethrows @prisma
+export const run = () =>
+  prisma.$transaction(async (tx) => {
+    try { await «prisma.item.update({}); } catch (e) { throw e; }
+  });
+=== byhand_unmanaged_assigned_later @knex
+export const run = async () => {
+  let trx: any;
+  trx = await knex.transaction();
+  await «knex('b').del();
+};
+=== opener_bound_method @drizzle
+export const run = () =>
+  db.transaction(async (tx) => {
+    const n = await «db.$count(users);
+    for await (const u of list) { await «db.delete(users); }
+    switch (n) { case 1: await «db.delete(orders); break; }
+  });
+=== truncate_in_helper_drizzle @drizzle
+const wipe = async () => { await db.execute(sql`TRUNCATE TABLE orders`); };
+export const run = () => db.transaction(async (tx) => { await «wipe(); });
+=== sql_leading_comment @drizzle
+const wipe = async () => { await db.execute(sql`/* x */ DELETE FROM orders`); };
+export const run = () => db.transaction(async (tx) => { await «wipe(); });
+=== sql_insert_or_ignore @prisma
+const put = async () => { await prisma.$executeRaw`INSERT OR IGNORE INTO items VALUES (1)`; };
+const put2 = async () => { await prisma.$queryRaw`INSERT OR IGNORE INTO items VALUES (1) RETURNING *`; };
+export const run = () => prisma.$transaction(async (tx) => { await «put(); });
+=== helper_gets_null_param @prisma
+const save = async (tx?: any) => { const c = tx ?? prisma; await c.item.create({}); };
+const save2 = async ({ db = prisma } = {}) => { await db.item.create({}); };
+export const run = () => prisma.$transaction(async (tx) => { await «save(undefined); await «save(); });
+=== mikro_orm_connection_under_another_name @mikro
+export class S {
+  constructor(private readonly em: EntityManager) {}
+  async run() {
+    await this.em.transactional(async (em) => {
+      const connection = this.em.getConnection();
+      await «connection.execute('update users set a = 1');
+    });
+  }
+}
+=== a_read_after_a_save_on_the_repository_of_the_manager
+import { DataSource } from 'typeorm';
+import { User } from './user';
+const ds = new DataSource({ type: 'postgres' });
+const count = async () => ds.manager.count(User);
+export const run = () =>
+  ds.transaction(async (m) => {
+    await m.getRepository(User).save({});
+    await «count();
+  });
+=== a_commit_on_another_object_does_not_end_it
+import { Sequelize } from 'sequelize';
+const sequelize = new Sequelize(process.env.URL);
+export const run = async (client) => {
+  const t = await sequelize.transaction();
+  await client.commit();
+  await «sequelize.query('UPDATE users SET a = 1');
+  await t.commit();
+};

@@ -6,9 +6,11 @@ mod taint;
 
 use super::report::Findings;
 use super::things::{Callable, Client, Env, World};
+use crate::stated::facts::{is_generated, is_test};
 use oxc_ast::ast::{ArrowFunctionBody, Expression, ForStatementInit, Statement};
 use oxc_semantic::SymbolId;
 use oxc_span::Span;
+use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use taint::Taint;
@@ -53,30 +55,34 @@ pub struct Walk<'w, 'p, 'a, 's> {
     handle: Option<String>,
     module: usize,
     env: Env<'a>,
-    taint: Taint,
+    taint: Taint<'a>,
     body: Span,
     start: Option<u32>,
     active: bool,
     in_catch: bool,
     survives: bool,
     written: HashSet<String>,
-    inlined: Vec<SymbolId>,
+    inlined: HashSet<(SymbolId, [bool; 4], String)>,
+    ends: Option<Regex>,
 }
 
-fn span_of(function: Callable) -> Span {
-    match function {
-        Callable::Function(function) => function.span,
-        Callable::Arrow(arrow) => arrow.span,
-    }
+fn ending(handle: &str) -> Option<Regex> {
+    let calls = "commit|rollback|commitTransaction|rollbackTransaction";
+    Regex::new(&format!(
+        r"(?:^|[^\w$.]){}\s*\??\.\s*(?:{calls})\s*\(",
+        regex::escape(handle)
+    ))
+    .ok()
 }
 
 pub fn report<'a>(world: &mut World<'_, 'a>, transaction: Transaction<'a>, file: &str, findings: &mut Findings) {
     let mut shared = Shared::default();
-    let relative = match world.relative(transaction.module) {
-        other if other == file => file.to_string(),
-        other => other,
-    };
-    let body = span_of(transaction.function);
+    let relative = world.relative(transaction.module);
+    if relative != file && (is_test(&relative) || is_generated(world.module(transaction.module).text)) {
+        return;
+    }
+    let ends = transaction.start.and(transaction.handle.as_deref()).and_then(ending);
+    let body = transaction.function.span();
     let taint = Taint::of(world, transaction.module, body, &transaction.handles);
     let mut walk = Walk {
         world,
@@ -96,19 +102,22 @@ pub fn report<'a>(world: &mut World<'_, 'a>, transaction: Transaction<'a>, file:
         in_catch: false,
         survives: false,
         written: HashSet::new(),
-        inlined: Vec::new(),
+        inlined: HashSet::new(),
+        ends,
     };
     walk.function(transaction.function, true);
+}
+
+fn rolls_back(span: Span, text: &str) -> bool {
+    let written = &text[span.start as usize..span.end as usize];
+    written.contains(".rollback(") || written.contains(".rollbackTransaction(")
 }
 
 fn gives_up(statement: &Statement, text: &str) -> bool {
     match statement {
         Statement::ThrowStatement(_) => true,
-        Statement::ExpressionStatement(found) => {
-            let span = found.span;
-            let written = &text[span.start as usize..span.end as usize];
-            written.contains(".rollback(") || written.contains(".rollbackTransaction(")
-        }
+        Statement::ExpressionStatement(found) => rolls_back(found.span, text),
+        Statement::ReturnStatement(found) => rolls_back(found.span, text),
         _ => false,
     }
 }
@@ -134,9 +143,10 @@ impl<'a> Walk<'_, '_, 'a, '_> {
 
     fn statements(&mut self, list: &'a [Statement<'a>]) {
         let text = self.world.module(self.module).text;
+        let last = list.iter().rposition(|statement| gives_up(statement, text));
         for (index, statement) in list.iter().enumerate() {
             let outer = self.survives;
-            self.survives = list[index + 1..].iter().any(|later| gives_up(later, text));
+            self.survives = last.is_some_and(|last| index < last);
             self.statement(statement);
             self.survives = outer;
         }
@@ -166,13 +176,9 @@ impl<'a> Walk<'_, '_, 'a, '_> {
     }
 
     fn ends(&mut self, span: Span) {
-        let (Some(_), Some(handle)) = (self.start, &self.handle) else {
-            return;
-        };
         let text = self.world.module(self.module).text;
         let written = &text[span.start as usize..span.end as usize];
-        let ends = [".commit(", ".rollback(", ".commitTransaction(", ".rollbackTransaction("];
-        if written.contains(handle.as_str()) && ends.iter().any(|end| written.contains(end)) {
+        if self.ends.as_ref().is_some_and(|ends| ends.is_match(written)) {
             self.active = false;
         }
     }

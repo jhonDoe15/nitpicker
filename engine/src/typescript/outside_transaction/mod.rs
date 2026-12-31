@@ -22,11 +22,13 @@ fn check(loaded: &mut Project, project: &Path, names: &[String]) -> (Vec<Value>,
         .iter()
         .filter_map(|name| Some((name, crate::engine::source::read_text(&project.join(name))?)))
         .collect();
-    let settings = settings::read(texts.iter().map(|(_, text)| text.as_str()));
+    let skipped = |name: &str, text: &str| is_test(name) || is_generated(text);
+    let sources = texts.iter().filter(|(name, text)| !skipped(name, text));
+    let settings = settings::read(sources.map(|(_, text)| text.as_str()));
     let mut world = things::World::new(loaded, project, settings);
     let (mut findings, mut hand_backs) = (report::Findings::default(), Vec::new());
     for (name, text) in &texts {
-        if is_test(name) || is_generated(text) || !text.contains("ransaction") {
+        if skipped(name, text) || !text.contains("ransaction") {
             continue;
         }
         match world.project.load(&project.join(name)) {

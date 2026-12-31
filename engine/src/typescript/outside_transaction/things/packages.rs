@@ -16,7 +16,7 @@ pub fn argument<'b, 'a>(list: &'b [Argument<'a>], index: usize) -> Option<&'b Ex
     list.get(index).and_then(Argument::as_expression)
 }
 
-fn option<'e>(list: &'e [Argument], key: &str) -> Option<&'e Expression<'e>> {
+fn option<'a>(list: &'a [Argument<'a>], key: &str) -> Option<&'a Expression<'a>> {
     let Expression::ObjectExpression(object) = argument(list, 0)?.get_inner_expression() else {
         return None;
     };
@@ -32,7 +32,7 @@ fn embedded_driver(source: &str) -> bool {
     let driver = source.strip_prefix("drizzle-orm/").unwrap_or_default();
     matches!(
         driver,
-        "better-sqlite3" | "bun-sqlite" | "expo-sqlite" | "op-sqlite" | "sql-js"
+        "better-sqlite3" | "bun-sqlite" | "expo-sqlite" | "op-sqlite" | "sql-js" | "durable-sqlite" | "node-sqlite"
     )
 }
 
@@ -89,7 +89,10 @@ impl<'a> World<'_, 'a> {
             "createEntityManager" => source_of(&object).map(Thing::Manager),
             "createQueryRunner" => source_of(&object).map(Thing::Runner),
             "define" => match object {
-                Thing::Client(client) if client.library == Some(Library::Sequelize) => Some(Thing::Model(entity())),
+                Thing::Client(client) if client.library == Some(Library::Sequelize) => {
+                    self.model_owners.insert(entity(), client.id.clone());
+                    Some(Thing::Model(entity()))
+                }
                 _ => None,
             },
             "prepare" => {
@@ -124,11 +127,14 @@ impl<'a> World<'_, 'a> {
         let last = name.rsplit('.').next().unwrap_or(name);
         if source.starts_with("drizzle-orm") && last == "drizzle" {
             let mut client = (*client_here(Library::Drizzle, module, at)).clone();
+            let connection = option(&call.arguments, "client").or_else(|| option(&call.arguments, "connection"));
             client.one_connection = embedded_driver(source)
-                || argument(&call.arguments, 0).is_some_and(|given| {
-                    let found = self.eval(module, given, env, depth + 1);
-                    matches!(&found, Thing::Package(_, made) if made == "one connection")
-                });
+                || connection
+                    .or_else(|| argument(&call.arguments, 0))
+                    .is_some_and(|given| {
+                        let found = self.eval(module, given, env, depth + 1);
+                        matches!(&found, Thing::Package(_, made) if made == "one connection")
+                    });
             return Thing::Client(Rc::new(client));
         }
         match (source, last) {

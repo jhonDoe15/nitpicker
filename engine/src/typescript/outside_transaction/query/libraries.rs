@@ -35,11 +35,11 @@ pub fn prisma(text: &str, links: &[Link]) -> Option<Query> {
     let table = if let Some(tagged) = links[link].tagged {
         let span = tagged.quasi.span;
         let sql = &text[span.start as usize..span.end as usize];
-        tables::read_sql(sql).map(|found| found.1).unwrap_or_default()
+        tables::read_sql(sql)?.1
     } else if method.starts_with('$') {
         let given = links[link].call.and_then(first_argument);
         let sql = given.map(|given| tables::sql_of(given, text)).unwrap_or_default();
-        tables::read_sql(&sql).map(|found| found.1).unwrap_or_default()
+        tables::read_sql(&sql)?.1
     } else {
         link.checked_sub(1)
             .map(|before| links[before].name.to_string())

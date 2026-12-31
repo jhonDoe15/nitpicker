@@ -616,7 +616,8 @@
                         "lost-update",
                         "structure/lost-update",
                         "row-change-without-effect",
-                        "query-outside-transaction"
+                        "query-outside-transaction",
+                        "structure/query-outside-transaction"
                       ]
                     }
                   }
@@ -2408,7 +2409,8 @@
                           "lost-update",
                           "structure/lost-update",
                           "row-change-without-effect",
-                          "query-outside-transaction"
+                          "query-outside-transaction",
+                          "structure/query-outside-transaction"
                         ]
                       },
                       "anyOf": [
@@ -2856,7 +2858,8 @@
                           "lost-update",
                           "structure/lost-update",
                           "row-change-without-effect",
-                          "query-outside-transaction"
+                          "query-outside-transaction",
+                          "structure/query-outside-transaction"
                         ]
                       },
                       "anyOf": [
@@ -4457,7 +4460,8 @@
         "lost-update",
         "structure/lost-update",
         "row-change-without-effect",
-        "query-outside-transaction"
+        "query-outside-transaction",
+        "structure/query-outside-transaction"
       ]
     }
   }
