@@ -116,7 +116,8 @@ that runs before the checkout step, and a checkout owned by another user, which 
 <root>`.
 
 **Cause.** The project is the nearest directory, from where you ran nitpicker up to the repository
-root, that holds a `package.json` or a `nitpicker.config.json`. Neither exists on that path. A Java,
+root, that holds a `package.json`, a `nitpicker.config.json` or a uv workspace, or else a Cargo workspace or a Gradle
+composite build. None exists on that path. A Java,
 Kotlin, Python or Go project often has no `package.json`.
 
 **Fix.** Run nitpicker from inside the project, or create the config with its preset at the project
@@ -1095,7 +1096,7 @@ but drops tests and coverage too.
 
 **Symptom.** A run note or a tool error such as `The copy-paste search did not run: the engine is off
 (NITPICKER_ENGINE=off). nitpicker does not start PMD CPD in their place; install or fix the engine to check them.` The same note can name nitpicker's PMD rules, the
-Checkstyle checks, the structure metrics, the Spring architecture rules or the engine's SpotBugs
+Checkstyle checks, its Java and Kotlin source rules, the structure metrics, the Spring architecture rules or the engine's SpotBugs
 patterns, the shallow-module rule, conditions and conversions written again, or restated formats, lists and
 settings, and on TypeScript the lint rules that run on the engine, the coding-standards rules, the typed fact checks
 (unused API, design signals, public contract use), the structure metrics and the reuse checks, or the near-duplicate
