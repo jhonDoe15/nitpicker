@@ -7,6 +7,8 @@ export type JavaModule = {
   readonly dir: string;
   readonly hasSources: boolean;
   readonly requires: readonly string[];
+  /** The folders whose files the module reads, which can lie in another module's folder. */
+  readonly folders?: readonly string[] | undefined;
 };
 
 function ownerOf(file: string, modules: readonly JavaModule[]): JavaModule | undefined {
@@ -18,6 +20,22 @@ function ownerOf(file: string, modules: readonly JavaModule[]): JavaModule | und
   }
   const root = modules.find((module) => module.dir === ROOT);
   return root?.hasSources === true && SOURCE_ROOT.test(file) ? root : undefined;
+}
+
+function holds(folder: string, file: string): boolean {
+  return folder === ROOT || file.startsWith(`${folder}/`);
+}
+
+function readersOf(file: string, modules: readonly JavaModule[]): readonly JavaModule[] {
+  const owner = ownerOf(file, modules);
+  const sharing = modules.filter(({ dir, folders = [] }) =>
+    folders.some((folder) => !holds(dir, folder) && folder !== dir && holds(folder, file)),
+  );
+  if (owner === undefined || sharing.includes(owner)) {
+    return sharing;
+  }
+  const isRead = owner.folders?.some((folder) => holds(folder, file)) === true;
+  return sharing.length === 0 || isRead ? [owner, ...sharing] : sharing;
 }
 
 function dependentsOf(modules: readonly JavaModule[]): Map<string, string[]> {
@@ -40,16 +58,12 @@ export function affectedModules({
   if (changedFiles === undefined || changedFiles.length === 0) {
     return undefined;
   }
-  const owners = changedFiles.map((file) => ownerOf(file, modules));
-  const dirs: string[] = [];
-  for (const owner of owners) {
-    if (owner === undefined) {
-      return undefined;
-    }
-    dirs.push(owner.dir);
+  const readers = changedFiles.map((file) => readersOf(file, modules));
+  if (readers.some((found) => found.length === 0)) {
+    return undefined;
   }
   const dependents = dependentsOf(modules);
-  const affected = new Set(dirs);
+  const affected = new Set(readers.flat().map(({ dir }) => dir));
   for (const dir of affected) {
     for (const dependent of textsOf(dependents.get(dir))) {
       affected.add(dependent);

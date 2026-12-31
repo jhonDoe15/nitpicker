@@ -51,6 +51,24 @@ describe('affectedModules', () => {
     expect(affected(['src/main/java/demo/Root.java'])).toBeUndefined();
   });
 
+  it('adds the modules that read a changed file from another folder', () => {
+    const modules: readonly JavaModule[] = [
+      { dir: 'core', hasSources: true, requires: [], folders: ['core/src/main/java'] },
+      {
+        dir: 'app',
+        hasSources: true,
+        requires: [],
+        folders: ['app/src', 'core/src/kit', 'common'],
+      },
+      { dir: 'cli', hasSources: true, requires: [], folders: ['core/src/main/java', 'common'] },
+    ];
+
+    expect(affected(['core/src/kit/Kit.java'], modules)).toEqual(['app']);
+    expect(affected(['common/Shared.java'], modules)).toEqual(['app', 'cli']);
+    expect(affected(['core/src/main/java/Core.java'], modules)).toEqual(['cli', 'core']);
+    expect(affected(['core/build.gradle'], modules)).toEqual(['core']);
+  });
+
   it('counts the sources of a root module that has some', () => {
     const rooted = MODULES.map((module) =>
       module.dir === '.' ? { ...module, hasSources: true } : module,

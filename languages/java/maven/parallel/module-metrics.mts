@@ -7,6 +7,7 @@ import { skipWithoutJdk, sourceLevel, structureJava } from '../jdk/maven-jdk.mts
 import { STRUCTURE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
 import { relativeTo, reportsFrom } from '../paths/module-paths.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
+import { comesFromOutside } from '../../builds/classes/outside/outside-classes.mts';
 import { writeJdepsReports } from '../../builds/classes/jdeps-reports.mts';
 import { javaFiles } from '../lint/java-files.mts';
 import { lintedRoots } from '../generated/walked-roots.mts';
@@ -116,13 +117,18 @@ export function runJdeps({
   reportDir,
   spawn,
 }: Pick<ModuleTools, 'reportDir' | 'spawn'> & {
-  readonly module: ClassFolders & Pick<MavenModule, 'basedir' | 'outputDirectory'>;
+  readonly module: ClassFolders &
+    Pick<MavenModule, 'basedir' | 'outputDirectory' | 'outsideSourceRoots' | 'sourceRoots'>;
 }): void {
   writeJdepsReports({
     command: javaCommand('jdeps'),
     cwd: module.basedir,
     mainDirectories: [module.outputDirectory],
     testDirectories: testClassFolders(module),
+    isLeftOut: comesFromOutside({
+      inside: module.sourceRoots,
+      outside: module.outsideSourceRoots,
+    }),
     reportDir,
     spawn,
   });

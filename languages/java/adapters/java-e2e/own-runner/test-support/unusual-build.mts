@@ -85,6 +85,6 @@ export const NESTED_BUILD = {
     "dependencies { implementation 'org.slf4j:slf4j-api:2.0.16' }\n",
   'user/src/main/java/user/Fourth.java': copied('Fourth', 'user'),
   'common/java/common/Fifth.java': copied('Fifth', 'common'),
-  'other/build.gradle': `plugins { id 'java' }\n${REPOSITORY}`,
+  'other/build.gradle': `plugins { id 'java' }\n${REPOSITORY}sourceSets.main.java.srcDir '../common/java'\n`,
   'other/src/main/java/other/Sixth.java': copied('Sixth', 'other'),
 };

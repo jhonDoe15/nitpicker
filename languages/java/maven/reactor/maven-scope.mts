@@ -1,17 +1,18 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { affectedModules } from '../../builds/change-scope/affected/affected-modules.mts';
+import {
+  affectedModules,
+  type JavaModule,
+} from '../../builds/change-scope/affected/affected-modules.mts';
 
 export type ScopeModule = {
   readonly coordinates: string;
   readonly basedir: string;
   readonly packaging: string;
   readonly requires: readonly string[];
-};
-type GraphModule = {
-  readonly dir: string;
-  readonly hasSources: boolean;
-  readonly requires: readonly string[];
+  readonly sourceRoots?: readonly string[];
+  readonly testSourceRoots?: readonly string[];
+  readonly resourceRoots?: readonly string[];
 };
 type ScopeRequest<T extends ScopeModule> = {
   readonly modules: readonly T[];
@@ -41,13 +42,16 @@ export function isInside(root: string, directory: string): boolean {
   );
 }
 
-function graphOf(modules: readonly ScopeModule[], projectRoot: string): GraphModule[] {
+function graphOf(modules: readonly ScopeModule[], projectRoot: string): JavaModule[] {
   const dirs = new Map(
     modules.map((module) => [module.coordinates, posix(projectRoot, module.basedir)]),
   );
   return modules.map((module) => ({
     dir: posix(projectRoot, module.basedir),
     hasSources: module.packaging !== 'pom',
+    folders: [module.sourceRoots, module.testSourceRoots, module.resourceRoots]
+      .flatMap((roots = []) => roots)
+      .map((root) => posix(projectRoot, path.resolve(module.basedir, root))),
     requires: module.requires.flatMap((coordinates) => {
       const dir = dirs.get(coordinates);
       return dir === undefined ? [] : [dir];

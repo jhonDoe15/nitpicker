@@ -45,7 +45,7 @@ describe.skipIf(!enabled).each([
     },
   ],
   [
-    'projects inside a source folder, and a source folder two projects could share',
+    'projects inside a source folder, and a source folder two projects share',
     246,
     (root: string) => {
       writeTree(root, NESTED_BUILD);

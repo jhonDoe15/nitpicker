@@ -40,9 +40,13 @@ function holdsOtherLanguages({ sets }: AnsweredModule): boolean {
 
 function uncovered({ modules }: GradleAnswer): string | undefined {
   const other = modules.find(holdsOtherLanguages);
-  return other === undefined
-    ? undefined
-    : `${other.path} holds classes of a language other than Java`;
+  if (other !== undefined) {
+    return `${other.path} holds classes of a language other than Java`;
+  }
+  const second = modules.find(
+    ({ directory }, index) => modules.findIndex((module) => module.directory === directory) < index,
+  );
+  return second === undefined ? undefined : `${second.path} shares its folder with another project`;
 }
 
 export function leftToGradle(reason: string): { readonly tool: string; readonly message: string } {
