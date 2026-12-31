@@ -1,4 +1,5 @@
 import { truncateSync } from 'node:fs';
+import path from 'node:path';
 import {
   RUN_ALONE_STATUS,
   RUN_HOSTS_VARIABLE,
@@ -20,11 +21,17 @@ const SHARED_KINDS = new Set([
   'test-runtime',
   'duplicates',
   'dead-code',
+  'typecheck',
 ]);
 
-function hasSharedKind(args: readonly string[]): boolean {
+const SHARED_SCRIPTS = new Set(['entry-points-runner.mjs', 'entry-points-runner.mts']);
+
+function isSharedCheck(script: string, args: readonly string[]): boolean {
   const index = args.indexOf('--kind');
-  return index >= 0 && SHARED_KINDS.has(args[index + 1] ?? '');
+  if (index >= 0) {
+    return SHARED_KINDS.has(args[index + 1] ?? '');
+  }
+  return SHARED_SCRIPTS.has(path.basename(script));
 }
 
 export function startPackageTask(invocation: HostedInvocation, stdoutFile: string): RunningTask {
@@ -35,7 +42,7 @@ export function startPackageTask(invocation: HostedInvocation, stdoutFile: strin
     !address ||
     address === 'off' ||
     invocation.command !== process.execPath ||
-    !hasSharedKind(args)
+    !isSharedCheck(script, args)
   ) {
     return startHostedTask(invocation, stdoutFile);
   }
