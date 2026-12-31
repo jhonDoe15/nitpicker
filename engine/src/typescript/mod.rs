@@ -19,6 +19,7 @@ pub mod lint_policy;
 pub mod lossy_json;
 pub mod minimatch;
 pub mod missing_routes;
+pub mod module_links;
 pub mod nest;
 pub mod outlived_timeout;
 pub mod overwritten;
