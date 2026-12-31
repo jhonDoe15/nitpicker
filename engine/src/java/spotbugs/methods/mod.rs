@@ -9,6 +9,7 @@ mod hiding;
 mod marked_params;
 pub(crate) mod notify;
 mod relaxing;
+pub(super) use relaxing::method_line;
 
 use super::Context;
 use crate::engine::source::{children, named_children};

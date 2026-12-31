@@ -8,6 +8,7 @@ mod custom;
 mod engine;
 mod equal_forms;
 mod file_words;
+mod fitted_report;
 mod git_commands;
 mod helpers;
 mod java;
@@ -132,6 +133,7 @@ fn run(command: &str, rest: &[String]) {
         "java-review" => java::review::run(rest),
         "java-suppressions" => java::suppressions::run(rest),
         "java-module" => java::module::run(rest),
+        "report-write" => fitted_report::run(rest),
         "session" => engine::session::run(rest, SESSION_KINDS),
         "java-design-facts" => java::design_facts::run(rest),
         "java-repeats" => java::repeats::run(rest),
