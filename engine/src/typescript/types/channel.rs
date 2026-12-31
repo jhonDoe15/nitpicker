@@ -94,6 +94,11 @@ impl Channel {
         Linked::open(executable, directory).map(|linked| Channel::over(Link::Linked(linked)))
     }
 
+    /// A further way to a linked compiler that is open already.
+    pub fn joining(linked: Linked) -> Channel {
+        Channel::over(Link::Linked(linked))
+    }
+
     /// A channel without a server, for rules that run where no types are known.
     pub fn absent() -> Channel {
         Channel::over(Link::Absent)

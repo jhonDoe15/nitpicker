@@ -1,4 +1,4 @@
-//! The findings of the near-duplicate search (`near-duplicate-findings`): every pair the search and the logic groups
+//! The findings of the near-duplicate search: every pair the search and the logic groups
 //! offer, judged in full.
 mod align;
 mod context;
@@ -18,17 +18,13 @@ pub(crate) use describe::Finding;
 use logic::logic_key;
 use proof::{inlined_proof, proof_of};
 use rayon::prelude::*;
-use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::io::Write;
 
-#[derive(Deserialize)]
 pub(crate) struct RawUnit {
     pub(crate) id: String,
     pub(crate) file: String,
     pub(crate) name: String,
-    #[serde(rename = "final", default)]
     pub(crate) is_final: bool,
 }
 
@@ -239,24 +235,4 @@ pub(crate) fn whole_match(left: &Prepared, right: &Prepared) -> Option<Finding> 
         run: None,
         proof: None,
     }))
-}
-
-/// Each input line is a unit's `{"id","file","name","final"}`, then on the next line its tree. Each output line is a
-/// finding.
-pub fn near_duplicate_findings(args: &[String]) {
-    let (input, out) = crate::cli::in_and_out("near-duplicate-findings", args);
-    let text = crate::cli::args::read(&input);
-    let mut lines = text.lines();
-    let mut units = Vec::new();
-    let mut trees = Vec::new();
-    while let Some(header) = lines.next() {
-        units.push(serde_json::from_str::<RawUnit>(header).unwrap_or_else(|problem| input_problem(problem)));
-        trees.push(lines.next().unwrap_or_else(|| input_problem("a unit without a tree")));
-    }
-    let found = found_in(&units, &parsed(&trees));
-    let mut sink = crate::cli::args::sink(Some(&out));
-    for finding in found {
-        writeln!(sink, "{}", finding.line()).expect("write");
-    }
-    sink.flush().expect("write");
 }
