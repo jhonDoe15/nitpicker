@@ -157,9 +157,7 @@ async function launchInSlot(
     socket.once('close', release);
     launchCheck();
   } catch (error) {
-    if (!signal.aborted) {
-      answer(socket, { stderr: String(error) });
-    }
+    answer(socket, { stderr: String(error) });
   }
 }
 
