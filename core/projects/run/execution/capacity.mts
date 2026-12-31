@@ -5,6 +5,8 @@ import type { MonorepoCli, ProjectRow } from '../../project-types.mts';
 
 const SMALL_SCRIPT_RUN = 12;
 const SMALL_PROJECT_FILES = 100;
+const SMALL_PROJECT_WEIGHT = 1;
+const LEAST_CPUS_TO_SHARE = 3;
 const MEDIUM_PROJECT_FILES = 500;
 const SCRIPT_PRESETS = new Set(['typescript', 'javascript']);
 
@@ -13,7 +15,7 @@ export type Capacity = { readonly slots: number; readonly weightOf: (row: Projec
 function sizedWeight(row: ProjectRow, slots: number): number {
   const files = projectFilePaths(row.project.absolute).length;
   if (files <= SMALL_PROJECT_FILES) {
-    return 1;
+    return SMALL_PROJECT_WEIGHT;
   }
   return Math.min(slots, files <= MEDIUM_PROJECT_FILES ? 2 : CORES_PER_PROJECT);
 }
@@ -32,7 +34,7 @@ export function packageChecksOf(
   if (packages.length <= SMALL_SCRIPT_RUN) return 'local';
   const small = (row: ProjectRow) =>
     cli.options.jobs === undefined
-      ? capacity.weightOf(row) === 1
+      ? capacity.weightOf(row) === SMALL_PROJECT_WEIGHT
       : projectFilePaths(row.project.absolute).length <= SMALL_PROJECT_FILES;
   return cpus <= 2 && packages.every(small) ? 'single' : 'parallel';
 }
@@ -51,7 +53,12 @@ export function capacityOf(
     return { slots: Math.max(1, Math.min(selected.length, cli.options.jobs)), weightOf: () => 1 };
   }
   const slots = Math.max(1, cpus);
-  const weights = new Map(selected.map((row) => [row, sizedWeight(row, slots)]));
+  const sizes = selected.map((row) => sizedWeight(row, slots));
+  const leavesRoom = slots >= LEAST_CPUS_TO_SHARE && sizes.includes(SMALL_PROJECT_WEIGHT);
+  const largest = leavesRoom ? slots - SMALL_PROJECT_WEIGHT : slots;
+  const weights = new Map(
+    selected.map((row, index) => [row, Math.min(largest, sizes[index] ?? slots)]),
+  );
   const [lightest = slots, next = slots] = [...weights.values()].toSorted((a, b) => a - b);
   return lightest + next > slots
     ? { slots: 1, weightOf: () => 1 }
