@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import type { PlannedFix } from '../typed/fix-types.mts';
-import { MODE_MASK, currentOf } from './restore.mts';
+import { MODE_MASK, currentOf, holdsFixed } from './restore.mts';
 import type {
   Journal,
   EditedLines,
@@ -94,11 +94,26 @@ function noteOriginals(journal: Journal, entries: readonly JournalEntry[]) {
   }
 }
 
-function noteFixed(journal: Journal, entries: readonly JournalEntry[]) {
+function journaledFiles(journal: Journal, entries: readonly JournalEntry[]) {
   const names = entries.flatMap(({ fix }) => fix.edits.flatMap(namesOf));
-  for (const name of new Set(names)) {
+  return [...new Set(names)].flatMap((name) => {
     const { file } = locate(journal.projectRoot, name);
-    if (file !== undefined && journal.originals.has(file)) {
+    return file !== undefined && journal.originals.has(file) ? [file] : [];
+  });
+}
+
+function noteOutsideEdits(journal: Journal, entries: readonly JournalEntry[]) {
+  for (const file of journaledFiles(journal, entries)) {
+    if (!holdsFixed(currentOf(file), journal.fixed.get(file))) {
+      journal.fixed.set(file, { edited: true });
+    }
+  }
+}
+
+function noteFixed(journal: Journal, applied: readonly JournalEntry[]) {
+  for (const file of journaledFiles(journal, applied)) {
+    const fixed = journal.fixed.get(file);
+    if (fixed === undefined || !('edited' in fixed)) {
       journal.fixed.set(file, currentOf(file) ?? { gone: true });
     }
   }
@@ -161,9 +176,10 @@ export function journalWriter(journal: Journal): JournalWriter {
       const entries = planned.filter(
         (entry) => !isLeftOut(journal.leftOut, entry, lines.get(entry)),
       );
+      noteOutsideEdits(journal, entries);
       saveAll(journal);
       const result = applyFixes(journal.projectRoot, snapshot, entries);
-      noteFixed(journal, entries);
+      noteFixed(journal, result.applied);
       saveAll(journal);
       const { events } = journal;
       appendAll(

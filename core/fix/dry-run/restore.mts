@@ -60,9 +60,12 @@ export function restoreOne(file: string, original: Original): void {
   }
 }
 
-function holdsFixed(current: FileState | undefined, fixed: FixedState | undefined) {
+export function holdsFixed(current: FileState | undefined, fixed: FixedState | undefined): boolean {
   if (fixed === undefined) {
     return true;
+  }
+  if ('edited' in fixed) {
+    return false;
   }
   return 'gone' in fixed ? current === undefined : sameState(current, fixed);
 }

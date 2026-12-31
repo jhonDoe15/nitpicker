@@ -426,9 +426,10 @@ tool error, so the run cannot exit 0.
 Without `--fix`, the lint and format analyzers report the same files.
 
 Stopping `--fix` with Ctrl-C, SIGTERM or SIGHUP, or a fix tool or build that ends because of one of
-these, stops the whole fix step: the files `--fix` had changed are put back, unless you edited them
-while it ran. nitpicker says so (`--fix was stopped before it finished` or
-`--fix stopped: <step> was interrupted`). A signal that reaches only nitpicker takes effect when the
+these, stops the fix step: the files `--fix` had changed in the project it was fixing are put back. A
+file you edited while it ran is left as it is and named. In a run of several projects, a project
+whose fix step had finished keeps its fixes. nitpicker says so (`--fix was stopped before it finished`
+or `--fix stopped: <step> was interrupted`). A signal that reaches only nitpicker takes effect when the
 running tool ends.
 
 ### A project tool config is missing or broken

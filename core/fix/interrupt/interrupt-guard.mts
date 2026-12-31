@@ -29,8 +29,13 @@ function endOf(result: unknown): string {
   return typeof signal === 'string' ? signal : `exit status ${String(fieldOf(result, 'status'))}`;
 }
 
+function restoreWritten(journal: Journal): string[] {
+  const originals = new Map([...journal.originals].filter(([file]) => journal.fixed.has(file)));
+  return restoreJournal({ ...journal, originals });
+}
+
 function restoredAfter(stopped: Error, journal: Journal | undefined): Error {
-  const problems = journal === undefined ? [] : restoreJournal(journal);
+  const problems = journal === undefined ? [] : restoreWritten(journal);
   return problems.length === 0
     ? stopped
     : new Error(`${stopped.message}; could not restore ${problems.join('; ')}`);
@@ -49,7 +54,7 @@ function putBack(journal: Journal): void {
   if (journal.fixed.size === 0) {
     return;
   }
-  const problems = restoreJournal(journal);
+  const problems = restoreWritten(journal);
   say(
     problems.length === 0
       ? '--fix was stopped before it finished; the files it had changed were put back'

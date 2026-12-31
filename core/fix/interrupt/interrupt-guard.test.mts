@@ -153,4 +153,22 @@ describe.skipIf(process.platform === 'win32')('--fix when nitpicker itself is si
     },
     60_000,
   );
+
+  it.each(['fix-tools', 'java-format-fix'])(
+    'keeps an edit made during the run, before the signal at %s',
+    (moment) => {
+      const created = repository();
+
+      const result = spawnSync(
+        process.execPath,
+        [SIGNALLED_FIX, created.root, fixCache(), moment, '// mine\n'],
+        { encoding: 'utf8' },
+      );
+
+      expect(result.status).toBe(130);
+      expect(result.stderr).toContain('changed while --fix ran, left as is');
+      expect(read(created, FILE)).toContain('// mine');
+    },
+    60_000,
+  );
 });
