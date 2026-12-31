@@ -1,24 +1,18 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { useTempProjects } from '../../../shared/test-support/temp-projects.mts';
 import { exceptionHint } from '../../../shared/rules/exceptions.mts';
-
-const anyText: unknown = expect.any(String);
 import { parseAnalyzerReport } from '../../../core/diff/comparison/finding-schema.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../shared/values/readers.mts';
 import { parseLintWarnings, readLintFindings } from './javac-lint.mts';
 import { compare, type GuardFinding } from './test-support/guard-compare.mts';
 import { createGuardProjects, javaClass, newLines } from './test-support/guard-project.mts';
 
+const anyText: unknown = expect.any(String);
 const guardProjects = createGuardProjects();
 
-const roots: string[] = [];
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+const projectWith = useTempProjects('nitpicker-lint-');
 
 const REPORT = `Picked up JAVA_TOOL_OPTIONS: -Dhttps.proxyHost=127.0.0.1
 src/main/java/demo/Raw.java:9: warning: [rawtypes] found raw type: List
@@ -38,15 +32,10 @@ build/generated/Gen.java:1: warning: [unchecked] unchecked cast
 `;
 
 function project(files: readonly string[]): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-lint-'));
-  roots.push(root);
-  mkdirSync(path.join(root, 'build/nitpicker'), { recursive: true });
-  writeFileSync(path.join(root, 'build/nitpicker/javac-lint.txt'), REPORT);
-  for (const file of files) {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    writeFileSync(path.join(root, file), '');
-  }
-  return root;
+  return projectWith({
+    'build/nitpicker/javac-lint.txt': REPORT,
+    ...Object.fromEntries(files.map((file) => [file, ''])),
+  });
 }
 
 const ADVICE: Record<string, string> = {
@@ -494,13 +483,12 @@ describe('a failed lint compile that reports no error line', () => {
       sourceRoots: ['src/main/java'],
     }).filter((finding) => finding.rule === 'lint-not-run');
 
-    expect(notRun).toHaveLength(1);
-    expect(notRun[0]?.message).toBe(
+    expect(notRun.map((finding) => finding.message)).toEqual([
       'No javac lint report from the lint compile (javac exited with an error), so raw types, ' +
         'unchecked operations, deprecated calls and redundant casts were not checked. Fix what ' +
         'that compile reports (the main sources, the compile class path and Lombok). If this is ' +
         String.raw`intended, add {"rule":"javac/lint-not-run","paths":["\\*\\*"],"reason":"..."} ` +
         'to "exceptions" in nitpicker.config.json.',
-    );
+    ]);
   });
 });

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../values/readers.mts';
 import { useTempProjects } from '../../test-support/temp-projects.mts';
 import type { EngineLaunch, EngineRun } from '../engine-run.mts';
 import { moduleLaunch } from './module-launch.mts';
@@ -238,7 +238,8 @@ describe('moduleLaunch', () => {
       '--out',
       'b',
     ];
-    const main = launch(['--files', 'a.txt', '--jdk', '/jdk', '--out', 'a'], OPTIONS);
+    const named = ['--files', 'a.txt', '--jdk', '/jdk', '--out', 'a'];
+    const main = launch(named, OPTIONS);
     const test = launch(plain, OPTIONS);
 
     expect([main(), test()]).toStrictEqual([DONE, DONE]);
@@ -248,9 +249,11 @@ describe('moduleLaunch', () => {
       '/jdk',
       'java-module',
     ]);
-    expect(engine.calls[0]?.request).toMatchObject({
-      families: [{}, { arguments: plain }],
-    });
+    expect(
+      listOf(fieldOf(engine.calls[0]?.request, 'families')).map((family) =>
+        fieldOf(family, 'arguments'),
+      ),
+    ).toStrictEqual([named, plain]);
   });
 
   it('starts calls with other build-wide settings alone, all before the first wait', () => {
