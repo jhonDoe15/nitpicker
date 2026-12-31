@@ -511,6 +511,7 @@
 ["inferred/t/Twice.java", 10, "unchecked", "unchecked conversion"],
 ["inferred/t/Twice.java", 10, "unchecked", "unchecked conversion"],
 ["inferred/t/Unseen.java", 10, "rawtypes", "found raw type: List"],
+["inferred/v/AnnotatedRaw.java", 18, "unchecked", "unchecked assignment to variable value as member of raw type @v.AnnotatedRaw.Mark Box"],
 ["inferred/v/BoundedLoops.java", 7, "removal", "Gone in lib has been deprecated and marked for removal"],
 ["inferred/v/BoundedLoops.java", 7, "removal", "Gone in lib has been deprecated and marked for removal"],
 ["inferred/v/BoundedLoops.java", 7, "removal", "Gone in lib has been deprecated and marked for removal"],

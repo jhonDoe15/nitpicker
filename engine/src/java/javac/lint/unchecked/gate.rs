@@ -9,7 +9,8 @@ use super::super::cast::captured;
 use super::Unchecked;
 use super::casts::inferred_result;
 use super::varargs::in_scope;
-use crate::engine::source::{named_children, parent};
+use crate::engine::source::{SourceFile, named_children, parent};
+use crate::java::types::index::TypeIndex;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -54,7 +55,7 @@ fn written_raw<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &
         if !matches!(node.kind(), "type_identifier" | "scoped_type_identifier") || !counted(node) {
             continue;
         }
-        let text: String = lint.file.text_of(node).split_whitespace().collect();
+        let (text, annotated) = written_name(lint.file, node);
         if text == "var" {
             if inferred_local(unchecked, node) {
                 return Some((node, "a `var` whose type javac infers"));
@@ -68,6 +69,12 @@ fn written_raw<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &
         if class.is_none() && !(node.kind() == "type_identifier" && in_scope(unchecked, node).contains(&text)) {
             return Some((node, "a type the engine does not know"));
         }
+        if annotated {
+            if class.is_some_and(|class| may_be_generic(lint.index, &class)) {
+                return Some((node, "a raw type written with annotations"));
+            }
+            continue;
+        }
         if super::super::raw::raw_name(lint.index, unchecked.resolver, lint.file, node).is_none() {
             continue;
         }
@@ -76,6 +83,34 @@ fn written_raw<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &
         }
     }
     None
+}
+
+/// The name of a written type without the annotations between its parts, and whether it has any: `Outer.@N Inner`.
+fn written_name(file: &SourceFile, node: Node) -> (String, bool) {
+    let mut marks: Vec<Node> = Vec::new();
+    let mut waiting = vec![node];
+    while let Some(part) = waiting.pop() {
+        if matches!(part.kind(), "marker_annotation" | "annotation") {
+            marks.push(part);
+        } else {
+            waiting.extend(named_children(part));
+        }
+    }
+    marks.sort_by_key(Node::start_byte);
+    let mut text = String::new();
+    let mut from = node.start_byte();
+    for mark in &marks {
+        text.push_str(&file.text[from..mark.start_byte()]);
+        from = mark.end_byte();
+    }
+    text.push_str(&file.text[from..node.end_byte()]);
+    (text.split_whitespace().collect(), !marks.is_empty())
+}
+
+/// Whether a class, or a class around it, takes type arguments, so that its bare name can be a raw type.
+fn may_be_generic(index: &TypeIndex, class: &str) -> bool {
+    let mut ends = class.match_indices('.').map(|(end, _)| end).chain([class.len()]);
+    ends.any(|end| index.get(&class[..end]).is_some() && index.generic(&class[..end]))
 }
 
 /// Whether the locals declared with this `var` have a type the engine can get wrong: one javac infers and the engine
