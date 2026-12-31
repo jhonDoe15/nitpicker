@@ -1,9 +1,6 @@
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { HIDDEN_INHERITED_FIELD_RULE } from '../../../catalog/rules/review-rule-names.mts';
-import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
-import { reviewRows } from '../engine-rows/review-rows.mts';
-import type { MainSourceOptions } from '../java-sources.mts';
+import { ruleReader } from '../engine-rows/rule-reader.mts';
 
 function hideMessage(kind: string, name: string, owner: string): string {
   return (
@@ -14,25 +11,13 @@ function hideMessage(kind: string, name: string, owner: string): string {
   );
 }
 
-export function readHiddenFieldFindings(
-  projectRoot: string,
-  options: MainSourceOptions,
-  rows = reviewRows(projectRoot, options, [HIDDEN_INHERITED_FIELD_RULE]),
-): ReviewFinding[] {
-  const finding = findingFactory();
-  return rows
-    .filter(({ rule }) => rule === HIDDEN_INHERITED_FIELD_RULE)
-    .map(({ rule, file, line, data }) => {
-      const name = textOf(data['name']);
-      return finding({
-        rule,
-        file,
-        line,
-        symbol: name,
-        key: `${file}:${textOf(data['type'])}:${textOf(data['scope'])}:${name}`,
-        message: hideMessage(textOf(data['kind']), name, textOf(data['owner'])),
-      });
-    });
-}
+export const readHiddenFieldFindings = ruleReader(HIDDEN_INHERITED_FIELD_RULE, ({ file, data }) => {
+  const name = textOf(data['name']);
+  return {
+    symbol: name,
+    key: `${file}:${textOf(data['type'])}:${textOf(data['scope'])}:${name}`,
+    message: hideMessage(textOf(data['kind']), name, textOf(data['owner'])),
+  };
+});
 
 export const HIDDEN_INHERITED_FIELD_ALLOWED = hideMessage('variable', '<name>', '<Superclass>');

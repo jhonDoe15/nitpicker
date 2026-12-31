@@ -100,15 +100,14 @@ describe('documented null results', () => {
     expect(documented('/** @return null if absent */')).toHaveLength(1);
   });
 
-  it('ignores a javadoc comment that is never closed', () => {
-    expect(documented('/** @return null if absent')).toEqual([]);
-  });
-
-  it('ends the return tag at a following tag written with a doubled asterisk', () => {
-    expect(documented('/**\n * @return the name\n ** @param key null if absent\n */')).toEqual([]);
-  });
-
-  it('finds nothing in a comment without a return tag', () => {
-    expect(documented('/** Null if absent. */')).toEqual([]);
+  it.each([
+    ['a javadoc comment that is never closed', '/** @return null if absent'],
+    [
+      'a tag after the return tag, written with a doubled asterisk',
+      '/**\n * @return the name\n ** @param key null if absent\n */',
+    ],
+    ['a comment without a return tag', '/** Null if absent. */'],
+  ])('finds nothing in %s', (_, comment) => {
+    expect(documented(comment)).toEqual([]);
   });
 });

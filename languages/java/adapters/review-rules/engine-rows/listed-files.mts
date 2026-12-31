@@ -4,7 +4,7 @@ import {
   ROUND_TRIP_RULE,
   SPRING_CONTEXT_RULE,
 } from '../../../catalog/rules/review-rule-names.mts';
-import { constantFiles } from '../copied-constants/constant-files.mts';
+import { constantFiles } from './constant-files.mts';
 import {
   type MainSourceOptions,
   pathInside,
