@@ -1,0 +1,61 @@
+{
+  "issue": 5978,
+  "language": "typescript",
+  "rules": ["unverified-token-trusted"],
+  "runner": "command",
+  "command": [
+    "unverified-token-trusted",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "gate": ["eslint-lint", "typescript-typecheck", "structure"],
+  "expect": "Reports a token from the caller that is decoded, never verified, and then trusted. No wrong reports.",
+  "cases": [
+    {
+      "name": "car-rental-protect-middleware",
+      "kind": "fix",
+      "repo": "https://github.com/Chirag00555/paras-car-rentals",
+      "commit": "389d37474dbad3ac5c48a846c7acfbc649e0a0fb",
+      "fixed": "512c78be4a1634ed46392fb5e4d1254dfbfc1752",
+      "files": ["Server"],
+      "at": [
+        {
+          "file": "Server/middleware/auth.js",
+          "lines": [13, 13]
+        }
+      ]
+    },
+    {
+      "name": "progress-tracker-routes",
+      "kind": "sample",
+      "repo": "https://github.com/devsilasfreitas/progress-tracker-backend",
+      "commit": "4a655888d2478a0a7e5ac6d35ddb296747f5764c",
+      "files": ["src"]
+    },
+    {
+      "name": "commune-route-handlers",
+      "kind": "sample",
+      "repo": "https://github.com/davidmenc1/commune",
+      "commit": "e0bcb06196a8ff3a98b787cb8599ec79ba16340e",
+      "files": ["."]
+    },
+    {
+      "name": "fixhub-gateways",
+      "kind": "sample",
+      "repo": "https://github.com/Zansphere/fixhub",
+      "commit": "975d7612af1db2c55a10c91abbfdf8bbfd960db1",
+      "files": ["apps/backend/src"]
+    },
+    {
+      "name": "shoplist-services",
+      "kind": "sample",
+      "repo": "https://github.com/s0vit/shoplist-be",
+      "commit": "2c826164f2d7d878e342707abff50e1053596fff",
+      "files": ["src", "tsconfig.json"]
+    }
+  ]
+}

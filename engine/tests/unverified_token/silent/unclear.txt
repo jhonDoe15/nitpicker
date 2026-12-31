@@ -1,0 +1,176 @@
+=== the token is handed to a function that cannot be read
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { assertGenuine } from '@acme/tokens';
+import { prisma } from './db';
+const app = express();
+app.get('/notes', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  await assertGenuine(token);
+  const { sub } = jwt.decode(token) as { sub: string };
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== a middleware of a package that cannot be read is named after signing in
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { requireUser } from '@acme/gateway';
+import { prisma } from './db';
+const app = express();
+app.use(requireUser);
+app.get('/notes', async (req, res) => {
+  const { sub } = jwt.decode(req.headers.authorization.slice(7)) as { sub: string };
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== a wrapper around the handler that cannot be read
+--- app/api/notes/route.ts
+import { withSession } from '@acme/next';
+import { decodeJwt } from 'jose';
+import { prisma } from '@/lib/db';
+export const GET = withSession(async (request: Request) => {
+  const { sub } = decodeJwt(request.headers.get('authorization')!.slice(7));
+  return Response.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== a decorator of the project whose guard cannot be found
+--- src/notes.controller.ts
+import { Controller, Get, Headers } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Authenticated } from '@acme/nest-auth';
+import { prisma } from './db';
+@Authenticated()
+@Controller('notes')
+export class NotesController {
+  constructor(private readonly jwt: JwtService) {}
+  @Get()
+  list(@Headers('authorization') header: string) {
+    return prisma.note.findMany({ where: { ownerId: this.jwt.decode(header.slice(7)).sub } });
+  }
+}
+=== a helper that nothing in the project calls
+--- src/current-user.ts
+import type { Request } from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+export function currentUser(req: Request) {
+  const { sub } = jwt.decode(req.cookies.token) as { sub: string };
+  return prisma.user.findUnique({ where: { id: sub } });
+}
+=== a guard that no route of the project uses
+--- src/roles.guard.ts
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private readonly jwt: JwtService) {}
+  canActivate(context: ExecutionContext) {
+    return this.jwt.decode(context.switchToHttp().getRequest().cookies.token).role === 'admin';
+  }
+}
+=== a router whose place in the application is not shown
+--- src/routes/notes.ts
+import { Router } from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from '../db';
+export const notes = Router();
+notes.get('/', async (req, res) => {
+  const { sub } = jwt.decode(req.headers.authorization.slice(7)) as { sub: string };
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== the token comes from where the code does not say
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { currentToken } from '@acme/context';
+import { prisma } from './db';
+const app = express();
+app.get('/notes', async (req, res) => {
+  const { sub } = jwt.decode(currentToken()) as { sub: string };
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== AWS Lambda: the authorizer of the gateway checks before the function runs
+--- src/list.ts
+import type { APIGatewayProxyEvent } from 'aws-lambda';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+export const handler = async (event: APIGatewayProxyEvent) => {
+  const { sub } = jwt.decode(event.headers.Authorization!.slice(7)) as { sub: string };
+  return { statusCode: 200, body: JSON.stringify(await prisma.note.findMany({ where: { ownerId: sub } })) };
+};
+=== Supabase: the platform checks the token before an edge function runs
+--- supabase/functions/notes/index.ts
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { decodeJwt } from 'npm:jose@5';
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+Deno.serve(async (request) => {
+  const { sub } = decodeJwt(request.headers.get('Authorization')!.slice(7));
+  const { data } = await admin.from('notes').select().eq('owner_id', sub);
+  return Response.json(data);
+});
+=== a header that only a proxy in front of the server writes
+--- src/server.ts
+import express from 'express';
+import { decodeJwt } from 'jose';
+import { prisma } from './db';
+const app = express();
+app.get('/notes', async (req, res) => {
+  const { email } = decodeJwt(req.header('x-goog-iap-jwt-assertion')!);
+  const { sub } = decodeJwt(req.header('x-amzn-oidc-data')!);
+  const visitor = decodeJwt(req.header('cf-access-jwt-assertion')!);
+  res.json(await prisma.note.findMany({ where: { OR: [{ email }, { ownerId: sub }, { email: visitor.email }] } }));
+});
+=== a message from another service of the same system
+--- src/notes.controller.ts
+import { Controller } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { GrpcMethod, MessagePattern, Payload } from '@nestjs/microservices';
+import { prisma } from './db';
+@Controller()
+export class NotesController {
+  constructor(private readonly jwt: JwtService) {}
+  @MessagePattern({ cmd: 'notes' })
+  list(@Payload() message: { token: string }) {
+    return prisma.note.findMany({ where: { ownerId: this.jwt.decode(message.token).sub } });
+  }
+  @GrpcMethod('Notes', 'Count')
+  count(request: { token: string }) {
+    return prisma.note.count({ where: { ownerId: this.jwt.decode(request.token).sub } });
+  }
+}
+=== the unchecked way is only taken on the machine of a developer
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+const claimsOf = (token: string) => {
+  if (process.env.NODE_ENV === 'development') {
+    return jwt.decode(token) as { sub: string };
+  }
+  return jwt.verify(token, process.env.JWT_SECRET!) as { sub: string };
+};
+app.get('/notes', async (req, res) => {
+  const { sub } = claimsOf(req.headers.authorization.slice(7));
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== a test server
+--- test/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from '../src/db';
+export const app = express();
+app.get('/me', async (req, res) => {
+  const { sub } = jwt.decode(req.headers.authorization.slice(7)) as { sub: string };
+  res.json(await prisma.user.findUnique({ where: { id: sub } }));
+});
+=== a claim is handed to a service that cannot be read
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { track } from '@acme/usage';
+const app = express();
+app.post('/events', async (req, res) => {
+  const { sub } = jwt.decode(req.headers.authorization.slice(7)) as { sub: string };
+  await track(sub, req.body.event);
+  res.sendStatus(202);
+});

@@ -1,0 +1,137 @@
+=== a helper that only decodes is reported where the route hands it the token
+--- src/lib/token.ts
+import jwt from 'jsonwebtoken';
+export const decodeToken = (token: string) => jwt.decode(token) as { sub: string; exp: number };
+--- src/server.ts
+import express from 'express';
+import { prisma } from './db';
+import { decodeToken } from './lib/token';
+const app = express();
+app.get('/notes', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  const { sub } = «decodeToken(token)»;
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== only the caller that trusts the helper is reported, not the one that reads the expiry
+--- src/lib/token.ts
+import jwt from 'jsonwebtoken';
+export function readToken(token: string) {
+  const payload = jwt.decode(token);
+  if (!payload || typeof payload === 'string') {
+    throw new Error('Not a token');
+  }
+  return payload;
+}
+--- src/server.ts
+import express from 'express';
+import { prisma } from './db';
+import { readToken } from './lib/token';
+const app = express();
+app.get('/session', (req, res) => {
+  const { exp } = readToken(req.cookies.token);
+  res.json({ endsIn: exp! * 1000 - Date.now() });
+});
+app.get('/notes', async (req, res) => {
+  const { sub } = «readToken(req.cookies.token)»;
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== a helper that takes the token from the request itself holds the decode to fix
+--- src/lib/current-user.ts
+import type { Request } from 'express';
+import jwt from 'jsonwebtoken';
+export const currentUser = (req: Request) => «jwt.decode(req.cookies.token)» as { id: string };
+--- src/server.ts
+import express from 'express';
+import { prisma } from './db';
+import { currentUser } from './lib/current-user';
+const app = express();
+app.get('/notes', async (req, res) => {
+  res.json(await prisma.note.findMany({ where: { ownerId: currentUser(req).id } }));
+});
+app.get('/orders', async (req, res) => {
+  res.json(await prisma.order.findMany({ where: { userId: currentUser(req).id } }));
+});
+=== a function called verifyToken that only decodes verifies nothing
+--- src/lib/token.ts
+import jwt from 'jsonwebtoken';
+export function verifyToken(token: string) {
+  try {
+    return jwt.decode(token) as { id: string };
+  } catch {
+    return null;
+  }
+}
+--- src/server.ts
+import express from 'express';
+import { prisma } from './db';
+import { verifyToken } from './lib/token';
+const app = express();
+app.get('/notes', async (req, res) => {
+  const user = «verifyToken(req.cookies.token)»;
+  if (!user) return res.sendStatus(401);
+  return res.json(await prisma.note.findMany({ where: { ownerId: user.id } }));
+});
+=== a hand-written decoder in another module is followed like a library
+--- lib/jwt.ts
+export function parseJwt(token: string) {
+  const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  const json = Buffer.from(base64, 'base64').toString();
+  return JSON.parse(json);
+}
+--- app/api/notes/route.ts
+import { cookies } from 'next/headers';
+import { prisma } from '@/lib/db';
+import { parseJwt } from '../../../lib/jwt';
+export async function GET() {
+  const token = (await cookies()).get('token')!.value;
+  const claims = «parseJwt(token)»;
+  return Response.json(await prisma.note.findMany({ where: { ownerId: claims.sub } }));
+}
+=== a token service of the project decodes for a controller, behind a class of its own
+--- src/tokens/tokens.service.ts
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+@Injectable()
+export class TokensService {
+  constructor(private readonly jwtService: JwtService) {}
+  decode(token: string): { userId: string } {
+    try {
+      const { userId } = this.jwtService.decode(token);
+      return { userId };
+    } catch {
+      throw new BadRequestException('Invalid token');
+    }
+  }
+}
+--- src/notes/notes.controller.ts
+import { Controller, Get, Headers } from '@nestjs/common';
+import { prisma } from '../db';
+import { TokensService } from '../tokens/tokens.service';
+@Controller('notes')
+export class NotesController {
+  constructor(private readonly tokens: TokensService) {}
+  @Get()
+  list(@Headers('authorization') header: string) {
+    const { userId } = «this.tokens.decode(header.slice(7))»;
+    return prisma.note.findMany({ where: { ownerId: userId } });
+  }
+}
+=== the id goes through two functions before it picks the rows
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { overview } from './overview';
+const app = express();
+app.get('/overview', async (req, res) => {
+  const claims = «jwt.decode(req.cookies.token)» as { sub: string };
+  res.json(await overview({ userId: claims.sub, year: Number(req.query.year) }));
+});
+--- src/overview.ts
+import { invoicesOf } from './invoices';
+export async function overview({ userId, year }: { userId: string; year: number }) {
+  const invoices = await invoicesOf(userId, year);
+  return { count: invoices.length, invoices };
+}
+--- src/invoices.ts
+import { prisma } from './db';
+export const invoicesOf = (owner: string, year: number) => prisma.invoice.findMany({ where: { owner, year } });

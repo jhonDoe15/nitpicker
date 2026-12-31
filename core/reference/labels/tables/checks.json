@@ -103,6 +103,7 @@
   "structure/payment-amount-from-request": ["security"],
   "structure/request-without-route": ["bug"],
   "structure/row-change-without-effect": ["bug"],
+  "structure/unverified-token-trusted": ["security"],
   "structure/stale-prop-copy": ["bug", "react"],
   "structure/lossy-json-type": ["bug"],
   "structure/failed-read-as-empty": ["bug", "reliability"],

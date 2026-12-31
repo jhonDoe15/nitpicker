@@ -21,6 +21,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   skippedMonth: 'skipped-month',
   lostStoredUpdate: 'lost-update',
   rowChangeWithoutEffect: 'row-change-without-effect',
+  unverifiedTokenTrusted: 'unverified-token-trusted',
 };
 
 const SCRIPTS = {
@@ -167,6 +168,15 @@ function rowChangeRule(id: string): RuleEntry {
   };
 }
 
+function unverifiedTokenRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a token that the caller sends is only decoded, by a library or by hand, and what it says decides who is let in, picks records, goes into a new token or session, or becomes the user of the request; tokens verified in the same code or before the handler, tokens found in storage, expired tokens whose check failed only for that, reads of the expiry or an id, browser code, pages that pass the token on to an API, gateway headers, service messages, and code the rule cannot read are left alone',
+  };
+}
+
 export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
   return [
     {
@@ -211,6 +221,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
     },
     ...changedValueRules(ids),
     paymentAmountRule(ids.paymentAmountFromRequest),
+    unverifiedTokenRule(ids.unverifiedTokenTrusted),
     lostUpdateRule(ids.lostStoredUpdate),
     rowChangeRule(ids.rowChangeWithoutEffect),
   ];

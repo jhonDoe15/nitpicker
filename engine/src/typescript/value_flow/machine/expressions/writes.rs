@@ -59,6 +59,10 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
 
     fn store(&mut self, object: &'a Expression<'a>, key: &str, field: Field<'a>) {
         let base = self.evaluate(object);
+        let written = self.text(object.span());
+        if self.rules.stored(&base, written, key, &field.value) {
+            return;
+        }
         if let (Shape::Caller, Some(origin)) = (&base.shape, base.origins.first()) {
             self.overrides.insert(format!("{}.{key}", origin.path), field.value);
         } else if let Expression::Identifier(id) = object

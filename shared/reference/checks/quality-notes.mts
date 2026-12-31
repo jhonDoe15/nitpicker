@@ -36,6 +36,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'The row is a wrapper that keeps the data inside, so the password is still sent and the token is neither sent nor saved, and nothing fails.',
     'Change a plain copy, such as `user.toObject()` or `user.toJSON()`, or add the field to the schema.',
   ],
+  'unverified-token-trusted': [
+    'A token the caller sends that is only decoded, never verified, and then says who the caller is or what they may do.',
+    'Decoding reads a token without looking at its signature, so anyone can write one with any user id or role. Everything works in tests, because real tokens decode too.',
+    'Verify the token with the key of whoever signed it, such as `verify` of `jsonwebtoken` or `jwtVerify` of `jose`, and use only what the check returns.',
+  ],
   'stale-prop-copy': [
     'A component that copies a prop into `useState`, rendered without a `key` where its parent can hand it another value while it stays on screen, such as an edit form beside a list of records.',
     'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',

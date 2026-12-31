@@ -1,0 +1,150 @@
+=== jsonwebtoken: the whole token is asked for, and its payload is trusted
+--- src/server.ts
+import express from 'express';
+import * as jsonwebtoken from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.get('/me', async (req, res) => {
+  const whole = «jsonwebtoken.decode(req.headers.authorization.slice(7), { complete: true })»;
+  res.json(await prisma.user.findUnique({ where: { id: whole?.payload.sub as string } }));
+});
+=== jsonwebtoken: a secret handed to decode changes nothing
+--- src/server.ts
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const { prisma } = require('./db');
+const app = express();
+app.get('/me', async (req, res) => {
+  const user = «jwt.decode(req.cookies.token, process.env.JWT_SECRET)»;
+  res.json(await prisma.user.findUnique({ where: { id: user.id } }));
+});
+=== @nestjs/jwt: the service is made by hand
+--- src/ocr.controller.ts
+import { Body, Controller, Headers, Post } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { prisma } from './db';
+@Controller('ocr')
+export class OcrController {
+  @Post()
+  save(@Headers('Authorization') authorization: string, @Body() body: { text: string }) {
+    const service = new JwtService({});
+    const decoded = «service.decode(authorization.split(' ')[1])»;
+    return prisma.scan.create({ data: { userId: decoded['sub'], text: body.text } });
+  }
+}
+=== jose: the namespace import
+--- app/api/me/route.ts
+import * as jose from 'jose';
+import { prisma } from '@/lib/db';
+export async function GET(request: Request) {
+  const { sub } = «jose.decodeJwt(request.headers.get('authorization')!.slice(7))»;
+  return Response.json(await prisma.user.findUnique({ where: { id: sub } }));
+}
+=== jose: an unsecured token has no signature at all
+--- app/api/me/route.ts
+import { UnsecuredJWT } from 'jose';
+import { prisma } from '@/lib/db';
+export async function GET(request: Request) {
+  const { payload } = «UnsecuredJWT.decode(request.headers.get('x-session')!)»;
+  return Response.json(await prisma.user.findUnique({ where: { id: payload.sub } }));
+}
+=== jwt-decode: the default import of older versions
+--- src/server.ts
+import express from 'express';
+import jwt_decode from 'jwt-decode';
+import { prisma } from './db';
+const app = express();
+app.get('/me', async (req, res) => {
+  const { id } = «jwt_decode<{ id: string }>(req.cookies.token)»;
+  res.json(await prisma.user.findUnique({ where: { id } }));
+});
+=== fast-jwt: a decoder made for the file
+--- src/server.ts
+import express from 'express';
+import { createDecoder } from 'fast-jwt';
+import { prisma } from './db';
+const read = createDecoder();
+const app = express();
+app.get('/me', async (req, res) => {
+  const { sub } = «read(req.headers.authorization.slice(7))»;
+  res.json(await prisma.user.findUnique({ where: { id: sub } }));
+});
+=== @fastify/jwt: the decode of the server instead of the request
+--- src/server.ts
+import fastifyJwt from '@fastify/jwt';
+import Fastify from 'fastify';
+import { prisma } from './db';
+const fastify = Fastify();
+await fastify.register(fastifyJwt, { secret: process.env.JWT_SECRET! });
+fastify.get('/me', async (request) => {
+  const claims = «fastify.jwt.decode<{ sub: string }>(request.headers.authorization!.slice(7))»;
+  return prisma.user.findUnique({ where: { id: claims!.sub } });
+});
+=== jwt-simple: its decode checks the signature unless the third argument turns that off
+--- src/server.ts
+import express from 'express';
+import jwt from 'jwt-simple';
+import { prisma } from './db';
+const app = express();
+app.get('/me', async (req, res) => {
+  const { sub } = «jwt.decode(req.headers.authorization.slice(7), process.env.JWT_SECRET!, true)»;
+  res.json(await prisma.user.findUnique({ where: { id: sub } }));
+});
+=== a Cloudflare worker decodes with the package for workers
+--- src/index.ts
+import jwt from '@tsndr/cloudflare-worker-jwt';
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const token = request.headers.get('Authorization')?.split(' ')[1] ?? '';
+    const { payload } = «jwt.decode<{ sub: string }>(token)»;
+    const rows = await env.DB.prepare('select * from notes where owner = ?').bind(payload?.sub).all();
+    return Response.json(rows.results);
+  },
+};
+=== by hand: the middle part of the token is parsed in one expression
+--- app/api/me/route.ts
+import { prisma } from '@/lib/db';
+export async function GET(request: Request) {
+  const token = request.headers.get('authorization')!.split(' ')[1];
+  const claims = «JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'))»;
+  return Response.json(await prisma.user.findUnique({ where: { id: claims.sub } }));
+}
+=== by hand: the middle part of the token is parsed in steps
+--- src/server.ts
+import express from 'express';
+import { prisma } from './db';
+const app = express();
+app.get('/me', async (req, res) => {
+  const [, payload] = req.cookies.token.split('.');
+  const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+  const text = atob(base64);
+  const user = «JSON.parse(text)»;
+  res.json(await prisma.user.findUnique({ where: { id: user.id } }));
+});
+=== two routes that decode for themselves are two findings
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.get('/contracts', async (req, res) => {
+  const { sub } = «jwt.decode(req.headers.authorization)» as { sub: string };
+  res.json(await prisma.contract.findMany({ where: { userId: sub } }));
+});
+app.post('/contracts', async (req, res) => {
+  const { sub } = «jwt.decode(req.headers.authorization)» as { sub: string };
+  res.json(await prisma.contract.create({ data: { userId: sub, title: req.body.title } }));
+});
+=== one decode that is trusted twice is one finding
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.post('/contracts', async (req, res) => {
+  const { sub, role } = «jwt.decode(req.headers.authorization)» as { sub: string; role: string };
+  if (role !== 'seller') return res.sendStatus(403);
+  await prisma.contract.create({ data: { userId: sub, title: req.body.title } });
+  await prisma.log.create({ data: { userId: sub, what: 'contract' } });
+  return res.sendStatus(201);
+});
