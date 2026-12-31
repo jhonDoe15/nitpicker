@@ -185,7 +185,12 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   process supervisor in `languages/java/maven/parallel/`, at most one per CPU. Measured against
   running the same tools one after another (full runs, findings identical): 14.1 s against 17.0 s
   on the single-module fixture (median of 4) and 23.0 s against 28.7 s on the three-module fixture
-  (median of 3). With an injected process runner (tests) the tools run one after another in the
+  (median of 3). A `--quick` run puts these tools of all modules into one queue, so a large module does
+  not leave cores idle while the next ones wait: 42.8 s against 44.7 s on a project of seven modules
+  (mean of 4 pairs, findings identical). Error Prone's JVM, for source sets the engine leaves to it,
+  then gets the memory of one tool slot instead of two. The Kotlin tools (detekt, the formatter) still
+  run module by module before that queue. A full run checks one module after the other, because PIT
+  already uses every CPU inside its module. With an injected process runner (tests) the tools run one after another in the
   calling process.
 
 ## Large Gradle builds

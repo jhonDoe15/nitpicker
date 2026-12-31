@@ -118,8 +118,6 @@
     "languages/java/adapters/reporting/checkstyle/stray-semicolon.mts",
     "languages/java/adapters/reporting/kotlin-format-reports.mts",
     "languages/java/adapters/reporting/kotlin-notes/kotlin-notes.mts",
-    "languages/java/adapters/reuse/source/definitions/definition-lookups.mts",
-    "languages/java/adapters/reuse/source/jvm-declarations.mts",
     "languages/java/adapters/review-rules/case-lookups/case-lookups.mts",
     "languages/java/adapters/review-rules/copied-constants/copied-constants.mts",
     "languages/java/adapters/review-rules/enum-predicates.mts",

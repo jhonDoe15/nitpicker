@@ -86,6 +86,21 @@ function writeLists({ language, folder, files, every, fromRoot, fromFolder }: So
   writeLines(fromFolder, chosen, (file) => path.posix.relative(folder, file));
 }
 
+function reuseCall({ files }: Source, lists: string): string[] {
+  const request = path.join(lists, 'java-reuse-request.txt');
+  const sources = files.map((file) => ({ path: file, display: file, module: '' }));
+  writeLines(request, [{ exceptions: [], packages: [{ root: '' }] }, ...sources], (line) =>
+    JSON.stringify(line),
+  );
+  return [
+    'java-reuse-rules',
+    '--in',
+    request,
+    '--out',
+    path.join(lists, 'java-reuse-answer.jsonl'),
+  ];
+}
+
 function factCalls({ language, folder, fromFolder }: Source): string[][] {
   return ['context', 'call-sites'].map((command) => [
     command,
@@ -107,7 +122,7 @@ export function recordingCalls(tracked: Tracked, lists: string): string[][] {
   return [
     javaRules,
     ...RULE_FAMILIES.map((family) => [...javaRules, '--rules', ...family]),
-    ['java-reuse', FILES, java.fromRoot],
+    reuseCall(java, lists),
     ...factCalls(java),
     ['typescript-lint', FILES, typescript.fromRoot],
     ['typescript-reuse', FILES, typescript.fromRoot],

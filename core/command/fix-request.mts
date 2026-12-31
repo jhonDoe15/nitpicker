@@ -32,6 +32,8 @@ type FixCli = VerifyCli & {
 
 type FixResult = FixOutcome;
 
+const NOTHING_FIXED: FixResult = { fixedFiles: [], toolErrors: [] };
+
 function writeSections(cli: FixCli, sections: readonly Section[]): void {
   const logFile = path.join(cli.outputRoot, FIX_LOG_FILE);
   cli.stdout.write(sections.map((section) => sectionText(section, logFile)).join(''));
@@ -44,7 +46,7 @@ export async function fixIfRequested(
   base: { readonly baseRef: unknown },
 ): Promise<FixResult> {
   if (!cli.options.fix) {
-    return { fixedFiles: [], toolErrors: [] };
+    return NOTHING_FIXED;
   }
   if (!cli.options.dryRun) {
     clearDryRunOutput(cli.outputRoot);
@@ -103,9 +105,9 @@ type SnapshotFixRun = {
 export async function fixAllFilesIfRequested(
   cli: SnapshotFixCli,
   run: SnapshotFixRun,
-): Promise<readonly unknown[]> {
+): Promise<FixResult> {
   if (!cli.options.fix) {
-    return [];
+    return NOTHING_FIXED;
   }
   const repositoryRoot = await realpath(
     runGit(run.currentProjectRoot, ['rev-parse', '--show-toplevel']).trim(),
@@ -126,5 +128,5 @@ export async function fixAllFilesIfRequested(
   for (const error of result.toolErrors) {
     cli.stderr.write(`nitpicker: fix tool error: ${JSON.stringify(error)}\n`);
   }
-  return result.toolErrors;
+  return result;
 }

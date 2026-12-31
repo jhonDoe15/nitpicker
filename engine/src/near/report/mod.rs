@@ -8,7 +8,9 @@ mod versions;
 
 pub(crate) use given::{Read, report_of};
 
-use crate::near::findings::{Finding, Prepared, RawUnit, found_in, input_problem, parsed, prepared, whole_match};
+use crate::near::findings::{
+    Finding, Prepared, RawUnit, found_in, input_problem, parsed, prepared, unique_ids, whole_match,
+};
 use crate::near::judge::meaning::same_meaning;
 use crate::near::text::{list_names, mapped_surrogates};
 use crate::near::tree::{Tree, compare_text, json_text, make, text as text_of};
@@ -66,6 +68,8 @@ struct Options {
     exact_copies_reported: bool,
     #[serde(default)]
     matches_only: bool,
+    #[serde(default)]
+    all_pairs: bool,
 }
 
 pub(super) struct Unit {
@@ -203,7 +207,7 @@ fn line(report: &Report) -> String {
 }
 
 /// The input is a line of options, then each unit's line with its tree on the next one. Each output line is a
-/// finding's place and message values, or with `matchesOnly` one kept pair.
+/// finding's place and message values, with `matchesOnly` one kept pair, or with `allPairs` every pair judged a copy.
 pub fn near_duplicate_report(args: &[String]) {
     let (input, out) = crate::cli::in_and_out("near-duplicate-report", args);
     let text = crate::cli::args::read(&input);
@@ -218,7 +222,7 @@ pub fn near_duplicate_report(args: &[String]) {
         trees.push(lines.next().unwrap_or_else(|| input_problem("a unit without a tree")));
     }
     let trees = parsed(&trees);
-    let raw: Vec<RawUnit> = headers
+    let mut raw: Vec<RawUnit> = headers
         .iter()
         .map(|header| RawUnit {
             id: format!("{}#{}", header.file, header.name),
@@ -227,6 +231,7 @@ pub fn near_duplicate_report(args: &[String]) {
             is_final: header.is_final,
         })
         .collect();
+    unique_ids(&mut raw);
     let findings = found_in(&raw, &trees);
     let units: Vec<Unit> = headers
         .into_iter()
@@ -245,7 +250,9 @@ pub fn near_duplicate_report(args: &[String]) {
             tree,
         })
         .collect();
-    let written: Vec<String> = if options.matches_only {
+    let written: Vec<String> = if options.all_pairs {
+        findings.iter().map(crate::near::findings::Finding::line).collect()
+    } else if options.matches_only {
         matching(&units, findings, options.exact_copies_reported)
     } else {
         reported(&units, findings, options.exact_copies_reported)

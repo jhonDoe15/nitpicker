@@ -1,6 +1,5 @@
 //! What a Java or Kotlin file declares, read from its tokens without a parser: brackets, the package and import
-//! header, and the members of its types. A port of `languages/java/adapters/reuse/source/jvm-members.mts`,
-//! `jvm-declarations.mts` and the member search of `jvm-definitions.mts`, on the same tokens.
+//! header, and the members of its types.
 mod header;
 mod java;
 mod kotlin;

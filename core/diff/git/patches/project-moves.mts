@@ -32,7 +32,11 @@ export function resolveBaseProjectPath({
   changes = readRepositoryChanges({ repositoryRoot, mergeBaseSha, headSha }),
 }: Omit<ProjectRequest, 'baseProjectRelativePath'>): string {
   const headProject = repositoryPath(projectRelativePath);
-  const baseLocations = PROJECT_MARKERS.map((marker) => joinRepositoryPath(headProject, marker))
+  const markers = PROJECT_MARKERS.map((marker) => joinRepositoryPath(headProject, marker));
+  if (!markers.some((marker) => changes.touched.has(marker))) {
+    return projectRelativePath;
+  }
+  const baseLocations = markers
     .filter((headMarker) => existsInCommit(repositoryRoot, headSha, headMarker))
     .map((headMarker) =>
       locateMarkerInBase({

@@ -139,6 +139,14 @@ describe('runnerFlags', () => {
     ]);
   });
 
+  it('takes the memory of one slot when other modules are checked at the same time', () => {
+    expect(runnerFlags(0, { slots: 4, besideModules: true })).toEqual([
+      '-Dnitpicker.errorprone.workers=4',
+      '-XX:MaxRAMPercentage=18.8',
+      '-XX:GCTimeRatio=4',
+    ]);
+  });
+
   it.each([[0], [30_000], [Number.POSITIVE_INFINITY]])(
     'leaves the deadline out for a limit of %d ms',
     (timeoutMs) => {

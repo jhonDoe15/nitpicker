@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ShapeNode, Unit } from '../jvm-types.mts';
-import { findNearDuplicates } from '../../../../../shared/near-duplicates/engine.mts';
+import { judgedPairs } from '../../../../../shared/near-duplicates/test-support/prove.mts';
 import type { NearFinding } from '../test-support/engine-views.mts';
 import { jvmGrammars, kotlinParser, type JvmParser } from '../test-support/parse-jvm.mts';
 import { holes, shapeNodesOf } from '../test-support/shape-views.mts';
@@ -20,7 +20,7 @@ function unitsOf(text: string, file: string): Unit[] {
 
 function findingFor(name: string): NearFinding {
   return present(
-    findNearDuplicates(unitsOf(KOTLIN_COPIES, 'Prices.kt')).find(({ units }) =>
+    judgedPairs(unitsOf(KOTLIN_COPIES, 'Prices.kt')).find(({ units }) =>
       units.some((unit) => unit.includes(`.${name}(`)),
     ),
   );
@@ -49,13 +49,13 @@ describe('Kotlin parameter modifiers', () => {
   it('finds no copy where only one function takes a vararg', () => {
     const units = unitsOf(pairOf(`vararg ${plain}`, plain), 'A.kt');
 
-    expect(findNearDuplicates(units)).toEqual([]);
+    expect(judgedPairs(units)).toEqual([]);
   });
 
   it('finds the copy where both do', () => {
     const units = unitsOf(pairOf(`vararg ${plain}`, `vararg ${plain}`), 'A.kt');
 
-    expect(findNearDuplicates(units)).toHaveLength(1);
+    expect(judgedPairs(units)).toHaveLength(1);
   });
 });
 

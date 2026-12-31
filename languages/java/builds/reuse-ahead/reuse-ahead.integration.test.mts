@@ -167,7 +167,7 @@ describe('the engine notices of reuse facts computed ahead', () => {
 
   it.each([
     ['is off', 'off', 30, { notes: 3, failures: 0 }],
-    ['fails', process.execPath, 40, { notes: 1, failures: 3 }],
+    ['fails', process.execPath, 40, { notes: 0, failures: 3 }],
   ])('reach the run as in-process when the engine %s', (_case, engine, limit, counts) => {
     vi.stubEnv('NITPICKER_ENGINE', engine);
     const request = requestFor(reuseProject(limit));
