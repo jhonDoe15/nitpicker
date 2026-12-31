@@ -148,7 +148,9 @@ describe('javaFormatOnEngine without an answer', () => {
       { log },
     );
 
-    expect(written.join('')).toContain('Java format, palantir-java-format does: ');
+    expect(written).toEqual([
+      `nitpicker: the engine did not check the Java format, palantir-java-format does: ${NO_ENGINE_REASON}\n`,
+    ]);
   });
 
   it('leaves every file to the formatter when the engine writes no lists', () => {

@@ -5,7 +5,7 @@ import { useTempProjects } from '../../../../shared/test-support/temp-projects.m
 import { FORMAT_ERRORS } from '../../adapters/reporting/format-findings.mts';
 import { FORMAT_FILES } from '../../adapters/reporting/skips/refuted-formatter.mts';
 import {
-  engineArguments,
+  engineFlags,
   fakeFormatEngine,
 } from '../../builds/format/test-support/fake-format-engine.mts';
 import { runFormat } from './maven-format.mts';
@@ -63,7 +63,7 @@ describe('runFormat with the engine', () => {
     const { report, root } = formatted(['A.java'], 'echo started; exit 3', palantir);
 
     expect(report('format.txt')).toBe('A.java\n');
-    expect(engineArguments(root)).toContain('--palantir');
+    expect(engineFlags(root)).toEqual(['--files', '--out', '--left', '--palantir']);
   });
 
   it('keeps the files that the formatter could not read beside what the engine found', () => {

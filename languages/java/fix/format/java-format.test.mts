@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { FixInvocation } from '../../../../core/fix/typed/fix-types.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import {
-  engineArguments,
+  engineFlags,
   fakeFormatEngine,
 } from '../../builds/format/test-support/fake-format-engine.mts';
 import { readWorkspaceFile, withWorkspace, writeWorkspaceFile } from './formatter-run.mts';
@@ -89,7 +89,7 @@ describe('javaFormat', () => {
     const { formatted, root } = formatWithEngine(['A.java'], 0, palantir);
 
     expect(formatted).toEqual(new Map([['A.java', 'engine\n']]));
-    expect(engineArguments(root)).toContain('--palantir');
+    expect(engineFlags(root)).toEqual(['--files', '--out', '--left', '--palantir', '--replace']);
   });
 
   it('names a file that neither can format', () => {
