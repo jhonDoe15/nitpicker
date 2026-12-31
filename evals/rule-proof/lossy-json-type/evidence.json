@@ -4,7 +4,7 @@
   "status": "supported",
   "reasons": [],
   "counts": {
-    "true": 33,
+    "true": 31,
     "false": 0,
     "debatable": 0,
     "same": 1,
@@ -473,7 +473,7 @@
     {
       "name": "open-course",
       "kind": "sample",
-      "total": 4,
+      "total": 2,
       "findings": [
         {
           "key": "f06969c2d8b0",
@@ -489,22 +489,6 @@
           "file": "src/app/(course-landing)/course-landing/[slug]/page.tsx",
           "line": 44,
           "message": "`{ course: ICourse | null; enrollState: IEnrollState | null }` is declared with a `Date` in `course.createdAt`, `course.updatedAt`, `enrollState.createdAt` and 1 more, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
-          "verdict": "true"
-        },
-        {
-          "key": "327d8815d9cf",
-          "rule": "lossy-json-type",
-          "file": "src/app/api/enrollState/route.ts",
-          "line": 51,
-          "message": "`IEnrollState` is declared with a `Date` in `createdAt`, `updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
-          "verdict": "true"
-        },
-        {
-          "key": "fc58f87f9456",
-          "rule": "lossy-json-type",
-          "file": "src/app/api/enrollState/route.ts",
-          "line": 123,
-          "message": "`IEnrollState` is declared with a `Date` in `createdAt`, `updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
           "verdict": "true"
         }
       ],

@@ -111,14 +111,6 @@
     "verdict": "true",
     "reason": "The row comes from the project's own API or a request body as JSON, so its dates are text under a type that says Date."
   },
-  "327d8815d9cf": {
-    "verdict": "true",
-    "reason": "The row comes from the project's own API or a request body as JSON, so its dates are text under a type that says Date."
-  },
-  "fc58f87f9456": {
-    "verdict": "true",
-    "reason": "The row comes from the project's own API or a request body as JSON, so its dates are text under a type that says Date."
-  },
   "06135665727d": {
     "verdict": "unrelated",
     "reason": "It bans every type assertion, right or wrong, and says nothing about the dates in the type."
