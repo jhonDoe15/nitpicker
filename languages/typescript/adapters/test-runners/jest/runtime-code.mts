@@ -24,9 +24,13 @@ export function checkedInstrumentApi(api: unknown): InstrumentApi {
   return api;
 }
 
-export function hasMeasurableCode(file: string, text: string): boolean {
+export function hasMeasurableCode(
+  file: string,
+  text: string,
+  api: unknown = require('istanbul-lib-instrument'),
+): boolean {
   const jsx = JSX_EXTENSIONS.has(path.extname(file)) ? ['jsx'] : [];
-  const instrumenter = checkedInstrumentApi(require('istanbul-lib-instrument')).createInstrumenter({
+  const instrumenter = checkedInstrumentApi(api).createInstrumenter({
     esModules: true,
     parserPlugins: [...PARSER_PLUGINS, ...jsx],
   });

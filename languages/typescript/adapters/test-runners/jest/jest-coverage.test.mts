@@ -119,3 +119,16 @@ describe('the source files Jest may leave out of its coverage report', () => {
 it('refuses a package that is not the Istanbul instrumenter', () => {
   expect(() => checkedInstrumentApi({})).toThrow('The Istanbul instrumenter does not load');
 });
+
+it('passes on a failure of the instrumenter that is not about syntax', () => {
+  const failing = {
+    createInstrumenter: () => ({
+      instrumentSync: () => {
+        throw new RangeError('too deep');
+      },
+      lastFileCoverage: () => undefined,
+    }),
+  };
+
+  expect(() => hasMeasurableCode('a.ts', '', failing)).toThrow('too deep');
+});
