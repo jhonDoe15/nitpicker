@@ -1,0 +1,6 @@
+[
+["Crash.java", "!error", 0, 0, ""],
+["Funs.java", "ImplicitFunctionalInterface", 67, 1, "Annotate this interface with @FunctionalInterface or with @SuppressWarnings(\"PMD.ImplicitFunctionalInterface\") to clarify your intent."],
+["Funs.java", "ImplicitFunctionalInterface", 103, 1, "Annotate this interface with @FunctionalInterface or with @SuppressWarnings(\"PMD.ImplicitFunctionalInterface\") to clarify your intent."],
+["Funs.java", "ImplicitFunctionalInterface", 107, 1, "Annotate this interface with @FunctionalInterface or with @SuppressWarnings(\"PMD.ImplicitFunctionalInterface\") to clarify your intent."]
+]

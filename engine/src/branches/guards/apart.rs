@@ -19,13 +19,13 @@ fn inputs_of<'t>(arm: &Arm<'t>) -> Option<Vec<&'t Text>> {
     })
 }
 
-type Subject<'t> = Vec<(&'t Text, &'t str)>;
+type Subject<'t> = Vec<(&'static str, &'t str)>;
 
 /// `x` or `this.x.y`.
 fn subject_of(node: &Tree) -> Option<Subject<'_>> {
     let chain = nodes(node).into_iter().map(|node| {
         let is_link = node.is("name") || node.is("member") || node.is("this");
-        is_link.then(|| (&node.kind, node.value.as_deref().unwrap_or_default()))
+        is_link.then(|| (node.kind, node.value.as_deref().unwrap_or_default()))
     });
     chain.collect()
 }

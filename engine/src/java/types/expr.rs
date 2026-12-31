@@ -120,6 +120,8 @@ pub struct Call {
     pub method: Method,
 }
 
+type Select<'a> = fn(&Resolver<'a>, Type, &[(&ClassInfo, &Method)], &[Shape]) -> Option<Call>;
+
 /// How many types one question may work out before it is given up: nested generic calls can ask for each other
 /// over and over.
 const WORK_LIMIT: u32 = 20_000;
@@ -1036,26 +1038,7 @@ impl<'a> Resolver<'a> {
         self.in_turn(call, || self.pick_call(call, Self::select))
     }
 
-    /// `resolve_call`, and when the arguments of unknown type leave several candidates, the one PMD takes: the first
-    /// of the most specific ones, which PMD keeps as a failed choice.
-    pub fn resolve_call_as_pmd(&self, call: Node) -> Option<Call> {
-        if let Some(found) = self.resolve_call(call) {
-            return Some(found);
-        }
-        if self.depth.get() == 0 && self.resolving.borrow().is_empty() && self.busy.borrow().is_empty() {
-            self.work.set(0);
-        }
-        if self.spent() {
-            return None;
-        }
-        self.in_turn(call, || self.pick_call(call, Self::select_as_pmd))
-    }
-
-    fn pick_call(
-        &self,
-        call: Node,
-        select: fn(&Self, Type, &[(&ClassInfo, &Method)], &[Shape]) -> Option<Call>,
-    ) -> Option<Call> {
+    fn pick_call(&self, call: Node, select: Select<'a>) -> Option<Call> {
         let name = self.file.text_of(call.field("name")?);
         let shapes = self.shapes(call);
         let mut raw = false;
@@ -1156,44 +1139,6 @@ impl<'a> Resolver<'a> {
             })
         });
         listed.collect()
-    }
-
-    /// `select`, and when arguments of unknown type leave several candidates, PMD's choice.
-    fn select_as_pmd(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], shapes: &[Shape]) -> Option<Call> {
-        if let Some(found) = self.select(owner.clone(), candidates, shapes) {
-            return Some(found);
-        }
-        if !shapes.iter().any(|shape| matches!(shape, Shape::Unknown)) {
-            return None;
-        }
-        let visible: Vec<(&ClassInfo, &Method)> = self
-            .fitting(candidates, shapes)
-            .iter()
-            .filter(|(class, method)| self.visible(class, method))
-            .copied()
-            .collect();
-        for phase in 0..3 {
-            let is_applicable = |(class, method): &(&ClassInfo, &Method)| {
-                let formals: Vec<Type> = if method.type_parameters.is_empty() {
-                    let map = self.member_map(&owner, &class.name);
-                    let generic = method.generic_parameters.iter();
-                    generic.map(|generic| generic.substitute(&map)).collect()
-                } else {
-                    method.parameters.clone()
-                };
-                self.applicable(method, &formals, shapes, phase)
-            };
-            let applicable = visible.iter().copied().filter(is_applicable).collect::<Vec<_>>();
-            if let Some((class, method)) = self.unbeaten(&applicable, select::Phase { shapes, number: phase }) {
-                return Some(Call {
-                    raw: false,
-                    receiver: owner,
-                    declaring: class.name.clone(),
-                    method: method.clone(),
-                });
-            }
-        }
-        None
     }
 
     /// javac's choice among `candidates` for arguments of the given types, as for a method reference.
@@ -1745,12 +1690,18 @@ impl<'a> Resolver<'a> {
     }
 
     fn call_type(&self, call: Node) -> Option<Type> {
-        if self.file.text_of(call.field("name")?) == "clone"
+        let name = self.file.text_of(call.field("name")?);
+        if matches!(name, "clone" | "getClass")
             && call_arguments(call).is_empty()
             && let Some(Receiver::Value(array @ Type::Array(_))) =
                 call.field("object").and_then(|object| self.receiver(object))
         {
-            return Some(array);
+            if name == "clone" {
+                return Some(array);
+            }
+            if !self.as_declared {
+                return Some(Type::Class("java.lang.Class".to_string(), vec![array.erased()]));
+            }
         }
         let resolved = self.resolve_call(call)?;
         if resolved.method.returns == Type::class("?") {
@@ -2036,37 +1987,6 @@ impl<'a> Resolver<'a> {
             .max()
             .unwrap_or(0);
         above + 1
-    }
-
-    /// A `var` initialised by a switch expression whose results all have one class type (or `null`) gets that type.
-    fn switch_result(&self, expression: Node) -> Option<Type> {
-        let mut holder = crate::engine::source::parent(expression)?;
-        while holder.kind() == "parenthesized_expression" {
-            holder = crate::engine::source::parent(holder)?;
-        }
-        let declarator = Some(holder).filter(|holder| holder.kind() == "variable_declarator")?;
-        let written = crate::engine::source::parent(declarator)?.child_by_field_name("type")?;
-        if self.file.text_of(written) != "var" {
-            return None;
-        }
-        self.switch_results(expression)
-    }
-
-    fn switch_results(&self, expression: Node) -> Option<Type> {
-        let results: Vec<Option<Type>> = switch_values(expression)
-            .into_iter()
-            .map(|value| {
-                let inner = unwrap(value);
-                if inner.kind() == "switch_expression" {
-                    self.switch_results(inner)
-                } else {
-                    self.type_of(value)
-                }
-            })
-            .collect();
-        let mut classes = results.iter().filter(|result| !matches!(result, Some(Type::Null)));
-        let first = classes.next()?.clone()?;
-        (matches!(first, Type::Class(..)) && classes.all(|result| result.as_ref() == Some(&first))).then_some(first)
     }
 
     /// The expression is an argument for a parameter whose type is a type variable of the called method.

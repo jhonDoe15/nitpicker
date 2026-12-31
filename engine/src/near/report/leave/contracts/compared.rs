@@ -81,15 +81,12 @@ fn is_same_member(comparison: &Node) -> bool {
             .collect();
         let of_other = parts
             .iter()
-            .any(|node| node.is("name") && node.binding.as_deref() == Some("bound"));
-        let names = parts
-            .iter()
-            .filter(|node| node.binding.as_deref() != Some("bound"))
-            .map(|node| {
-                DECORATION
-                    .replace_all(node.value.as_deref().unwrap_or(""), "")
-                    .into_owned()
-            });
+            .any(|node| node.is("name") && node.binding == Some("bound"));
+        let names = parts.iter().filter(|node| node.binding != Some("bound")).map(|node| {
+            DECORATION
+                .replace_all(node.value.as_deref().unwrap_or(""), "")
+                .into_owned()
+        });
         if of_other {
             other.extend(names);
         } else {
@@ -115,7 +112,7 @@ fn is_plain_call(node: &Node, calls: &Regex) -> bool {
 
 fn is_plain_part(node: &Node, hashing: bool) -> bool {
     let value = node.value.as_deref().unwrap_or("");
-    match &*node.kind {
+    match node.kind {
         "binary" | "unary" => {
             let operators: &[&str] = if hashing {
                 &["+", "-", "*", "^", "|", "&", "<<", ">>", ">>>", "?:"]
@@ -145,7 +142,7 @@ pub(super) fn only_treats_fields(method: &str, tree: &Tree) -> bool {
 pub(super) fn only_combines_fields(method: &str, tree: &Tree, (start, end): (i64, i64)) -> bool {
     method != "toString"
         && !nodes(tree).into_iter().any(|node| {
-            matches!(&*node.kind, "for" | "while" | "do" | "foreach")
+            matches!(node.kind, "for" | "while" | "do" | "foreach")
                 && node.start.is_some_and(|first| first <= end)
                 && node.end.is_some_and(|last| last >= start)
         })

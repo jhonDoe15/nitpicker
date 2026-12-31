@@ -2,6 +2,7 @@
 mod members;
 mod outer;
 
+use super::properties::trimmed;
 use super::usages::Usages;
 use crate::engine::source::SourceFile;
 use crate::java::pmd::tree::{PmdTree, ROOT, Value};
@@ -224,14 +225,14 @@ impl Ctx<'_, '_, '_> {
     }
 
     pub fn property_flag(&self, name: &str, default: bool) -> bool {
-        self.property(name).map_or(default, |value| value.trim() == "true")
+        self.property(name).map_or(default, |value| trimmed(value) == "true")
     }
 
     pub fn property_list(&self, name: &str, default: &[&str]) -> Vec<String> {
         match self.property(name) {
             Some(value) => value
                 .split(',')
-                .map(str::trim)
+                .map(trimmed)
                 .filter(|entry| !entry.is_empty())
                 .map(str::to_string)
                 .collect(),

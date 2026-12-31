@@ -25,7 +25,7 @@ import {
 import { withTypescript7Project } from '../../typecheck/removed-options/typescript7-config.mts';
 import type { TypedCoverage } from '../plan/typed-groups.mts';
 import { typeCheckArguments } from '../../eslint/carried/type-check-job.mts';
-import { withTypedSessions } from './typed-sessions/typed-sessions.mts';
+import { typescriptFiles, withTypedSessions } from './typed-sessions/typed-sessions.mts';
 import { typesArguments } from './typed-sessions/waiting-engine.mts';
 import { type EnginePass, type EngineRules, engineRulesOf } from './requests/chosen-rules.mts';
 import { type EngineCall, engineCall } from './requests/engine-arguments.mts';
@@ -88,7 +88,13 @@ async function launched(
   }
   const asked = [...rules.typedFiles, ...rules.narrowedFiles, ...rules.typeAware.files];
   return withTypedSessions(
-    { environment: pass.environment, fileCount: new Set(asked).size },
+    {
+      environment: pass.environment,
+      linted: () => ({
+        ...typescriptFiles(pass.projectRoot, pass.environment),
+        fileCount: new Set(asked).size,
+      }),
+    },
     (compilers) =>
       withTypescript7Project(types.project, (project) =>
         runEngine(

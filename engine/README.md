@@ -1510,9 +1510,11 @@ compiler each loads it. Each takes the next 32 files of the list until none is l
 `n`. One that does not open leaves its files to the others; when the shared project does not load, none opens. When a compiler stops part way, the file it
 was on and the rest of its 32 get a `no-types` hand-back; the other compilers lint what is left, and when there is none, those
 files get it too. nitpicker asks for one per 500 files, at most `NITPICKER_MAX_PARALLEL`, and only as many as fit
-in the memory the lint step was admitted with, plus what is free in the run's memory ledger. A further one counts as
-400 MB with the linked checker, whose sessions share one program, and as 1,536 MB with any other compiler
-(`languages/typescript/adapters/oxlint/run/typed-sessions/`).
+in the memory the lint step was admitted with, plus what is free in the run's memory ledger. With the linked checker,
+whose sessions share one program, the first one counts as 1,300 MB plus 30 MB for each MB of the project's TypeScript
+source (at least 0.13 MB for each file) and a further one as 400 MB; with any other compiler each counts as 1,536 MB or
+more. What the first one needs beyond the step's memory is taken from the ledger before any further one, so a very
+large project on a small machine gets one (`languages/typescript/adapters/oxlint/run/typed-sessions/`).
 
 `--type-check <job> --type-check-out <file>` gives such a call a `typescript-typecheck` job, the line that
 `typescript-typed-serve` takes, and the file for the answer that it would give (`src/typescript/rules/typed/type_check/`).

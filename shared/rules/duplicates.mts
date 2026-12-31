@@ -1,6 +1,7 @@
 import { RULE_IDS } from '../policy.mts';
 import { hash, metricFindings, occurrenceCounter, positiveInteger } from './finding-parts.mts';
 import { appendAll } from '../lists/items.mjs';
+import { memoized } from '../values/caching/memoized.mts';
 import type { Finding } from '../values/findings.mts';
 import { fieldOf, textOf } from '../values/readers.mts';
 
@@ -122,6 +123,7 @@ export function evaluateDuplicates(clones: readonly CloneInput[], analyzerName: 
   const findings: Finding[] = [];
   const nextPairOccurrence = occurrenceCounter();
   const nextFragmentOccurrence = occurrenceCounter();
+  const fragmentHash = memoized((text: string) => hash(withoutModuleHeaders(text)));
   for (const clone of clones) {
     const first = sideOf(clone.first);
     const second = sideOf(clone.second);
@@ -129,7 +131,7 @@ export function evaluateDuplicates(clones: readonly CloneInput[], analyzerName: 
       first.file.localeCompare(second.file) > 0 ? [second, first] : [first, second];
     const pair = sides.map((side) => side.file).join('|');
     const pairKey = sides.map((side) => side.file).join('\0');
-    const fragment = hash(withoutModuleHeaders(textOf(clone.fragment ?? '')));
+    const fragment = fragmentHash(textOf(clone.fragment ?? ''));
     const occurrence = nextPairOccurrence(pairKey);
     const fragmentOccurrence = nextFragmentOccurrence(`${pairKey}\0${fragment}`);
     appendAll(findings, [

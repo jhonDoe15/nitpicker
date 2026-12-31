@@ -395,7 +395,13 @@ describe('rules whose limits a project sets', () => {
   });
 
   it('names the rules the engine reads every property of', () => {
-    const ports = ['metrics/limits', 'tuned/set', 'tuned/defaults'].flatMap((name) => {
+    const ports = [
+      'metrics/limits',
+      'tuned/set',
+      'tuned/defaults',
+      'usage/set',
+      'usage/defaults',
+    ].flatMap((name) => {
       const listed = new URL(`../../../../../engine/tests/rules/${name}.json`, import.meta.url);
       return listOf(parseJson(readFileSync(listed, 'utf8'))).map((rule) =>
         textOf(fieldOf(rule, 'port')),

@@ -35,7 +35,7 @@ fn is_negation(node: &Node) -> bool {
 }
 
 fn is_operand(node: &Node) -> bool {
-    matches!(&*node.kind, "name" | "literal" | "this" | "member" | "index" | "call")
+    matches!(node.kind, "name" | "literal" | "this" | "member" | "index" | "call")
 }
 
 /// Whether the node needs no parentheses between two of the operators.
