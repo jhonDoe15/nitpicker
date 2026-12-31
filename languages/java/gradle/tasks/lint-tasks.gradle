@@ -113,7 +113,6 @@ gradle.ext.nitpickerProjectScript = { Project project ->
                     compiler        : compilerOf(compile),
                     workDirectory   : new File(lintDirectory, 'work').absolutePath,
                     cacheDirectory  : lintDirectory.absolutePath,
-                    capture         : [stamp: gradle.ext.nitpickerBuildStamp, logs: [project.ext.nitpickerLintCapture('compileJava')]],
                 ] + (testCompiles.isEmpty() ? ([:]) : [
                     test            : [
                         sources         : pathsOf(testSets.collectMany { project.ext.nitpickerOutsideBuild(it.allJava).files }.unique()),
@@ -124,10 +123,6 @@ gradle.ext.nitpickerProjectScript = { Project project ->
                             .findAll { !testClassDirs.contains(it) }),
                         processorPath   : pathsOf(testCompiles.collectMany { it.options.annotationProcessorPath?.files ?: [] }.unique()),
                         compiler        : compilerOf(testCompiles[0]),
-                        capture         : [
-                            stamp: gradle.ext.nitpickerBuildStamp,
-                            logs : testCompiles.collect { project.ext.nitpickerLintCapture(it.name) },
-                        ],
                     ],
                 ]),
             ])

@@ -1,11 +1,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { numberOr, textOf } from '../../../../shared/values/readers.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
 import { isFile } from '../../../../shared/filesystem.mts';
 
 const WARNING_HEAD_LINES = 3;
 const WARNING = /^(.+\.java):\d+: warning: \[/u;
-const CATEGORY = /^.+\.java:\d+: warning: \[([\w-]+)\]/u;
 const SOURCE_HEADER = /^.+?\.java(?=:\d+: )/gmu;
 const WARNING_COUNT = /^\d+ warnings?$/mu;
 const LINT_DIAGNOSTIC = /^.+\.java:\d+: [^:]+: \[\w+\]/u;
@@ -90,10 +89,7 @@ export function relocated(log: string, { staged, from, to }: Relocation): string
     .replaceAll(path.join(staged, from) + path.sep, () => target);
 }
 
-function keptWarnings(
-  log: string,
-  keeps: (file: string, block: readonly string[]) => boolean,
-): string {
+function keptWarnings(log: string, folder: string): string {
   const importsOf = importReader();
   const printed = new Set<string>();
   return blocks(log)
@@ -109,37 +105,14 @@ function keptWarnings(
       const repeated = printed.has(text);
       printed.add(text);
       const file = posixPath(textOf(warning[1]));
-      return !repeated && keeps(file, block) && !lombokAnnotationAt(block, importsOf);
+      return !repeated && file.startsWith(folder) && !lombokAnnotationAt(block, importsOf);
     })
     .flat()
     .join('');
 }
 
 export function lintedWarnings(log: string, context: Relocation): string {
-  const stagedPrefix = `${posixPath(context.staged)}/`;
-  return relocated(
-    keptWarnings(log, (file) => file.startsWith(stagedPrefix)),
-    context,
-  );
-}
-
-export function capturedWarnings(
-  log: string,
-  { sources, categories }: { sources: readonly string[]; categories: ReadonlySet<string> },
-): string {
-  const order = new Map(sources.map((file, index) => [file, index]));
-  const kept = keptWarnings(log, (file, block) => {
-    const category = CATEGORY.exec(textOf(block[0]))?.[1];
-    return order.has(file) && category !== undefined && categories.has(category);
-  });
-  function fileOf(block: readonly string[]): number {
-    return numberOr(order.get(posixPath(textOf(WARNING.exec(textOf(block[0]))?.[1]))), 0);
-  }
-  return blocks(kept)
-    .filter((block) => WARNING.test(textOf(block[0])))
-    .sort((left, right) => fileOf(left) - fileOf(right))
-    .flat()
-    .join('');
+  return relocated(keptWarnings(log, `${posixPath(context.staged)}/`), context);
 }
 
 /** The log without one warning for each of the given header lines. */

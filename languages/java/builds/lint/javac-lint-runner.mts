@@ -2,8 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
-import { answeredWith, capturedLint } from './capture/capture-lint.mts';
-import { engineLint, type EngineLint, type EngineLintHooks } from './engine/engine-lint.mts';
+import { engineLint, type EngineLintHooks } from './engine/engine-lint.mts';
 import { argumentFileToken } from '../javac/javac-options.mts';
 import { TEST_CATEGORIES, lintArguments } from './lint-arguments.mts';
 import {
@@ -193,22 +192,12 @@ function reuseOf(
   return { sources, kept };
 }
 
-function answeredLint(
-  plan: LintPlan,
-  sources: readonly string[],
-  hooks: EngineLintHooks,
-): EngineLint | undefined {
-  return answeredWith(engineLint(plan, sources, hooks), sources, (files) =>
-    capturedLint(plan, files),
-  );
-}
-
 function lintChanged(
   reports: Reports,
   { sources, kept, modular, failure, engine: hooks }: Changed,
 ): void {
   const { plan } = reports;
-  const answered = modular ? undefined : answeredLint(plan, sources, hooks);
+  const answered = modular ? undefined : engineLint(plan, sources, hooks);
   if (answered !== undefined) {
     if (answered.handed.length === 0) {
       writeReports(reports, kept + answered.warnings);

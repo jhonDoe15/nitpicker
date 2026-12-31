@@ -136,20 +136,11 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   the code does not compile without (`List<Integer> x = (List) (f ? raw : names)`) is not reported,
   although javac calls it redundant; when javac lints every file, because the engine did not run, it
   is.
-  On Gradle, when the engine does not answer a source set (a javac other than 17, 21 and 25, an
-  option it does not model) or hands files back, the lint is read from the project's own compile instead
-  of a second javac. While `nitpickerLint` is in the build, each analysed `JavaCompile` task (one whose
-  arguments have no `-Werror`, which keeps its own policy and the separate javac) drops
-  `-nowarn` and the project's `-Xlint` flags, adds the lint categories, compiles in full (not
-  incrementally) and writes what it prints to `build/nitpicker-lint/capture/<task>.log`, then a
-  `<task>.executed` file holding the build's stamp; the task's inputs, cache key and options after it are
-  unchanged. The runner reads the log only when every stamp matches this build, so a compile that was
-  up to date or came from the build cache, a failed compile, a log it cannot read and a project option
-  that changes the printed form (`-XD*`, `-Xdiags:*`, `-Xplugin:*`) all send the set to the separate javac.
-  The lint compile blanks `@SuppressWarnings` and the project's compile honours it, so a file with a
-  `@SuppressWarnings` that names a lint category (or anything that is not a plain string) goes to the
-  separate javac on its own. Maven does not capture yet.
-  The same runner serves Maven, which passes the module's test sources, test output directory
+  Where the engine does not answer a source set (a javac other than 17, 21 and 25, an option it does not
+  model) or hands files back, a separate javac lints it, on Gradle and Maven. On Gradle, nitpicker adds nothing to
+  the project's own compile tasks: Gradle counts every action added to a task in its build cache key, so an
+  addition would compile again what the project's own build has already stored.
+  On Maven the runner gets the module's test sources, test output directory
   and `testCompile` settings. It compiles a copy in which every `@SuppressWarnings(...)` is blanked out (same
   lines and columns), with the project's compiler, release (or `-source`/`-target` from the source
   and target compatibility when no release is set) and compiler arguments (without `-Werror`,
