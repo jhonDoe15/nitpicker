@@ -47,11 +47,15 @@ export function admittedHeapMegabytes(budget: HeapBudget, admittedMegabytes: num
   );
 }
 
-function withSemiSpace(nodeOptions: string, versions: RuntimeVersions): string {
+function withSemiSpace(
+  nodeOptions: string,
+  versions: RuntimeVersions,
+  megabytes = SEMI_SPACE_MEGABYTES,
+): string {
   const onNode = versions['deno'] === undefined && versions['bun'] === undefined;
   return !onNode || SEMI_SPACE_FLAG.test(nodeOptions)
     ? nodeOptions
-    : `${nodeOptions} --max-semi-space-size=${String(SEMI_SPACE_MEGABYTES)}`.trim();
+    : `${nodeOptions} --max-semi-space-size=${String(megabytes)}`.trim();
 }
 
 function heapSharers(environment: Environment): number {
@@ -65,6 +69,7 @@ type NodeHeapOptions = {
   readonly budget?: Omit<HeapBudget, 'parallel'>;
   readonly admittedMegabytes?: number;
   readonly versions?: RuntimeVersions;
+  readonly semiSpaceMegabytes?: number | undefined;
 };
 
 export function withNodeHeap(
@@ -73,11 +78,15 @@ export function withNodeHeap(
     budget = { memory: machineMemory(), defaultLimit: getHeapStatistics().heap_size_limit },
     admittedMegabytes = 0,
     versions = process.versions,
+    semiSpaceMegabytes,
   }: NodeHeapOptions = {},
 ): Environment {
   const nodeOptions = environment['NODE_OPTIONS'] ?? '';
   if (heapMegabytesOf(nodeOptions) !== undefined) {
-    return { ...environment, NODE_OPTIONS: withSemiSpace(nodeOptions, versions) };
+    return {
+      ...environment,
+      NODE_OPTIONS: withSemiSpace(nodeOptions, versions, semiSpaceMegabytes),
+    };
   }
   const megabytes = admittedHeapMegabytes(
     { ...budget, parallel: heapSharers(environment) },
@@ -88,6 +97,7 @@ export function withNodeHeap(
     NODE_OPTIONS: withSemiSpace(
       `${nodeOptions} --max-old-space-size=${String(megabytes)}`.trim(),
       versions,
+      semiSpaceMegabytes,
     ),
   };
 }

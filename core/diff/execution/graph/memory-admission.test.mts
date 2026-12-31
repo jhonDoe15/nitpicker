@@ -149,6 +149,21 @@ describe('a 15,300-file project on a 4-core, 6.2 GB budget', () => {
     });
   });
 
+  it.each([
+    ['--max-old-space-size=4096', '--max-old-space-size=4096 --max-semi-space-size=2'],
+    [
+      '--max-semi-space-size=8 --max-old-space-size=4096',
+      '--max-semi-space-size=8 --max-old-space-size=4096',
+    ],
+  ])('takes the young generation an analyzer asks for unless %s sets one', (given, expected) => {
+    expect(
+      withNodeHeap(
+        { NODE_OPTIONS: given },
+        { budget: { memory: 16 * GIB, defaultLimit: 2 * GIB }, semiSpaceMegabytes: 2 },
+      ),
+    ).toEqual({ NODE_OPTIONS: expected });
+  });
+
   it.each([{ deno: '2.9.6' }, { bun: '1.3.0' }])(
     'leaves the young generation alone outside Node (%o), where workers fail to start with it',
     (versions) => {

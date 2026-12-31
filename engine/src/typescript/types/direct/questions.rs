@@ -6,6 +6,7 @@ use tsrs_ast::{Node, Symbol, SymbolFlags};
 use tsrs_checker::{Checker, ContextFlags, Signature, SignatureKind, Type, TypeFlags, TypeFormatFlags};
 use tsrs_core::P;
 use tsrs_core::jsnum::Number;
+use tsrs_core::stringutil::encode_js_string;
 
 fn number(question: &Value, field: &str) -> Result<u64, String> {
     question[field].as_u64().ok_or_else(|| format!("{field} is missing"))
@@ -244,12 +245,13 @@ impl Direct {
                 let properties = checker.get_properties_of_type_exported(by_type(self)?);
                 Found::Symbols(properties.iter().copied().map(Some).collect())
             }
-            "getPropertyOfType" => {
-                Found::Symbol(checker.get_property_of_type_exported(by_type(self)?, text(question, "name")?))
-            }
-            "getTypeOfPropertyOfType" => {
-                Found::Type(checker.get_type_of_property_of_type_exported(by_type(self)?, text(question, "name")?))
-            }
+            "getPropertyOfType" => Found::Symbol(
+                checker.get_property_of_type_exported(by_type(self)?, &encode_js_string(text(question, "name")?)),
+            ),
+            "getTypeOfPropertyOfType" => Found::Type(
+                checker
+                    .get_type_of_property_of_type_exported(by_type(self)?, &encode_js_string(text(question, "name")?)),
+            ),
             "getSignaturesOfType" => {
                 let kind = match number(question, "kind")? {
                     0 => SignatureKind::Call,
@@ -303,9 +305,9 @@ impl Direct {
                     checker.type_to_string_ex_exported(kind, place, format, None),
                 ))
             }
-            "getStringLiteralType" => {
-                Found::Type(Some(checker.get_string_literal_type_exported(text(question, "value")?)))
-            }
+            "getStringLiteralType" => Found::Type(Some(
+                checker.get_string_literal_type_exported(&encode_js_string(text(question, "value")?)),
+            )),
             "getNumberLiteralType" => {
                 let value = question["value"].as_f64().ok_or("value is not a number")?;
                 Found::Type(Some(checker.get_number_literal_type_exported(Number(value))))

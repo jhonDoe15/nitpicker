@@ -13,6 +13,7 @@ type Invocation = {
   readonly cwd?: string | undefined;
   readonly env?: NodeJS.ProcessEnv | undefined;
   readonly launch?: 'hosted' | 'spawned' | undefined;
+  readonly semiSpaceMegabytes?: number | undefined;
 };
 
 export type TaskCheckpoint = { readonly key: string; readonly file: string };

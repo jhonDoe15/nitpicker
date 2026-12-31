@@ -1,5 +1,6 @@
 //! `no-route-without-auth`: a Nest route handler or a router route without the auth requirement the project's
 //! other routes declare, learned for the project and passed in as entries.
+pub mod evidence;
 mod nest;
 mod routes;
 mod shapes;
