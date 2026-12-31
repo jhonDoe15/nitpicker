@@ -70,20 +70,28 @@ def builtBy = { File file ->
         file.toPath().startsWith(it.layout.buildDirectory.get().asFile.toPath())
     }.max { it.layout.buildDirectory.get().asFile.absolutePath.length() }?.path
 }
-// Every project this one names in any configuration, tests included. One without Java code, such as a platform,
-// stands for the projects it names itself.
+// Every project this one names in any configuration, tests included, or uses a built file of. A file dependency that
+// cannot be read may be built by any project.
 def requiredProjects = { Project project ->
     def files = project.configurations.collectMany { it.dependencies.withType(FileCollectionDependency) }
-        .collectMany { it.files.files }.collect(builtBy).findAll { it != null }
-    def found = new LinkedHashSet(namedProjects[project.path] + files)
-    def pending = new ArrayDeque(found)
-    while (!pending.isEmpty()) {
-        def next = pending.removeFirst()
-        if (!gradle.rootProject.project(next).plugins.hasPlugin('java')) {
-            namedProjects[next].each { if (found.add(it)) { pending.add(it) } }
+        .collectMany { dependency ->
+            try {
+                dependency.files.files.collect(builtBy)
+            } catch (Exception ignored) {
+                namedProjects.keySet()
+            }
         }
+    ((namedProjects[project.path] + files) - [null, project.path]).sort()
+}
+def outsideBuild = { Project project, FileTree tree ->
+    def outputs = project.allprojects.collect { it.layout.buildDirectory.get().asFile }
+    def nested = project.sourceSets.any { set ->
+        declaredFolders(set).any { folder -> outputs.any { it.toPath().startsWith(folder.toPath()) } }
     }
-    (found - project.path).sort()
+    nested ? tree.matching { exclude { it.file in outputs } } : tree
+}
+def javaFilesOf = { Project project, FileTree tree ->
+    paths(outsideBuild(project, tree).files.findAll { it.name.endsWith('.java') }).sort()
 }
 def javaHomeOf = { JavaCompile compile ->
     (compile.javaCompiler.orNull?.metadata?.installationPath?.asFile ?: new File(System.getProperty('java.home')))
@@ -93,13 +101,13 @@ def answeredSet = { Project project, sourceSet ->
     def compile = project.tasks.named(sourceSet.compileJavaTaskName).get()
     def folders = sourceSet.allJava.srcDirs.findAll { it.exists() }
     def output = compile.options.generatedSourceOutputDirectory.asFile.orNull
-    def listed = sourceSet.allJava.files
+    def sources = javaFilesOf(project, compile.source)
+    def listed = javaFilesOf(project, sourceSet.allJava)
     [
         name            : sourceSet.name,
         test            : sourceSet.name != 'main',
-        sources         : paths(compile.source.files.findAll { it.name.endsWith('.java') }),
-        excluded        : paths(folders.collectMany { project.fileTree(it) { include '**/*.java' }.files }
-            .findAll { !listed.contains(it) }),
+        sources         : sources,
+        listed          : listed == sources ? null : listed,
         sourceFolders   : paths(folders.findAll { insideAnalysisRoot(it) }),
         outsideFolders  : paths(folders.findAll { !insideAnalysisRoot(it) }),
         resourceFolders : paths(sourceSet.resources.srcDirs.findAll { insideAnalysisRoot(it) }),
@@ -150,8 +158,8 @@ def writeModule = { Project project ->
     ]), 'UTF-8')
 }
 
-def toolsAsked = new java.util.concurrent.atomic.AtomicBoolean()
-def writeTools = { Project project ->
+def buildAsked = new java.util.concurrent.atomic.AtomicBoolean()
+def writeBuildFacts = { Project project ->
     def tools = new groovy.json.JsonSlurper().parse(toolsFile, 'UTF-8').collectEntries { name, coordinates ->
         def jars = project.configurations.detachedConfiguration(
             *coordinates.collect { project.dependencies.create(it) })
@@ -160,6 +168,12 @@ def writeTools = { Project project ->
     }
     answerFolder.mkdirs()
     new File(answerFolder, 'tools.json').setText(json(tools), 'UTF-8')
+    def withoutJava = project.rootProject.allprojects.findAll {
+        insideAnalysisRoot(it.projectDir) && !it.plugins.hasPlugin('java')
+    }
+    new File(answerFolder, 'other-projects.json').setText(json(withoutJava.collect {
+        [path: it.path, directory: it.projectDir.absolutePath, requires: requiredProjects(it)]
+    }), 'UTF-8')
 }
 
 allprojects { project ->
@@ -177,8 +191,8 @@ allprojects { project ->
             dependsOn { answeredSets(project).collectMany { [it.compileClasspath, it.runtimeClasspath] } }
             doLast {
                 writeModule(project)
-                if (toolsAsked.compareAndSet(false, true)) {
-                    writeTools(project)
+                if (buildAsked.compareAndSet(false, true)) {
+                    writeBuildFacts(project)
                 }
             }
         }

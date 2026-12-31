@@ -5,7 +5,7 @@ import { moduleOf } from '../../builds/gradle-answer/read-answer.mts';
 import { answeredModuleFields } from '../../builds/gradle-answer/test-support/gradle-files.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { withoutExcluded } from '../compile-sets/answered-sets.mts';
+import { listedFiles } from '../compile-sets/answered-sets.mts';
 import { answeredLint } from '../guards/answered-lint.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../typed/maven-values.mts';
@@ -24,19 +24,19 @@ function analyzed(root: string, fields: Readonly<Record<string, unknown>>) {
 }
 
 describe('an answered module', () => {
-  it('leaves out the files its source set excludes', () => {
-    const root = projectWith({ 'src/main/java/demo/A.java': '', 'src/main/java/demo/B.java': '' });
-    const excluded = path.join(root, 'src/main/java/demo/B.java');
-    const fields = answeredModuleFields(root, {
-      name: 'p',
-      sets: [{ name: 'main', excluded: [excluded] }],
-    });
-    const { module } = analyzed(root, fields);
+  it('lints the files that each source set lists, also when two sets share a folder', () => {
+    const sets = [
+      { name: 'main', listed: ['/p/src/A.java'] },
+      { name: 'test', listed: ['/p/src/ATest.java'] },
+    ];
+    const { module } = analyzed('/p', answeredModuleFields('/p', { name: 'p', sets }));
+    const roots = ['/p/src'];
 
-    expect(fieldOf(answeredLint(module), 'sources')).toEqual([
-      path.join(root, 'src/main/java/demo/A.java'),
-    ]);
-    expect(withoutExcluded({}, [excluded])).toEqual([excluded]);
+    expect(fieldOf(answeredLint(module), 'sources')).toEqual(['/p/src/A.java']);
+    expect(listedFiles(module, { test: false, roots })).toEqual(['/p/src/A.java']);
+    expect(listedFiles(module, { test: true, roots })).toEqual(['/p/src/ATest.java']);
+    expect(listedFiles(module, { test: true, roots: ['/p/other'] })).toEqual([]);
+    expect(listedFiles({}, { test: true, roots })).toBeUndefined();
   });
 
   it.each([

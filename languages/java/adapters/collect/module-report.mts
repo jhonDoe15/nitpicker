@@ -58,14 +58,19 @@ function readModule(moduleDir: string, options: ReportOptions): ModuleFindings {
   });
 }
 
+function reportRootsOf(
+  moduleDirs: readonly string[],
+  { reportDirectory }: ReportOptions,
+): { readonly reportRoot: string }[] {
+  return moduleDirs.map((dir) => ({ reportRoot: path.join(dir, reportDirectory) }));
+}
+
 function withReactorFormat(
   findings: readonly JavaFinding[],
   moduleDirs: readonly string[],
   options: ReportOptions,
 ): JavaFinding[] {
-  const modules = moduleDirs.map((dir) => ({
-    reportRoot: path.join(dir, options.reportDirectory),
-  }));
+  const modules = reportRootsOf(moduleDirs, options);
   return withoutRefutedFormat([() => findings], { modules, options });
 }
 
@@ -102,14 +107,11 @@ export function readModuleReport(
     policy: options,
     classUses: options.classUses,
   });
-  const moduleRoots = moduleDirs.map((dir) => ({
-    reportRoot: path.join(dir, options.reportDirectory),
-  }));
   joinedPart(options, 'awaitDuplicates');
   const duplicates = readProjectDuplicateFindings(path.join(projectRoot, options.reportDirectory), {
     preset: options.preset ?? 'java',
     projectRoot,
-    skip: coveredByCpd(moduleRoots, projectRoot),
+    skip: coveredByCpd(reportRootsOf(moduleDirs, options), projectRoot),
   });
   return {
     findings: [

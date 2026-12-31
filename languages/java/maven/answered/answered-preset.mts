@@ -7,12 +7,12 @@ import {
   isOneProjectBuild,
   isPartOfLargerBuild,
 } from '../../catalog/discovery/settings-scripts.mts';
-import type { GradleAnswer } from '../../builds/gradle-answer/read-answer.mts';
+import type { GradleAnswer, OtherProject } from '../../builds/gradle-answer/read-answer.mts';
 import { readPinnedTools } from '../../catalog/java-build.mts';
 import { staleOutputs } from '../module/maven-module.mts';
 import { runPrepared } from '../module/prepared-run.mts';
 import { runnerEnvironment } from '../parallel/calls/call-environment.config.mts';
-import { mavenScope } from '../reactor/maven-scope.mts';
+import { mavenScope, type ScopeModule } from '../reactor/maven-scope.mts';
 import type {
   MavenPresetOptions,
   MavenPresetRun,
@@ -49,6 +49,10 @@ function removeIfEmpty(directory: string): void {
   }
 }
 
+function withoutCode({ path: coordinates, directory, requires }: OtherProject): ScopeModule {
+  return { coordinates, basedir: directory, packaging: 'pom', requires };
+}
+
 function prepared(
   { projectRoot }: MavenRun,
   answer: GradleAnswer,
@@ -57,20 +61,20 @@ function prepared(
   const { policy = {}, environment = runnerEnvironment() } = options;
   const everything = answeredModules({ projectRoot, modules: answer.modules }, environment);
   const reactor = everything.map(({ module }) => module);
-  const scope = mavenScope({
-    modules: reactor,
+  const scope = mavenScope<ScopeModule>({
+    modules: [...reactor, ...answer.others.map(withoutCode)],
     projectRoot,
     mavenRoot: projectRoot,
     changedFiles: policy.changedFiles,
   });
-  const modules = [...scope.reported];
+  const modules = reactor.filter((module) => scope.reported.includes(module));
   withEmptyReports(modules);
   options.onModules?.(modules);
   return {
     modules,
     reactor,
     built: reactor,
-    scope,
+    scope: { ...scope, reported: modules },
     kotlin: NO_KOTLIN,
     since: Date.now(),
     analyzed: everything.filter(({ module }) => modules.includes(module)),

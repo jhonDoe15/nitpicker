@@ -1,15 +1,13 @@
 import { guardCompiler } from '../errorprone/maven-compiler.mts';
-import { walkedRoots } from '../generated/walked-roots.mts';
-import { javaFiles } from '../lint/java-files.mts';
 import type { MavenModule } from '../typed/maven-values.mts';
-import { type AnsweredSet, mainSet, withoutExcluded } from '../compile-sets/answered-sets.mts';
+import { type AnsweredSet, mainSet } from '../compile-sets/answered-sets.mts';
 
-type LintedModule = Pick<MavenModule, 'answered' | 'basedir' | 'sourceRoots' | 'testSourceRoots'>;
+type LintedModule = Pick<MavenModule, 'answered'>;
 
-function lintedSet(module: LintedModule, set: AnsweredSet): Readonly<Record<string, unknown>> {
+function lintedSet(set: AnsweredSet): Readonly<Record<string, unknown>> {
   return {
     name: set.name,
-    sources: withoutExcluded(module, javaFiles(walkedRoots(module, set.sourceRoots))),
+    sources: set.listed,
     generatedSources: set.processorOutput === undefined ? [] : [set.processorOutput],
     classDirectory: set.classDirectory,
     classpath: set.classpath,
@@ -25,9 +23,7 @@ export function answeredLint(module: LintedModule): Readonly<Record<string, unkn
   return main === undefined
     ? {}
     : {
-        ...lintedSet(module, main),
-        tests: (module.answered?.sets ?? [])
-          .filter((set) => set.test)
-          .map((set) => lintedSet(module, set)),
+        ...lintedSet(main),
+        tests: (module.answered?.sets ?? []).filter((set) => set.test).map(lintedSet),
       };
 }

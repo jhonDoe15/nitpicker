@@ -1,3 +1,4 @@
+import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import type { CompileSet, Modular } from './compile-sets.mts';
 import type { CompilerSettings } from './compiler-types.mts';
 
@@ -5,7 +6,8 @@ export type AnsweredSet = {
   readonly name: string;
   readonly test: boolean;
   readonly sources: readonly string[];
-  readonly excluded: readonly string[];
+  /** The Java files of its folders that its filters keep, compiled or not. */
+  readonly listed: readonly string[];
   readonly sourceRoots: readonly string[];
   readonly resourceRoots: readonly string[];
   readonly classFolders: readonly string[];
@@ -55,11 +57,13 @@ export function answeredCompileSet(
   };
 }
 
-/** Drops the files that the project's source sets leave out of their own folders. */
-export function withoutExcluded(
+/** The files that an answered module's main or test source sets list, below `roots`; undefined for a Maven module. */
+export function listedFiles(
   { answered }: WithAnsweredSets,
-  files: readonly string[],
-): string[] {
-  const excluded = new Set(answered?.sets.flatMap((set) => set.excluded));
-  return files.filter((file) => !excluded.has(file));
+  { test, roots }: { readonly test: boolean; readonly roots: readonly string[] },
+): string[] | undefined {
+  const files = answered?.sets.filter((set) => set.test === test).flatMap((set) => set.listed);
+  return files === undefined
+    ? undefined
+    : [...new Set(files)].filter((file) => roots.some((root) => isInsideDirectory(root, file)));
 }

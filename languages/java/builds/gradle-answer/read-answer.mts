@@ -30,7 +30,10 @@ export type GradleSet = AnsweredSet & {
   readonly runtimeClasspath: string[];
   readonly outsideFolders: string[];
 };
+/** A project without the `java` plugin, such as a platform. It is not checked, but changes in it reach its users. */
+export type OtherProject = Pick<AnsweredModule, 'path' | 'directory' | 'requires'>;
 export type GradleAnswer = {
+  readonly others: readonly OtherProject[];
   readonly modules: readonly AnsweredModule[];
   readonly tools: Record<string, string[]>;
 };
@@ -49,12 +52,14 @@ function foldersOf(value: unknown): {
 
 function setOf(value: unknown): GradleSet {
   const compiler = fieldOf(value, 'compiler');
+  const sources = textsOf(fieldOf(value, 'sources'));
+  const listed = fieldOf(value, 'listed') ?? undefined;
   return {
     ...foldersOf(value),
     name: textOf(fieldOf(value, 'name')),
     test: fieldOf(value, 'test') === true,
-    sources: textsOf(fieldOf(value, 'sources')),
-    excluded: textsOf(fieldOf(value, 'excluded')),
+    sources,
+    listed: listed === undefined ? sources : textsOf(listed),
     outsideFolders: textsOf(fieldOf(value, 'outsideFolders')),
     classFolders: textsOf(fieldOf(value, 'classFolders')),
     classDirectory: textOf(fieldOf(value, 'javaClasses')),
@@ -112,11 +117,17 @@ export function readAnswer(folder: string): GradleAnswer {
   if (!existsSync(modules)) {
     throw new Error('Gradle answered for no Java module: no project applies the java plugin');
   }
+  const others = parseJson(readFileSync(path.join(folder, 'other-projects.json'), 'utf8'));
   const tools = fieldsOf(parseJson(readFileSync(path.join(folder, 'tools.json'), 'utf8')));
   return {
     modules: readdirSync(modules)
       .toSorted()
       .map((file) => moduleOf(parseJson(readFileSync(path.join(modules, file), 'utf8')))),
+    others: listOf(others).map((other) => ({
+      path: textOf(fieldOf(other, 'path')),
+      directory: textOf(fieldOf(other, 'directory')),
+      requires: textsOf(fieldOf(other, 'requires')),
+    })),
     tools: Object.fromEntries(Object.entries(tools).map(([name, jars]) => [name, textsOf(jars)])),
   };
 }

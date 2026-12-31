@@ -151,6 +151,9 @@ describe('spotbugsEnginePlan', () => {
     const fields = answeredModuleFields(root, { name: 'p', sets: [{ name: 'main' }] });
     const sets = moduleOf(fields).sets.map((set) => ({
       ...set,
+      sources: ['package-info', 'B', 'A'].map((name) =>
+        path.join(root, `src/main/java/p/${name}.java`),
+      ),
       processorPath: [],
       processorOutput: processed,
     }));

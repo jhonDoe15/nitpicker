@@ -10,6 +10,7 @@ const OWN = { NITPICKER_JAVA_RUNNER: 'own' };
 function answerOf(root: string, other: readonly string[] = []): GradleAnswer {
   const module = moduleOf(answeredModuleFields(root, { name: 'p', sets: [{ name: 'main' }] }));
   return {
+    others: [],
     tools: {},
     modules: [
       {
@@ -67,6 +68,18 @@ describe('coveredAnswer', () => {
 
     expect(coveredAnswer(root, {}, () => answerOf(root, [`${root}/kotlin`]))).toEqual({
       left: ':p holds classes of a language other than Java',
+    });
+  });
+
+  it('leaves a build that shares a source folder between projects to the Gradle tasks', () => {
+    const { modules, ...answer } = answerOf('/p/app');
+    const sharing = modules.map((module) => ({
+      ...module,
+      sets: module.sets.map((set) => ({ ...set, sourceRoots: ['/p/shared/java'] })),
+    }));
+
+    expect(coveredAnswer('/p', {}, () => ({ ...answer, modules: sharing }))).toEqual({
+      left: ':p compiles a source folder outside its own folder',
     });
   });
 

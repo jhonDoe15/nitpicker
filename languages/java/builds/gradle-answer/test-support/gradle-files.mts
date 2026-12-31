@@ -4,21 +4,21 @@ type Files = Readonly<Record<string, string>>;
 type SetNames = {
   readonly name: string;
   readonly classpath?: readonly string[];
-  readonly excluded?: readonly string[];
+  readonly listed?: readonly string[];
 };
 
 export const JDK = '/jdks/21';
 
 function answeredSetFields(
   at: string,
-  { name, classpath = [], excluded = [] }: SetNames,
+  { name, classpath = [], listed }: SetNames,
 ): Record<string, unknown> {
   const classes = path.join(at, 'build/classes/java', name);
   return {
     name,
     test: name !== 'main',
     sources: [path.join(at, 'src', name, 'java/demo/A.java')],
-    excluded,
+    listed,
     sourceFolders: [path.join(at, 'src', name, 'java')],
     outsideFolders: [],
     resourceFolders: [path.join(at, 'src', name, 'resources')],
@@ -61,8 +61,13 @@ export function answeredModuleFields(
   };
 }
 
-export function answerFiles(modules: Readonly<Record<string, unknown>>, tools: unknown): Files {
+export function answerFiles(
+  modules: Readonly<Record<string, unknown>>,
+  tools: unknown,
+  others: unknown = [],
+): Files {
   return {
+    'other-projects.json': JSON.stringify(others),
     'tools.json': JSON.stringify(tools),
     ...Object.fromEntries(
       Object.entries(modules).map(([key, module]) => [

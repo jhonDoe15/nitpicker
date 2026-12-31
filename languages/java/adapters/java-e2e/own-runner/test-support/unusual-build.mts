@@ -34,7 +34,23 @@ public class ${name} {
 `;
 }
 
-/** A root without code, a module without code, a platform, an extra source set, copies and an excluded file. */
+const APP_BUILD = `plugins { id 'java' }
+${REPOSITORY}sourceSets {
+  jmh
+  main { java { exclude 'demo/skip/**' } }
+  test { java { exclude '**/*IT.java' } }
+  integrationTest { java { srcDirs = ['src/test/java']; include '**/*IT.java' } }
+}
+dependencies {
+  testImplementation(project(':testkit'))
+  testImplementation(platform(project(':platform')))
+}
+`;
+
+/**
+ * A root and a module without code, a platform, an extra source set, copies, an excluded file and two sets in one
+ * folder.
+ */
 export const UNUSUAL_BUILD = {
   'settings.gradle': "include 'app', 'empty', 'testkit', 'platform'\n",
   'platform/build.gradle':
@@ -44,10 +60,9 @@ export const UNUSUAL_BUILD = {
   'testkit/build.gradle': `plugins { id 'java' }\n${REPOSITORY}`,
   'testkit/src/main/java/demo/kit/Kit.java':
     'package demo.kit;\n\npublic class Kit {\n  public int size() {\n    return 1;\n  }\n}\n',
-  'app/build.gradle':
-    `plugins { id 'java' }\n${REPOSITORY}sourceSets {\n  jmh\n  main { java { exclude 'demo/skip/**' } }\n}\n` +
-    "dependencies {\n  testImplementation(project(':testkit'))\n" +
-    "  testImplementation(platform(project(':platform')))\n}\n",
+  'app/build.gradle': APP_BUILD,
+  'app/src/test/java/demo/FirstTest.java': copied('FirstTest'),
+  'app/src/test/java/demo/FirstIT.java': copied('FirstIT'),
   'app/src/main/java/demo/First.java': copied('First'),
   'app/src/main/java/demo/Second.java': copied('Second'),
   'app/src/main/java/demo/skip/Skipped.java':

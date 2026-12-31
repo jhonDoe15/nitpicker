@@ -8,6 +8,7 @@ import { toolCoordinates } from '../../maven/programs/tool-coordinates.mts';
 import { withoutTestTools } from '../../maven/quick/maven-quick.mts';
 import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
 import { fieldOf, messageOf } from '../../../../shared/values/readers.mts';
+import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import { askGradle } from './ask-gradle.mts';
 import type { AnsweredModule, GradleAnswer } from './read-answer.mts';
 
@@ -38,6 +39,24 @@ function holdsOtherLanguages({ sets }: AnsweredModule): boolean {
   );
 }
 
+function sharesSources({ directory, sets }: AnsweredModule): boolean {
+  return sets.some(({ sourceRoots }) =>
+    sourceRoots.some((root) => !isInsideDirectory(directory, root)),
+  );
+}
+
+/** What the runner does not check as the Gradle tasks do yet, or undefined when it can check the whole build. */
+function uncovered({ modules }: GradleAnswer): string | undefined {
+  const other = modules.find(holdsOtherLanguages);
+  if (other !== undefined) {
+    return `${other.path} holds classes of a language other than Java`;
+  }
+  const sharing = modules.find(sharesSources);
+  return sharing === undefined
+    ? undefined
+    : `${sharing.path} compiles a source folder outside its own folder`;
+}
+
 export function leftToGradle(reason: string): { readonly tool: string; readonly message: string } {
   return {
     tool: 'java',
@@ -55,10 +74,8 @@ export function coveredAnswer(
 ): Covered {
   try {
     const answer = ask(projectRoot, { ...options, tools: wantedTools(options.policy ?? {}) });
-    const other = answer.modules.find(holdsOtherLanguages);
-    return other === undefined
-      ? { answer }
-      : { left: `${other.path} holds classes of a language other than Java` };
+    const left = uncovered(answer);
+    return left === undefined ? { answer } : { left };
   } catch (error) {
     if (fieldOf(error, 'timedOut') !== undefined) {
       throw error;

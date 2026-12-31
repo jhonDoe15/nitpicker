@@ -60,10 +60,7 @@ describe('the source sets of an answered module', () => {
   });
 
   it('are linted one by one, each with its own folders', () => {
-    const root = projectWith({
-      'src/main/java/demo/A.java': 'class A {}',
-      'src/dockerTest/java/demo/D.java': 'class D {}',
-    });
+    const root = '/p';
     const { tests, ...main } = answeredLint(moduleIn(root));
 
     expect(main).toEqual({
@@ -83,8 +80,8 @@ describe('the source sets of an answered module', () => {
       },
     });
     expect([tests].flat().map((set) => [fieldOf(set, 'name'), fieldOf(set, 'sources')])).toEqual([
-      ['test', []],
-      ['dockerTest', [path.join(root, 'src/dockerTest/java/demo/D.java')]],
+      ['test', [path.join(root, 'src/test/java/demo/A.java')]],
+      ['dockerTest', [path.join(root, 'src/dockerTest/java/demo/A.java')]],
     ]);
   });
 

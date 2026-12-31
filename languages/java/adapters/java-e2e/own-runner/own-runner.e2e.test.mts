@@ -39,7 +39,7 @@ describe.skipIf(!enabled).each([
   ],
   [
     'modules without code, copies and an excluded file',
-    85,
+    131,
     (root: string) => {
       writeTree(root, UNUSUAL_BUILD);
     },
@@ -78,16 +78,16 @@ describe.skipIf(!enabled)('the projects a module requires', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('include those of its tests, and those a platform without code names', () => {
+  it('include those of its tests, and a platform names its own', () => {
     writeTree(root, UNUSUAL_BUILD);
-    const { modules } = askGradle(root, {
+    const { modules, others } = askGradle(root, {
       gradle,
       environment: process.env,
       tools: { pmd: ['net.sourceforge.pmd:pmd-java:7.0.0'] },
     });
 
     expect(modules.map((module) => [module.path, module.requires])).toEqual([
-      [':app', [':empty', ':platform', ':testkit']],
+      [':app', [':platform', ':testkit']],
       [':empty', []],
       [':testkit', []],
     ]);
