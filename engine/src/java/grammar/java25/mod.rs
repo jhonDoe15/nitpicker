@@ -1,6 +1,6 @@
 //! The two forms of Java 25 the grammar does not have. A module import becomes blanks. A `super(..)` or `this(..)`
 //! call with statements before it (a flexible constructor body) gets a `_` as its first byte, so the grammar reads a
-//! method call, which is what javac's tree holds; the rules still read the real name from the text.
+//! method call, which is what javac's tree holds; the facts still read the real name from the text.
 
 use super::Code;
 use regex::Regex;
@@ -15,7 +15,8 @@ pub(super) fn mask(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
 
 fn blank_module_imports(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
     static IMPORT: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"\bimport\s+module\s+[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*\s*;").expect("pattern")
+        Regex::new(r"\bimport(?:\s|/\*(?s:.*?)\*/)+module\s+[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*\s*;")
+            .expect("pattern")
     });
     for import in IMPORT.find_iter(text) {
         if !code.bytes()[import.start()] {
@@ -38,12 +39,17 @@ fn mask_late_constructor_calls(text: &str, code: &Code, bytes: &mut Option<Vec<u
         if !code[call.start()] {
             continue;
         }
-        let before = text.as_bytes()[..call.start()]
+        let mut before = text.as_bytes()[..call.start()]
             .iter()
             .enumerate()
             .rev()
-            .find(|(at, byte)| code[*at] && !byte.is_ascii_whitespace());
-        if matches!(before, Some((_, b';' | b'}'))) {
+            .filter(|(at, byte)| code[*at] && !byte.is_ascii_whitespace())
+            .map(|(_, byte)| *byte);
+        let mut last = before.next();
+        if last == Some(b'.') {
+            last = before.find(|byte| !(byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$' | b'.')));
+        }
+        if matches!(last, Some(b';' | b'}')) {
             bytes.get_or_insert_with(|| text.as_bytes().to_vec())[call.start()] = b'_';
         }
     }

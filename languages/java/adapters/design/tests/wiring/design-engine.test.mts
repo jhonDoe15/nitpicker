@@ -63,6 +63,26 @@ describe('the design facts from the engine', () => {
     expect(found[0]?.message).toContain('and 1 more');
   });
 
+  it('does not judge a contract when a file was left out', () => {
+    const root = project();
+    const sources = {
+      'Pool.java': 'class Pool { void acquire() {} void release() {} }\n',
+      'User.java': 'class User { void use(Pool pool) { pool.acquire(); } }\n',
+    };
+    for (const [name, source] of Object.entries(sources)) {
+      writeFileSync(path.join(root, 'src/main/java', name), source);
+    }
+    const policy = { protocols: [{ type: 'Pool', open: ['acquire'], close: ['release'] }] };
+    const rules = () =>
+      designFindings({ projectRoot: root, listModules: () => SINGLE, policy }).map((finding) =>
+        finding.rule === DESIGN_FACTS_FAILURE_RULE ? finding.message : finding.rule,
+      );
+
+    expect(rules()).toEqual(['protocol-contract']);
+    writeFileSync(path.join(root, 'src/main/java/Broken.java'), 'class {\n');
+    expect(rules()).toEqual([DESIGN_FACTS_FAILURE_RULE]);
+  });
+
   it.each([
     ['was killed', undefined],
     ['ended well and wrote no file', 0],

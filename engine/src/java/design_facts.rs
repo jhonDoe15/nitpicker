@@ -1,8 +1,8 @@
 //! `java-design-facts --out <file> --project <dir> --files <list>`: the design facts of the modules, types and
 //! callables, from the tree-sitter tree. The list holds one project-relative path per line. The output is the header
 //! every engine output starts with, then `modules`, `types` and `callables`. A file the grammar rejects,
-//! or that the engine fails on, is handed back and the facts are of the others. Exit status 3 (reason on stderr) means
-//! the engine could not put the project together.
+//! or that the engine fails to read or lower, is handed back and the facts are of the others. Exit status 3 (reason on
+//! stderr) means the engine could not put the project together.
 mod ast;
 mod facts;
 mod model;
@@ -139,7 +139,10 @@ fn register(project: &mut Project, unit: usize, tree: ast::Id, outer: Option<usi
 }
 
 fn source(path: &std::path::PathBuf) -> Result<SourceFile, String> {
-    let file = crate::engine::runner::parse(path, &Java).ok_or("cannot read or parse")?;
+    let mut file = crate::engine::runner::parse(path, &Java).ok_or("cannot read or parse")?;
+    if Java.broken(&file) {
+        read_as_java_25(&mut file);
+    }
     if Java.broken(&file) {
         Err(match first_error_line(&file) {
             Some(line) => format!("syntax error at line {line}"),
@@ -149,6 +152,18 @@ fn source(path: &std::path::PathBuf) -> Result<SourceFile, String> {
         Err(crate::engine::guard::TOO_DEEP.to_string())
     } else {
         Ok(file)
+    }
+}
+
+fn read_as_java_25(file: &mut SourceFile) {
+    let Some(text) = crate::java::grammar::masked_java_25(&file.text) else {
+        return;
+    };
+    let mut parser = tree_sitter::Parser::new();
+    parser.set_language(&Java.grammar()).expect("grammar");
+    if let Some(tree) = parser.parse(&text, None) {
+        file.names = Java.names(&file.text, &tree);
+        file.tree = tree;
     }
 }
 

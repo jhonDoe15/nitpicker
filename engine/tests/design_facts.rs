@@ -203,7 +203,7 @@ fn a_file_with_a_syntax_error_is_handed_back_and_the_rest_are_read() {
 fn java_25_constructor_bodies_and_module_imports_are_read() {
     let project = scratch("design-facts-java25");
     std::fs::create_dir_all(project.join("src")).expect("folder");
-    let source = "import module java.base;\nclass A {\n  A(int a) {\n    check(a);\n    super();\n  }\n  A() {\n    int b = 1; /* c */\n    this(b);\n  }\n  static void check(int a) {}\n}\n";
+    let source = "import /* all of it */ module java.base;\nclass A {\n  A(int a) {\n    check(a);\n    super();\n  }\n  A() {\n    int b = 1; /* c */\n    this(b);\n  }\n  static void check(int a) {}\n}\nclass B extends Outer.Inner {\n  B(Outer o) {\n    A.check(1);\n    o.super();\n  }\n}\n";
     std::fs::write(project.join("src/A.java"), source).expect("source");
     let list = project.join("files.txt");
     std::fs::write(&list, "src/A.java\n").expect("list");
@@ -217,7 +217,7 @@ fn java_25_constructor_bodies_and_module_imports_are_read() {
         .iter()
         .filter(|callable| callable["kind"] == "constructor")
         .collect();
-    assert_eq!(constructors.len(), 2, "{got}");
+    assert_eq!(constructors.len(), 3, "{got}");
     assert!(
         constructors[1]["calls"][0]["target"]
             .as_str()

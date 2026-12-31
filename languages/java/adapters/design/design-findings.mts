@@ -39,6 +39,7 @@ function toolError(analyzerName: string, error: unknown): JavaFinding {
 }
 
 const MAX_NAMED_FILES = 5;
+const NEEDS_EVERY_FILE: ReadonlySet<string> = new Set(['protocol-contract']);
 
 function unreadError(analyzerName: string, unread: readonly string[]): JavaFinding[] {
   if (unread.length === 0) {
@@ -92,7 +93,11 @@ export function designFindings({
         rules: MODELLED_DESIGN_RULES.filter((rule) => registeredFactRules('java').includes(rule)),
       }),
     );
-    return [...found, ...unreadError(analyzerName, textsOf(facts['unread']))];
+    const unread = textsOf(facts['unread']);
+    return [
+      ...found.filter((finding) => unread.length === 0 || !NEEDS_EVERY_FILE.has(finding.rule)),
+      ...unreadError(analyzerName, unread),
+    ];
   } catch (error) {
     return [toolError(analyzerName, error)];
   }

@@ -15,6 +15,17 @@ use code::Code;
 use regex::Regex;
 use std::sync::LazyLock;
 
+/// The text with the two Java 25 forms masked too, for a file the grammar rejects otherwise. Only the design facts
+/// read it: the rules of the other passes look for the constructor call and the imports these masks hide, so those
+/// passes keep handing such a file back.
+pub(crate) fn masked_java_25(text: &str) -> Option<String> {
+    let older = masked(text);
+    let text = older.as_deref().unwrap_or(text);
+    let mut bytes = None;
+    java25::mask(text, &Code::of(text), &mut bytes);
+    String::from_utf8(bytes?).ok()
+}
+
 /// The grammar rejects an annotation between a type and `...`, and reads a record pattern with a qualified type
 /// (`case Shape.Box(var inside) ->`, `value instanceof Shape.Box(var inside)`) as a method call. The first is blanked out; in the second the dots of the
 /// record type become `_`, so the grammar sees one name and parses a record pattern. A pattern variable
@@ -59,7 +70,6 @@ pub fn masked(text: &str) -> Option<String> {
     if text.contains('\u{FFFD}') {
         mask_replacement_characters(text, code, &mut bytes);
     }
-    java25::mask(text, code, &mut bytes);
     if text.contains('_') {
         numbers::fill_number_underscores(text, code, &mut bytes);
     }
