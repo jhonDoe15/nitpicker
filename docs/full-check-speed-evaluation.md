@@ -106,6 +106,15 @@ Two bugs came to light on the way: a hanging check crashed its host on Node 26 i
 (fixed), and the cache key of findings did not hold the engine, so a rebuilt engine of the same version could reuse old
 findings (fixed: the key holds a build id the engine reports).
 
+## Fewer Node starts
+
+| Change                                                                          | Effect                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep loaded Node hosts that the memory ledger refuses for a moment (#7213)      | a monorepo of 24 small packages with an unoptimized engine: 35.9 to 30.9 s, 135 to 115 CPU s, 270 MB more at the peak; with 4 GB of memory 49.7 to 42.2 s. The run started 37 instead of 80 hosts |
+| Type check and entry points on the run's shared hosts (#7069)                   | in the line above. Alone it gained nothing there, since its hosts were ended too                                                                                                                  |
+| List a shared checkout from its folders, without git's slower questions (#7194) | 1.4 to 0.9 s for each shared base or head of this repository's size; a run of one project has none                                                                                                |
+| Compiled modules of the main process kept for the next run (#7156)              | 0.37 to 0.31 s for each start of the shipped package                                                                                                                                              |
+
 ## Unfinished work
 
 Three branches hold work that is not in this one. None is proven.
@@ -132,8 +141,6 @@ and languages, not only this repository.
 | Lint       | Profile the Node runner, the largest Node process left                          | 30.7 G, counted                                                                                      |
 | Start      | Load fewer modules: 975 of our own, about 250 for commands the run does not use | Measured again and not done, see the dropped attempts above                                          |
 | Start      | Cheaper convention checks, configuration hash in a worker                       | Measured again and not done, see the dropped attempts above                                          |
-| Git        | The cheap file listing also for diffs and runs of many packages                 | guess                                                                                                |
-| Node       | Share a host between the 14 Node processes                                      | not split up yet                                                                                     |
 | End of run | Start the search for loaded packages and Knip earlier                           | both run alone at the end                                                                            |
 | Rust       | `no-unused-public-item` reads every file once per root                          | read in the code                                                                                     |
 | Python     | The rule script stays at three worker processes on any machine                  | read in the code                                                                                     |
