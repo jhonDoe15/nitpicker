@@ -53,7 +53,7 @@ def mirrorStyle = { File directory ->
         folder   : style.offset ? new File(workspace, style.offset) : workspace,
         arguments: { File report ->
             ['--relative', "--reporter=sarif,output=${report.absolutePath}".toString()] +
-                (defaults.exists() ? ["--editorconfig=${defaults.absolutePath}".toString()] : [])
+                (defaults.exists() ? (["--editorconfig=${defaults.absolutePath}".toString()]) : [])
         },
     ]
 }
@@ -80,7 +80,7 @@ def ownMirror = { File directory ->
     style
 }
 
-project.apply from: new File(tooling.initScriptDir, 'kotlin/ktlint-build.gradle')
+project.apply([from: new File(tooling.initScriptDir, 'kotlin/ktlint-build.gradle')])
 def ktlintBuild = project.ext.nitpickerKtlintBuild
 tasks.register('nitpickerKotlinStyleWorkspace') {
     group = 'nitpicker'
