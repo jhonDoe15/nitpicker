@@ -47,11 +47,12 @@ export function pitHistoryProperties(policy: JavaPolicy = {}, projectRoot?: stri
 export function pitHistoryArguments(
   history: PitHistory | undefined,
   buildDirectory: string | undefined,
+  historyName: string = MAVEN_HISTORY_FILE,
 ): string[] {
   if (history === undefined || buildDirectory === undefined) {
     return [];
   }
-  const file = path.join(buildDirectory, PIT_HISTORY_DIRECTORY, MAVEN_HISTORY_FILE);
+  const file = path.join(buildDirectory, PIT_HISTORY_DIRECTORY, historyName);
   if (history.snapshot === 'base') {
     return ['--historyOutputLocation', file];
   }
