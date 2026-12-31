@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -73,6 +73,19 @@ describe('projects that share the base checkout', () => {
     row('modules', ['.git']);
 
     expect(sharing([own, row('modules/deep/app'), row('web'), row('api')])).toEqual(['web', 'api']);
+  });
+  it('keeps a project out that is a link, which can lead into another repository', () => {
+    row('vendor/other', ['.git']);
+    row('vendor/other/app');
+    symlinkSync(path.join(root, 'vendor/other/app'), path.join(root, 'shop'), 'junction');
+
+    expect(sharing([row('shop'), row('web'), row('api')])).toEqual(['web', 'api']);
+  });
+  it('keeps a project out that lies under a linked folder', () => {
+    row('vendor/group/app');
+    symlinkSync(path.join(root, 'vendor/group'), path.join(root, 'linked'), 'junction');
+
+    expect(sharing([row('linked/app'), row('web'), row('api')])).toEqual(['web', 'api']);
   });
   it('shares nothing when fewer than two projects could share', () => {
     expect(sharing([row('web'), row('web/admin')])).toEqual([]);

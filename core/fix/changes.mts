@@ -7,7 +7,7 @@ import { resolveComparison } from '../diff/git/repository/git.mts';
 import { runGit } from '../diff/git/repository/command.mts';
 import { GIT_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
 import { parseBatchObjects } from './cat-file/batch-objects.mts';
-import type { Comparison } from '../diff/git/repository/git.mts';
+import type { ResolvedComparison } from '../diff/git/repository/git.mts';
 import type {
   ChangeRecord,
   ChangeSource,
@@ -26,7 +26,7 @@ const LITERAL_PATHS = '--literal-pathspecs';
 const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 
 function nameStatusSources(
-  comparison: Comparison,
+  comparison: ResolvedComparison,
   projectRepositoryPath: string,
 ): { source: ChangeSource; args: string[] }[] {
   const diff = [LITERAL_PATHS, 'diff'];
@@ -73,7 +73,7 @@ export function collectWorkingTreeChanges({
   repositoryRoot,
   projectRoot,
   baseRef,
-}: CollectRequest): { comparison: Comparison; changes: WorkingTreeChange[] } {
+}: CollectRequest): { comparison: ResolvedComparison; changes: WorkingTreeChange[] } {
   const comparison = resolveComparison(repositoryRoot, baseRef);
   const projectRepositoryPath = normalizeGitPath(path.relative(repositoryRoot, projectRoot) || '.');
   const changesByRepositoryPath = new Map<string, PendingChange>();

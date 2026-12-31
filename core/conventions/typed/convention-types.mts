@@ -88,7 +88,6 @@ export type ComparisonRun = {
   readonly headPolicy: unknown;
   readonly stdout?: TextOutput | undefined;
   readonly repositoryRoot: string;
-  readonly base: { readonly baseRef: string };
 };
 
 export type ConventionContext = {

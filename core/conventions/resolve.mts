@@ -34,16 +34,16 @@ import type {
 
 export function comparisonPolicy(
   run: ComparisonRun,
-  resolveComparison: (repositoryRoot: string, baseRef: string) => { readonly mergeBaseSha: string },
+  compared: () => { readonly mergeBaseSha: string },
 ): HeadPolicy {
-  const { config, currentProjectRoot, headPolicy, stdout, repositoryRoot, base } = run;
+  const { config, currentProjectRoot, headPolicy, stdout, repositoryRoot } = run;
   return followConventions({
     config,
     projectRoot: currentProjectRoot,
     headPolicy,
     commit: () => ({
       repositoryRoot,
-      commitSha: resolveComparison(repositoryRoot, base.baseRef).mergeBaseSha,
+      commitSha: compared().mergeBaseSha,
     }),
     stdout,
   });
@@ -54,7 +54,7 @@ export function snapshotPolicy({
   currentProjectRoot,
   headPolicy,
   stdout,
-}: Omit<ComparisonRun, 'repositoryRoot' | 'base'>): HeadPolicy {
+}: Omit<ComparisonRun, 'repositoryRoot'>): HeadPolicy {
   return followConventions({ config, projectRoot: currentProjectRoot, headPolicy, stdout });
 }
 
