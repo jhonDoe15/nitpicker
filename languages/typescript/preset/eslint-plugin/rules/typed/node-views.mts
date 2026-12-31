@@ -1,8 +1,5 @@
-import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { depthFirst, objectChildren } from '../../../../../../shared/traversal.mts';
-
-type SourceCode = Readonly<TSESLint.SourceCode>;
-export type VisitorKeys = SourceCode['visitorKeys'];
 
 export function isNode(value: unknown): value is TSESTree.Node {
   return (

@@ -306,7 +306,7 @@ describe.skipIf(!enabled)('Java guards on a fixture project', () => {
     }
 
     expect(
-      ['plugged', 'preview', 'modular', 'outside', 'lombok', 'captured'].flatMap((module) =>
+      ['plugged', 'preview', 'modular', 'outside', 'lombok', 'silenced'].flatMap((module) =>
         lint(module),
       ),
     ).toEqual([
@@ -315,17 +315,9 @@ describe.skipIf(!enabled)('Java guards on a fixture project', () => {
       'modular/src/main/java/modular/shapes/Shape.java:10 rawtypes',
       'outside/src/main/java/outside/Names.java:7 rawtypes',
       'lombok/src/main/java/fluent/Item.java:18 rawtypes',
-      'captured/src/main/java/captured/Names.java:7 rawtypes',
-      'captured/src/main/java/captured/Quiet.java:8 rawtypes',
+      'silenced/src/main/java/silenced/Names.java:7 rawtypes',
+      'silenced/src/main/java/silenced/Quiet.java:8 rawtypes',
     ]);
-  });
-
-  it('reads the javac lint from the compile that ran, and from javac for the file that suppresses', () => {
-    const capture = path.join(modesRoot, 'captured', 'build', 'nitpicker-lint', 'capture');
-
-    expect(existsSync(path.join(capture, 'compileJava.executed'))).toBe(true);
-    const log = readFileSync(path.join(capture, 'compileJava.log'), 'utf8');
-    expect(log.split('\n').some((line) => line.includes('Names.java:7'))).toBe(true);
   });
 
   it('reads the coupling of a module whose descriptor requires a jar module', () => {

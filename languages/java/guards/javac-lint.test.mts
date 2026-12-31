@@ -290,6 +290,21 @@ describe('readLintFindings', () => {
     ]);
   });
 
+  it('reads the warnings of the test sets that compiled next to the notice of one that did not', () => {
+    const root = project(['src/test/java/demo/RawTest.java']);
+    const reports = path.join(root, 'build/nitpicker');
+    writeFileSync(
+      path.join(reports, 'javac-lint-test.txt'),
+      'src/test/java/demo/RawTest.java:4: warning: [unchecked] unchecked cast\n',
+    );
+    writeFileSync(path.join(reports, 'javac-lint-test-failed.txt'), 'B.java:2: error: boom\n');
+
+    expect(readLintFindings(reports, { projectRoot: root }).map(({ rule }) => rule)).toEqual([
+      'unchecked',
+      'lint-not-run',
+    ]);
+  });
+
   it('scopes the notice of a module without source roots to the module folder', () => {
     const root = project([]);
     const reports = path.join(root, 'nothing');

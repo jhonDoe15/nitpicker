@@ -1,4 +1,4 @@
-//! `handlers.mts` and `middleware-names.mts`: the routes an Express, Fastify, Koa, Restify or Hono router
+//! The routes an Express, Fastify, Koa, Restify or Hono router
 //! registers in a file, and the auth middleware each runs, its own and its router's.
 use super::shapes::{is_auth_name, key_name};
 use crate::typescript::rules::support::nodes::{name_of, unwrap};

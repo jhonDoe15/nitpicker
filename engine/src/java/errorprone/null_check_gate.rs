@@ -527,14 +527,8 @@ impl<'a> Gate<'a> {
     }
 
     fn class_node(&self, name: &str) -> Option<Node<'a>> {
-        let (id, _) = self.scope.names.iter().find(|(_, known)| known.as_str() == name)?;
-        let mut found = None;
-        walk(self.file.tree.root_node(), |node| {
-            if node.id() == *id && TYPE_DECLARATIONS.contains(&node.kind()) {
-                found = Some(node);
-            }
-        });
-        found
+        let found = self.scope.declaration_of(self.file.tree.root_node(), name)?;
+        TYPE_DECLARATIONS.contains(&found.kind()).then_some(found)
     }
 
     /// The members a type declaration writes directly.

@@ -53,7 +53,10 @@ function addFound(
 ): void {
   for (const [name, id] of measures) {
     const byFile = cachedValue(found, id, () => new Map<string, readonly string[]>());
-    byFile.set(file, answer?.[name] ?? []);
+    const evidence = answer?.[name];
+    if (evidence !== undefined) {
+      byFile.set(file, evidence);
+    }
   }
 }
 
