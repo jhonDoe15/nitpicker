@@ -3,6 +3,7 @@ mod inline;
 mod tags;
 mod text;
 mod tokens;
+mod unread;
 
 pub use tokens::Tok;
 
@@ -71,6 +72,9 @@ pub enum Error {
 pub type Result<T> = std::result::Result<T, Error>;
 
 pub fn parse(body: &str, line: usize, col: usize) -> Result<Parsed> {
+    if unread::holds(body) {
+        return Err(Error::Other);
+    }
     let toks = tokens::tokens(body, line, col);
     let mut parser = Parser {
         toks: &toks,

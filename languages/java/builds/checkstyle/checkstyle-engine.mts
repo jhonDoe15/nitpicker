@@ -97,19 +97,21 @@ function* engineReport(
     writeFileSync(modules, JSON.stringify(added));
   }
   const listed = added.length > 0 ? ['--checkstyle-modules', modules] : [];
-  const { status, stderr } = yield {
-    argumentList: ['--rules', rules, '--files', list, '--out', out, ...listed],
-    binary: call.binary,
-    environment: call.environment,
-  };
-  if (status !== 0 || !existsSync(out)) {
-    throw new Error(stderr.trim() || `exit status ${String(status)}`);
+  try {
+    const { status, stderr } = yield {
+      argumentList: ['--rules', rules, '--files', list, '--out', out, ...listed],
+      binary: call.binary,
+      environment: call.environment,
+    };
+    if (status !== 0 || !existsSync(out)) {
+      throw new Error(stderr.trim() || `exit status ${String(status)}`);
+    }
+    return javaReport(parseJson(readFileSync(out, 'utf8')));
+  } finally {
+    for (const file of [out, list, modules]) {
+      rmSync(file, { force: true });
+    }
   }
-  const report = javaReport(parseJson(readFileSync(out, 'utf8')));
-  rmSync(out, { force: true });
-  rmSync(list, { force: true });
-  rmSync(modules, { force: true });
-  return report;
 }
 
 function engineUnparsed(

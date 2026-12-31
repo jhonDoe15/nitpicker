@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
@@ -409,7 +409,8 @@ describe('checkstyleOnEngine', () => {
     });
 
     it('leaves the whole configuration to Checkstyle and says so when the engine fails', () => {
-      const { plan, environment } = projectSetup();
+      const { plan, environment } = projectSetup('<module name="Regexp"/>');
+      const before = readdirSync(path.dirname(plan.config)).toSorted();
       const written: string[] = [];
       const run: EngineStart = () => ({ status: 2, stdout: '', stderr: 'broken\n' });
       const log = { write: (text: string) => written.push(text) };
@@ -417,6 +418,7 @@ describe('checkstyleOnEngine', () => {
       expect(written).toEqual([
         'nitpicker: the engine did not run the Checkstyle checks, and Checkstyle runs them all: broken\n',
       ]);
+      expect(readdirSync(path.dirname(plan.config)).toSorted()).toEqual(before);
       expect(noticeIn(plan)).toBeUndefined();
     });
 

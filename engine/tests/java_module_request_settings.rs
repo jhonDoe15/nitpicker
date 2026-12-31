@@ -342,3 +342,32 @@ fn shared_xpath_rules_keep_each_modules_include_and_exclude_scopes() {
     assert_eq!(found(&out, "test-only.json"), vec!["TestA.java:1 AnyClass".to_string()]);
     let _ = std::fs::remove_dir_all(out);
 }
+
+#[test]
+fn each_family_answers_its_own_checkstyle_modules() {
+    let out = scratch("checkstyle-modules");
+    std::fs::write(out.join("A.java"), "class A {\n}\n").expect("source");
+    let checked = |name: &str, format: &str| {
+        let modules = out.join(format!("{name}-modules.json"));
+        let list = json!([{ "name": "Regexp", "properties": { "format": format, "illegalPattern": "true" } }]);
+        std::fs::write(&modules, list.to_string()).expect("modules");
+        family(
+            name,
+            &words(&[
+                &text(&out),
+                "--rules",
+                "CheckstyleAdded",
+                "--checkstyle-modules",
+                &text(&modules),
+                "--out",
+                &text(&out.join(format!("{name}.json"))),
+            ]),
+        )
+    };
+    let ran = module(&out, &[checked("first", "class"), checked("second", "[}]")]);
+    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+    let regexp = "com.puppycrawl.tools.checkstyle.checks.regexp.RegexpCheck";
+    assert_eq!(found(&out, "first.json"), vec![format!("A.java:1 {regexp}")]);
+    assert_eq!(found(&out, "second.json"), vec![format!("A.java:2 {regexp}")]);
+    let _ = std::fs::remove_dir_all(out);
+}

@@ -2,14 +2,13 @@
 //! project gives it (`--checkstyle-modules`).
 mod message;
 
+use crate::java::checkstyle::layout::CHECKS;
 use crate::java::java_regex;
 use fancy_regex::Regex;
 use serde::Deserialize;
 use std::collections::HashMap;
 
 pub use message::Message;
-
-const CHECKS: &str = "com.puppycrawl.tools.checkstyle.checks.";
 
 #[derive(Default, Deserialize)]
 pub struct Module {

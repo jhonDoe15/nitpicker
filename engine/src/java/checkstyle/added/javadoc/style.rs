@@ -45,7 +45,9 @@ impl Style {
 
     pub fn find(&self, file: &SourceFile, layout: &Layout, report: &mut Report) -> bool {
         let tree = layout.tree;
-        let comments = Comments::of(tree.text);
+        let Some(comments) = Comments::of(tree.text) else {
+            return false;
+        };
         let is_package_file = file.path.ends_with("package-info.java");
         let mut checked = tree.ids().filter(|id| {
             let kind = tree.kind(*id);
@@ -88,7 +90,7 @@ impl Style {
                 text,
             } in Html::of(doc, &type_parameters(layout, id)).findings
             {
-                report.at(line, column, &source, self.module.message(message, &[&text]));
+                report.at(line, column, &source, self.module.message(message, &[text]));
             }
         }
     }

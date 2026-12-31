@@ -42,8 +42,6 @@ class Html<T> {
     /** The first sixty characters <b> of the line are shown in the message, not é or all of the others. */
     int long60;
 
-    /** Split <b> 45678901234567890123456789012345678901234567890123456😀 characters. */
-    int split;
 
     /**
      * Ends <
@@ -51,6 +49,6 @@ class Html<T> {
      */
     int odd;
 
-    /** A type <E> parameter <b>. */
+    /** A type <E> parameter <b>, <i>and <b> in a tag</i>. */
     <E, b> void parameters() {}
 }

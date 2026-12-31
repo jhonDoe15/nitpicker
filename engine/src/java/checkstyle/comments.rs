@@ -48,6 +48,20 @@ pub fn all_comments(text: &str) -> Vec<Range> {
     comments
 }
 
+/// Whether a line with a part of a comment holds a character that takes two UTF-16 units, such as an emoji. Checkstyle
+/// counts it as one column in some places and as two in others.
+pub fn has_wide_character_beside_comment(text: &str) -> bool {
+    let is_wide = |character: char| character.len_utf16() > 1;
+    text.contains(is_wide)
+        && all_comments(text).into_iter().any(|comment| {
+            let start = text[..comment.start].rfind('\n').map_or(0, |end| end + 1);
+            let end = text[comment.end..]
+                .find('\n')
+                .map_or(text.len(), |end| comment.end + end);
+            text[start..end].contains(is_wide)
+        })
+}
+
 /// Where the comment, literal or other character at `index` ends.
 fn token_end(bytes: &[u8], index: usize) -> usize {
     let rest = &bytes[index..];

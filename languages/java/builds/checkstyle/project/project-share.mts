@@ -90,7 +90,6 @@ function splitModules(project: XmlElement, answered: XmlElement): Split {
   const texts = new Set(known.values());
   const answeredKeys = new Set([...known.keys()].map(moduleKey));
   const placed = [...placedTexts(project)].filter(([module]) => !isFilter(module));
-  const checks = placed.map(([module]) => module);
   const added = new Map<XmlElement, AddedModule>();
   const changed: XmlElement[] = [];
   for (const module of placed.filter(([, text]) => !texts.has(text)).map(([own]) => own)) {
@@ -103,9 +102,9 @@ function splitModules(project: XmlElement, answered: XmlElement): Split {
   }
   const keys = new Set(changed.map(moduleKey));
   const isJavadocLeft = changed.some(readsJavadoc);
-  const left = checks.filter(
-    (module) => keys.has(moduleKey(module)) || (isJavadocLeft && readsJavadoc(module)),
-  );
+  const left = placed
+    .map(([module]) => module)
+    .filter((module) => keys.has(moduleKey(module)) || (isJavadocLeft && readsJavadoc(module)));
   return { left: new Set(left), added };
 }
 

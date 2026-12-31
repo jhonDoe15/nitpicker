@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseXml } from '../../../../../shared/ingest/report-records.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { addedModule, seesLineEnds, type AddedModule } from './added-modules.mts';
 
 function property(name: string, value: string): string {
@@ -34,18 +36,14 @@ describe('addedModule', () => {
     ['a property given twice', 'Regexp', property('format', 'a') + property('format', 'b')],
     ['a child that is no property or message', 'EmptyStatement', '<metadata name="a" value="b"/>'],
     ['a message with a formatted place', 'Regexp', '<message key="a" value="{0,number}"/>'],
-    ['a value filled in elsewhere', 'Regexp', property('message', '\${text}')],
-    ['a pattern filled in elsewhere', 'Regexp', property('format', '\${text}')],
-    ['a pattern with a named group', 'Regexp', property('format', '(?&lt;a&gt;b)')],
-    ['a pattern with a back reference', 'Regexp', property('format', '(a)\\1')],
-    ['a pattern with a possessive count', 'Regexp', property('format', 'a*+')],
-    ['a pattern with an unknown flag', 'Regexp', property('format', '(?x)a')],
+    ['a value filled in elsewhere', 'Regexp', property('message', '${text}')],
+    ['a pattern filled in elsewhere', 'Regexp', property('format', '${text}')],
+    ['a pattern that never gives back', 'Regexp', property('format', 'a*+')],
+    ['a pattern with a line break', 'Regexp', property('format', 'a\n  b')],
+    ['a message with a line break', 'Regexp', '<message key="a" value="a\n  b"/>'],
     ['a switch that is neither on nor off', 'Regexp', property('illegalPattern', 'yes')],
-    ['a limit that is no number', 'Regexp', property('errorLimit', 'ten')],
-    ['a scope it does not know', 'JavadocType', property('scope', 'all')],
     ['a token the module does not take', 'JavadocType', property('tokens', 'METHOD_DEF')],
     ['an annotation that is no name', 'JavadocType', property('allowedAnnotations', '@A')],
-    ['a release that is no number', 'RedundantModifier', property('jdkVersion', 'latest')],
   ])('does not read %s', (_label, name, children) => {
     expect(read(name, children)).toBeUndefined();
   });
@@ -63,6 +61,25 @@ describe('addedModule', () => {
   });
 });
 
+describe('the list of values the engine reads', () => {
+  const file = new URL(
+    '../../../../../engine/tests/rules/checkstyle-modules-readable.json',
+    import.meta.url,
+  );
+  const cases = listOf(parseJson(readFileSync(file, 'utf8'))).map((entry) => ({
+    name: textOf(fieldOf(entry, 'module')),
+    given: textOf(fieldOf(entry, 'property')),
+    value: textOf(fieldOf(entry, 'value')),
+    isReadable: fieldOf(entry, 'isReadable') === true,
+  }));
+
+  it.each(cases)('agrees on $name with $given $value', ({ name, given, value, isReadable }) => {
+    const child = { name: 'property', attrs: { name: given, value }, children: [] };
+    const module = { name: 'module', attrs: { name }, children: [child] };
+    expect(addedModule(module) !== undefined).toBe(isReadable);
+  });
+});
+
 describe('seesLineEnds', () => {
   it.each([
     ['^a.*b$', false],
@@ -70,8 +87,15 @@ describe('seesLineEnds', () => {
     ['[^a]', true],
     ['(?s).', true],
     ['(?i)a', false],
+    ['a*', true],
+    ['[\\t-~]b', true],
+    ['(?i)a++', true],
   ])('of a Regexp for %s is %s', (format, expected) => {
     expect(seesLineEnds({ name: 'Regexp', properties: { format }, messages: {} })).toBe(expected);
+  });
+
+  it('of a Regexp without a pattern is true, as an empty line is what it looks for', () => {
+    expect(seesLineEnds({ name: 'Regexp', properties: {}, messages: {} })).toBe(true);
   });
 
   it('is false for a module that reads tokens or lines', () => {

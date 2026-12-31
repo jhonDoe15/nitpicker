@@ -49,7 +49,7 @@ export function sourceFiles(
     return isMarked ? hasTabs && isCheckingTabs : hasReturns && isSeeingReturns;
   }
   const read = files.map(bytesOf);
-  const sent = read.filter((bytes) => !bytes.isMarked && !isLeft(bytes));
+  const sent = read.filter((bytes) => !(bytes.isMarked || isLeft(bytes)));
   return {
     files,
     sent: sent.map(({ file }) => file),

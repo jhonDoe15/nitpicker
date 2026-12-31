@@ -1,0 +1,164 @@
+[
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "System\\.(out|err)\\.print",
+    "isReadable": true
+  },
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "\\bfoo\\b",
+    "isReadable": true
+  },
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "(?i-s)^[a-z&&[^b]]*?\\p{Lu}(?!a)(?<!b)(?:c){2,}$",
+    "isReadable": false
+  },
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "(?i)^[a-z]*?(?!a)(?<!b)(?:c){2,}$",
+    "isReadable": true
+  },
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "\\p{Lu}\\p{IsAlphabetic}\\p{javaLowerCase}",
+    "isReadable": true
+  },
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "(a)\\1",
+    "isReadable": false
+  },
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "(?<a>b)",
+    "isReadable": false
+  },
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "(?x)a",
+    "isReadable": false
+  },
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "\\p{IsGreek}",
+    "isReadable": false
+  },
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "\\cA",
+    "isReadable": false
+  },
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "\\R",
+    "isReadable": false
+  },
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "\\Bx",
+    "isReadable": false
+  },
+  {
+    "module": "Regexp",
+    "property": "format",
+    "value": "\\h",
+    "isReadable": false
+  },
+  {
+    "module": "LocalFinalVariableName",
+    "property": "format",
+    "value": "^[a-z][a-zA-Z0-9]*$",
+    "isReadable": true
+  },
+  {
+    "module": "LocalFinalVariableName",
+    "property": "format",
+    "value": "\\bfoo",
+    "isReadable": false
+  },
+  {
+    "module": "JavadocType",
+    "property": "authorFormat",
+    "value": "\\S",
+    "isReadable": true
+  },
+  {
+    "module": "JavadocType",
+    "property": "authorFormat",
+    "value": "\\bme\\b",
+    "isReadable": false
+  },
+  {
+    "module": "JavadocType",
+    "property": "scope",
+    "value": "protected",
+    "isReadable": true
+  },
+  {
+    "module": "JavadocType",
+    "property": "scope",
+    "value": "all",
+    "isReadable": false
+  },
+  {
+    "module": "JavadocStyle",
+    "property": "endOfSentenceFormat",
+    "value": "[.]$",
+    "isReadable": true
+  },
+  {
+    "module": "JavadocStyle",
+    "property": "excludeScope",
+    "value": "package",
+    "isReadable": true
+  },
+  {
+    "module": "IllegalImport",
+    "property": "illegalPkgs",
+    "value": "java.util, sun",
+    "isReadable": true
+  },
+  {
+    "module": "RedundantModifier",
+    "property": "jdkVersion",
+    "value": "1.8",
+    "isReadable": true
+  },
+  {
+    "module": "RedundantModifier",
+    "property": "jdkVersion",
+    "value": "latest",
+    "isReadable": false
+  },
+  {
+    "module": "Regexp",
+    "property": "errorLimit",
+    "value": "-1",
+    "isReadable": true
+  },
+  {
+    "module": "Regexp",
+    "property": "duplicateLimit",
+    "value": "ten",
+    "isReadable": false
+  },
+  {
+    "module": "Mine",
+    "property": "format",
+    "value": "a",
+    "isReadable": false
+  }
+]

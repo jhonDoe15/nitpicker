@@ -6,7 +6,7 @@ pub mod style;
 mod tags;
 pub mod types;
 
-use crate::java::checkstyle::comments::{Range, all_comments};
+use crate::java::checkstyle::comments::{Range, all_comments, has_wide_character_beside_comment};
 use crate::java::checkstyle::layout::{Layout, is_blank};
 use crate::java::checkstyle::tree::Id;
 
@@ -39,7 +39,11 @@ impl<'f> Doc<'f> {
 }
 
 impl<'f> Comments<'f> {
-    pub fn of(text: &'f str) -> Self {
+    /// `None` when the text has characters whose columns Checkstyle counts in two ways.
+    pub fn of(text: &'f str) -> Option<Self> {
+        if has_wide_character_beside_comment(text) {
+            return None;
+        }
         let (documentation, ordinary) = all_comments(text)
             .into_iter()
             .partition(|comment| text[comment.clone()].starts_with("/**") && comment.len() > "/**/".len());
@@ -49,21 +53,18 @@ impl<'f> Comments<'f> {
             start = range.end + 1;
             range
         });
-        Comments {
+        Some(Comments {
             text,
             documentation,
             ordinary,
             lines: lines.collect(),
-        }
+        })
     }
 
     /// The comment that documents the declaration starting at a token.
     pub fn before(&self, layout: &Layout, id: Id) -> Result<Option<Doc<'f>>, Unclear> {
         for line in self.lines[..first_line(layout, id)].iter().rev() {
-            let mut ending = self
-                .documentation
-                .iter()
-                .filter(|comment| line.start < comment.end && comment.end <= line.end);
+            let mut ending = touching(&self.documentation, line).filter(|comment| comment.end <= line.end);
             let mut blocks =
                 touching(&self.ordinary, line).filter(|comment| self.text[comment.start..].starts_with("/*"));
             let (ending, block) = (

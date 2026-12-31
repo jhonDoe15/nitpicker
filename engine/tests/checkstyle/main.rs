@@ -108,7 +108,11 @@ fn added_checks_hand_back_files_they_read_differently() {
     assert_eq!(handed_back("checkstyle-modules-line-start.json"), ["Separators.java"]);
     assert_eq!(
         handed_back("checkstyle-modules-comments.json"),
-        ["Opening.java", "OrdinaryBetween.java", "TwoComments.java"]
+        ["Opening.java", "OrdinaryBetween.java", "TwoComments.java", "Wide.java"]
+    );
+    assert_eq!(
+        handed_back("checkstyle-modules-references.json"),
+        ["Reference.java", "StrayDashes.java"]
     );
 }
 
@@ -119,8 +123,11 @@ fn added_checks_hand_back_every_file_for_a_module_they_cannot_read() {
         "Opening.java",
         "OrdinaryBetween.java",
         "Read.java",
+        "Reference.java",
         "Separators.java",
+        "StrayDashes.java",
         "TwoComments.java",
+        "Wide.java",
     ];
     assert_eq!(handed_back("checkstyle-modules-unread.json"), every);
     assert_eq!(handed_back("checkstyle-modules-missing.json"), every);

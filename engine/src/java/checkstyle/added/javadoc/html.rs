@@ -2,7 +2,6 @@
 //! it stands, also inside a quoted value.
 use super::Doc;
 use crate::java::checkstyle::added::module::Message;
-use std::borrow::Cow;
 
 const UNCLOSED: Message = Message::new("javadoc.unclosedHtml", "Unclosed HTML tag found: {0}");
 const EXTRA: Message = Message::new("javadoc.extraHtml", "Extra HTML tag found: {0}");
@@ -60,14 +59,14 @@ const PAIRED: [&str; 46] = [
     "var",
 ];
 
-/// How much of the line a message shows, in UTF-16 units.
+/// How much of the line a message shows, in characters.
 const SHOWN: usize = 60;
 
 pub struct Finding<'f> {
     pub line: usize,
     pub column: Option<usize>,
     pub message: Message,
-    pub text: Cow<'f, str>,
+    pub text: &'f str,
 }
 
 struct Tag<'f> {
@@ -89,7 +88,8 @@ enum Found<'f> {
 }
 
 impl<'f> Html<'f> {
-    /// `parameters` are the type parameters of the declaration, which look like tags.
+    /// `parameters` are the type parameters of the declaration. One that looks like a tag may stay open, unless the end of
+    /// a tag around it closes it.
     pub fn of(doc: Doc<'f>, parameters: &[&str]) -> Self {
         let mut html = Html {
             findings: Vec::new(),
@@ -102,22 +102,23 @@ impl<'f> Html<'f> {
                         line,
                         column: None,
                         message: INCOMPLETE,
-                        text: text.into(),
+                        text,
                     });
                     return html;
                 }
                 Found::Tag { is_whole: true, .. } => {}
                 Found::Tag { tag, is_end: false, .. } if is_checked(tag.name) => html.open.push(tag),
                 Found::Tag { is_end: false, .. } => {}
-                Found::Tag { tag, .. } => html.close(tag, parameters),
+                Found::Tag { tag, .. } => html.close(tag),
             }
         }
-        let open = std::mem::take(&mut html.open);
-        html.report_open(open, parameters);
+        let mut open = std::mem::take(&mut html.open);
+        open.retain(|tag| !parameters.contains(&tag.name));
+        html.report_open(open);
         html
     }
 
-    fn close(&mut self, end: Tag<'f>, parameters: &[&str]) {
+    fn close(&mut self, end: Tag<'f>) {
         let Some(at) = self
             .open
             .iter()
@@ -129,16 +130,13 @@ impl<'f> Html<'f> {
         let mut inside = self.open.split_off(at);
         inside.remove(0);
         inside.reverse();
-        self.report_open(inside, parameters);
+        self.report_open(inside);
     }
 
     /// Reports the last of each run of tags with one name.
-    fn report_open(&mut self, tags: Vec<Tag<'f>>, parameters: &[&str]) {
+    fn report_open(&mut self, tags: Vec<Tag<'f>>) {
         let is_single = |name: &str| SINGLE.iter().any(|single| single.eq_ignore_ascii_case(name));
-        let tags: Vec<_> = tags
-            .into_iter()
-            .filter(|tag| !is_single(tag.name) && !parameters.contains(&tag.name))
-            .collect();
+        let tags: Vec<_> = tags.into_iter().filter(|tag| !is_single(tag.name)).collect();
         for (at, tag) in tags.iter().enumerate() {
             if tags.get(at + 1).is_none_or(|next| next.name != tag.name) {
                 self.findings.push(told(tag, UNCLOSED));
@@ -156,19 +154,9 @@ fn told<'f>(tag: &Tag<'f>, message: Message) -> Finding<'f> {
     }
 }
 
-/// The start of a text. A character of two units that the cut splits is written as `?`.
-fn shown(text: &str) -> Cow<'_, str> {
-    let mut units = 0;
-    let Some((end, cut)) = text.char_indices().find(|(_, character)| {
-        units += character.len_utf16();
-        units > SHOWN
-    }) else {
-        return text.into();
-    };
-    match units - cut.len_utf16() < SHOWN {
-        true => format!("{}?", &text[..end]).into(),
-        false => text[..end].into(),
-    }
+/// The start of a text, which holds no character of two units.
+fn shown(text: &str) -> &str {
+    text.char_indices().nth(SHOWN).map_or(text, |(end, _)| &text[..end])
 }
 
 fn is_checked(name: &str) -> bool {

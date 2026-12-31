@@ -94,7 +94,7 @@ impl Layout<'_, '_> {
             }
             let seen = if is_type { &mut types } else { &mut members };
             for (line, _) in seen.iter().filter(|(_, earlier)| *earlier == path) {
-                tell(DUPLICATE, &[&line.to_string(), &path]);
+                tell(DUPLICATE, &[&grouped(*line), &path]);
             }
             seen.push((self.first_name_line(id) + 1, path));
         }
@@ -125,6 +125,14 @@ impl Layout<'_, '_> {
                 .into_iter()
                 .find(|child| matches!(self.tree.kind(*child), "DOT" | "IDENT"))?,
         )
+    }
+}
+
+/// A number as `MessageFormat` writes it, with a comma before each group of three digits.
+fn grouped(number: usize) -> String {
+    match number {
+        0..1000 => number.to_string(),
+        _ => format!("{},{:03}", grouped(number / 1000), number % 1000),
     }
 }
 

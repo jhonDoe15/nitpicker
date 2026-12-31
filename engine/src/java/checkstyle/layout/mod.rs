@@ -16,7 +16,10 @@ use super::{CheckstyleLayout, javadoc_comments};
 use crate::engine::FileRule;
 use crate::engine::source::SourceFile;
 
-const CHECKS: &str = "com.puppycrawl.tools.checkstyle.checks.";
+/// The package of the check classes.
+pub const CHECKS: &str = "com.puppycrawl.tools.checkstyle.checks.";
+
+pub const TYPES: &[&str] = &["CLASS_DEF", "INTERFACE_DEF", "ANNOTATION_DEF", "ENUM_DEF", "RECORD_DEF"];
 
 const PARSED_COMMENT_CHECKS: [&str; 2] = [
     "imports.UnusedImportsCheck",
@@ -101,7 +104,7 @@ pub struct Layout<'t, 'f> {
     starts: Vec<usize>,
 }
 
-fn line_starts(text: &str) -> Vec<usize> {
+pub fn line_starts(text: &str) -> Vec<usize> {
     std::iter::once(0)
         .chain(text.match_indices('\n').map(|(at, _)| at + 1))
         .collect()

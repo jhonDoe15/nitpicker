@@ -1,11 +1,10 @@
 use crate::java::checkstyle::added::module::{Message, Module, Unread};
-use crate::java::checkstyle::layout::Layout;
+use crate::java::checkstyle::layout::{Layout, TYPES};
 use crate::java::checkstyle::report::Report;
 use crate::java::checkstyle::tree::Id;
 
 const INTERFACES: &[&str] = &["INTERFACE_DEF", "ANNOTATION_DEF"];
 const STATIC_TYPES: &[&str] = &["INTERFACE_DEF", "ANNOTATION_DEF", "ENUM_DEF", "RECORD_DEF"];
-const TYPES: &[&str] = &["CLASS_DEF", "INTERFACE_DEF", "ANNOTATION_DEF", "ENUM_DEF", "RECORD_DEF"];
 const UNNAMED: &[&str] = &["VARIABLE_DEF", "PARAMETER_DEF", "PATTERN_VARIABLE_DEF"];
 
 const PUBLIC: &str = "LITERAL_PUBLIC";

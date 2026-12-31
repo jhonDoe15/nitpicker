@@ -1,8 +1,8 @@
-use super::scope::{self, Scopes};
+use super::scope::Scopes;
 use super::tags::{Tag, block_tags};
 use super::{Comments, Unclear, is_space};
 use crate::java::checkstyle::added::module::{Message, Module, Unread};
-use crate::java::checkstyle::layout::Layout;
+use crate::java::checkstyle::layout::{Layout, TYPES};
 use crate::java::checkstyle::report::Report;
 use crate::java::checkstyle::tree::Id;
 use fancy_regex::Regex;
@@ -61,8 +61,10 @@ impl TypeTags {
 
     pub fn find(&self, layout: &Layout, report: &mut Report) -> bool {
         let tree = layout.tree;
-        let comments = Comments::of(tree.text);
-        let types = tree.ids().filter(|id| scope::is_type(tree.kind(*id)));
+        let Some(comments) = Comments::of(tree.text) else {
+            return false;
+        };
+        let types = tree.ids().filter(|id| TYPES.contains(&tree.kind(*id)));
         let mut checked = types.filter(|id| {
             self.module.visits(tree.kind(*id)) && self.scopes.hold(layout, *id) && !self.is_skipped(layout, *id)
         });

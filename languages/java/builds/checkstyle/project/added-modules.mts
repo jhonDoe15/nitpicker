@@ -1,4 +1,5 @@
 import { childrenNamed, type XmlElement } from '../../../../../shared/ingest/report-records.mts';
+import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { simpleName } from '../../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
 import { isShippedModule } from './config-modules.mts';
@@ -10,21 +11,54 @@ export type AddedModule = {
   readonly messages: Readonly<Record<string, string>>;
 };
 
+type Values = Readonly<Record<string, string>>;
 type ValueTest = (value: string) => boolean;
 
-const EXPANSION = /\$\{/u;
-const JAVA_ONLY = /\\[1-9GhHkNRvVXZB]|(?<!\\)[*+?}]\+|\(\?(?![-ism]+[:)]|[:=!>]|<[=!])/u;
-const SEES_LINE_ENDS = /\\[sSnrRWDxucpP]|\[\^|\(\?-?[im]*s/u;
+const CLASSES =
+  'Lower|Upper|ASCII|Alpha|Digit|Alnum|Punct|Graph|Print|Blank|Cntrl|XDigit|Space|javaLowerCase|javaUpperCase' +
+  '|IsAlphabetic|IsLetter|IsDigit|(?:Is)?(?:L|Lu|Ll|Nd)|N';
+const UNKNOWN_CLASS = new RegExp(String.raw`\\P|\\p(?!\{(?:${CLASSES})\})`, 'u');
+const FOLDED_CLASS = /\(\?-?[ms]*i.*\\p\{(?:Is|java)?(?:Lower|Upper|L[ul]\})/u;
+const EXPANSION_OR_LINE_BREAK = /\$\{|[\t\n\r]/u;
+const JAVA_ONLY = /\\[1-9GhHkNRvVXZBc]|(?<!\\)[*+?}]\+|\(\?(?![-ism]+[:)]|[:=!>]|<[=!])/u;
+const SEES_LINE_ENDS = /\\[sSnrRWDxucpP]|\\[aeft]-|\[\^|\(\?-?[im]*s/u;
+const WORD_BOUNDARY = /\\b/u;
 const TYPES = 'CLASS_DEF INTERFACE_DEF ENUM_DEF ANNOTATION_DEF RECORD_DEF';
 const MEMBERS = 'METHOD_DEF VARIABLE_DEF CTOR_DEF ANNOTATION_FIELD_DEF';
-const isSwitch: ValueTest = (value) => /^(?:true|false)$/u.test(value);
-const isNumber: ValueTest = (value) => /^-?\d{1,9}$/u.test(value);
-const isText: ValueTest = (value) => !EXPANSION.test(value);
-const isPattern: ValueTest = (value) => isText(value) && !JAVA_ONLY.test(value);
-const isNameList: ValueTest = (value) => /^[\w$.\s,]*$/u.test(value);
-const isScope: ValueTest = (value) =>
-  /^(?:public|protected|package|private|anoninner)$/u.test(value);
-const isMessage: ValueTest = (value) => /^[^{}]*(?:\{\d\}[^{}]*)*$/u.test(value);
+
+function isSwitch(value: string): boolean {
+  return /^(?:true|false)$/u.test(value);
+}
+
+function isNumber(value: string): boolean {
+  return /^-?\d{1,9}$/u.test(value);
+}
+
+function isText(value: string): boolean {
+  return !EXPANSION_OR_LINE_BREAK.test(value);
+}
+
+function isPattern(value: string): boolean {
+  return (
+    isText(value) && ![JAVA_ONLY, UNKNOWN_CLASS, FOLDED_CLASS].some((unread) => unread.test(value))
+  );
+}
+
+function isShortPattern(value: string): boolean {
+  return isPattern(value) && !WORD_BOUNDARY.test(value);
+}
+
+function isNameList(value: string): boolean {
+  return /^[\w$.\s,]*$/u.test(value);
+}
+
+function isScope(value: string): boolean {
+  return /^(?:public|protected|package|private|anoninner)$/u.test(value);
+}
+
+function isMessage(value: string): boolean {
+  return isText(value) && /^[^{}]*(?:\{\d\}[^{}]*)*$/u.test(value);
+}
 
 function tokensOf(names: string): ValueTest {
   const known = new Set(names.split(' '));
@@ -39,9 +73,9 @@ const PROPERTIES: Readonly<Record<string, Readonly<Record<string, ValueTest>>>> 
   SimplifyBooleanExpression: {},
   SimplifyBooleanReturn: {},
   IllegalImport: {
-    illegalPkgs: isPattern,
-    illegalClasses: isPattern,
-    illegalModules: isPattern,
+    illegalPkgs: isShortPattern,
+    illegalClasses: isShortPattern,
+    illegalModules: isShortPattern,
     regexp: isSwitch,
   },
   JavadocStyle: {
@@ -49,7 +83,7 @@ const PROPERTIES: Readonly<Record<string, Readonly<Record<string, ValueTest>>>> 
     checkEmptyJavadoc: isSwitch,
     checkFirstSentence: isSwitch,
     checkHtml: isSwitch,
-    endOfSentenceFormat: isPattern,
+    endOfSentenceFormat: isShortPattern,
     tokens: tokensOf(`${TYPES} ${MEMBERS} ENUM_CONSTANT_DEF PACKAGE_DEF COMPACT_CTOR_DEF`),
   },
   JavadocType: {
@@ -57,12 +91,12 @@ const PROPERTIES: Readonly<Record<string, Readonly<Record<string, ValueTest>>>> 
     allowMissingParamTags: isSwitch,
     allowUnknownTags: isSwitch,
     allowedAnnotations: isNameList,
-    authorFormat: isPattern,
-    versionFormat: isPattern,
+    authorFormat: isShortPattern,
+    versionFormat: isShortPattern,
     tokens: tokensOf(TYPES),
   },
   LocalFinalVariableName: {
-    format: isPattern,
+    format: isShortPattern,
     tokens: tokensOf('VARIABLE_DEF PARAMETER_DEF RESOURCE'),
   },
   RedundantModifier: {
@@ -96,36 +130,48 @@ function namedValues(
   return Object.keys(values).length === children.length ? values : undefined;
 }
 
+function hasOnlyValues({ children }: XmlElement): boolean {
+  return children.every(({ name }) => name === 'property' || name === 'message');
+}
+
+function areReadable(name: string, given: Values, messages: Values): boolean {
+  const known = PROPERTIES[name];
+  const tests = { ...ANY_MODULE, ...known };
+  return (
+    known !== undefined &&
+    Object.entries(given).every(([property, value]) => tests[property]?.(value) === true) &&
+    Object.values(messages).every(isMessage)
+  );
+}
+
 /**
  * What the engine's `CheckstyleAdded` rule is told of a module, or undefined for one it lacks or one with a property,
  * value or message it may read differently.
  */
 export function addedModule(module: XmlElement): AddedModule | undefined {
   const name = simpleName(module);
-  const known = PROPERTIES[name];
   const given = namedValues(module, 'property', 'name');
   const messages = namedValues(module, 'message', 'key');
-  if (
-    known === undefined ||
-    given === undefined ||
-    messages === undefined ||
-    !isShippedModule(module) ||
-    !module.children.every((child) => child.name === 'property' || child.name === 'message')
-  ) {
+  if (given === undefined || messages === undefined || !isShippedModule(module)) {
     return undefined;
   }
-  const tests = { ...ANY_MODULE, ...known };
-  const isReadable =
-    Object.entries(given).every(([property, value]) => tests[property]?.(value) === true) &&
-    Object.values(messages).every(isMessage);
   const { id, severity: _severity, ...properties } = given;
-  return isReadable ? { name, ...(id !== undefined && { id }), properties, messages } : undefined;
+  const isRead = hasOnlyValues(module) && areReadable(name, given, messages);
+  return isRead ? { name, ...(id !== undefined && { id }), properties, messages } : undefined;
+}
+
+function mayMatchEmptyText(format: string): boolean {
+  return valueOr(() => {
+    const written = new RegExp(format.replace(/^\(\?[-ism]+\)/u, ''), 'u');
+    return new RegExp(`^(?:${written.source})$`, 'u').test('');
+  }, true);
 }
 
 /**
  * Whether a module may find something else in a file with `\r` line ends than in the text the engine reads, where
- * every line ends with `\n`.
+ * every line ends with `\n`: Java also matches an empty text between `\r` and `\n`.
  */
 export function seesLineEnds({ name, properties }: AddedModule): boolean {
-  return name === 'Regexp' && SEES_LINE_ENDS.test(textOf(properties['format']));
+  const format = properties['format'] ?? '^$';
+  return name === 'Regexp' && (SEES_LINE_ENDS.test(format) || mayMatchEmptyText(format));
 }

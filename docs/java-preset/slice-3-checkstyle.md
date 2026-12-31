@@ -47,8 +47,8 @@ Part of the [Java preset guide](../java-preset.md).
   checks are never dropped, and the merged file still runs on the pinned Checkstyle. The engine
   answers the modules the project leaves as nitpicker has them, the layout checks of
   `java.formatter: none`, and twelve modules that projects add often, such as `Regexp` and `JavadocType`, with the
-  project's properties (`CheckstyleAdded` in [the engine notes](../internals/engine/java.md)). When a Javadoc module
-  or a class of the project's own is left to Checkstyle, the modules that parse Javadoc and `UnusedImports` stay with
+  project's properties (`CheckstyleAdded` in [the engine notes](../internals/engine/java.md)). When a module that
+  parses Javadoc or a class of the project's own is left to Checkstyle, the modules that parse Javadoc and `UnusedImports` stay with
   it, as each reports Javadoc it cannot parse. It applies the project's suppression
   files, and Checkstyle runs only the modules that are left. It runs the whole merged file when the
   engine is off or fails, or cannot apply a filter or setting of the project. Decision to review: google_checks is noisy on

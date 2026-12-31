@@ -1,0 +1,2 @@
+/** A 😀 smile. */
+class Wide {}

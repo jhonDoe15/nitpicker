@@ -29,7 +29,7 @@ pub const SETTINGS: &[Setting] = &[
     setting(
         "--checkstyle-modules",
         Some("<file>"),
-        "the modules `CheckstyleAdded` answers, with their properties (JSON, see README; default: eight without any)",
+        "the modules `CheckstyleAdded` answers (JSON, see docs/internals/engine/java.md; default: eight as they are)",
     ),
     setting(
         "--errorprone-only",

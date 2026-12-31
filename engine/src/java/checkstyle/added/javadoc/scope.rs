@@ -1,9 +1,8 @@
 //! How visible a declaration is, taking the types around it into account.
 use crate::java::checkstyle::added::module::{Module, Unread};
-use crate::java::checkstyle::layout::Layout;
+use crate::java::checkstyle::layout::{Layout, TYPES};
 use crate::java::checkstyle::tree::Id;
 
-const TYPES: &[&str] = &["CLASS_DEF", "INTERFACE_DEF", "ANNOTATION_DEF", "ENUM_DEF", "RECORD_DEF"];
 const NAMES: [&str; 6] = ["nothing", "public", "protected", "package", "private", "anoninner"];
 const PUBLIC: usize = 1;
 const PROTECTED: usize = 2;
@@ -39,10 +38,6 @@ impl Scopes {
         });
         scope <= self.widest && scope > self.excluded
     }
-}
-
-pub fn is_type(kind: &str) -> bool {
-    TYPES.contains(&kind)
 }
 
 /// Whether a declaration stands inside a body of statements.

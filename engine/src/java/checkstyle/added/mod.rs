@@ -48,8 +48,15 @@ impl CheckstyleAdded {
     /// The modules of the request's list, when it has one.
     pub fn listed(request: &Request) -> Option<CheckstyleAdded> {
         let path = request.text(MODULES_FLAG)?;
-        let text = std::fs::read_to_string(path).unwrap_or_default();
-        Some(serde_json::from_str(&text).map_or(CheckstyleAdded(None), CheckstyleAdded::of))
+        let text = std::fs::read_to_string(path).map_err(|error| error.to_string());
+        let modules = text.and_then(|text| serde_json::from_str(&text).map_err(|error| error.to_string()));
+        Some(modules.map_or_else(
+            |problem| {
+                eprintln!("{MODULES_FLAG} {path}: {problem}");
+                CheckstyleAdded(None)
+            },
+            CheckstyleAdded::of,
+        ))
     }
 }
 

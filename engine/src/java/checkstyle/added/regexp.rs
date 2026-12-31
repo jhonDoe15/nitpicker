@@ -1,6 +1,7 @@
 use super::module::{Message, Module, Unread};
 use crate::engine::source::SourceFile;
-use crate::java::checkstyle::comments::{Range, all_comments};
+use crate::java::checkstyle::comments::{Range, all_comments, has_wide_character_beside_comment};
+use crate::java::checkstyle::layout::line_starts;
 use crate::java::checkstyle::report::Report;
 use crate::java::java_regex::{BOUNDARY, translated_with_lines};
 use fancy_regex::Regex;
@@ -41,6 +42,10 @@ impl Regexp {
         let Some(matches) = self.search.matches(&file.text) else {
             return false;
         };
+        if self.ignores_comments && has_wide_character_beside_comment(&file.text) {
+            return false;
+        }
+        let starts = line_starts(&file.text);
         let comments = if self.ignores_comments {
             all_comments(&file.text)
         } else {
@@ -60,7 +65,7 @@ impl Regexp {
             if self.is_illegal || is_repeat_too_many {
                 errors += 1;
                 let message = if self.is_illegal { ILLEGAL } else { DUPLICATE };
-                self.tell(message, line_of(&file.text, found.start), errors, report);
+                self.tell(message, line_of(&file.text, &starts, found.start), errors, report);
             }
         }
         if !self.is_illegal && count == 0 {
@@ -79,8 +84,8 @@ impl Regexp {
 }
 
 /// The 1-based line of an offset. The end of a text whose last line does not end counts as the line after it.
-fn line_of(text: &str, at: usize) -> usize {
-    let line = text[..at].bytes().filter(|byte| *byte == b'\n').count() + 1;
+fn line_of(text: &str, starts: &[usize], at: usize) -> usize {
+    let line = starts.partition_point(|start| *start <= at);
     line + usize::from(at == text.len() && !text.ends_with('\n'))
 }
 
