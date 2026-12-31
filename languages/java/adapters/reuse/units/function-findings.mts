@@ -49,7 +49,9 @@ export function functionFindings(
 ): Finding[] {
   const byNumber = new Map(names.map((name) => [name.function, name]));
   const answer = answerOf(conditions, (at) => byNumber.get(at));
-  check.conditionFailures.forEach(noteConditionFailure);
+  for (const reason of check.conditionFailures) {
+    noteConditionFailure(reason);
+  }
   return [
     ...nearDuplicateFindings(nearDuplicates, check, analyzerName),
     ...Object.values(CONDITION_REPORTS).flatMap((report) => report(answer, analyzerName)),

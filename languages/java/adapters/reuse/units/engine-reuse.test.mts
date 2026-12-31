@@ -296,6 +296,13 @@ describe('reuse with an engine that does not answer everything', () => {
     expect(failures).toEqual([false]);
   });
 
+  it('starts no engine without a file', () => {
+    vi.stubEnv('NITPICKER_ENGINE', stub(['process.exit(1);']));
+    const { value, notices } = collectEngineNotices(() => asked(project({}), []));
+
+    expect([value?.findings, notices]).toEqual([[], []]);
+  });
+
   it('starts no engine when the structure engine is off', () => {
     vi.stubEnv('NITPICKER_ENGINE', stub(['process.exit(1);']));
     vi.stubEnv('NITPICKER_STRUCTURE_ENGINE', 'off');
@@ -374,11 +381,11 @@ describe('reuse with an engine that does not answer everything', () => {
     ]);
     expect(notices.map(({ unchecked, reason }) => [unchecked, reason])).toEqual([
       [
-        expect.stringContaining('what functions do in Java and Kotlin (near-duplicate, '),
+        'The rules about what functions do in Java and Kotlin (near-duplicate, decided-condition, duplicate-branch, integer-slip, result-slip, shorter-condition)',
         `the engine could not read ${SECOND} (it nests too deep)`,
       ],
       [
-        expect.stringContaining('(decided-condition, duplicate-branch, '),
+        'The rules about conditions, branches and calculations (decided-condition, duplicate-branch, integer-slip, result-slip, shorter-condition)',
         'the engine failed: another panic',
       ],
       ['The near-duplicate check', 'the engine failed: a panic'],

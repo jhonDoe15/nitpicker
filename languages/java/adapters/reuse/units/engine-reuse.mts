@@ -163,6 +163,8 @@ export function engineReuse(
     requireReport(`${COMMAND} gave no answer`);
     return undefined;
   }
-  answer.nearDuplicateFailures.forEach(noteReportFailure);
+  for (const reason of answer.nearDuplicateFailures) {
+    noteReportFailure(reason);
+  }
   return answer.reuse;
 }
