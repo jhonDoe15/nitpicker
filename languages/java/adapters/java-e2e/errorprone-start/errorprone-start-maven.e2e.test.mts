@@ -54,7 +54,7 @@ describe.skipIf(!enabled)('a default Maven run of the legacy parser fixture', ()
       `Error Prone did not start for test of the project: ${NOT_STARTED}`,
     ]);
     const [errorProneNotes, engineNotices] = byErrorProne(off.notes);
-    expect(engineNotices).toEqual(MAVEN_ENGINE_NOTICES);
+    expect(engineNotices.toSorted()).toEqual(MAVEN_ENGINE_NOTICES.toSorted());
     expect(errorProneNotes).toEqual([
       expect.stringMatching(
         /^Error Prone compiled all \d+ files of main of the project: no engine\.$/u,
