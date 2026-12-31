@@ -37,7 +37,7 @@ the report files.
   parser and TypeScript read differently), and some names only it can look up (`imports` and `exports` of a package,
   a mapping of tsconfig paths the engine does not follow). The engine writes a line `{"questions": [...]}` with those of
   a whole step of the walk and reads a line with as many answers. dependency-cruiser is loaded at the first question.
-  It keeps its resolver between calls, and only its own cruise clears it. `cruiser-answers.mts` clears it for each graph,
+  It keeps its resolver between calls, and only its own cruise clears it. `freshResolving` clears it for each graph,
   because one host makes the graphs of several packages.
   A file it fails on is left out of the graph with a notice, as before.
 - **When dependency-cruiser makes the graph.** The engine answers `{"uncovered": "<reason>"}`, the reason goes to
@@ -67,7 +67,8 @@ the report files.
   half-written `import {` or `function (`, TypeScript loses the next import, and the check still counts it.
 - **Which extensions are followed.** Known upstream bug: dependency-cruiser decides it once per process, at the first
   import it resolves. When that import is `./a.js` for a file `a.ts`, only `.ts`, `.tsx` and `.d.ts` files count as
-  followable for the whole run. The engine always uses the whole list.
+  followable for the whole run. The engine always uses the whole list, and `freshResolving` gives dependency-cruiser the
+  whole list for each graph it makes.
 - **Inherited `paths`.** Known upstream bug: without a `baseUrl`, dependency-cruiser resolves the `paths` of a tsconfig
   from the folder it runs in. A package that inherits them from the root of a monorepo then loses each import that uses
   them. The tsconfig written for the graph states inherited `paths` with absolute targets (`withInheritedPaths`), so

@@ -3,8 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { cruiserAnswers } from '../engine-graph/cruiser-answers.mts';
+import { cruiserCruise } from './cruise-steps.mts';
 import { cruiserAt } from '../cruiser/cruiser-source.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 
 const cruiser = cruiserAt(path.join(PACKAGE_ROOT, 'node_modules', 'dependency-cruiser'));
@@ -60,4 +61,27 @@ it('resolves the aliases of each project in one process from its own tsconfig', 
     resolved.push(fieldOf(found, 'resolved'));
   }
   expect(resolved).toEqual(['first/shown.ts', 'second/shown.ts']);
+});
+
+it('follows every script in a cruise of its own after a project that names only one ending', async () => {
+  const transpileOptions = { tsConfig: {}, babelConfig: {} };
+  const named = { baseDir: projectFolder(), enhancedResolveOptions: { extensions: ['.ts'] } };
+  const settings = { options: {}, resolveOptions: {}, transpileOptions };
+  await cruiserAnswers(settings, named, cruiser).answer([]);
+  const baseDir = projectFolder();
+  writeFileSync(path.join(baseDir, 'a.ts'), "import './c.mjs';\n");
+  writeFileSync(path.join(baseDir, 'c.mjs'), "import './d.mjs';\n");
+  writeFileSync(path.join(baseDir, 'd.mjs'), '');
+
+  const inputs = {
+    patterns: ['a.ts'],
+    settings: { ...settings, options: { outputType: 'json', baseDir } },
+  };
+  const graph: unknown = JSON.parse(await cruiserCruise(inputs, cruiser));
+
+  expect(listOf(fieldOf(graph, 'modules')).map((item) => fieldOf(item, 'source'))).toEqual([
+    'a.ts',
+    'c.mjs',
+    'd.mjs',
+  ]);
 });
