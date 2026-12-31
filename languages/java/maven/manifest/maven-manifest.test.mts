@@ -15,7 +15,10 @@ it.each([
       name: 'app',
       sets: [{ name: 'main' }, { name: 'jmh' }],
     });
-    const [app] = answeredModules({ projectRoot: '/p', modules: [moduleOf(fields)], others: [], run }, {});
+    const [app] = answeredModules(
+      { projectRoot: '/p', modules: [moduleOf(fields)], others: [], run },
+      {},
+    );
     if (app === undefined) {
       throw new Error('no module');
     }

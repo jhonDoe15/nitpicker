@@ -110,7 +110,10 @@ it.each([
     },
   });
 
-  const [app] = answeredModules({ projectRoot: '/p', modules: [moduleOf(fields)], others: [], run }, {});
+  const [app] = answeredModules(
+    { projectRoot: '/p', modules: [moduleOf(fields)], others: [], run },
+    {},
+  );
 
   expect([
     app?.module.answered?.mutationRuns?.map(({ name }) => name),
