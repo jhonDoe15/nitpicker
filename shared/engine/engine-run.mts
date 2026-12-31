@@ -101,7 +101,7 @@ export const NOT_FINISHED = 'the engine did not finish';
 const HELPER_SOURCE = [
   "const { spawnSync } = require('node:child_process');",
   "const { renameSync, writeFileSync } = require('node:fs');",
-  'const [done, deadline, binary, ...args] = process.argv.slice(1);',
+  'const [done, deadline, binary, ...args] = process.argv.slice(process.versions.deno === undefined ? 1 : 2);',
   'const timeout = Math.max(1, Number(deadline) - Date.now());',
   "const run = spawnSync(binary, args, { encoding: 'utf8', maxBuffer: 200 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout, killSignal: 'SIGKILL' });",
   "const late = run.error !== undefined && run.error.code === 'ETIMEDOUT';",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { requiredSwitchCheck, withCompileCache } from './environment.mts';
+import { enableCompileCache, requiredSwitchCheck, withCompileCache } from './environment.mts';
 
 const CACHE_DIRECTORY: unknown = expect.stringMatching(/nitpicker-node-compile-cache$/u);
 
@@ -10,6 +10,16 @@ describe('the subprocess environment', () => {
       PATH: '/bin',
     });
     expect(withCompileCache({ NODE_COMPILE_CACHE: '/cache' })['NODE_COMPILE_CACHE']).toBe('/cache');
+  });
+
+  it("keeps this process's compiled modules where the runtime can, and does nothing under Deno", () => {
+    const folders: string[] = [];
+    enableCompileCache({ enableCompileCache: (folder) => folders.push(folder) });
+
+    expect(folders).toEqual([CACHE_DIRECTORY]);
+    expect(() => {
+      enableCompileCache({});
+    }).not.toThrow();
   });
 });
 

@@ -12,9 +12,13 @@ export function withCompileCache(environment: Environment | undefined): Environm
   return { NODE_COMPILE_CACHE: compileCacheFolder(), ...environment };
 }
 
+type CompileCache = {
+  readonly enableCompileCache?: ((folder: string) => unknown) | undefined;
+};
+
 /** Keeps the compiled modules of this process for the next one, unless Node was given a folder of its own. */
-export function enableCompileCache(): void {
-  module.enableCompileCache(compileCacheFolder());
+export function enableCompileCache(runtime: CompileCache = module): void {
+  runtime.enableCompileCache?.(compileCacheFolder());
 }
 
 export function requiredSwitchCheck(

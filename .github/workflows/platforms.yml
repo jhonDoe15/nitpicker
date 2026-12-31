@@ -221,6 +221,8 @@ jobs:
       - uses: ./.github/actions/engine
       - run: node scripts/platforms/smoke.mts typescript --output reports/runtimes/node
       - run: node scripts/platforms/smoke.mts typescript --runtime deno --output reports/runtimes/deno
+      # The sample has no config written as a script, so this loads one under Deno.
+      - run: deno run -A scripts/platforms/probes/config-load.mts
       # Stryker's first test run sometimes fails under Deno (about one run in four locally, never under
       # Node, cause not known yet; see docs/compatibility.md), so a differing Deno run gets one more try.
       - name: Deno gives the findings of Node
