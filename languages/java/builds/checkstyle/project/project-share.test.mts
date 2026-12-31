@@ -87,13 +87,24 @@ describe('projectShare', () => {
     });
   });
 
-  it.each(['WriteTag', 'JavadocStyle', 'MissingDeprecated'])(
+  it.each(['WriteTag', 'JavadocStyle', 'MissingDeprecated', 'UnusedImports'])(
     'counts %s as a module that reads Javadoc or not',
     (name) => {
       const isReader = name !== 'WriteTag';
       expect(split([PARAGRAPH, `<module name="${name}"/>`]).engine).toEqual(
         isReader ? [] : ['JavadocParagraph'],
       );
+    },
+  );
+
+  it.each([
+    'org.demo.MethodName',
+    'org.demo.MethodNameCheck',
+    'com.puppycrawl.tools.checkstyle.checks.naming.MethodName',
+  ])(
+    'leaves %s to Checkstyle, which has no such module or runs the class of the project',
+    (name) => {
+      expect(split([METHOD_NAME.replace('"MethodName"', `"${name}"`)]).engine).toEqual([]);
     },
   );
 

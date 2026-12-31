@@ -1,3 +1,4 @@
+mod added;
 mod coding;
 mod comments;
 mod indentation;
@@ -32,6 +33,18 @@ impl FileRule for CheckstyleLayout {
     }
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         out.append(&mut answered(file, |report| layout::check(file, self.0, report)));
+    }
+}
+
+/// The checks projects add to the configuration most often.
+pub struct CheckstyleAdded;
+
+impl FileRule for CheckstyleAdded {
+    fn id(&self) -> &'static str {
+        "CheckstyleAdded"
+    }
+    fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
+        out.append(&mut answered(file, |report| added::check(file, report)));
     }
 }
 

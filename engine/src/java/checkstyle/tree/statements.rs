@@ -76,6 +76,7 @@ impl Builder<'_> {
         let mut parts = Vec::new();
         for child in &children[1..] {
             match child.kind() {
+                ";" if first.kind() == "do" && parts.is_empty() => parts.push(leaf("EMPTY_STAT", *child)),
                 ";" if first.kind() != "while" => parts.push(leaf("SEMI", *child)),
                 ":" => parts.push(leaf("COLON", *child)),
                 "while" => parts.push(leaf("DO_WHILE", *child)),

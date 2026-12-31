@@ -29,8 +29,6 @@ import {
   writeEngineNotice,
 } from '../../../../shared/engine/notices/engine-notices.mts';
 
-export { checkstyleShare } from './checkstyle-share.mts';
-
 export type CheckstyleEnginePlan = {
   readonly config: string;
   readonly bundled: string;

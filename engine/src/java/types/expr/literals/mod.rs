@@ -70,6 +70,12 @@ fn unicode(chars: &mut Chars) -> Option<char> {
     }
 }
 
+/// `Character.isWhitespace`, which a text block's indentation is made of: no-break spaces are content.
+fn is_java_space(c: char) -> bool {
+    matches!(c, '\t'..='\r' | '\u{1c}'..=' ')
+        || (c.is_whitespace() && c > '\u{85}' && !matches!(c, '\u{a0}' | '\u{2007}' | '\u{202f}'))
+}
+
 /// The content of a text block before escapes: the shared indentation and the trailing blanks of each line are dropped.
 fn text_block(text: &str) -> Option<String> {
     let inner = text.strip_prefix("\"\"\"")?.strip_suffix("\"\"\"")?;
@@ -77,23 +83,36 @@ fn text_block(text: &str) -> Option<String> {
     let (_, content) = inner.split_once('\n')?;
     let lines: Vec<&str> = content.split('\n').collect();
     let last = lines.len() - 1;
-    let blank = |line: &str| line.trim().is_empty();
+    let blank = |line: &str| line.chars().all(is_java_space);
     let indent = lines
         .iter()
         .enumerate()
         .filter(|(at, line)| *at == last || !blank(line))
-        .map(|(_, line)| line.len() - line.trim_start().len())
+        .map(|(_, line)| line.chars().take_while(|c| is_java_space(*c)).count())
         .min()
         .unwrap_or(0);
     let cut: Vec<&str> = lines
         .iter()
         .map(|line| {
+            let kept = line.char_indices().nth(indent).map_or("", |(at, _)| &line[at..]);
             if blank(line) {
                 ""
             } else {
-                line[indent.min(line.len())..].trim_end()
+                kept.trim_end_matches(is_java_space)
             }
         })
         .collect();
     Some(cut.join("\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::text_block;
+
+    #[test]
+    fn indentation_is_counted_in_java_white_space_characters() {
+        let block = "\"\"\"\n\u{2003}\u{2003}one\n\u{2003} two\n\u{2003}\u{2003}\"\"\"";
+        assert_eq!(text_block(block).as_deref(), Some("one\ntwo\n"));
+        assert_eq!(text_block("\"\"\"\n  \u{a0}a \n  \"\"\"").as_deref(), Some("\u{a0}a\n"));
+    }
 }
