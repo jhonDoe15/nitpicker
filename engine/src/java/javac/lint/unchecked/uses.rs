@@ -155,7 +155,7 @@ fn converted<'t>(unchecked: &Unchecked, value: Node<'t>, kind: &Type, target: Op
     let Some(target) = target.filter(|target| unchecked.known(target)) else {
         return Use::Unsure("a conversion to a type the engine does not know");
     };
-    if reifiable(&target) && !target.mentions_variable() {
+    if reifiable(&target) && !target.mentions_variable() || !passed::needs_conversion(unchecked, &target, kind, &[]) {
         return Use::Fine;
     }
     if raw_conversion(unchecked, kind, &target) {
