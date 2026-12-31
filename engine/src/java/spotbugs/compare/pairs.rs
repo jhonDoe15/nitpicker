@@ -16,7 +16,13 @@ pub const BOXES: &[&str] = &[
     "java.lang.Float",
     "java.lang.Double",
 ];
+const UNBOXED: &[&str] = &["int", "long", "short", "byte", "char", "float", "double"];
 pub const ARRAY_SUPERS: &[&str] = &[OBJECT, "java.lang.Cloneable", "java.io.Serializable"];
+
+/// The primitive type a box holds.
+pub fn unboxed(boxed: &str) -> Option<&'static str> {
+    BOXES.iter().position(|known| *known == boxed).map(|at| UNBOXED[at])
+}
 
 pub enum Pair {
     Strings,
@@ -83,7 +89,7 @@ pub fn numeric_conditional(first: Option<&Type>, second: Option<&Type>) -> Optio
             Some(Type::Class(name, _)) => BOXES
                 .iter()
                 .position(|boxed| boxed == name)
-                .map(|at| ["int", "long", "short", "byte", "char", "float", "double"][at])?,
+                .map(|at| UNBOXED[at])?,
             _ => return None,
         };
         Some(match name {

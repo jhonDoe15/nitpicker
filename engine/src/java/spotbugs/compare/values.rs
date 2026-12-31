@@ -227,8 +227,12 @@ impl Walk<'_, '_> {
             return (self.fresh(Origin::Boxed(value.0)), Some(Type::class(BOOLEAN)));
         }
         if let (Some(Type::Primitive(name)), Some(Type::Class(..) | Type::Variable(_))) = (&value.1, target)
-            && let Some(boxed) = box_of(name)
+            && let Some(boxed) = target
+                .map(Type::name)
+                .and_then(|target| super::pairs::BOXES.iter().copied().find(|known| **known == target))
+                .or(box_of(name))
         {
+            let name = super::pairs::unboxed(boxed).unwrap_or(name);
             let short = boxed.trim_start_matches("java.lang.");
             return (
                 self.fresh(Origin::Call(format!("{short}.valueOf({name})"))),
@@ -238,6 +242,9 @@ impl Walk<'_, '_> {
         let object = matches!(&value.1, Some(Type::Class(name, _)) if name == BOOLEAN);
         if object && matches!(target, Some(Type::Primitive("boolean"))) {
             return (self.fresh(Origin::Unboxed(value.0)), Some(Type::Primitive("boolean")));
+        }
+        if let (Some(Type::Primitive(_)), Some(Type::Primitive(_))) = (&value.1, target) {
+            return (value.0, target.cloned());
         }
         value
     }

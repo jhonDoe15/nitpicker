@@ -20648,5 +20648,17 @@
 ["unrelated_equals_objects/s/E.java", "EC_UNRELATED_TYPES", 18, "variable:java.math.BigDecimal.equals(Object)#a"],
 ["unrelated_equals_objects/s/E.java", "EC_UNRELATED_TYPES", 19, "variable:Object.equals(Object)#a"],
 ["unrelated_equals_objects/s/E.java", "EC_UNRELATED_TYPES", 21, "variable:Object.equals(Object)#a"],
-["unrelated_equals_seen/s/C.java", "EC_ARRAY_AND_NONARRAY", 91, "variable:s.C.c25(List, List)#a"]
+["unrelated_equals_seen/s/C.java", "EC_ARRAY_AND_NONARRAY", 91, "variable:s.C.c25(List, List)#a"],
+["unrelated_contains_boxes/s/B.java", "EC_UNRELATED_TYPES", 19, "variable:Integer.equals(Object)#m"],
+["unrelated_contains_boxes/s/B.java", "EC_UNRELATED_TYPES", 21, "variable:Long.equals(Object)#m"],
+["unrelated_contains_boxes/s/B.java", "EC_UNRELATED_TYPES", 24, "variable:Long.equals(Object)#m"],
+["unrelated_contains_boxes/s/B.java", "EC_UNRELATED_TYPES", 25, "variable:Integer.equals(Object)#z"],
+["unrelated_contains_boxes/s/B.java", "EC_UNRELATED_TYPES", 29, "variable:Double.equals(Object)#m"],
+["unrelated_contains_boxes/s/B.java", "GC_UNRELATED_TYPES", 7, "variable:Short.equals(Object)#m"],
+["unrelated_contains_boxes/s/B.java", "GC_UNRELATED_TYPES", 9, "variable:Integer.equals(Object)#m"],
+["unrelated_contains_boxes/s/B.java", "GC_UNRELATED_TYPES", 14, "variable:Integer.equals(Object)#m"],
+["unrelated_contains_boxes/s/B.java", "GC_UNRELATED_TYPES", 17, "variable:Integer.equals(Object)#c"],
+["unrelated_contains_boxes/s/B.java", "RC_REF_COMPARISON", 26, "variable:s.B.a22(Integer)#z"],
+["unrelated_contains_boxes/s/B.java", "RC_REF_COMPARISON", 27, "variable:s.B.a23(Integer)#z"],
+["unrelated_contains_boxes/s/B.java", "RC_REF_COMPARISON", 28, "variable:s.B.a24(Short)#z"]
 ]

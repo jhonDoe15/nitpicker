@@ -31382,5 +31382,19 @@
 ["unrelated_equals_seen/s/C.java", "EC_UNRELATED_TYPES", 96, "Call to java.util.Collection<s.Q>.equals(java.util.Collection<java.lang.String>) in s.C.c30(Collection, Collection)"],
 ["unrelated_equals_seen/s/C.java", "EC_UNRELATED_TYPES", 97, "Call to java.util.Queue<s.Q>.equals(java.util.Queue<java.lang.String>) in s.C.c31(Queue, Queue)"],
 ["unrelated_equals_seen/s/C.java", "EC_UNRELATED_TYPES", 98, "Call to java.util.List<s.C$E1>.equals(java.util.List<s.C$E2>) in s.C.c32(List, List)"],
-["unrelated_equals_seen/s/C.java", "EC_UNRELATED_TYPES", 99, "Call to java.util.EnumMap<s.C$E1,s.Q>.equals(java.util.EnumMap<s.C$E2,s.Q>) in s.C.c33(EnumMap, EnumMap)"]
+["unrelated_equals_seen/s/C.java", "EC_UNRELATED_TYPES", 99, "Call to java.util.EnumMap<s.C$E1,s.Q>.equals(java.util.EnumMap<s.C$E2,s.Q>) in s.C.c33(EnumMap, EnumMap)"],
+["unrelated_contains_boxes/s/B.java", "GC_UNRELATED_TYPES", 7, "Short is incompatible with expected argument type Integer in s.B.a3(Map)"],
+["unrelated_contains_boxes/s/B.java", "GC_UNRELATED_TYPES", 9, "Integer is incompatible with expected argument type Short in s.B.a5(Map)"],
+["unrelated_contains_boxes/s/B.java", "GC_UNRELATED_TYPES", 14, "Integer is incompatible with expected argument type Character in s.B.a10(Map)"],
+["unrelated_contains_boxes/s/B.java", "GC_UNRELATED_TYPES", 17, "Integer is incompatible with expected argument type Long in s.B.a13(Map)"],
+["unrelated_contains_boxes/s/B.java", "EC_UNRELATED_TYPES", 19, "Call to Integer.equals(Long) in s.B.a15(Integer)"],
+["unrelated_contains_boxes/s/B.java", "EC_UNRELATED_TYPES", 21, "Call to Long.equals(Integer) in s.B.a17(Long)"],
+["unrelated_contains_boxes/s/B.java", "EC_UNRELATED_TYPES", 24, "Call to Long.equals(Integer) in s.B.a20(Long)"],
+["unrelated_contains_boxes/s/B.java", "EC_UNRELATED_TYPES", 25, "Call to Integer.equals(Long) in s.B.a21(Long)"],
+["unrelated_contains_boxes/s/B.java", "RC_REF_COMPARISON", 26, "Suspicious comparison of Integer references in s.B.a22(Integer)"],
+["unrelated_contains_boxes/s/B.java", "RC_REF_COMPARISON", 27, "Suspicious comparison of Integer references in s.B.a23(Integer)"],
+["unrelated_contains_boxes/s/B.java", "RC_REF_COMPARISON", 28, "Suspicious comparison of Short references in s.B.a24(Short)"],
+["unrelated_contains_boxes/s/B.java", "EC_UNRELATED_TYPES", 29, "Call to Double.equals(Float) in s.B.a25(Double)"],
+["unrelated_contains_boxes/s/B.java", "URF_UNREAD_FIELD", 35, "Unread field: s.B.g"],
+["unrelated_contains_boxes/s/B.java", "URF_UNREAD_FIELD", 36, "Unread field: s.B.f"]
 ]
