@@ -132,11 +132,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   FindUnreleasedLock: UNRELEASED_LOCK_PATTERNS,
   FindOpenStream: OPEN_STREAM_PATTERNS,
   FindUnsatisfiedObligation: OBLIGATION_PATTERNS,
-  FindJSR166LockMonitorenter: [
-    LOCK_MONITORENTER,
-    UTIL_MONITORENTER,
-    'JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT',
-  ],
+  FindJSR166LockMonitorenter: [LOCK_MONITORENTER, UTIL_MONITORENTER, 'JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT'],
   VolatileUsage: ['VO_VOLATILE_INCREMENT', 'VO_VOLATILE_REFERENCE_TO_ARRAY'],
   SwitchFallthrough: [
     'SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH',
@@ -219,6 +215,9 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   HardcodePasswordInMapDetector: [HARD_CODE_PASSWORD],
   HardcodedPasswordEqualsDetector: [HARD_CODE_PASSWORD],
   JschPasswordDetector: [HARD_CODE_PASSWORD],
+  GoogleApiKeyDetector: [HARD_CODE_PASSWORD],
+  KotlinHardcodedPasswordEqualsDetector: [HARD_CODE_PASSWORD],
+  KotlinHardcodePasswordInMapDetector: [HARD_CODE_PASSWORD],
   RuntimeExceptionCapture: ['REC_CATCH_EXCEPTION'],
   EsapiEncryptorDetector: ['ESAPI_ENCRYPTOR'],
   InsecureSmtpSslDetector: ['INSECURE_SMTP_SSL'],

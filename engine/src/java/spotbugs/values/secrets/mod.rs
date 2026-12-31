@@ -15,6 +15,7 @@ mod calls;
 mod equals;
 mod fields;
 mod flow;
+mod kotlin;
 mod named;
 pub(in crate::java::spotbugs) use named::constant;
 

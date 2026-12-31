@@ -2995,8 +2995,13 @@ detectors report. Both run on the engine in real runs; `ConstantPasswordDetector
 `IntuitiveHardcodePasswordDetector` and `HardcodePasswordInMapDetector` are left out of SpotBugs (#2961).
 `PotentialValueTracker` declares these and the DES and weak-digest patterns but reported no row of its own on
 commons-lang, mybatis-3, jackson-databind or 163 lab fixtures; it is a silent pass now (#3086).
-`HardcodedPasswordEqualsDetector` and `JschPasswordDetector` are left out too (#3918). `GoogleApiKeyDetector` and
-the two Kotlin detectors still run: no lab made them report. Measured
+`HardcodedPasswordEqualsDetector` and `JschPasswordDetector` are left out too (#3918).
+
+The two Kotlin detectors are ported (`secrets/kotlin.rs`, fixture `kotlin_calls`): `Intrinsics.areEqual` between a
+constant and a value named like a password, and `TuplesKt.to` of a key that names one with a constant value. They
+look for more words than the Java detectors above (`password`, `passwort`, `pwd`, `secretkey`, `heslo`, `clave`,
+`senha` and others). `GoogleApiKeyDetector` is left out with nothing in its place: it reported no row for keys of
+30 to 41 characters after `AIza`, as fields, return values, arguments or parts of a URL. Measured
 (`tests/fixtures/spotbugs/secrets_*`):
 
 - Each class is followed method by method: the static initializer, then the constructors and methods in source
