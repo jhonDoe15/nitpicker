@@ -131,7 +131,14 @@ function engineFindings(context: RustContext, { sources, policy, failures }: Ste
   const planners: (() => ProjectCheck<FindingRow>)[] = [
     () => rustFactCheck(context, sources, policy),
     () => statedCheck(context, sources, policy),
-    () => rustRuleCheck(context, sources, policy),
+    () =>
+      rustRuleCheck(context, sources, {
+        policy,
+        onUnchecked: (error) =>
+          attempt(() => {
+            throw error;
+          }, failures),
+      }),
   ];
   const checks = planners.flatMap((planned) => attempt(planned, failures) ?? []);
   const guarded = checks.map(({ questions, findings }) => ({
