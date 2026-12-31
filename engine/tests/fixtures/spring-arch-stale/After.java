@@ -9,3 +9,7 @@ interface Left {}
 interface Right {}
 
 interface Top extends Left, Right {}
+
+interface Rows {}
+
+interface Lines extends Rows, Iterable<String> {}
