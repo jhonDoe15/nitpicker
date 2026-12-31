@@ -42,6 +42,7 @@ type FindingsOptions = {
   readonly sourceRoots?: readonly string[];
   readonly testRoots: readonly string[];
   readonly module?: GuardModule | undefined;
+  readonly isGenerated?: ((file: string) => boolean) | undefined;
 };
 
 const DUPLICATES_TOOL = 'duplicates';
@@ -157,10 +158,18 @@ function jscpdRange(side: unknown, lines: unknown): Range {
   return { file: textOf(fieldOf(side, 'file')), line, endLine: line + numberOr(lines, 1) - 1 };
 }
 
-function cloneList(report: CpdXml, projectRoot: string): Clone[] {
+function cloneList(
+  report: CpdXml,
+  projectRoot: string,
+  isGenerated: (file: string) => boolean,
+): Clone[] {
   const isNoise = javaCloneNoise(projectRoot);
   const isBoilerplateText = memoized(isBoilerplate);
-  return cpdClones(report, projectRoot, distinctPairs()).filter(
+  const isDistinct = distinctPairs();
+  function isKept(pair: CoveredRanges): boolean {
+    return !isGenerated(pair.first.file) && isDistinct(pair);
+  }
+  return cpdClones(report, projectRoot, isKept).filter(
     (clone) => !(isBoilerplateText(clone.fragment) || isNoise(clone)),
   );
 }
@@ -208,7 +217,7 @@ function asCpdFinding(finding: Reportable, testFiles: (file: string) => boolean)
 
 export function readCpdFindings(
   reportRoot: string,
-  { projectRoot, sourceRoots, testRoots, module }: FindingsOptions,
+  { projectRoot, sourceRoots, testRoots, module, isGenerated = () => false }: FindingsOptions,
 ): Reportable[] {
   const read = readCpdReport(reportRoot);
   if (read.kind === 'missing') {
@@ -218,7 +227,7 @@ export function readCpdFindings(
     return [cpdNotRun(read.reason, [...(sourceRoots ?? []), ...testRoots], module)];
   }
   const report = readCpdXml(read.xml, fileNamer(projectRoot));
-  const clones = cloneList(report, projectRoot);
+  const clones = cloneList(report, projectRoot, isGenerated);
   function inTests(file: string): boolean {
     return testRoots.some((root) => liesUnderRoot(root, file));
   }
