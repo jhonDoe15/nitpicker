@@ -14,6 +14,7 @@ import type { Finding } from '../../../values/findings.mts';
 import type { FactUnit, RuleContext } from '../../facts/typed/fact-types.mts';
 import { reuseFinding } from '../../reuse/reuse-finding.mts';
 import type { ReuseFindingDetails } from '../../reuse/typed/reuse-types.mts';
+import type { NearFinding } from '../../../near-duplicates/engine.mts';
 import { unitIdOf } from '../unit-id.mts';
 
 const SWITCH = 'NITPICKER_NEAR_DUPLICATE_ENGINE';
@@ -29,20 +30,25 @@ const checkOptional = requiredSwitchCheck(SWITCH);
 type Line = Omit<ReuseFindingDetails, 'key'>;
 
 const parseLine: (text: string) => Line = JSON.parse;
+const parseFinding: (text: string) => NearFinding = JSON.parse;
 
 function inputLines(
   units: readonly FactUnit[],
   isExcepted: RuleContext['isExcepted'],
-  exactCopiesReported: boolean,
+  options: { readonly exactCopiesReported: boolean; readonly matchesOnly?: boolean },
 ): string[] {
   const rows = units.flatMap(({ tree, ...header }) => {
     const excepted = isExcepted(RULE_IDS.nearDuplicate, header.file);
     return [JSON.stringify({ ...header, excepted }), JSON.stringify(tree)];
   });
-  return [JSON.stringify({ exactCopiesReported }), ...rows];
+  return [JSON.stringify(options), ...rows];
 }
 
-function answerOf(binary: string, lines: () => readonly string[]): Line[] {
+function answerOf<Line>(
+  binary: string,
+  lines: () => readonly string[],
+  parse: (text: string) => Line,
+): Line[] {
   const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-near-'));
   try {
     const input = path.join(folder, 'units.jsonl');
@@ -56,15 +62,19 @@ function answerOf(binary: string, lines: () => readonly string[]): Line[] {
       const ended = `near-duplicate-report ended with status ${String(status)}`;
       throw new Error(`${ended}: ${stderr.trim()}`);
     }
-    return [...readEngineLinesSync(out, parseLine)];
+    return [...readEngineLinesSync(out, parse)];
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
 }
 
-function reportedIn(binary: string, lines: () => readonly string[]): Line[] | undefined {
+function reportedIn<Line>(
+  binary: string,
+  lines: () => readonly string[],
+  parse: (text: string) => Line,
+): Line[] | undefined {
   try {
-    return answerOf(binary, lines);
+    return answerOf(binary, lines, parse);
   } catch (error) {
     const reason = String(error);
     checkOptional(engineEnvironment(), reason, error);
@@ -73,22 +83,40 @@ function reportedIn(binary: string, lines: () => readonly string[]): Line[] | un
   }
 }
 
+function usableEngine(units: readonly FactUnit[]): string | undefined {
+  const environment = engineEnvironment();
+  const binary = findEngine(environment);
+  const isUsable =
+    environment[SWITCH] !== 'off' &&
+    !javascriptOracle() &&
+    units.length > 0 &&
+    new Set(units.map(unitIdOf)).size === units.length;
+  return isUsable ? binary : undefined;
+}
+
 export function engineReport(
   units: readonly FactUnit[],
   { analyzerName, isExcepted }: RuleContext,
   exactCopiesReported: boolean,
 ): Finding[] | undefined {
-  const environment = engineEnvironment();
-  const binary = findEngine(environment);
-  const isUsable =
-    binary !== undefined &&
-    environment[SWITCH] !== 'off' &&
-    !javascriptOracle() &&
-    units.length > 0 &&
-    new Set(units.map(unitIdOf)).size === units.length;
-  if (!isUsable) {
+  const binary = usableEngine(units);
+  if (binary === undefined) {
     return undefined;
   }
-  const lines = reportedIn(binary, () => inputLines(units, isExcepted, exactCopiesReported));
+  const input = () => inputLines(units, isExcepted, { exactCopiesReported });
+  const lines = reportedIn(binary, input, parseLine);
   return lines?.map((line) => reuseFinding(analyzerName, { key: 'nearDuplicate', ...line }));
+}
+
+export function engineMatches(
+  units: readonly FactUnit[],
+  isExcepted: RuleContext['isExcepted'],
+  exactCopiesReported: boolean,
+): NearFinding[] | undefined {
+  const binary = usableEngine(units);
+  if (binary === undefined) {
+    return undefined;
+  }
+  const options = { exactCopiesReported, matchesOnly: true };
+  return reportedIn(binary, () => inputLines(units, isExcepted, options), parseFinding);
 }

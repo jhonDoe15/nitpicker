@@ -3,7 +3,7 @@ import { withJavascriptOracle } from '../../../engine/notices/javascript-oracle.
 import { COPIES } from '../../../near-duplicates/test-support/copies.mts';
 import { javascriptUnits } from '../../../near-duplicates/test-support/javascript.mts';
 import type { FactUnit } from '../../facts/typed/fact-types.mts';
-import { nearDuplicateFindings } from '../near-duplicates.mts';
+import { nearDuplicateFindings, nearDuplicateMatches } from '../near-duplicates.mts';
 import { engineReport } from './engine-report.mts';
 
 const context = { analyzerName: 'reuse', isExcepted: () => false };
@@ -28,6 +28,18 @@ describe('the near-duplicate findings from the engine', () => {
 
     expect(expected.length).toBeGreaterThan(0);
     expect(engineReport(units, context, false)).toEqual(expected);
+  });
+
+  it('give the extraction fixes the pairs that JavaScript gives them', () => {
+    const options = { isExcepted: context.isExcepted };
+    const expected = withJavascriptOracle(() => nearDuplicateMatches(units, options));
+    const found = nearDuplicateMatches(units, options);
+
+    expect(found.length).toBeGreaterThan(0);
+    expect(JSON.parse(JSON.stringify(found))).toEqual(
+      expect.arrayContaining(JSON.parse(JSON.stringify(expected)) as unknown[]),
+    );
+    expect(found).toHaveLength(expected.length);
   });
 
   it('fail loudly when the engine is required and its call fails', () => {
