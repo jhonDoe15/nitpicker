@@ -928,6 +928,9 @@ and keep the cache between CI runs. A project that pins the formatter with a `to
 
 ### The Gradle build fails
 
+A build that loses its daemon, or a tool JVM to exit 137, runs once more with one worker and no
+engine sessions. An error that says it was the second run means the machine needs more memory.
+
 **Symptom.** A `gradle-failure` tool error of the `java` (or `kotlin`) analyzer on `base` or `head`
 that says the preset failed "on the base" or "on your change", followed by the cause Gradle gave (at
 most 12 lines) and `Full Gradle log: reports/quality/diff/logs/<preset>-<base|head>-gradle.log` with

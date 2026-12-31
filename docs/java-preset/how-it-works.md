@@ -205,6 +205,8 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   CPUs, `--max-workers` drops to the slot count (or to the build's own lower
   `org.gradle.workers.max`). When the daemon or a JVM runs out of memory, the tool error names
   the machine's memory and the number of tool JVMs.
+  When Gradle loses its daemon or a tool JVM is killed (exit 137), nitpicker runs that build once
+  more with one worker and without engine sessions, which is slower, and the report says so.
 - **SpotBugs off by default.** When nitpicker's engine covers a module, no SpotBugs JVM starts: the
   engine's rebuilt patterns are the SpotBugs findings, and the patterns of the detectors not rebuilt
   yet are not reported (#4499). Set `NITPICKER_SPOTBUGS_JVM=1` to keep SpotBugs running beside the

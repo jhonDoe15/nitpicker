@@ -8,6 +8,7 @@ export const UNDECLARED_PROJECTS_FILE = 'undeclared-projects.txt';
 
 const REV_PARSE = 'rev-parse';
 const OWN_LIST = `:(top,exclude,glob)**/reports/quality/*/${UNDECLARED_PROJECTS_FILE}`;
+const REPORT_FOLDER = /(reports\/quality\/(?:diff|snapshot))\/.*$/u;
 const NANOSECONDS_PER_SECOND = 1_000_000_000n;
 
 export type Comparison = {
@@ -46,10 +47,35 @@ export function resolveComparison(repositoryRoot: string, requestedBaseRef: stri
 export function captureWorkingTree(repositoryRoot: string, headSha: string): string {
   const indexPath = path.resolve(repositoryRoot, gitIndex(repositoryRoot));
   const treeSha = withIndexCopy(indexPath, (environment) => {
-    runGit(repositoryRoot, ['add', '--all', '--', ':/', OWN_LIST], { environment });
+    addAllButNewReports(repositoryRoot, environment);
     return writeTree(repositoryRoot, environment);
   });
   return commitTreeOverHead(repositoryRoot, treeSha, headSha);
+}
+
+/**
+ * The report folders git does not track that an earlier run wrote into: they hold a `report.sarif`, which every
+ * comparison and full run writes. A source folder that only shares the name is no report folder.
+ */
+export function newReportFolders(repositoryRoot: string, environment?: IndexEnvironment): string[] {
+  const reports = ['diff', 'snapshot'].map(
+    (kind) => `:(top,glob)**/reports/quality/${kind}/**/report.sarif`,
+  );
+  const listed = runGit(
+    repositoryRoot,
+    ['ls-files', '--others', '--exclude-standard', '-z', '--', ...reports],
+    environment === undefined ? {} : { environment },
+  );
+  const files = listed.split('\0').filter(Boolean);
+  return [...new Set(files.map((file) => file.replace(REPORT_FOLDER, '$1')))];
+}
+
+/** What an earlier run left in a report folder is not a change to check; what git tracks there still is. */
+function addAllButNewReports(repositoryRoot: string, environment: IndexEnvironment): void {
+  runGit(repositoryRoot, ['add', '--update', '--', ':/'], { environment });
+  const reports = newReportFolders(repositoryRoot, environment);
+  const others = reports.map((folder) => `:(top,exclude,literal)${folder}`);
+  runGit(repositoryRoot, ['add', '--all', '--', ':/', OWN_LIST, ...others], { environment });
 }
 
 /** The tree of an index. Git may lock an index to write its tree, so the projects of a run each use a copy. */

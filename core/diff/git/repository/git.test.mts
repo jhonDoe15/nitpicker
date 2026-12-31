@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commit, fixtureGit, useGitFixtures } from '../test-support/git-repository.mts';
@@ -64,6 +64,42 @@ describe('captureWorkingTree', () => {
     expect(
       fixtureGit(root, ['diff', '--name-only', headSha, captureWorkingTree(root, headSha)]),
     ).toBe(`${UNDECLARED_PROJECTS_FILE}\n`);
+  });
+
+  it('leaves the reports of earlier runs out of the tree, unless git tracks them', () => {
+    const tracked = 'svc/reports/quality/snapshot/kept.txt';
+    const deleted = 'svc/reports/quality/snapshot/gone.txt';
+    const { root } = createGitRepository({ [tracked]: 'old\n', [deleted]: 'old\n' });
+    const headSha = fixtureGit(root, ['rev-parse', 'HEAD']).trim();
+    for (const folder of ['reports/quality/snapshot', 'svc/reports/quality/diff']) {
+      mkdirSync(path.join(root, folder, 'logs'), { recursive: true });
+      writeFileSync(path.join(root, folder, 'report.sarif'), '{}\n');
+      writeFileSync(path.join(root, folder, 'logs', 'run.log'), 'done\n');
+    }
+
+    expect(captureWorkingTree(root, headSha)).toBe(headSha);
+    writeFileSync(path.join(root, tracked), 'new\n');
+    rmSync(path.join(root, deleted));
+    const source = 'src/reports/quality/diff/view.ts';
+    mkdirSync(path.join(root, path.dirname(source)), { recursive: true });
+    writeFileSync(path.join(root, source), 'export {};\n');
+    expect(
+      fixtureGit(root, ['diff', '--name-only', headSha, captureWorkingTree(root, headSha)]),
+    ).toBe(`${source}\n${deleted}\n${tracked}\n`);
+  });
+
+  it('captures a sparse checkout with tracked reports outside its cone', () => {
+    const { root } = createGitRepository({
+      'keep/a.txt': 'old\n',
+      'svc/reports/quality/diff/report.sarif': '{}\n',
+    });
+    fixtureGit(root, ['sparse-checkout', 'set', 'keep']);
+    writeFileSync(path.join(root, 'keep', 'a.txt'), 'new\n');
+    const headSha = fixtureGit(root, ['rev-parse', 'HEAD']).trim();
+
+    const capturedSha = captureWorkingTree(root, headSha);
+
+    expect(fixtureGit(root, ['diff', '--name-only', headSha, capturedSha])).toBe('keep/a.txt\n');
   });
 
   it('produces the same commit SHA for an unchanged dirty working tree', () => {
