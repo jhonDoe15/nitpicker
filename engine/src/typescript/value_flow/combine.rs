@@ -11,6 +11,18 @@ fn same_paths(left: &Value, right: &Value) -> bool {
     paths(left) == paths(right)
 }
 
+fn is_empty_json(text: &str) -> bool {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    trimmed
+        .strip_prefix('{')
+        .and_then(|rest| rest.strip_suffix('}'))
+        .or_else(|| trimmed.strip_prefix('[').and_then(|rest| rest.strip_suffix(']')))
+        .is_some_and(|inner| inner.trim().is_empty())
+}
+
 impl<'a> Value<'a> {
     /// Whether the value has no known source: not a request, and not what the server stored.
     pub fn is_unsourced(&self) -> bool {
@@ -24,6 +36,7 @@ impl<'a> Value<'a> {
     pub fn is_empty_default(&self) -> bool {
         let empty = match &self.shape {
             Shape::Plain => true,
+            Shape::Literal(text) => is_empty_json(text),
             Shape::Object(object) => object.fields.is_empty() && object.rest.is_none(),
             Shape::List(element) => element.is_empty_default(),
             _ => false,
