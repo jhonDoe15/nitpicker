@@ -311,7 +311,7 @@ fn plain_constructors(class: Node) -> bool {
 
 /// The line SpotBugs gives a method: the first line of its code, the closing brace of an empty body, the line of
 /// the name of a constructor that only calls `super()`; none without a body.
-fn method_line(context: &Context, declaration: Node) -> usize {
+pub(in crate::java::spotbugs) fn method_line(context: &Context, declaration: Node) -> usize {
     let Some(body) = declaration.child_by_field_name("body") else {
         return 0;
     };
