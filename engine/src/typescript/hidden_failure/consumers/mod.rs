@@ -86,6 +86,7 @@ pub fn handled<'w>(
     let subject = method_subject(handler)
         .or_else(|| queue.clone())
         .or_else(|| world.names_of(handler).into_iter().next())
+        .or_else(|| handler.ancestors().find_map(method_subject))
         .unwrap_or_default();
     Some(Consumer {
         handler,

@@ -68,6 +68,12 @@ fn quiet_from<'w>(world: &World<'w>, value: At<'w>, depth: usize) -> bool {
                     return is_quiet_call(world, above, 0);
                 }
             }
+            AstKind::ObjectProperty(it)
+                if it.key.is_specific_static_name("itemIdentifier")
+                    || it.key.is_specific_static_name("batchItemFailures") =>
+            {
+                return false;
+            }
             AstKind::AwaitExpression(_)
             | AstKind::StaticMemberExpression(_)
             | AstKind::ComputedMemberExpression(_)

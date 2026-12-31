@@ -23,6 +23,10 @@ const FORMATS: &[&str] = &[
     "format",
     "now",
 ];
+const ELSEWHERE: &[&str] = &[
+    "alert", "bugsnag", "capture", "datadog", "increment", "insert", "metric", "metrics", "notify", "report",
+    "rollbar", "save", "send", "sentry", "track",
+];
 const MAX_DEPTH: usize = 3;
 
 #[derive(Default)]
@@ -69,9 +73,22 @@ pub fn is_quiet_call<'w>(world: &World<'w>, call: At<'w>, depth: usize) -> bool 
         return true;
     }
     match call.callee().and_then(|callee| origin::function(world, callee)) {
+        Some(function) if is_log(call) => !tells_elsewhere(world, function, depth),
         Some(function) => depth < MAX_DEPTH && only_tells(world, function, depth + 1),
         None => is_log(call),
     }
+}
+
+fn tells_elsewhere<'w>(world: &World<'w>, function: At<'w>, depth: usize) -> bool {
+    function.all().filter(|inner| inner.callee().is_some()).any(|call| {
+        let callee = call.callee().map_or("", At::text);
+        let is_report = words(callee).iter().any(|word| ELSEWHERE.contains(&word.as_str()));
+        let inner = || call.callee().and_then(|callee| origin::function(world, callee));
+        is_report
+            || depth < MAX_DEPTH
+                && world.step(1)
+                && inner().is_some_and(|inner| inner != function && tells_elsewhere(world, inner, depth + 1))
+    })
 }
 
 fn only_tells<'w>(world: &World<'w>, function: At<'w>, depth: usize) -> bool {

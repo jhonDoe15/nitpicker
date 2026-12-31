@@ -12,7 +12,7 @@ fn is_named<'w>(world: &World<'w>, at: At<'w>, names: &[&str]) -> bool {
 
 fn is_lambda<'w>(world: &World<'w>, function: At<'w>) -> bool {
     let parameter = function.parameters().first().copied();
-    parameter.is_some_and(|parameter| is_named(world, parameter, &["SQSEvent", "SQSRecord"]))
+    parameter.is_some_and(|parameter| is_named(world, parameter, &["SQSEvent"]))
         || is_named(world, function.up(), &["SQSHandler"])
 }
 

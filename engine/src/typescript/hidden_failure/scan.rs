@@ -27,7 +27,6 @@ const SIGNS: &[&str] = &[
     "RabbitSubscribe",
     "SQSEvent",
     "SQSHandler",
-    "SQSRecord",
     "handleMessage",
     "subscription(",
     "MessageBatch",
