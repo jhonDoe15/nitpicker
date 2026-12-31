@@ -4,6 +4,7 @@ use crate::java::pmd::xpath::parse::{Axis, Test};
 use crate::java::pmd::xpath::quick::predicates::Predicates;
 use crate::java::pmd::xpath::value::{Env, Item};
 use std::ops::ControlFlow;
+use std::rc::Rc;
 
 type Visit = ControlFlow<()>;
 
@@ -86,13 +87,13 @@ impl Machine<'_, '_> {
     /// Visits the nodes of `likely`, else those the step reaches.
     fn visit_among(
         &self,
-        likely: Option<Vec<u32>>,
+        likely: Option<Rc<[u32]>>,
         from: &Item,
         step: (Axis, &Test),
         visit: impl FnMut(u32) -> Visit,
     ) -> Option<Visit> {
         match likely {
-            Some(ids) => Some(ids.into_iter().try_for_each(visit)),
+            Some(ids) => Some(ids.iter().copied().try_for_each(visit)),
             None => self.visit(from, step, visit),
         }
     }

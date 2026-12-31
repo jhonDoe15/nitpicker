@@ -984,12 +984,14 @@ x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating,
 - The XPath evaluator (`src/java/pmd/xpath/`) answers most questions of a rule without a list (`quick/`): `walk.rs`
   judges the nodes of an axis one by one and stops at the first hit when a query only asks whether there is one,
   `compare.rs` compares an attribute with literals where the tree keeps it, and `names.rs` numbers node names so that a
-  node test compares two integers. A step to the children of a large node that starts with `[@Name = <value>]`, for any attribute that
-  is a text and a value that does not read the node, takes them from a map (`eval/by_attribute.rs`), so a rule may ask
-  for a class's method by name at every call. The map only narrows: every predicate is still asked of what it gives. A predicate that may read `position()` or `last()`, or that may give a number, goes
+  node test compares two integers. A predicate that may read `position()` or `last()`, or that may give a number, goes
   the long way (`predicates.rs`), and so does a rule whose reads are recorded (`vouched.rs`), so the record stays
   complete. A query that would fail on a node after its first hit no longer fails, and of two predicates that both
   fail another one may be named.
+- A step to named children that starts with `[@Name = <value>]` (`eval/by_attribute.rs`) takes them from a map, kept for
+  the file, when the node has 16 children or more. That holds for every text attribute the tree keeps and a value that
+  does not read the node, so a rule may ask for a method of the class by name at every call. The map only narrows: the
+  predicates are still asked of each child it gives.
 - Answer a question about all files of a run before the first file is checked, in `FileRule::prepare`, with all
   threads. Asked inside the check of one file, it reads every file on one thread while the others wait. What SpotBugs
   asks about stores into fields is one such pass (`src/java/spotbugs/stored_anywhere.rs`); a question about one other

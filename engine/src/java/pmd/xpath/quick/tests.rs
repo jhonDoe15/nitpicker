@@ -214,11 +214,9 @@ fn children_are_the_same_by_an_attribute_as_one_by_one() {
         "[@Name = 'm3' or @Name = 'm4']",
     ];
     with_machine(&many_methods(), |machine| {
+        let mut some = 0;
         for condition in conditions {
-            for test in ["MethodDeclaration", "FieldDeclaration", "*"] {
-                if test == "FieldDeclaration" && condition.contains("Arity") {
-                    continue;
-                }
+            for test in ["MethodDeclaration", "*"] {
                 let step = format!("ancestor::ClassBody[1]/{test}{condition}");
                 for body in [step.clone(), format!("(.)[{step}]"), format!("(.)[count({step}) = 1]")] {
                     let query = parsed(&format!(
@@ -229,20 +227,65 @@ fn children_are_the_same_by_an_attribute_as_one_by_one() {
                     let long = nodes(machine, &query);
                     machine.seen.replace(None);
                     assert_eq!(quick, long, "{query:?}");
+                    some += usize::from(!quick.is_empty());
                 }
             }
         }
+        assert!(some > 30, "{some} queries found something");
     });
 }
 
 #[test]
 fn a_name_asked_for_again_does_not_visit_every_child() {
+    let query = parsed(
+        "//MethodCall[let $call := . return exists(ancestor::ClassBody[1]/MethodDeclaration[@Name = $call/@MethodName])]",
+    );
+    with_machine(&many_methods(), |machine| {
+        let calls = nodes(machine, &parsed("//MethodCall")).len();
+        nodes(machine, &query);
+        let (found, made) = allocations(|| nodes(machine, &query).len());
+        assert_eq!(found, calls - 1);
+        assert!(made.count < calls * 20, "{made:?} for {calls} calls");
+    });
+}
+
+#[test]
+fn a_step_is_narrowed_only_where_that_leaves_few_children() {
     with_machine(&many_methods(), |machine| {
         let body = Item::Node(nodes(machine, &parsed("//ClassBody"))[0]);
-        let Expr::Step(axis, test, predicates) = parsed("MethodDeclaration[@Name = ('m3', 'm12', 'gone')]") else {
-            panic!("a step");
+        let likely = |step: &str| {
+            let Expr::Step(axis, test, predicates) = parsed(step) else {
+                panic!("a step");
+            };
+            let found = machine.likely(&body, (axis, &test), &predicates, &mut Vec::new());
+            found.map(|found| found.len())
         };
-        let likely = machine.likely(&body, (axis, &test), &predicates, &mut Vec::new());
-        assert_eq!(likely.expect("narrowed").len(), 3);
+        assert_eq!(
+            likely("MethodDeclaration[@Name = ('m3', 'm12', 'gone', 'm3')]"),
+            Some(3)
+        );
+        assert_eq!(likely("MethodDeclaration[@Name = 'gone']"), Some(0));
+        assert_eq!(likely("ClassDeclaration[@SimpleName = 'm3']"), Some(0));
+        assert_eq!(likely("MethodDeclaration[@Visibility = 'package']"), None);
+        assert_eq!(likely("MethodDeclaration[@Arity = 1]"), None);
+        assert_eq!(likely("MethodDeclaration[@Image = 'm3']"), None);
+        assert_eq!(likely("*[@Name = 'm3']"), None);
+    });
+}
+
+#[test]
+fn a_name_that_is_no_text_is_still_an_error() {
+    with_machine(&many_methods(), |machine| {
+        for value in ["1", "(1, 'm3')", "true()"] {
+            nodes(
+                machine,
+                &parsed(&format!("//ClassBody/MethodDeclaration[@Name = {value}]")),
+            );
+            let trouble = machine.trouble.take();
+            assert!(
+                trouble.is_some_and(|text| text.starts_with("cannot compare a string")),
+                "{value}"
+            );
+        }
     });
 }

@@ -15,7 +15,7 @@ use std::sync::Arc;
 const MANY: usize = 16;
 
 /// The children that have the attribute, by its text.
-type ByText = FxHashMap<Arc<str>, Vec<u32>>;
+type ByText = FxHashMap<Arc<str>, Rc<[u32]>>;
 
 /// By the parent and the numbers of the children's name and the attribute's name. `None` where a value is no text.
 #[derive(Default)]
@@ -37,56 +37,62 @@ fn wanted(predicate: &Expr) -> Option<(&Name, &Expr)> {
     }
 }
 
-/// Whether `Machine::likely` can narrow a step with these predicates.
-pub fn narrows(predicates: &[Expr]) -> bool {
-    predicates.first().is_some_and(|first| wanted(first).is_some())
-}
-
 impl Machine<'_, '_> {
-    /// The children among which all are that a step keeps, in document order; `None` when the step has to go through
-    /// every child. The predicates still have to be asked of each.
+    /// Some of the children, in document order, with every one among them that a step keeps: each predicate still has to
+    /// be asked of them. `None` when the step has to go through all children, or may as well because most have the value.
     pub fn likely(
         &self,
         from: &Item,
         (axis, test): (Axis, &Test),
         predicates: &Predicates,
         env: &mut Env,
-    ) -> Option<Vec<u32>> {
-        let (Item::Node(parent), Axis::Child, Test::Named(kind), true) = (from, axis, test, predicates.narrows) else {
+    ) -> Option<Rc<[u32]>> {
+        let (Item::Node(parent), Axis::Child, Test::Named(kind)) = (from, axis, test) else {
             return None;
         };
-        if self.tree.nodes[*parent as usize].children.len() < MANY {
+        let children = self.tree.nodes[*parent as usize].children.len();
+        if children < MANY {
             return None;
         }
         let (name, value) = wanted(predicates.first()?)?;
         let known = self.children_by(*parent, kind, name)?;
         if known.is_empty() {
-            return Some(Vec::new());
+            return Some(Rc::default());
         }
         let value = self.eval(value, &NOWHERE, env);
-        let mut found = Vec::new();
-        for text in self.atomic(&value).iter() {
-            let Item::Text(text) = text else { return None };
-            found.extend(known.get(text).into_iter().flatten().copied());
+        let atoms = self.atomic(&value);
+        let texts = atoms.iter().map(|atom| match atom {
+            Item::Text(text) => Some(text.as_ref()),
+            _ => None,
+        });
+        let mut texts = texts.collect::<Option<Vec<&str>>>()?;
+        texts.sort_unstable();
+        texts.dedup();
+        let lists: Vec<&Rc<[u32]>> = texts.into_iter().filter_map(|text| known.get(text)).collect();
+        if lists.iter().map(|list| list.len()).sum::<usize>() * 2 > children {
+            return None;
         }
+        if let [only] = lists.as_slice() {
+            return Some(Rc::clone(only));
+        }
+        let mut found: Vec<u32> = lists.into_iter().flat_map(|list| list.iter().copied()).collect();
         found.sort_unstable();
-        found.dedup();
-        Some(found)
+        Some(found.into())
     }
 
     fn children_by(&self, parent: u32, kind: &Name, name: &Name) -> Option<Rc<ByText>> {
         let key = (parent, kind.number, name.number);
-        if let Some(known) = self.children.0.borrow().get(&key) {
+        if let Some(known) = self.children_by_attribute.0.borrow().get(&key) {
             return known.clone();
         }
         let sorted = self.sorted_children(parent, kind, name).map(Rc::new);
-        self.children.0.borrow_mut().insert(key, sorted.clone());
+        self.children_by_attribute.0.borrow_mut().insert(key, sorted.clone());
         sorted
     }
 
     fn sorted_children(&self, parent: u32, kind: &Name, name: &Name) -> Option<ByText> {
         let tree = self.tree;
-        let mut sorted = ByText::default();
+        let mut sorted: FxHashMap<Arc<str>, Vec<u32>> = FxHashMap::default();
         let children = tree.nodes[parent as usize].children.iter();
         for child in children.filter(|child| tree.numbers[**child as usize] == kind.number) {
             let attributes = &tree.nodes[*child as usize].attributes;
@@ -96,6 +102,6 @@ impl Machine<'_, '_> {
                 None => {}
             }
         }
-        Some(sorted)
+        Some(sorted.into_iter().map(|(text, ids)| (text, ids.into())).collect())
     }
 }
