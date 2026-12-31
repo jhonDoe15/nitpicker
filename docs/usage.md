@@ -1290,9 +1290,9 @@ A completed full run leaves no head findings for the next run to reuse.
 - `NITPICKER_SPOTBUGS_JVM`: any non-blank value keeps SpotBugs running beside nitpicker's engine on Java modules the
   engine covers, for the SpotBugs detectors the engine has not rebuilt. By default no SpotBugs JVM starts there
   and those patterns are not reported, nor anything in Kotlin files next to the Java ones (see [how the Java preset runs](java-preset/how-it-works.md)).
-- `NITPICKER_JAVA_RUNNER`: `own` makes a quick run of the Java preset on a Gradle project ask Gradle one question
-  about the project and then run the checks itself, without Gradle (#7238, off by default while it is new; see
-  [how the Java preset runs](java-preset/how-it-works.md)).
+- `NITPICKER_JAVA_RUNNER`: `own` makes a run of the Java preset on a Gradle project ask Gradle one question
+  about the project, its test results included, and then run the checks itself, without Gradle (#7238, #7373, off by
+  default while it is new; see [how the Java preset runs](java-preset/how-it-works.md)).
 - `NITPICKER_NO_TOOL_HOSTS`: any value turns off the shared tool JVMs a Maven run with two or more
   modules, or a Gradle run with three or more projects, uses (see [tool hosting](troubleshooting.md#tool-hosting-misbehaves)). Each tool then starts
   its own JVM per module, as before. Results are identical; only the time differs.
