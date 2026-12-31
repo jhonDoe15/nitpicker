@@ -173,7 +173,12 @@ fn phase(node: Node) -> u8 {
     1
 }
 
-fn in_method<'a>(context: &Context<'a>, fields: &HashSet<Key>, method: &Compiled<'a>, found: &mut Vec<(Key, Finding)>) {
+fn in_method<'a>(
+    context: &Context<'a>,
+    fields: &HashSet<Key>,
+    method: &Compiled<'a>,
+    found: &mut Vec<(Key, Option<Finding>)>,
+) {
     let mut scan = Scan {
         context,
         fields,
@@ -206,20 +211,19 @@ fn in_method<'a>(context: &Context<'a>, fields: &HashSet<Key>, method: &Compiled
             let place = place::member(context, &key.0, &key.1);
             let arguments = vec![key.1.clone(), method.label.clone()];
             let finding = context.finding_listed(rule, node, scan.line(node), message, place, arguments);
-            found.extend(finding.map(|finding| {
-                let finding = Finding {
-                    priority: Some(2),
-                    ..finding
-                };
-                (key, finding)
-            }));
+            let finding = finding.map(|finding| Finding {
+                priority: Some(2),
+                ..finding
+            });
+            found.push((key, finding));
         }
         scan.follow(node);
     }
 }
 
-/// The dereferences of fields the file itself gives no value, for the run to decide on.
-pub fn gather<'a>(context: &Context<'a>, notes: &Notes) -> Vec<(Key, Finding)> {
+/// The dereferences of fields the file itself gives no value, for the run to decide on: with no finding for one that
+/// is suppressed or not asked for.
+pub fn gather<'a>(context: &Context<'a>, notes: &Notes) -> Vec<(Key, Option<Finding>)> {
     let mut found = Vec::new();
     if !context.wants(&[READ, READ_OPEN, super::unset::NULL]) {
         return found;

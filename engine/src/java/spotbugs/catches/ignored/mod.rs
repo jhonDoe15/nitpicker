@@ -3,10 +3,10 @@
 //! and loops (`range.rs`), and the instruction after the handler, which must be where the code before the handler
 //! jumps to as well (`follow.rs`). It is silent on `RuntimeException`, `Error`, their subclasses, `Throwable`,
 //! `InterruptedException` and `CloneNotSupportedException`, and on a type whose class it has not got. The priority
-//! starts at 3, one less for `Exception` itself, one less when the range has 5 bytes or more and another for
-//! `Exception` when it has more than 30; two more when the
-//! next line of code is not the line of the `catch` or the one after it, and two more in a handler that the code
-//! before it jumps past. Reported at priority 2 or less, once per method and exception.
+//! starts at 3, one less for `Exception` itself and one less when the range has 5 bytes or more (less than 4 is never
+//! reported); two more when the next line of code is not the line of the `catch` or the one after it, but one less of
+//! those for `Exception` and more than 30 bytes; and two more in a handler that the code before it jumps past. Reported
+//! at priority 2 or less, once per method and exception.
 mod follow;
 mod range;
 
@@ -105,6 +105,13 @@ fn passed(context: &Context, statement: Node) -> bool {
         })
 }
 
+/// The line of the jump javac writes after a handler: none that counts as next to the `catch` when the jump at the end
+/// of the `try` is on that line too, unless it is the line of the `catch`.
+fn jumped(context: &Context, tried: Node, clause: Node, own: usize) -> Option<usize> {
+    let shared = own == follow::closing(context, tried) && own != context.line(clause);
+    Some(if shared { 0 } else { own })
+}
+
 /// The lines of the code that follows the handler, one for each method that has its code: no line when there is no
 /// code. Nothing when the handler does something or the code before it goes on elsewhere.
 fn goes_on(context: &Context, tried: Node, clause: Node, labels: usize) -> Option<Vec<Option<usize>>> {
@@ -120,7 +127,9 @@ fn goes_on(context: &Context, tried: Node, clause: Node, labels: usize) -> Optio
         None => follow::next(context, tried).line(),
     };
     let line = match handled(context, clause)[..] {
-        [] if at + 1 < clauses.len() => joins.then_some(after),
+        [] if at + 1 < clauses.len() => {
+            joins.then_some(jumped(context, tried, clause, follow::closing(context, tried)))
+        }
         [] => match follow::next(context, tried) {
             Next::Constructs if joins => {
                 let lines = place::constructors(tried);
@@ -133,6 +142,10 @@ fn goes_on(context: &Context, tried: Node, clause: Node, labels: usize) -> Optio
             }
             Next::Returns(line) => Some(Some(line)),
             Next::Lands(line) => joins.then_some(Some(line)),
+            Next::Jumps {
+                own: Some(own),
+                after: Some(after),
+            } if own == after => joins.then_some(jumped(context, tried, clause, own)),
             Next::Jumps { own, after } => joins.then_some(after.or(own)),
             Next::Gives(line) => (joins && handler(tried).is_some()).then_some(Some(line)),
             Next::Constructs => None,
@@ -161,7 +174,8 @@ struct Found<'t> {
 }
 
 /// The findings of one file, in the order of the exception tables. The first finding of a method for an exception
-/// stays unless a later one has priority 1, or is on the same line and more severe; a `catch` of priority 4 or 5 hides those after it in the method.
+/// stays unless a later one has priority 1, or is on the same line and more severe; a `catch` of priority 4 or 5 hides
+/// those after it in the method.
 #[derive(Default)]
 struct Findings<'t> {
     found: Vec<Found<'t>>,

@@ -2105,6 +2105,12 @@ fixture and a still-reported twin for each.
 
 - `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `_THROWABLE` (#4198): not reported for an `@Override` method,
   Spring Retry's `@Recover`, or an `@Around` advice that calls `proceed()` (`tests/spotbugs_contract_throws.rs`).
+- `UWF_*` and `NP_UNWRITTEN_*` (`src/java/spotbugs/attributes/filled.rs`): a field counts as set when its name, as a
+  literal or a constant, is handed to a lookup by name (`newUpdater`, `findVarHandle`, `getDeclaredField`, a call that
+  also gets a class literal, a static `writeField` or `setField`); when generated code (`--spotbugs-context-roots`) or
+  a class file in a folder on the class path, such as Kotlin's, stores into it; and when its class has an annotation of
+  JPA, JAXB, Jackson, Spring Data, picocli or `@ConfigurationProperties`, or is read by a Gson or Jackson mapper
+  (`tests/spotbugs_unset_fields.rs`).
 - `DM_DEFAULT_ENCODING` (#5139): `getBytes()` on a 7-bit ASCII compile-time constant, and a `String` built straight
   from those bytes, are not reported, as by `errorprone/DefaultCharset` (`tests/spotbugs_default_encoding.rs`).
 - `REDOS` (#4047): a pattern is dropped only on closed evidence that it runs in linear time, all four of: it is
@@ -2246,8 +2252,8 @@ rebuilt yet (#4499): the engine's patterns are the SpotBugs findings, and the pa
 `languages/java/builds/spotbugs/detectors/spotbugs-left.json` are no longer reported. On Spring Boot that JVM was
 about 2,270 of 5,970 CPU seconds (38%) for 541 of 1,505 findings, most of them `CRLF_INJECTION_LOGS` and
 `IMPROPER_UNICODE` after #4498; the engine reports both itself since #2520. `NITPICKER_SPOTBUGS_JVM=1` (any non-blank
-value) keeps SpotBugs running beside the engine for those detectors, as before. A module outside the engine's plan (Kotlin, annotation processors other than
-Lombok, project SpotBugs settings, no classes of `compileJava`, Java files another language's compiler compiled)
+value) keeps SpotBugs running beside the engine for those detectors, as before. A module outside the engine's plan (one that applies the Kotlin plugin
+under the Kotlin preset (#7348), annotation processors other than Lombok, project SpotBugs settings, no classes of `compileJava`, Java files another language's compiler compiled)
 still runs SpotBugs, with a run note that says why, and so does a module the engine hands back; an engine that is off or fails leaves a notice and starts no SpotBugs (#4501). A Lombok module runs fewer patterns on the
 engine, so by default it loses the ones the engine leaves to SpotBugs there too.
 
@@ -2897,7 +2903,8 @@ stay in the pattern lists so the detector can be dropped. Measured on SpotBugs 4
 - A stream made around a stream the method opened takes it over: only a close of the outermost one counts, and the
   leak is reported at its `new`. A stream (or connection) that is returned, stored into a field or array, handed to
   a call or to a class that is no stream, or closed under `if (s != null)`, in `finally` or by try-with-resources, is
-  not leaked; `getChannel()` hands a stream over too. A lambda that uses it takes nothing.
+  not leaked; `getChannel()` hands a stream over too. A stream handed to the `load`, `store` or `save` methods of
+  `Properties` and `KeyStore` stays open. A lambda that uses it takes nothing.
 - One finding per method and kind of the outermost stream, on the first leaking site in the order SpotBugs builds
   its blocks (the jump target of a branch before the code after it, handlers last). Initializer blocks and field
   initializers are not followed.
@@ -3556,17 +3563,22 @@ Nineteen patterns, measured on lab code; the module comments give the rules.
 
 - `naming/` (fixtures `names_*`): `NM_WRONG_PACKAGE`, `NM_VERY_CONFUSING` and their `_INTENTIONAL` twins,
   `NM_LCASE_HASHCODE`, `NM_LCASE_TOSTRING`, `NM_BAD_EQUAL`, `NM_METHOD_CONSTRUCTOR_CONFUSION` and
-  `NM_CLASS_NAMING_CONVENTION`. `NM_CONFUSING` is always priority 3, so it stays hidden.
+  `NM_CLASS_NAMING_CONVENTION`.
 - `sequence/` (fixture `start_order`): `IC_INIT_CIRCULARITY` and `SI_INSTANCE_BEFORE_FINALS_ASSIGNED`.
 - `attributes/` (fixtures `unset_fields`, `masked_fields`): `UWF_UNWRITTEN_FIELD`, `UWF_NULL_FIELD`,
-  `NP_UNWRITTEN_FIELD`, the two `_PUBLIC_OR_PROTECTED_FIELD` twins, and `MF_CLASS_MASKS_FIELD`, whose detector was on
-  the list of dropped ones (#3024) and is off it again.
+  `NP_UNWRITTEN_FIELD`, the two `_PUBLIC_OR_PROTECTED_FIELD` twins, and `MF_CLASS_MASKS_FIELD`. Its detector was on
+  the list of dropped ones (#3024); it is ported because Spring Boot lost findings of it when its modules stopped
+  starting SpotBugs (#7348).
 - `catches/ignored/` (fixtures `ignored_exceptions*`): `DE_MIGHT_IGNORE`.
 - `puzzlers/entries.rs` (fixture `reused_entries`): `DMI_ENTRY_SETS_MAY_REUSE_ENTRY_OBJECTS`.
 
-A field is unset only when the run never stores into it. The hardened engine counts two more things as a store: the
-field's name handed to a lookup by name (`AtomicReferenceFieldUpdater`, `Class.getDeclaredField` and the like), and a
-store into a field of that name on an object whose type is not known (`tests/spotbugs_unset_fields.rs`).
+The other patterns of these detectors are always priority 3, so they are on `HIDDEN_AT_MEDIUM`: `NM_CONFUSING` (91
+findings in the 42 libraries below and 14 in the fixtures `names_*`), `DE_MIGHT_DROP` and `MF_METHOD_MASKS_FIELD`
+(none at `-low` in the libraries, and none for the shapes their descriptions name, fixture `hidden_shapes`).
+
+A field is unset only when the run never stores into it. A store into a field of that name on an object whose type is
+not known counts, also with `--spotbugs-exact`. What the hardened engine takes for a store beside that is under [Known
+differences from SpotBugs](#known-differences-from-spotbugs).
 
 Known differences, also with `--spotbugs-exact`:
 
@@ -3578,7 +3590,8 @@ Known differences, also with `--spotbugs-exact`:
   SpotBugs.
 - `DE_MIGHT_IGNORE` misses a `catch` of a try-with-resources with a `return` inside a `null` test, one in a `finally`
   right before a returned value, and one in a handler after a `switch` that always returns. It has one extra finding
-  for a handler that throws its exception again after a `try` that ends with a `throw`.
+  for a handler that throws its exception again after a `try` that ends with a `throw`. A `try` that ends with a
+  `break` to a label around it is missed too.
 - A `switch` whose other groups leave the method, and the `finally` copy javac writes before the `catch`, can move the
   end of the range `DE_MIGHT_IGNORE` reads.
 - The bridge methods javac adds for generic and covariant overrides are not looked at for `NM_VERY_CONFUSING`, and a
@@ -4125,7 +4138,8 @@ field (one type only; stores of different types say nothing; a public field or o
 type), a cast's value when it fits the cast, nothing for a conditional of two types, and the class itself for
 `this`, `super.m()` and `super(...)` (`new p.E$PS1(OutputStream)`; not when the class declares a constructor with
 the same parameters). A class that overrides the method is not reported. A call that names a subclass counts only
-in a class whose own code calls a listed JDK member directly (a nested class has its own code). One finding per
+in a class whose own code names a method of a listed JDK class that takes or gives an object, which a string `+`
+from Java 9 on and a `switch` on a string do too (a nested class has its own code). One finding per
 method and called method, priority 1, arguments the calling method and the called one; the SARIF place is the
 called one, without the package when it is the class's own. Enum constant arguments belong to the static
 initializer.
@@ -4429,7 +4443,9 @@ priority 3, except when a part of the package name is a single character. A meth
 (a record's implicit accessor on the `record` line), a field on no line. NM_CLASS_NOT_EXCEPTION: a class whose
 binary name ends in `Exception` and that does not extend `java.lang.Exception`, again unless a package part is a
 single character. NM_SAME_SIMPLE_NAME_AS_SUPERCLASS (priority 1) and NM_SAME_SIMPLE_NAME_AS_INTERFACE (priority 2):
-the name without the package equals that of the direct superclass or of a directly implemented interface.
+the name without the package equals that of the direct superclass or of a directly implemented interface. The names
+that look like an override are under [Names, start order, unset fields and ignored
+exceptions](#names-start-order-unset-fields-and-ignored-exceptions-2520-4583-4584).
 
 URF_UNREAD_FIELD and URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD (`attributes/unread.rs`): an instance field that is not
 final, that the run stores into and never loads (`this.f = this.f` is no load, nor a load in code javac drops behind
@@ -4494,7 +4510,8 @@ method covers code all on the call's line, and a finding at priority 3 is not re
 
 BX_UNBOXING_IMMEDIATELY_REBOXED (`src/java/spotbugs/returns/boxes.rs`): a boxed value unboxed and boxed again into
 the same box type, at a store, an argument, a return or a conditional. A conditional is a box only when both
-branches are that box, else the (wider) primitive; a cast to the box type counts as boxing.
+branches are that box, else the (wider) primitive; a cast to the box type counts as boxing. A cast from a wider type
+to the primitive unboxes too (`(int) object`), and a lambda's result is boxed when its method returns the box.
 
 REC_CATCH_EXCEPTION (`src/java/spotbugs/catches/`): a `catch (Exception e)` of a `try` whose code throws no
 checked exception that `Exception` stands for. The exceptions are those declared by the calls and constructors of

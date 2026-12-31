@@ -7,6 +7,7 @@
 mod constants;
 mod dropped;
 mod elements;
+mod filled;
 mod masked;
 mod settle;
 mod unread;
@@ -54,17 +55,8 @@ pub const PATTERNS: &[&str] = &[
     masked::PATTERN,
 ];
 
-/// The JDK methods that look a field up by its name to write it.
-const LOOKUPS: &[&str] = &[
-    "findSetter",
-    "findVarHandle",
-    "getDeclaredField",
-    "getField",
-    "newUpdater",
-];
-
-#[derive(Clone)]
 /// One load or store of a field of the run.
+#[derive(Clone)]
 pub struct Write {
     pub store: bool,
     /// The package of the class that makes it.
@@ -77,7 +69,6 @@ pub struct Write {
     pub code: writes::Code,
     /// A load or store that only copies the field into itself on the same object, `this.f = this.f`.
     pub copy: bool,
-    /// A double assignment of the same field, `f = f = expr`.
     pub file: String,
     pub line: usize,
     /// The stored value is an array with no elements.
@@ -108,9 +99,11 @@ pub struct Notes {
     /// Stores into an element of a field's array, `f[i] = v`, by the field they load the array from.
     pub elements: Vec<Write>,
     /// Dereferences of fields the file gives no value, reported when nothing else of the run does either.
-    pub unset: Vec<((String, String), Finding)>,
+    pub unset: Vec<((String, String), Option<Finding>)>,
     /// Names of fields the file stores into on an object of a type the engine cannot tell.
     pub unsure: HashSet<String>,
+    /// Classes of the file whose objects a framework fills.
+    pub annotated: Vec<String>,
     /// The `transient` fields the file declares.
     pub transient: Vec<(String, String)>,
 }
@@ -286,7 +279,7 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 notes.unsure.extend(unsure(context, unwrap(left)));
             }
         }
-        "method_invocation" if super::hardened() => notes.unsure.extend(looked_up(context, node)),
+        "method_invocation" if super::hardened() => notes.unsure.extend(filled::looked_up(context, node)),
         "update_expression" => {
             let operand = crate::engine::source::named_children(node)
                 .into_iter()
@@ -331,6 +324,9 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
         });
     }
     written_accesses(context, names, &mut notes);
+    if super::hardened() {
+        notes.annotated = filled::annotated(context);
+    }
     notes.unset = unset_reads::gather(context, &notes);
     notes
 }
@@ -343,21 +339,6 @@ fn unsure(context: &Context, target: Node) -> Option<String> {
     let known = object.kind() == "this" || context.resolver.receiver(object).is_some();
     let name = target.child_by_field_name("field")?;
     (!known).then(|| context.text(name).to_string())
-}
-
-/// The field names a call hands to reflection, a field updater or a method handle, which may then set the field.
-fn looked_up(context: &Context, call: Node) -> Vec<String> {
-    let named = call
-        .child_by_field_name("name")
-        .is_some_and(|name| LOOKUPS.contains(&context.text(name)));
-    if !named {
-        return Vec::new();
-    }
-    let given = crate::java::helpers::arguments(call);
-    let texts = given.into_iter().filter(|value| value.kind() == "string_literal");
-    texts
-        .map(|text| context.text(text).trim_matches('"').to_string())
-        .collect()
 }
 
 /// The final fields the file stores a written `null` into, whose loads the first pass left out.

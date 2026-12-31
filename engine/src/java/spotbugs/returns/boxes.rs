@@ -2,9 +2,9 @@
 //! type, with nothing compiled in between. The boxing is the conversion of an expression to a reference type (a
 //! declaration, assignment, argument, return, lambda result, array element, cast or reference conditional) or an
 //! explicit `Box.valueOf(value)`; the value ends in an unboxing when it is `box.xValue()`, a value of the box type
-//! itself, a cast of one (or of an object of a wider type) to the primitive, or a conditional whose second branch ends so (the first one jumps over
-//! the second). Priority 2, once per method, on the line where the boxed expression starts (the line of the
-//! `valueOf` call when it is written out).
+//! itself, a cast of one (or of an object of a wider type) to the primitive, or a conditional whose second branch ends
+//! so (the first one jumps over the second). Priority 2, once per method, on the line where the boxed expression starts
+//! (the line of the `valueOf` call when it is written out).
 use super::super::{Context, place};
 use crate::engine::source::{ancestor, parent, walk};
 use crate::java::helpers::arguments;

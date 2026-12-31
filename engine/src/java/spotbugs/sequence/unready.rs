@@ -2,8 +2,8 @@
 //! runs `new` on the class itself, and the constructor it calls loads a static field of the class that the static
 //! initializer only stores into later, so the constructor sees it empty. A final field or not, but not a constant javac
 //! copies in. Only the constructor's own code and the field initializers it runs count, not what it calls (`this(...)`
-//! included) and not lambdas. One finding for each class, priority 2, on the line that stores the first such object. The SARIF
-//! place is the field the constructor finds empty.
+//! included) and not lambdas. One finding for each class, priority 2, on the line that stores the first such object.
+//! The SARIF place is the field the constructor finds empty.
 use super::super::attributes::{line_of, loaded, reads};
 use super::super::idioms::Compiled;
 use super::super::{Context, fields::field_key, names, place};

@@ -381,7 +381,8 @@ impl FileRule for SpotBugs {
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     /// Files under `--spotbugs-context-roots` (generated sources) are what SpotBugs reads as aux classes: parsed, typed
-    /// and summarized for what their methods do, but not checked and not counted as reads or writes of fields.
+    /// and summarized for what their methods do, but not checked. The hardened engine takes a field they store into as
+    /// written; no other pattern counts their reads and writes.
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else {
             return;
@@ -398,6 +399,10 @@ impl FileRule for SpotBugs {
                 self.effects.note_selfish(returns::selfish_summaries(&context));
             }
             self.records.note(exposure::gather(&context), Vec::new());
+            if hardened() && context.wants(attributes::PATTERNS) {
+                let names = self.attributes.names(&project.index, &project.sources);
+                self.attributes.note_given(attributes::gather(&context, names));
+            }
             return;
         }
         let audited = project.request.paths("--spotbugs-audit-classes");
@@ -463,12 +468,8 @@ impl FileRule for SpotBugs {
         if let Some(project) = project.downcast_ref::<JavaProject>() {
             self.known.settle(&project.index, out);
             self.serial.settle(project, out);
-            self.attributes.settle(
-                &project.index,
-                &project.literals,
-                || self.known.visits(&project.index),
-                out,
-            );
+            self.attributes
+                .settle(project, || self.known.visits(&project.index), out);
             self.taint.settle(project, &self.elsewhere, out);
             self.effects.settle(project, out);
             self.floats.settle(out);

@@ -59,7 +59,7 @@ pub(super) fn finally(tried: Node) -> Option<Node> {
         })
 }
 
-fn closing(context: &Context, node: Node) -> usize {
+pub(super) fn closing(context: &Context, node: Node) -> usize {
     context.line_at(node.end_byte().saturating_sub(1))
 }
 
