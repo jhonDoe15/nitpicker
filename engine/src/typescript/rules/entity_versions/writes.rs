@@ -75,14 +75,25 @@ pub fn home_of(node: Node) -> Option<u32> {
         .map(|each| each.index)
 }
 
+fn property_named<'v>(object: Node<'v>, wanted: &[&str]) -> Option<Node<'v>> {
+    let properties = object.is("ObjectExpression").then(|| object.nodes("properties"))?;
+    properties
+        .into_iter()
+        .find(|property| static_key(*property).is_some_and(|key| wanted.contains(&key.as_str())))
+}
+
+fn only_compares_on_read(lock: Node) -> bool {
+    lock.node("value")
+        .map(unwrapped)
+        .and_then(|value| property_named(value, &["mode"]))
+        .and_then(|mode| mode.node("value"))
+        .is_some_and(|mode| string_value(unwrapped(mode)).as_deref() == Some("optimistic"))
+}
+
 fn is_locked(call: Node) -> bool {
-    call.nodes("arguments").into_iter().any(|argument| {
-        argument.is("ObjectExpression")
-            && argument
-                .nodes("properties")
-                .into_iter()
-                .any(|property| static_key(property).is_some_and(|key| LOCK_KEYS.contains(&key.as_str())))
-    })
+    call.nodes("arguments")
+        .into_iter()
+        .any(|argument| property_named(argument, &LOCK_KEYS).is_some_and(|lock| !only_compares_on_read(lock)))
 }
 
 pub fn is_load(init: Option<Node>) -> bool {

@@ -1142,8 +1142,9 @@ query and rows used another way are not reported.
 Optimistic-lock retries: `nitpicker/no-stale-retry-after-conflict` (production source, in `eslint-lint`) reports a
 TypeORM `save` inside a retry that names `OptimisticLockVersionMismatchError` (p-retry, async-retry,
 exponential-backoff, cockatiel or a hand-written loop) when it saves an entity loaded before the retried scope, or
-one re-read inside it but saved without the change re-applied. Re-read by id and re-apply the change inside the
-retried scope.
+one re-read inside it but saved without the change re-applied. `save` never throws that error: re-read by id inside
+the retried scope, `update` only the changed columns with the old version in the condition, and throw it when
+`affected` is 0.
 Related writes: `nitpicker/no-unatomic-writes` (production source, in `eslint-lint`) reports, for projects on
 TypeORM, Prisma, Drizzle, Kysely, Knex, Sequelize or MikroORM, a write inside a transaction callback that goes
 through a client or repository other than the callback's parameter, and, where the project opens transactions

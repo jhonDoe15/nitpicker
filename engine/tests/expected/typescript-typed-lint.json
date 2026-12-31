@@ -1882,7 +1882,7 @@
   "nitpicker/no-unversioned-orm-entity",
   33,
   9,
-  "`Plain` is loaded and saved again without a version column, so two requests that update the same row both succeed and the later one silently overwrites the earlier one. Add `@VersionColumn() version!: number` to the entity: TypeORM then fails the stale save with an error. An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer.",
+  "`Plain` is loaded and saved again without a lock or a compared version, so two requests that update the same row both succeed and the later one silently overwrites the earlier one. TypeORM's `save` does not compare a `@VersionColumn`. Change the number with `increment` or `decrement`, load the row with `lock: { mode: 'pessimistic_write' }` inside a transaction, or `update` only the changed columns with the old value or version in the condition and check `affected` (a version among the new values stops TypeORM counting it up). An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer.",
   33,
   45
  ],
@@ -1891,7 +1891,7 @@
   "nitpicker/no-unversioned-orm-entity",
   38,
   9,
-  "`Plain` is loaded and saved again without a version column, so two requests that update the same row both succeed and the later one silently overwrites the earlier one. Add `@VersionColumn() version!: number` to the entity: TypeORM then fails the stale save with an error. An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer.",
+  "`Plain` is loaded and saved again without a lock or a compared version, so two requests that update the same row both succeed and the later one silently overwrites the earlier one. TypeORM's `save` does not compare a `@VersionColumn`. Change the number with `increment` or `decrement`, load the row with `lock: { mode: 'pessimistic_write' }` inside a transaction, or `update` only the changed columns with the old value or version in the condition and check `affected` (a version among the new values stops TypeORM counting it up). An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer.",
   38,
   42
  ],
