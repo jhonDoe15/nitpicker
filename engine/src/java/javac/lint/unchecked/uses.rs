@@ -135,9 +135,7 @@ fn iterated_use<'t>(unchecked: &Unchecked, statement: Node<'t>, kind: &Type) -> 
         return Use::Fine;
     }
     match (element, target.filter(|target| unchecked.known(target))) {
-        (Some(element), Some(target)) if raw_conversion(unchecked, &element, &target) => {
-            Use::Converted(Vec::new())
-        }
+        (Some(element), Some(target)) if raw_conversion(unchecked, &element, &target) => Use::Converted(Vec::new()),
         _ => Use::Unsure("the elements of a value of a raw type in a for loop"),
     }
 }

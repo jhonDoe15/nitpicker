@@ -83,13 +83,10 @@ fn inferred_local(unchecked: &Unchecked, written: Node) -> bool {
         return true;
     };
     let value_of = |holder: Node<'_>| {
-        holder
-            .child_by_field_name("value")
-            .map(unwrap)
-            .map(|value| {
-                let inferred = inferred_value(unchecked, value) && !unchecked.resolver.solved(value);
-                (inferred, unchecked.resolver.type_of(value))
-            })
+        holder.child_by_field_name("value").map(unwrap).map(|value| {
+            let inferred = inferred_value(unchecked, value) && !unchecked.resolver.solved(value);
+            (inferred, unchecked.resolver.type_of(value))
+        })
     };
     match declaration.kind() {
         "formal_parameter" => false,

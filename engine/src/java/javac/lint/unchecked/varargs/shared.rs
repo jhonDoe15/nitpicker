@@ -59,8 +59,7 @@ pub fn reifiable_whatever_inferred(
                 let lineage = index.lineage(least);
                 shared.iter().all(|name| name == least || lineage.contains(name))
             }) && shared.iter().all(|name| {
-                !index.generic(name)
-                    && !super::super::super::cast::generic_outer(unchecked.lint, &Type::class(name))
+                !index.generic(name) && !super::super::super::cast::generic_outer(unchecked.lint, &Type::class(name))
             })
     })
 }

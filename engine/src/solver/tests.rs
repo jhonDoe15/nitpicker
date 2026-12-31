@@ -48,10 +48,17 @@ fn a_proof_holds_exactly_where_no_values_can_refute_the_query() {
     for limit in ["3", "7"] {
         let query = binary(">", name("n"), number(limit));
         let found = counterexample(&known, &query, Options::default());
-        assert_eq!(proves(&known, &query, Options::default()), found == Counterexample::Impossible);
+        assert_eq!(
+            proves(&known, &query, Options::default()),
+            found == Counterexample::Impossible
+        );
     }
     assert!(proves(&known, &binary(">", name("n"), number("3")), Options::default()));
-    assert!(!proves(&known, &binary(">", name("n"), number("7")), Options::default()));
+    assert!(!proves(
+        &known,
+        &binary(">", name("n"), number("7")),
+        Options::default()
+    ));
 }
 
 #[test]

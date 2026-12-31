@@ -7,9 +7,7 @@ use crate::engine::source::{children, walk};
 use crate::java::fields::Fields;
 use crate::java::helpers::{body_children, class_body, declarators, has_modifier, marked_nullable};
 use crate::java::types::deprecation;
-use crate::java::types::model::{
-    BoundedMember, ClassInfo, Field, Method, MethodParts, Type, flag, setter_name,
-};
+use crate::java::types::model::{BoundedMember, ClassInfo, Field, Method, MethodParts, Type, flag, setter_name};
 use crate::java::types::scope::type_parameter;
 use added::{add_default_constructor, add_enum_methods};
 use parts::{access, plain, valueless, when};

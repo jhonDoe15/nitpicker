@@ -17,7 +17,11 @@ pub fn kept_raw(resolver: &Resolver, reference: Node, class: &str) -> bool {
         .and_then(|target| resolver.function_type(&target))
         .and_then(|(parameters, _)| {
             let name = resolver.file.text_of(referenced_name(reference)?);
-            let all_static = resolver.index.methods(class, name).iter().all(|(_, method)| method.is_static);
+            let all_static = resolver
+                .index
+                .methods(class, name)
+                .iter()
+                .all(|(_, method)| method.is_static);
             let first = parameters.first();
             Some(all_static || first.is_some_and(|first| parameterized(resolver, first, class)))
         });
@@ -48,9 +52,7 @@ pub fn raw_around(resolver: &Resolver, reference: Node) -> bool {
 }
 
 fn holds_raw(resolver: &Resolver, kind: &Type) -> bool {
-    kind.contains(&|part| {
-        resolver.raw(part) || matches!(part, Type::Class(name, _) if raw_ancestor(resolver, name))
-    })
+    kind.contains(&|part| resolver.raw(part) || matches!(part, Type::Class(name, _) if raw_ancestor(resolver, name)))
 }
 
 /// The method a reference names; nothing for `::new`.

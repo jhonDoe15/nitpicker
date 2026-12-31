@@ -1,7 +1,7 @@
 //! The type a value is converted to where the source writes it down: a declared or assigned variable, the result of a
 //! method, and the result of a lambda or a switch that itself stands in one of these.
-use super::{climbed, inside_method};
 use super::super::Unchecked;
+use super::{climbed, inside_method};
 use crate::engine::source::{ancestor, parent};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -37,7 +37,8 @@ fn of_node(unchecked: &Unchecked, node: Node) -> Option<Type> {
 /// What the function type of a lambda returns; nothing for a raw one, whose result javac erases.
 fn returned(unchecked: &Unchecked, lambda: Node) -> Option<Type> {
     let target = of_node(unchecked, lambda)?;
-    let raw = matches!(&target, Type::Class(name, arguments) if arguments.is_empty() && unchecked.lint.index.generic(name));
+    let raw =
+        matches!(&target, Type::Class(name, arguments) if arguments.is_empty() && unchecked.lint.index.generic(name));
     if raw || unchecked.top_inherits_raw(&target) {
         return None;
     }

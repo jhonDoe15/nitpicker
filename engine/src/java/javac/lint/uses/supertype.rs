@@ -10,8 +10,8 @@ pub fn generic(name: Node) -> bool {
     {
         current = holder;
     }
-    let Some(generic) = parent(current)
-        .filter(|holder| holder.kind() == "generic_type" && holder.named_child(0) == Some(current))
+    let Some(generic) =
+        parent(current).filter(|holder| holder.kind() == "generic_type" && holder.named_child(0) == Some(current))
     else {
         return false;
     };

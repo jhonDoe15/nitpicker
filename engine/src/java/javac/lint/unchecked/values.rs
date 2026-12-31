@@ -1,8 +1,8 @@
 //! The values of a file the gate looks at: each must have a type the engine knows, and a value whose type holds a raw
 //! type must be used where javac does no unchecked conversion or call (`uses`). Calls and creations must resolve.
-use super::{Unchecked, reifiable};
 use super::uses::{Use, passed, use_of};
 use super::varargs::{in_scope, variables};
+use super::{Unchecked, reifiable};
 use crate::engine::source::parent;
 use crate::java::types::expr::{Receiver, unwrap};
 use crate::java::types::model::{Method, Type};
@@ -230,7 +230,10 @@ fn reference(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
 /// every parameter of the function type is known and holds none.
 fn inferred_qualifier(unchecked: &Unchecked, reference: Node, qualifier: Node) -> Option<Type> {
     let lint = unchecked.lint;
-    if !matches!(qualifier.kind(), "identifier" | "type_identifier" | "scoped_identifier" | "field_access") {
+    if !matches!(
+        qualifier.kind(),
+        "identifier" | "type_identifier" | "scoped_identifier" | "field_access"
+    ) {
         return None;
     }
     super::super::raw::raw_name(lint.index, unchecked.resolver, lint.file, qualifier)?;
@@ -243,10 +246,9 @@ fn inferred_qualifier(unchecked: &Unchecked, reference: Node, qualifier: Node) -
     let resolver = unchecked.resolver;
     let (parameters, _) = resolver.function_type(&resolver.lambda_target(reference)?)?;
     let scope = in_scope(unchecked, reference);
-    let clean = parameters.iter().all(|kind| {
-        unchecked.clean(kind)
-            && variables(kind).iter().all(|name| scope.contains(name))
-    });
+    let clean = parameters
+        .iter()
+        .all(|kind| unchecked.clean(kind) && variables(kind).iter().all(|name| scope.contains(name)));
     let plain = !unchecked.inherits_raw(&class) && !super::super::raw::references::raw_around(resolver, reference);
     (clean && plain).then(|| Type::class(&class))
 }
