@@ -132,8 +132,6 @@ function run(
   return { ran, report: path.join(reportDir, 'checkstyle.xml'), sources };
 }
 
-const FILTER = 'SuppressionXpathSingleFilter';
-
 describe('runCheckstyle', () => {
   it('keeps the engine report and runs no Checkstyle when the engine reads every file', () => {
     const { ran, report, sources } = run('none');
@@ -182,47 +180,24 @@ describe('runCheckstyle', () => {
     expect(ran.configs.map((config) => path.basename(config))).toEqual(['checkstyle.xml']);
   });
 
-  it('runs only the checks the engine does not answer under javaStyle none, over every file', () => {
+  it('runs no Checkstyle under javaStyle none when the engine reads every file', () => {
     const { ran, report, sources } = run('none', true, true, BUNDLED, { javaStyle: 'none' });
 
+    expect(ran.checked).toEqual([]);
+    expect(readFileSync(report, 'utf8')).toContain(fileElements(sources, []));
+  });
+
+  it('runs the full Checkstyle config over the file the engine cannot read under javaStyle none', () => {
+    const { ran, report, sources } = run('B.java', true, true, BUNDLED, { javaStyle: 'none' });
+
     expect(ran.checked.map((files) => files.map((file) => path.basename(file)))).toEqual([
-      ['A.java', 'B.java'],
+      ['B.java'],
     ]);
-    expect(ran.configs.map((config) => path.basename(config))).toEqual(['checkstyle-left.xml']);
-    const left = readFileSync(String(ran.configs[0]), 'utf8');
-    expect([...left.matchAll(/<module name="([^"]+)"/gu)].map((match) => match[1])).toEqual([
-      'Checker',
-      'TreeWalker',
-      FILTER,
-      FILTER,
-      FILTER,
-      FILTER,
-      FILTER,
-      'UnusedImports',
-      FILTER,
-      FILTER,
-      FILTER,
-      FILTER,
-      FILTER,
-      FILTER,
-      FILTER,
-      FILTER,
-      FILTER,
-    ]);
-    const engineFiles = fileElements(sources, []);
+    expect(ran.configs.map((config) => path.basename(config))).toEqual(['checkstyle.xml']);
+    const engineFiles = fileElements(sources.slice(0, 1), []);
     expect(readFileSync(report, 'utf8')).toBe(
       CHECKSTYLE_REPORT.replace('</checkstyle>', `${engineFiles}\n</checkstyle>`),
     );
-  });
-
-  it('runs the full Checkstyle config over every file when the engine cannot read one under javaStyle none', () => {
-    const { ran, report } = run('B.java', true, true, BUNDLED, { javaStyle: 'none' });
-
-    expect(ran.checked.map((files) => files.map((file) => path.basename(file)))).toEqual([
-      ['A.java', 'B.java'],
-    ]);
-    expect(ran.configs.map((config) => path.basename(config))).toEqual(['checkstyle.xml']);
-    expect(readFileSync(report, 'utf8')).toBe(CHECKSTYLE_REPORT);
   });
 
   it('runs no Checkstyle and keeps an empty report when the engine is off', () => {

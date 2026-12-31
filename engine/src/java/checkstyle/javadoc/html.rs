@@ -103,6 +103,11 @@ impl Parser<'_> {
                     next = self.attribute_value(end, &mut attribute)?;
                     attributes.push(JNode::branch("HTML_ATTRIBUTE", attribute));
                 }
+                Some(c) if !matches!(c, '/' | '=') => {
+                    self.drop_character(after);
+                    nodes.extend(attribute);
+                    next = after + 1;
+                }
                 _ => return Err(Error::Other),
             }
         }
