@@ -1,6 +1,7 @@
+import { once } from '../../../../shared/values/caching/memoized.mts';
 import { isForwardingOnly } from './forwarders.mts';
 import type { Member } from './members.mts';
-import { isDistinctRows } from './rows.mts';
+import { isDistinctRows, rowsOf, type Rows } from './rows.mts';
 import { codeLineNumbers, linesOfMember, MINIMUM_LINES, touched } from './windows.mts';
 import type { OutlinedWindow, Window } from './windows.mts';
 
@@ -29,11 +30,24 @@ function isBelowMemberMinimum(side: OutlinedWindow): boolean {
   return Math.max(largest, whole) < MINIMUM_LINES;
 }
 
-export function isCloneNoise(first: OutlinedWindow, second: OutlinedWindow): boolean {
-  const sides = [first, second];
+export type JudgedWindow = {
+  readonly isBelowMinimum: () => boolean;
+  readonly isForwarding: () => boolean;
+  readonly rows: () => Rows | undefined;
+};
+
+export function judgedWindow(side: OutlinedWindow): JudgedWindow {
+  return {
+    isBelowMinimum: once(() => isBelowMemberMinimum(side)),
+    isForwarding: once(() => isForwardingOnly(side)),
+    rows: once(() => rowsOf(side)),
+  };
+}
+
+export function isCloneNoise(first: JudgedWindow, second: JudgedWindow): boolean {
   return (
-    sides.every(isBelowMemberMinimum) ||
-    sides.every(isForwardingOnly) ||
-    isDistinctRows(first, second)
+    (first.isBelowMinimum() && second.isBelowMinimum()) ||
+    (first.isForwarding() && second.isForwarding()) ||
+    isDistinctRows(first.rows(), second.rows())
   );
 }
