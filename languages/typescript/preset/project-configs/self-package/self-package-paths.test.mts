@@ -205,4 +205,24 @@ describe('inherited paths', () => {
 
     expect(withInheritedPaths(text, project)).toBe(text);
   });
+
+  it.each([
+    ['a text', './x'],
+    ['a list of numbers', [1]],
+  ])('leave the text as it is when the targets are %s, linked or not', (_case, targets) => {
+    for (const linked of [true, false]) {
+      const project = workspace(EXPORTS, { linked });
+      const compilerOptions = { ...PINNED, paths: { '#bad': targets, '#good/*': ['./good/*'] } };
+      writeFileSync(
+        path.join(project, '../../tsconfig.base.json'),
+        JSON.stringify({ compilerOptions }),
+      );
+      const text = JSON.stringify(inheriting);
+
+      expect([withInheritedPaths(text, project), withSelfPackagePaths(text, project)]).toEqual([
+        text,
+        text,
+      ]);
+    }
+  });
 });

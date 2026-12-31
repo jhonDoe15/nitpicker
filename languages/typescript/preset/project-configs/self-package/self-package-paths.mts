@@ -97,15 +97,18 @@ function inheritedPaths(
   config: Record<string, unknown>,
   projectDirectory: string,
   typescript: typeof TypeScript,
-): Paths {
+): Paths | undefined {
   const parsed = typescript.parseJsonConfigFileContent(
     structuredClone(config),
     { ...typescript.sys, readDirectory: () => [] },
     projectDirectory,
   );
   const { paths, pathsBasePath } = parsed.options;
-  if (paths === undefined || !Object.values(paths).every((targets) => Array.isArray(targets))) {
+  if (paths === undefined) {
     return {};
+  }
+  if (!Object.values(paths).every((targets) => Array.isArray(targets) && targets.every(isText))) {
+    return undefined;
   }
   const base = optionalText(fieldOf(parsed.options, 'baseUrl')) ?? textOf(pathsBasePath);
   return Object.fromEntries(
@@ -144,10 +147,13 @@ export function withSelfPackagePaths(
   }
   const parts = configParts(text);
   const own = parts.compilerOptions['paths'];
-  const known: Readonly<Record<string, unknown>> =
+  const known: Readonly<Record<string, unknown>> | undefined =
     own === undefined
       ? inheritedPaths(parts.config, projectDirectory, typescript())
       : fieldsOf(own);
+  if (known === undefined) {
+    return text;
+  }
   const added = Object.fromEntries(Object.entries(self).filter(([key]) => !(key in known)));
   return Object.keys(added).length === 0 ? text : textWithPaths(parts, { ...known, ...added });
 }
@@ -162,5 +168,7 @@ export function withInheritedPaths(
     return text;
   }
   const inherited = inheritedPaths(parts.config, projectDirectory, typescript());
-  return Object.keys(inherited).length === 0 ? text : textWithPaths(parts, inherited);
+  return inherited === undefined || Object.keys(inherited).length === 0
+    ? text
+    : textWithPaths(parts, inherited);
 }
