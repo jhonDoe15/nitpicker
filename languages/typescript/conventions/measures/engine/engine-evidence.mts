@@ -21,7 +21,8 @@ const STEP = {
   step: COMMAND,
   tool: 'conventions',
   label: 'a JavaScript parser',
-  unchecked: "The search for the project's assertion helpers, blank lines and soft-delete filters",
+  unchecked:
+    "The search for the project's assertion helpers, blank lines, soft-delete filters, route auth and JSX formatting",
 };
 
 function evidenceOf(line: string): Evidence {

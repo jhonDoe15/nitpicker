@@ -2,7 +2,16 @@ import * as prettier from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { JSX_CONVENTIONS } from './jsx-conventions.mts';
 import { prettierConventionOptions } from '../prettier-conventions.mts';
-import { measureOf } from './test-support/convention-lookup.mts';
+import { evidenceIn } from './test-support/evidence-in.mts';
+
+const MEASURES: Readonly<Record<string, string>> = {
+  'prettier.jsxQuotes': 'jsx-quotes',
+  'prettier.bracketSameLine': 'jsx-brackets',
+};
+
+function followed(id: string, text: string, file: string): string | undefined {
+  return evidenceIn(MEASURES[id] ?? id, text, file)[0];
+}
 
 const source = `export function Card({ item, onSelect }) {
   return (
@@ -34,7 +43,7 @@ describe('JSX conventions', () => {
       it(`reads ${convention.id} = ${option} from code Prettier formatted that way`, async () => {
         const text = await formatted(prettierConventionOptions({ [convention.id]: option }));
 
-        expect(convention.measure(text, 'a.jsx')).toBe(option);
+        expect(followed(convention.id, text, 'a.jsx')).toBe(option);
       });
     }
   }
@@ -90,6 +99,6 @@ describe('JSX conventions', () => {
     ['prettier.bracketSameLine', 'f(\n  a=1,\n  b,\n);\nx = y =>\n  y;\n', undefined],
     ['prettier.bracketSameLine', '<A\n  b="1"\n  onClick={() => run()}>\n  x\n</A>;\n', 'sameLine'],
   ])('%s on %j', (id, text, expected) => {
-    expect(measureOf(JSX_CONVENTIONS, id)(text, 'a.tsx')).toBe(expected);
+    expect(followed(id, text, 'a.tsx')).toBe(expected);
   });
 });
