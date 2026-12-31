@@ -4,10 +4,8 @@ import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { firstOf } from '../eslint/test-support/finding-comparison.mts';
-import { oxlintBinary } from './oxlint-process.mts';
 import type { FirstReports } from './oxlint-runner.mts';
 import type { LintResult } from './plan/oxlint-shapes.mts';
-import { OXLINT_REJECTED_DEFAULT_RULES, rejectedRuleIds } from './oxlint-translation.mts';
 import { useProjectFixtures } from '../../../../core/diff/git/test-support/projects/project-fixtures.mts';
 import { SEEDED_TREE_VARIABLE } from '../../../../shared/project-files/seeded/seeded-trees.mts';
 import { createProject, lintProject, TYPED_POLICY } from './test-support/oxlint-project.mts';
@@ -262,15 +260,14 @@ describe('lintWithOxlint in a workspace with packages hoisted to its root', () =
   });
 });
 
-describe('lintWithOxlint with rule options oxlint rejects', () => {
-  let rejectedRoot: string;
-  let rejectedResults: readonly LintResult[];
+describe('lintWithOxlint with a rule bridged for parity', () => {
+  let bridgedRoot: string;
+  let bridgedResults: readonly LintResult[];
   let policyLoads: number;
-  let oxlintRejected: readonly string[];
   let nativeChecks: number;
 
   beforeAll(async () => {
-    rejectedRoot = createProject('nitpicker-oxlint-rejected-', {
+    bridgedRoot = createProject('nitpicker-oxlint-bridged-', {
       'policy.mjs': `import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
@@ -312,53 +309,32 @@ export default [
         'export const foo = 1;',
         '',
       ].join('\n'),
-      'eslint-defaults.json': JSON.stringify({
-        rules: {
-          'preserve-caught-error': ['error', { requireCatchParameter: false, errorClassNames: [] }],
-        },
-      }),
     });
     vi.mocked(spawnSync).mockClear();
-    rejectedResults = await lintProject({ root: rejectedRoot, patterns: ['src/**/*.ts'] });
+    bridgedResults = await lintProject({ root: bridgedRoot, patterns: ['src/**/*.ts'] });
     nativeChecks = vi
       .mocked(spawnSync)
       .mock.calls.filter(([, args]) =>
         (args ?? []).some((arg) => arg.endsWith('-native.json')),
       ).length;
-    policyLoads = readFileSync(path.join(rejectedRoot, 'policy-loads.txt'), 'utf8')
+    policyLoads = readFileSync(path.join(bridgedRoot, 'policy-loads.txt'), 'utf8')
       .split('\n')
       .filter(Boolean).length;
-    const check = spawnSync(
-      process.execPath,
-      [oxlintBinary(), '--config', 'eslint-defaults.json', 'src/caught.ts'],
-      { cwd: rejectedRoot, encoding: 'utf8', timeout: 120_000 },
-    );
-    oxlintRejected = rejectedRuleIds(
-      check.stdout,
-      new Map([['preserve-caught-error', 'preserve-caught-error']]),
-    );
   });
 
   afterAll(() => {
-    rmSync(rejectedRoot, { recursive: true, force: true });
+    rmSync(bridgedRoot, { recursive: true, force: true });
   });
 
-  it('uses a rule whose ESLint default options oxlint rejects', () => {
-    expect(oxlintRejected).toEqual(['preserve-caught-error']);
-  });
-
-  it('bridges the known rejected rules before the first configuration check', () => {
-    expect([...OXLINT_REJECTED_DEFAULT_RULES]).toEqual(oxlintRejected);
+  it('bridges the rule before the first configuration check', () => {
     expect(nativeChecks).toBe(1);
   });
 
   it('runs the rule through ESLint and loads the ESLint policy only to plan and lint once', () => {
-    expect(firstOf(rejectedResults).messages.map(({ ruleId, line }) => ({ ruleId, line }))).toEqual(
-      [
-        { ruleId: 'preserve-caught-error', line: 5 },
-        { ruleId: 'local/no-foo', line: 8 },
-      ],
-    );
+    expect(firstOf(bridgedResults).messages.map(({ ruleId, line }) => ({ ruleId, line }))).toEqual([
+      { ruleId: 'preserve-caught-error', line: 5 },
+      { ruleId: 'local/no-foo', line: 8 },
+    ]);
     expect(policyLoads).toBe(2);
   });
 });

@@ -2,6 +2,7 @@
 pub mod args;
 pub mod help;
 pub mod java;
+pub mod linter;
 pub mod rules;
 pub mod typescript;
 

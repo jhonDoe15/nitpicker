@@ -67,6 +67,7 @@ describe('calls of a function read by the compiler', () => {
   it.each([
     ['a template under the folder', 'import(`./${name}`);'],
     ['a glob that matches', "import.meta.glob('./r*.ts');"],
+    ['a glob with alternatives', "import.meta.glob('./{none,r*}.{js,ts}');"],
     [
       'a re-export through a namespace',
       "import * as barrel from './barrel';\nconsole.log(barrel);",

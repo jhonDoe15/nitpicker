@@ -5,7 +5,7 @@ import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { HEAD_POLICY_ENV } from '../../../../../../shared/head-policy.mts';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
 import { spawnJsonAsync, tsgolintBinary } from '../../oxlint-process.mts';
-import { removedAfterAll } from '../../test-support/engine-stub.mts';
+import { removedAfterAll, writeFailingStubEngine } from '../../test-support/engine-stub.mts';
 import { createProject, lintProject, presetModule } from '../../test-support/oxlint-project.mts';
 
 function policyWith(...entries: readonly string[]): string {
@@ -78,6 +78,9 @@ removedAfterAll(refusedRoot);
 removedAfterAll(typedRoot);
 removedAfterAll(untypedRoot);
 
+const failingEngine =
+  process.platform === 'win32' ? '/bin/false' : writeFailingStubEngine(untypedRoot);
+
 async function lintersAndPlaces(root: string, engine: Environment = {}) {
   const linters = new Set<string>();
   const results = await lintProject({
@@ -116,7 +119,7 @@ describe.skipIf(process.platform === 'win32')('no-deprecated by default', () => 
 
   it.each([
     ['the engine is missing', untypedRoot, { NITPICKER_ENGINE: 'off' }],
-    ['the engine fails', untypedRoot, { NITPICKER_ENGINE: '/bin/false' }],
+    ['the engine fails', untypedRoot, { NITPICKER_ENGINE: failingEngine }],
     ['the project has no tsconfig', configlessRoot, {}],
     ['the compiler does not open the project', refusedRoot, {}],
   ])('runs in tsgolint, which does not report such keys, when %s', async (_case, root, engine) => {

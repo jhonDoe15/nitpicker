@@ -1,12 +1,15 @@
 mod coding;
 mod comments;
+mod indentation;
 pub mod javadoc;
 mod jdoc;
+pub mod layout;
 mod legacy;
 mod naming;
 mod position;
 mod report;
 mod tokens;
+mod tree;
 
 use super::serial_fixtures;
 use crate::engine::FileRule;
@@ -20,27 +23,45 @@ pub struct Checkstyle;
 
 pub const UNPARSED: &str = "CheckstyleUnparsed";
 
+/// The checks a project without a formatter runs besides, with the Indentation of the given width when it has one.
+pub struct CheckstyleLayout(pub Option<layout::Width>);
+
+impl FileRule for CheckstyleLayout {
+    fn id(&self) -> &'static str {
+        self.0.map_or("CheckstyleLayout", |width| width.rule())
+    }
+    fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
+        out.append(&mut answered(file, |report| layout::check(file, self.0, report)));
+    }
+}
+
 impl FileRule for Checkstyle {
     fn id(&self) -> &'static str {
         "Checkstyle"
     }
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
-        if file.path.ends_with("module-info.java") {
-            return;
-        }
-        let mut report = Report::new(file);
-        if file.tree.root_node().has_error() || !run(file, &mut report) {
-            report.findings.clear();
-            report.push(1, 0, UNPARSED, String::new());
-        }
+        let mut findings = answered(file, |report| run(file, report));
         let ranges = serial_fixtures::type_ranges(file);
-        report.findings.retain(|finding| {
+        findings.retain(|finding| {
             !(finding.rule.starts_with(naming::NAMING) && serial_fixtures::covered(&ranges, finding.line))
         });
-        report.findings.sort();
-        report.findings.dedup();
-        out.append(&mut report.findings);
+        out.append(&mut findings);
     }
+}
+
+/// The findings of a file in order, or one that hands the file back when a check cannot read it as Checkstyle does.
+fn answered(file: &SourceFile, check: impl FnOnce(&mut Report) -> bool) -> Vec<Finding> {
+    if file.path.ends_with("module-info.java") {
+        return Vec::new();
+    }
+    let mut report = Report::new(file);
+    if file.tree.root_node().has_error() || !check(&mut report) {
+        report.findings.clear();
+        report.push(1, 0, UNPARSED, String::new());
+    }
+    report.findings.sort();
+    report.findings.dedup();
+    report.findings
 }
 
 fn run(file: &SourceFile, report: &mut Report) -> bool {

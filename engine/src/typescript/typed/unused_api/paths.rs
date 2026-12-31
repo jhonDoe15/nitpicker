@@ -40,8 +40,53 @@ fn normalize(path: &str) -> String {
     if absolute { format!("/{out}") } else { out }
 }
 
+const MOST_ALTERNATIVES: usize = 256;
+
+/// The globs a glob with alternatives in braces stands for. Braces that are literal or a range (without a comma, or
+/// after a `$`) are left in place, and so is a whole glob that stands for more than `MOST_ALTERNATIVES`.
+pub fn alternatives(pattern: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut open = vec![pattern.to_string()];
+    while let Some(glob) = open.pop() {
+        match first_alternatives(&glob) {
+            Some(expanded) => open.extend(expanded.into_iter().rev()),
+            None => found.push(glob),
+        }
+        if found.len() + open.len() > MOST_ALTERNATIVES {
+            return vec![pattern.to_string()];
+        }
+    }
+    found
+}
+
+fn first_alternatives(pattern: &str) -> Option<Vec<String>> {
+    let mut depth = 0;
+    let mut cuts: Vec<usize> = Vec::new();
+    for (at, sign) in pattern.char_indices() {
+        match sign {
+            '{' if pattern[..at].ends_with('$') => return None,
+            '{' => {
+                if depth == 0 {
+                    cuts = vec![at];
+                }
+                depth += 1;
+            }
+            ',' if depth == 1 => cuts.push(at),
+            '}' if depth == 1 && cuts.len() > 1 => {
+                let (before, after) = (&pattern[..cuts[0]], &pattern[at + 1..]);
+                cuts.push(at);
+                let choices = cuts.windows(2).map(|cut| &pattern[cut[0] + 1..cut[1]]);
+                return Some(choices.map(|choice| format!("{before}{choice}{after}")).collect());
+            }
+            '}' if depth > 0 => depth -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
 /// A glob the engine can match exactly like Node: literal text, `*`, `?` and `**` as a whole segment that is
-/// not the last. Anything else (braces, classes, extended patterns, escapes, negation, a trailing `**` or
+/// not the last. Anything else (braces that `alternatives` leaves, classes, extended patterns, escapes, negation, a trailing `**` or
 /// slash) is not ported.
 pub fn glob_is_supported(pattern: &str) -> bool {
     let last = pattern.rsplit('/').next().unwrap_or_default();
@@ -105,6 +150,26 @@ mod tests {
         assert_eq!(join("/a/b", "."), "/a/b");
         assert_eq!(join("/a", "../../x"), "/x");
         assert_eq!(dirname("/a/b/c.ts"), "/a/b");
+    }
+
+    #[test]
+    fn braces_with_commas_are_alternatives() {
+        assert_eq!(alternatives("/a/*.{svg,png}"), ["/a/*.svg", "/a/*.png"]);
+        assert_eq!(alternatives("/{a,b/{c,d}}/*.ts"), ["/a/*.ts", "/b/c/*.ts", "/b/d/*.ts"]);
+        assert_eq!(alternatives("/{a,b}.{c,d}"), ["/a.c", "/a.d", "/b.c", "/b.d"]);
+        assert_eq!(alternatives("/a{,.test}.ts"), ["/a.ts", "/a.test.ts"]);
+        let many = "{a,b}".repeat(9);
+        for kept in [
+            "/a/*.ts",
+            "/a/{b}.ts",
+            "/a/{1..3}.ts",
+            "/a/{b,c.ts",
+            "/a/b}.ts",
+            "/${a,b}.ts",
+            &many,
+        ] {
+            assert_eq!(alternatives(kept), [kept]);
+        }
     }
 
     #[test]
