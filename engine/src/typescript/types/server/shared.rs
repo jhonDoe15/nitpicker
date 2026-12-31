@@ -16,12 +16,15 @@ impl Server {
 
     /// A server that asks about a project another one loaded, with a checker of its own.
     pub fn joining(held: &Arc<Held>, project: &Project) -> Server {
-        Server {
-            snapshot: held.snapshot,
-            project: project.id,
-            is_joined: true,
-            held: Some(Arc::clone(held)),
-            ..Server::over(Channel::joining(held.linked.clone()))
-        }
+        let mut server = Server::over(Channel::joining(held.linked.clone()));
+        server.snapshot = held.snapshot;
+        server.project = project.id;
+        server.is_joined = true;
+        server.held = Some(Arc::clone(held));
+        server
     }
 }
+
+#[cfg(test)]
+#[path = "shared_tests.rs"]
+mod tests;
