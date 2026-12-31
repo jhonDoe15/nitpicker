@@ -19,6 +19,12 @@ const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label?:
     'One condition on a Java type, or one conversion between two types, written again',
     'the check for conditions and conversions written again',
   ],
+  [
+    STRUCTURE,
+    'The rules about reuse in Java and Kotlin (duplicate-definition, exported-name-collision, sibling-copy-edit, ' +
+      'near-duplicate, decided-condition, duplicate-branch, integer-slip, result-slip, shorter-condition, ' +
+      'shared-used-by-one-feature, public-alternative-bypass)',
+  ],
   ['pmd', "nitpicker's Java and Kotlin source rules that run on the engine"],
   ['pmd', "nitpicker's check for annotations that silence PMD, SpotBugs or Error Prone"],
   [STRUCTURE, 'The shallow-module rule', 'another check'],
