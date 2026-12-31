@@ -91,18 +91,24 @@ impl<'a> Value<'a> {
             }
             (Shape::List(left), Shape::List(right)) => Value::list((**left).clone().either((**right).clone())),
             (Shape::Plain, _) if self.is_unsourced() => other,
-            (Shape::Literal(one), Shape::Literal(another)) if one != another => {
-                let shape = Shape::Plain;
-                Value {
-                    shape,
-                    ..self.with(&other)
-                }
-            }
-            (Shape::Literal(_), _) if !matches!(other.shape, Shape::Plain) => other,
-            (_, Shape::Literal(_)) => self,
+            (Shape::Literal(_), _) | (_, Shape::Literal(_)) => self.literal_or(other),
             (_, Shape::Plain) if other.is_unsourced() => self,
             _ if self.reaching() == other.reaching() => self,
             _ => self.with(&other),
+        }
+    }
+
+    /// `either`, where one side is a text the code writes out. Two different texts are neither.
+    fn literal_or(self, other: Value<'a>) -> Value<'a> {
+        match (&self.shape, &other.shape) {
+            (Shape::Literal(one), Shape::Literal(another)) if one != another => Value {
+                shape: Shape::Plain,
+                ..self.with(&other)
+            },
+            (Shape::Literal(_), Shape::Plain) if other.is_unsourced() => self,
+            (Shape::Literal(_), Shape::Plain) => self.with(&other),
+            (Shape::Literal(_), _) => other,
+            _ => self,
         }
     }
 }

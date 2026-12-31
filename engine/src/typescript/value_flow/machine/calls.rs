@@ -92,14 +92,20 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             .or_else(|| names.last().map(String::as_str))
             .unwrap_or_default()
             .to_string();
-        let handed = self.handed(call, &arguments, &written);
-        let Some(receiver) = receiver.as_ref() else {
-            let found = self.plain_call(&function, &name, call, &arguments, &handed);
-            return self.rules.returned(&site, found);
+        self.follow_call(&site, callee, &name)
+    }
+
+    /// What a call answers that the rules leave to the machine.
+    fn follow_call(&mut self, site: &Call<'_, 'a>, callee: &'a Expression<'a>, name: &str) -> Value<'a> {
+        let call = site.expression;
+        let handed = self.handed(call, site.arguments, site.written);
+        let Some(receiver) = site.receiver else {
+            let found = self.plain_call(site.function, name, call, site.arguments, &handed);
+            return self.rules.returned(site, found);
         };
-        let found = self.method(callee, receiver, &name, &arguments, &handed);
-        let mut found = self.rules.returned(&site, found);
-        if self.written(call.span).is_some() && reshapes(&name, call) && !receiver.reaching().is_empty() {
+        let found = self.method(callee, receiver, name, site.arguments, &handed);
+        let mut found = self.rules.returned(site, found);
+        if self.written(call.span).is_some() && reshapes(name, call) && !receiver.reaching().is_empty() {
             found.rename_throughout(self.text(call.span));
         }
         found

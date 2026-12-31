@@ -6,6 +6,7 @@ use crate::typescript::lines::LineTable;
 use crate::typescript::value_flow::{Module, Project, key_name};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, Span};
+use oxc_semantic::{AstNode, NodeId};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap};
 
@@ -58,18 +59,40 @@ fn route(kind: AstKind) -> Option<String> {
         .then(|| format!("{} {path}", method.to_uppercase()))
 }
 
+/// The node to name a place from: the call that decodes, or what stands around the place.
+fn anchor(module: &Module, place: Span) -> Option<NodeId> {
+    let nodes = module.semantic.nodes();
+    let call = nodes
+        .iter()
+        .find(|node| matches!(node.kind(), AstKind::CallExpression(call) if call.span == place));
+    let around = || {
+        nodes.iter().find(|node| {
+            let span = node.kind().span_of();
+            span.start <= place.start && place.end <= span.end
+        })
+    };
+    call.or_else(around).map(AstNode::id)
+}
+
+/// The name of a function, or of the constant that holds it.
+fn function_name(kind: AstKind) -> Option<String> {
+    match kind {
+        AstKind::Function(function) => function.id.as_ref().map(|id| id.name.to_string()),
+        AstKind::VariableDeclarator(declarator) => {
+            let holds = matches!(
+                declarator.init.as_ref()?,
+                Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)
+            );
+            let id = declarator.id.get_binding_identifier().filter(|_| holds);
+            id.map(|id| id.name.to_string())
+        }
+        _ => None,
+    }
+}
+
 fn subject(module: &Module, place: Span) -> String {
     let nodes = module.semantic.nodes();
-    let inside = |span: Span| span.start <= place.start && place.end <= span.end;
-    let innermost = nodes
-        .iter()
-        .filter(|node| matches!(node.kind(), AstKind::CallExpression(call) if call.span == place))
-        .map(|node| node.id())
-        .next();
-    let Some(at) = innermost.or_else(|| {
-        let found = nodes.iter().find(|node| inside(node.kind().span_of()));
-        found.map(|node| node.id())
-    }) else {
+    let Some(at) = anchor(module, place) else {
         return String::new();
     };
     let mut method = None;
@@ -81,27 +104,14 @@ fn subject(module: &Module, place: Span) -> String {
         match kind {
             AstKind::MethodDefinition(found) => method = key_name(&found.key),
             AstKind::Class(class) if method.is_some() => {
-                let class = class.id.as_ref().map(|id| id.name.to_string()).unwrap_or_default();
+                let class = class.id.as_ref().map_or_else(String::new, |id| id.name.to_string());
                 return format!("{class}.{}", method.unwrap_or_default());
             }
-            AstKind::Function(function) => {
-                if let Some(id) = &function.id {
-                    return id.name.to_string();
+            _ => {
+                if let Some(name) = function_name(kind) {
+                    return name;
                 }
             }
-            AstKind::VariableDeclarator(declarator)
-                if declarator.init.as_ref().is_some_and(|init| {
-                    matches!(
-                        init,
-                        Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)
-                    )
-                }) =>
-            {
-                if let Some(id) = declarator.id.get_binding_identifier() {
-                    return id.name.to_string();
-                }
-            }
-            _ => {}
         }
     }
     method.unwrap_or_default()
@@ -117,9 +127,12 @@ impl SpanOf for AstKind<'_> {
     }
 }
 
-pub fn findings(project: &Project, listed: &[(usize, &str)], found: Vec<Candidate>) -> Vec<Value> {
+/// The places to report, in the order of the files, each with all it is trusted with.
+type Places<'n> = BTreeMap<(&'n str, u32), (Candidate, Vec<Trust>)>;
+
+fn places<'n>(listed: &[(usize, &'n str)], found: Vec<Candidate>) -> Places<'n> {
     let names: HashMap<usize, &str> = listed.iter().copied().collect();
-    let mut places: BTreeMap<(&str, u32), (Candidate, Vec<Trust>)> = BTreeMap::new();
+    let mut places = Places::new();
     for candidate in found {
         let Some(relative) = names.get(&candidate.place.0) else {
             continue;
@@ -128,26 +141,35 @@ pub fn findings(project: &Project, listed: &[(usize, &str)], found: Vec<Candidat
         let entry = places.entry((relative, candidate.place.1.start));
         entry.or_insert_with(|| (candidate, Vec::new())).1.extend(trusts);
     }
+    places
+}
+
+fn row(module: &Module, relative: &str, candidate: &Candidate, said: (String, &Trust)) -> Value {
+    let lines = LineTable::of(module.text);
+    let start = candidate.place.1.start;
+    let at = (
+        lines.line(start) as usize,
+        lines.column_utf16(module.text, start) as usize + 1,
+    );
+    let (name, trust) = said;
+    let mut data = Map::new();
+    data.insert("subject".to_string(), json!(name));
+    report::finding(relative, COMMAND, at, None, &message(candidate, trust), data)
+}
+
+pub fn findings(project: &Project, listed: &[(usize, &str)], found: Vec<Candidate>) -> Vec<Value> {
     let mut counts: HashMap<(&str, String), usize> = HashMap::new();
-    let rows = places
+    let rows = places(listed, found)
         .into_iter()
-        .filter_map(|((relative, start), (candidate, trusts))| {
+        .filter_map(|((relative, _), (candidate, trusts))| {
             let module = &project.modules[candidate.place.0];
-            let lines = LineTable::of(module.text);
-            let at = (
-                lines.line(start) as usize,
-                lines.column_utf16(module.text, start) as usize + 1,
-            );
             let mut name = subject(module, candidate.place.1);
             let count = counts.entry((relative, name.clone())).or_default();
             *count += 1;
             if *count > 1 {
                 name = format!("{name}#{count}");
             }
-            let mut data = Map::new();
-            data.insert("subject".to_string(), json!(name));
-            let said = message(&candidate, gravest(&trusts)?);
-            Some(report::finding(relative, COMMAND, at, None, &said, data))
+            Some(row(module, relative, &candidate, (name, gravest(&trusts)?)))
         });
     rows.collect()
 }
