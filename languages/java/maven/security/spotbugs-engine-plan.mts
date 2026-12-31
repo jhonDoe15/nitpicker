@@ -64,7 +64,6 @@ export function existingEntries(analyzed: readonly string[], entries: readonly s
 
 const OTHER_FOLDERS_REASON = 'SpotBugs reads class folders that compileJava does not write';
 
-/** Why SpotBugs itself has to read a module whose classes are not all javac's, as the Gradle tasks decide it. */
 function otherFoldersReason(
   module: EngineModule,
   environment: SpotbugsEngineInput['environment'],

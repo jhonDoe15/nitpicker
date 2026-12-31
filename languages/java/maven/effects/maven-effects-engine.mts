@@ -9,7 +9,7 @@ import {
 import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import { once } from '../../../../shared/values/caching/memoized.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
-import { mainClassFolders } from '../compile-sets/answered-sets.mts';
+import { mainSet } from '../compile-sets/answered-sets.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import {
   type EffectsJoin,
@@ -62,7 +62,8 @@ export function compiledBy(entry: string, module: EffectsModule): boolean {
     (answered === undefined || buildDirectory === undefined
       ? path.dirname(entry) === path.dirname(outputDirectory)
       : isInsideDirectory(buildDirectory, entry));
-  return mainClassFolders(module).includes(entry) || packaged;
+  const folders = mainSet(module)?.classFolders ?? [outputDirectory];
+  return folders.includes(entry) || packaged;
 }
 
 function neededBy(classpath: readonly string[], context: BuildContext, self: string): string[] {

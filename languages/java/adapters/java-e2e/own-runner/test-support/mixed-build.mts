@@ -43,7 +43,6 @@ class NamesTest {
 }
 `;
 
-/** Java and Kotlin classes that use each other, under the Java preset. */
 export const MIXED_BUILD = {
   'settings.gradle': "rootProject.name = 'mixed'\n",
   'build.gradle': BUILD,

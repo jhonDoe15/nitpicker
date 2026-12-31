@@ -41,7 +41,6 @@ function classFoldersOf({ classFolders, classDirectory }: AnsweredSet): string[]
   return [classDirectory, ...others];
 }
 
-/** The class folders of the main classes: javac's, then those of other languages, such as Kotlin's. */
 export function mainClassFolders(
   module: WithAnsweredSets & { readonly outputDirectory: string },
 ): string[] {
@@ -49,7 +48,6 @@ export function mainClassFolders(
   return main === undefined ? [module.outputDirectory] : classFoldersOf(main);
 }
 
-/** The class folders of the test source sets that `kept` selects; all of them when it is left out. */
 export function testClassFolders(
   { answered, testOutputDirectory }: WithAnsweredSets & { readonly testOutputDirectory: string },
   kept: (set: AnsweredSet) => boolean = () => true,
@@ -67,7 +65,7 @@ export function answeredCompileSet(
   readonly files: readonly string[];
   readonly modular: Modular;
 } {
-  const own = set.test && main !== undefined ? [main.classDirectory] : [];
+  const own = set.test && main !== undefined ? classFoldersOf(main) : [];
   return {
     name: set.name,
     roots: set.sourceRoots,
@@ -75,7 +73,7 @@ export function answeredCompileSet(
     compiler: set.compiler,
     classpath: set.test ? set.classpath : [...set.classpath, set.classDirectory],
     ...(set.test ? { compiled: [set.classDirectory] } : {}),
-    own: [...own, set.classDirectory],
+    own: [...own, ...classFoldersOf(set)],
     test: set.test,
     modular: set.test ? false : modular,
     processorPath: set.processorPath,
