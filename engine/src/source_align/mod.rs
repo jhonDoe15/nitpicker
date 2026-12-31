@@ -62,6 +62,10 @@ fn backtrack(trace: &[Vec<isize>], end: (isize, isize)) -> Vec<Pair> {
     pairs
 }
 
+fn texts<'a>(side: &[(&'a str, usize)]) -> Vec<&'a str> {
+    side.iter().map(|token| token.0).collect()
+}
+
 pub fn sequences(left: &[(&str, usize)], right: &[(&str, usize)], max_edits: usize) -> Option<Vec<Pair>> {
     let shorter = left.len().min(right.len());
     let prefix = left
@@ -73,11 +77,28 @@ pub fn sequences(left: &[(&str, usize)], right: &[(&str, usize)], max_edits: usi
     let suffix = ends.take_while(|(one, other)| one.0 == other.0).count();
     let middle_left = &left[prefix..left.len() - suffix];
     let middle_right = &right[prefix..right.len() - suffix];
-    let texts = |side: &[(&str, usize)]| side.iter().map(|token| token.0.to_string()).collect::<Vec<_>>();
     let inner = tokens(&texts(middle_left), &texts(middle_right), max_edits)
         .or_else(|| lines::aligned(middle_left, middle_right, max_edits))?;
     let mut pairs: Vec<Pair> = (0..prefix).map(|index| (index, index)).collect();
     pairs.extend(inner.into_iter().map(|(one, other)| (prefix + one, prefix + other)));
     pairs.extend((0..suffix).map(|at| (left.len() - suffix + at, right.len() - suffix + at)));
     Some(pairs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{sequences, tokens};
+
+    #[test]
+    fn a_dropped_token_leaves_the_others_paired() {
+        assert_eq!(tokens(&["a", "b", "c"], &["a", "c"], 10), Some(vec![(0, 0), (2, 1)]));
+        assert_eq!(tokens(&["a"], &["b"], 1), None);
+    }
+
+    #[test]
+    fn past_the_edit_limit_equal_lines_are_paired_first() {
+        let left = [("a", 1), ("x", 2), ("y", 2), ("b", 3)];
+        let right = [("p", 1), ("x", 2), ("y", 2), ("q", 3)];
+        assert_eq!(sequences(&left, &right, 4), Some(vec![(1, 1), (2, 2)]));
+    }
 }

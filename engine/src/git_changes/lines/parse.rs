@@ -24,11 +24,15 @@ pub struct Section {
     pub hunks: Vec<Hunk>,
 }
 
+fn ends_line(character: char) -> bool {
+    matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}')
+}
+
 fn split_before<'a>(text: &'a str, start: &str) -> Vec<&'a str> {
     let mut parts = Vec::new();
     let mut from = 0;
     let mut at = 0;
-    for line in text.split_inclusive('\n') {
+    for line in text.split_inclusive(ends_line) {
         if at > 0 && line.starts_with(start) {
             parts.push(&text[from..at]);
             from = at;
@@ -40,9 +44,8 @@ fn split_before<'a>(text: &'a str, start: &str) -> Vec<&'a str> {
 }
 
 fn line_after<'a>(header: &'a str, marker: &str) -> Option<&'a str> {
-    header.split('\n').find_map(|line| {
+    header.split(ends_line).find_map(|line| {
         let rest = line.strip_prefix(marker)?;
-        let rest = rest.split(['\r', '\u{2028}', '\u{2029}']).next()?;
         (!rest.is_empty()).then_some(rest)
     })
 }
@@ -95,7 +98,7 @@ fn section(text: &str) -> Result<Option<Section>, Failure> {
     Ok(Some(Section {
         path,
         base_path,
-        added: header.split('\n').any(|line| line.starts_with("new file mode")),
+        added: header.split(ends_line).any(|line| line.starts_with("new file mode")),
         hunks: parts.filter_map(hunk).collect(),
     }))
 }
@@ -132,4 +135,27 @@ fn hunk(text: &str) -> Option<Hunk> {
         },
         complete,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sections;
+
+    #[test]
+    fn a_section_has_its_paths_and_hunks() {
+        let diff = "diff --git a/a b/a\n--- a/a\n+++ b/a\t\n@@ -1 +1,2 @@\n-x\n+y\n+z\n";
+        let found = sections(diff).ok().expect("sections");
+        assert_eq!(
+            (found[0].path.as_str(), found[0].base_path.as_deref()),
+            ("a", Some("a"))
+        );
+        let hunk = &found[0].hunks[0];
+        assert_eq!((hunk.base.count, hunk.head.count, hunk.complete), (1, 2, true));
+    }
+
+    #[test]
+    fn a_line_ends_where_javascript_ends_it() {
+        let diff = "diff --git a/a b/a\n+++ b/a\n@@ -1 +1 @@\n-x\n+y\u{2028}@@ -9 +9 @@\n";
+        assert_eq!(sections(diff).ok().expect("sections")[0].hunks.len(), 2);
+    }
 }

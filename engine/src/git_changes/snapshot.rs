@@ -53,12 +53,14 @@ pub fn new_report_folders(root: &Path, environment: &[(&str, &str)]) -> Result<V
 }
 
 fn report_folder(file: &str) -> String {
-    let found = KINDS.iter().filter_map(|kind| {
+    let ends_line = ['\n', '\r', '\u{2028}', '\u{2029}'];
+    let found = KINDS.iter().flat_map(|kind| {
         let marker = format!("reports/quality/{kind}/");
-        file.find(&marker).map(|at| (at, at + marker.len() - 1))
+        let ends: Vec<usize> = file.match_indices(&marker).map(|(at, _)| at + marker.len()).collect();
+        ends
     });
-    match found.min() {
-        Some((_, end)) => file[..end].to_string(),
+    match found.filter(|end| !file[*end..].contains(ends_line)).min() {
+        Some(end) => file[..end - 1].to_string(),
         None => file.to_string(),
     }
 }
@@ -105,7 +107,7 @@ impl Drop for IndexCopy {
 
 fn copy_with_times(from: &Path, to: &Path) -> std::io::Result<()> {
     let metadata = std::fs::metadata(from)?;
-    std::fs::copy(from, to)?;
+    std::io::copy(&mut File::open(from)?, &mut File::create(to)?)?;
     let times = FileTimes::new()
         .set_accessed(whole_seconds(metadata.accessed()?))
         .set_modified(whole_seconds(metadata.modified()?));

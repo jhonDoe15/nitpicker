@@ -1,4 +1,5 @@
 use super::run::{self, Failure};
+use crate::typescript::knip::files::paths::normalize;
 use serde::Serialize;
 use std::borrow::Cow;
 use std::path::Path;
@@ -72,24 +73,6 @@ pub fn normalized(path: &str) -> Cow<'_, str> {
     if plain {
         return Cow::Borrowed(path);
     }
-    let slashed = path.replace('\\', "/");
-    let absolute = slashed.starts_with('/');
-    let mut parts: Vec<&str> = Vec::new();
-    for part in slashed.split('/') {
-        match part {
-            "" | "." => {}
-            ".." if parts.last().is_some_and(|last| *last != "..") => {
-                parts.pop();
-            }
-            ".." if absolute => {}
-            _ => parts.push(part),
-        }
-    }
-    let mut joined = format!("{}{}", if absolute { "/" } else { "" }, parts.join("/"));
-    if joined.is_empty() {
-        joined.push('.');
-    } else if slashed.ends_with('/') && !parts.is_empty() {
-        joined.push('/');
-    }
-    Cow::Owned(joined)
+    let found = normalize(&path.replace('\\', "/"));
+    Cow::Owned(found.strip_prefix("./").unwrap_or(&found).to_string())
 }

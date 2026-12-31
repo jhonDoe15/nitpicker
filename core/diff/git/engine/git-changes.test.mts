@@ -52,6 +52,11 @@ const BASE = {
   'app/notes.txt': 'one\ntwo\n',
   'app/old/place.ts': 'export const place = 1;\nexport const other = 2;\n',
   'outside.ts': 'export const outside = 1;\n',
+  'app/moved.py':
+    'class A:\n    def one(self):\n        first = 1\n        second = 2\n        return first\n',
+  'app/loop.go': 'package total\n\nfunc Loop() {\n\tfor (i := 0; i < 1; i++) {\n\t}\n}\n',
+  'app/view.tsx': 'export const view = () => (\n  <div title="a">{1 / 2}</div>\n);\n',
+  'app/split.txt': 'a\nb\n',
 };
 
 const EDITED: readonly (readonly [string, string, string])[] = [
@@ -64,6 +69,10 @@ const EDITED: readonly (readonly [string, string, string])[] = [
   ['app/Total.kt', 'return sum', 'return sum;'],
   ['app/notes.txt', 'two', 'three'],
   ['outside.ts', '1', '2'],
+  ['app/moved.py', 'first = 1\n        second = 2', 'second = 2\n        first = 1'],
+  ['app/loop.go', 'i < 1', 'i < 2'],
+  ['app/view.tsx', '1 / 2', '2 / 3'],
+  ['app/split.txt', 'b', 'b\r@@ -9,2 +9,2 @@'],
 ];
 
 type Answer = {

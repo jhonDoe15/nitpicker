@@ -1,4 +1,4 @@
-use super::{Pair, tokens};
+use super::{Pair, texts, tokens};
 
 struct Span {
     line: usize,
@@ -36,7 +36,6 @@ pub fn aligned(left: &[(&str, usize)], right: &[(&str, usize)], max_edits: usize
     let (left_lines, right_lines) = (spans(left), spans(right));
     let mut matched = tokens(&keys(left, &left_lines), &keys(right, &right_lines), max_edits)?;
     matched.push((left_lines.len(), right_lines.len()));
-    let texts = |side: &[(&str, usize)]| side.iter().map(|token| token.0.to_string()).collect::<Vec<_>>();
     let mut pairs = Vec::new();
     let mut previous = (0, 0);
     for (one, other) in matched {

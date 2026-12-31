@@ -8,18 +8,11 @@ pub use describe::{Line, Sides, moved_lines};
 pub use language::Language;
 pub use layout::{Kind, Token};
 
+pub use crate::near::units::is_space;
 use layout::{DEDENT, INDENT, NEWLINE};
 use std::collections::HashSet;
 
 const MAX_SOURCE_LENGTH: usize = 1_000_000;
-
-pub fn is_space(character: char) -> bool {
-    matches!(
-        character,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
-            ..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
-    )
-}
 
 pub fn trimmed(text: &str) -> &str {
     text.trim_matches(is_space)
@@ -187,4 +180,26 @@ fn go_formatter_tokens(tokens: &[Token]) -> Vec<usize> {
 
 pub fn is_layout_marker(text: &str) -> bool {
     text == INDENT || text == DEDENT
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Language, formatted, lines};
+
+    #[test]
+    fn formatting_alone_does_not_change_the_text_of_a_line() {
+        assert_eq!(
+            formatted("const a = (b) => [1_000.50, c,];", "a.ts"),
+            formatted("const a = b => [ 1000.5, c ]", "a.ts")
+        );
+        assert_eq!(formatted("if (a > b) {", "a.go"), formatted("if a > b {", "a.go"));
+        assert_eq!(formatted("  plain   words ", "a.txt"), "plain words");
+    }
+
+    #[test]
+    fn a_line_carries_the_scope_it_is_in() {
+        let described = lines("class A:\n    def b():\n        return 1\n", Language::Python).expect("lines");
+        let line = described[3].as_ref().expect("line");
+        assert_eq!((line.level, line.scope.as_str()), (2, "class A\u{3}def b"));
+    }
 }

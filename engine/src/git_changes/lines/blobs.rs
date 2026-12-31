@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 const MAX_BLOB_BYTES: u64 = 1_000_000;
+const HEADER_ROOM: usize = 256;
 
 pub fn texts<'a>(root: &Path, specs: impl Iterator<Item = &'a String>) -> HashMap<String, String> {
     let mut seen = HashSet::new();
@@ -32,7 +33,9 @@ fn input(specs: &[&String]) -> String {
 
 fn sizes(root: &Path, specs: &[&String]) -> Vec<Option<u64>> {
     let args = ["cat-file", "--batch-check=%(objecttype) %(objectsize)"];
-    let output = run::fed(root, &args, &input(specs)).unwrap_or_default();
+    let output = run::fed(root, &args, &input(specs))
+        .filter(|output| output.len() <= specs.len() * HEADER_ROOM)
+        .unwrap_or_default();
     let text = String::from_utf8_lossy(&output);
     let mut lines = text.split('\n');
     let size = |line: Option<&str>| {

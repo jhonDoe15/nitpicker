@@ -90,6 +90,7 @@ fn paths_are_normalized_as_the_typescript_does() {
         ("a\\b", "a/b"),
         ("a/../../b", "../b"),
         ("", "."),
+        ("./", ""),
     ] {
         assert_eq!(changes::normalized(path), expected);
     }
