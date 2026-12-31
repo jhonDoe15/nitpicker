@@ -273,7 +273,9 @@ what PMD and Error Prone infer.
 
 Solving gives no answer for anything it does not model, and the simpler inference then answers as before. Not modelled:
 
-- the written type arguments of a type variable's bound (the index keeps the erased bound);
+- the written type arguments of a type variable's bound (the index keeps the erased bound). A call is left unsolved
+  where the type found for such a variable may meet the bound only raw, since javac then converts unchecked and erases
+  the result;
 - a least upper bound that is an intersection, or whose type arguments differ between the lower bounds;
 - throws constraints, and capture as a variable of its own;
 - a method reference that is not exact and takes a type nothing else bounds, or one to a method whose own type variables
