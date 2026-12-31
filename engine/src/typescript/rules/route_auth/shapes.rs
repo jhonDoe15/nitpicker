@@ -1,4 +1,4 @@
-//! `shapes.mts`: what a decorator or middleware name says about auth, by its words, and the shape of a decorator,
+//! What a decorator or middleware name says about auth, by its words, and the shape of a decorator,
 //! its name and the keys of its options, that a project's routes are compared by.
 use crate::typescript::rules::secrets::words::words_of;
 use crate::typescript::rules::support::view::{Node, Value};

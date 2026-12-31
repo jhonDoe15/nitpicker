@@ -5,6 +5,7 @@ import type {
   ChosenOptions,
 } from '../typed/prettier-convention-types.mts';
 import { winner } from '../layout-measures.mts';
+import { startEngineEvidence } from './engine/engine-evidence.mts';
 import { descendants, parsedSource } from './typescript-syntax.mts';
 
 const DOUBLE = 'double';
@@ -13,6 +14,14 @@ const NEW_LINE = 'newLine';
 const SAME_LINE = 'sameLine';
 
 const JSX_FILES = ['**/*.{tsx,jsx}'];
+
+function mayHoldJsx(text: string): boolean {
+  return text.includes('<');
+}
+
+function followedOr(measure: ChoiceDefinition['measure']): ChoiceDefinition['measure'] {
+  return (text, file, evidence) => (evidence === undefined ? measure(text, file) : evidence[0]);
+}
 
 export const JSX_CONVENTIONS: readonly ChoiceDefinition[] = [
   {
@@ -23,7 +32,8 @@ export const JSX_CONVENTIONS: readonly ChoiceDefinition[] = [
     fallback: DOUBLE,
     files: JSX_FILES,
     scope: 'layout',
-    measure: jsxQuotes,
+    evidence: { name: 'jsx-quotes', read: startEngineEvidence, mayHold: mayHoldJsx },
+    measure: followedOr(jsxQuotes),
   },
   {
     id: 'prettier.bracketSameLine',
@@ -33,7 +43,8 @@ export const JSX_CONVENTIONS: readonly ChoiceDefinition[] = [
     fallback: NEW_LINE,
     files: JSX_FILES,
     scope: 'layout',
-    measure: bracketPlacement,
+    evidence: { name: 'jsx-brackets', read: startEngineEvidence, mayHold: mayHoldJsx },
+    measure: followedOr(bracketPlacement),
   },
 ];
 
@@ -51,7 +62,7 @@ type JsxNodes = {
 };
 
 function jsxNodes(text: string, file: string): JsxNodes | undefined {
-  if (!text.includes('<')) {
+  if (!mayHoldJsx(text)) {
     return undefined;
   }
   const { ts, source } = parsedSource(text, file);

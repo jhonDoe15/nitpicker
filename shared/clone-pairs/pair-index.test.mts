@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keepFirstPerPair, pairIndex } from './pair-index.mts';
+import { firstPerPair, pairIndex } from './pair-index.mts';
 import {
   sameSides as same,
   seededClones,
@@ -36,7 +36,7 @@ describe('clone pair index', () => {
   it('keeps the same items in the same order as comparing with every kept item', () => {
     const items = seededClones(3_000, 40, 11);
 
-    expect(keepFirstPerPair(items, same)).toEqual(keepFirstOfAll(items));
+    expect(items.filter(firstPerPair(same))).toEqual(keepFirstOfAll(items));
   });
 
   it('compares an item only with the kept items of its own pair of files', () => {
@@ -47,7 +47,7 @@ describe('clone pair index', () => {
       return same(left, right);
     };
 
-    keepFirstPerPair(items, counted);
+    items.filter(firstPerPair(counted));
 
     expect(comparisons).toBeLessThan(items.length * 10);
   });

@@ -12,6 +12,8 @@ import type { WorkspaceMember } from './workspace-cache.mts';
 const MAX_BUFFER = Number.POSITIVE_INFINITY;
 const QUOTES = ['"', "'", '`'] as const;
 const SHARED_SCOPE_MIN = 2;
+const PATTERN_LENGTH = 16_000;
+const PRINTABLE_ASCII = /^[\x20-\x7E]*$/u;
 
 type FixedSearchRequest = {
   readonly workspaceRoot: string;
@@ -85,29 +87,41 @@ export function fixedTermsFor(
   return minimalFixedTerms([...packageNameTerms(targets), ...folders, ...aliases]);
 }
 
+function alternations(terms: readonly string[]): readonly string[] | undefined {
+  if (!terms.every((term) => PRINTABLE_ASCII.test(term))) {
+    return undefined;
+  }
+  const patterns: string[] = [];
+  let pattern = '';
+  for (const escaped of terms.map((term) => term.replaceAll(/\W/gu, String.raw`\$&`))) {
+    if (pattern !== '' && pattern.length + escaped.length >= PATTERN_LENGTH) {
+      patterns.push(pattern);
+      pattern = '';
+    }
+    pattern = pattern === '' ? escaped : `${pattern}|${escaped}`;
+  }
+  return [...patterns, pattern];
+}
+
 function patternDirectory(
-  terms: readonly string[],
+  patterns: readonly string[],
   environment: Environment | undefined,
 ): string | undefined {
   return valueOr(() => {
     const folder = mkdtempSync(
       path.join(runTemporaryFolder(environment), 'nitpicker-sibling-grep-'),
     );
-    writeFileSync(path.join(folder, 'patterns'), `${terms.join('\n')}\n`);
+    writeFileSync(path.join(folder, 'patterns'), `${patterns.join('\n')}\n`);
     return folder;
   }, undefined);
 }
 
-export function gitFixedSearch({
-  workspaceRoot,
-  searchRoots,
-  terms,
-  environment,
-}: FixedSearchRequest): readonly string[] | undefined {
-  if (terms.length === 0 || searchRoots.length === 0) {
-    return [];
-  }
-  const folder = patternDirectory(terms, environment);
+function gitGrep(
+  { workspaceRoot, searchRoots, environment }: FixedSearchRequest,
+  syntax: '-F' | '-P',
+  patterns: readonly string[],
+): readonly string[] | undefined {
+  const folder = patternDirectory(patterns, environment);
   if (folder === undefined) {
     return undefined;
   }
@@ -125,7 +139,7 @@ export function gitFixedSearch({
         '--no-full-name',
         '-I',
         '-z',
-        '-F',
+        syntax,
         '-f',
         patternFile,
         '--',
@@ -140,4 +154,15 @@ export function gitFixedSearch({
   } finally {
     removeQuietly(folder);
   }
+}
+
+export function gitFixedSearch(request: FixedSearchRequest): readonly string[] | undefined {
+  if (request.terms.length === 0 || request.searchRoots.length === 0) {
+    return [];
+  }
+  const perl = alternations(request.terms);
+  return (
+    (perl === undefined ? undefined : gitGrep(request, '-P', perl)) ??
+    gitGrep(request, '-F', request.terms)
+  );
 }

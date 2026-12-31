@@ -39,7 +39,7 @@ fn is_integral(term: &Term) -> bool {
 
 fn literal_term(node: &Node) -> Option<Term> {
     let value = node.value.as_deref();
-    match node.literal.as_deref() {
+    match node.literal {
         Some("number") => {
             let number = number_value(value?);
             number
@@ -66,7 +66,7 @@ fn value_atom(built: Term) -> Term {
 fn extreme_of(node: &Node, operands: &[Term]) -> Option<Term> {
     let callee = node.children.first()?;
     let written = |node: &Node| node.text.clone().or_else(|| node.value.clone());
-    let name = if callee.is("name") && callee.binding.as_deref() == Some("free") {
+    let name = if callee.is("name") && callee.binding == Some("free") {
         written(callee)
     } else {
         let owner = callee.children.first();
@@ -85,10 +85,7 @@ fn extreme_of(node: &Node, operands: &[Term]) -> Option<Term> {
 }
 
 fn char_code(operand: Term, source: &Node) -> Term {
-    let literal = source
-        .value
-        .as_deref()
-        .filter(|_| source.literal.as_deref() == Some("char"));
+    let literal = source.value.as_deref().filter(|_| source.literal == Some("char"));
     match literal.and_then(plain_char) {
         Some(code) => of("literal", Some(&code.to_string()), Vec::new()),
         None => operand,
@@ -97,7 +94,7 @@ fn char_code(operand: Term, source: &Node) -> Term {
 
 fn printed_operand(operand: &Term, source: &Node) -> String {
     if source.is("literal") {
-        let literal = source.literal.as_deref().unwrap_or("undefined");
+        let literal = source.literal.unwrap_or("undefined");
         return format!("{literal}:{}", source.value.as_deref().unwrap_or("undefined"));
     }
     print(operand)
@@ -133,10 +130,7 @@ fn opaque_term(node: &Node, operands: &[Term]) -> Term {
 
 fn is_identity_test(node: &Node) -> bool {
     matches!(node.value.as_deref(), Some("is" | "is not"))
-        && !node
-            .children
-            .iter()
-            .any(|child| child.literal.as_deref() == Some("null"))
+        && !node.children.iter().any(|child| child.literal == Some("null"))
 }
 
 fn binary_term(node: &Node, operands: Vec<Term>, scope: &Scope) -> Option<Term> {
@@ -171,9 +165,9 @@ fn binary_term(node: &Node, operands: Vec<Term>, scope: &Scope) -> Option<Term> 
 
 fn converted(node: &Node, children: Vec<Term>, scope: &Scope) -> Option<Term> {
     let value = node.value.as_deref();
-    match &*node.kind {
+    match node.kind {
         "literal" => literal_term(node),
-        "name" if node.binding.as_deref() == Some("free") => {
+        "name" if node.binding == Some("free") => {
             let free = format!("free:{}", value.unwrap_or("undefined"));
             Some(of("name", Some(&free), Vec::new()))
         }

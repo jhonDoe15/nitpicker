@@ -9,7 +9,7 @@ export type FileState = { readonly bytes: Buffer; readonly mode: number };
 
 export type Original = FileState | { readonly createdUnder?: string | undefined };
 
-export type FixedState = FileState | { readonly gone: true };
+export type FixedState = FileState | { readonly gone: true } | { readonly edited: true };
 
 export type JournalEdit = RecipeEdit;
 
@@ -89,7 +89,9 @@ export function decodedOriginal(state: unknown): Original {
 }
 
 export function decodedFixed(state: unknown): FixedState {
-  return decodedFile(state) ?? { gone: true };
+  const absent =
+    fieldOf(state, 'edited') === true ? { edited: true as const } : { gone: true as const };
+  return decodedFile(state) ?? absent;
 }
 
 export type Located =

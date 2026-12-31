@@ -59,11 +59,17 @@ describe('runFormat with the engine', () => {
   });
 
   it('asks the engine for the style of palantir', () => {
-    const palantir = { javaStyle: 'palantir', formatterVersion: '2.90.0' };
+    const palantir = { javaStyle: 'palantir', formatterVersion: '2.99.0' };
     const { report, root } = formatted(['A.java'], 'echo started; exit 3', palantir);
 
     expect(report('format.txt')).toBe('A.java\n');
-    expect(engineFlags(root)).toEqual(['--files', '--out', '--left', '--palantir']);
+    expect(engineFlags(root)).toEqual([
+      '--files',
+      '--out',
+      '--left',
+      ...['--formatter-version', '2.99.0'],
+      '--palantir',
+    ]);
   });
 
   it('keeps the files that the formatter could not read beside what the engine found', () => {

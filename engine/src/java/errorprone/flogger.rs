@@ -388,34 +388,24 @@ fn annotated_field(context: &Context, expression: Node) -> bool {
 
 /// The initializer of a field of a class written in this file.
 fn instance_initializer<'t>(context: &Context<'t>, class: &str, field: &str) -> Option<Node<'t>> {
+    let root = context.file.tree.root_node();
+    let node = context.resolver.scope.declaration_of(root, class)?;
     let mut found = None;
-    walk(context.file.tree.root_node(), |node| {
-        if found.is_some()
-            || context
-                .resolver
-                .scope
-                .names
-                .get(&node.id())
-                .is_none_or(|name| name != class)
-        {
-            return;
-        }
-        for member in crate::java::helpers::class_members(node)
+    for member in crate::java::helpers::class_members(node)
+        .into_iter()
+        .filter(|member| member.kind() == "field_declaration")
+    {
+        for declarator in children(member)
             .into_iter()
-            .filter(|member| member.kind() == "field_declaration")
+            .filter(|part| part.kind() == "variable_declarator")
         {
-            for declarator in children(member)
-                .into_iter()
-                .filter(|part| part.kind() == "variable_declarator")
+            if declarator
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == field)
             {
-                if declarator
-                    .child_by_field_name("name")
-                    .is_some_and(|name| context.text(name) == field)
-                {
-                    found = declarator.child_by_field_name("value");
-                }
+                found = declarator.child_by_field_name("value");
             }
         }
-    });
+    }
     found
 }

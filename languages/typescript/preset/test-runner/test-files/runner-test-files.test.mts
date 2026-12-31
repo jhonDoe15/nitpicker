@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -7,8 +7,10 @@ import type { LayoutTestFiles } from '../../layout/layout-types.mts';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import {
   loadedMochaOptions,
+  mochaLoadArguments,
   mochaModulePath,
   mochaMutationOptions,
+  noSourceOptions,
   projectMocha,
 } from './mocha-options.mts';
 import { nodeScriptPatterns, runnerTestFileFacts, runnerTestFiles } from './runner-test-files.mts';
@@ -419,5 +421,24 @@ describe('the Mocha options read for mutation testing', () => {
     expect(() => mochaMutationOptions({ projectRoot: root, tokens: [], testFiles: [] })).toThrow(
       new TypeError('The Mocha module has no loadOptions function'),
     );
+  });
+});
+
+describe('the Mocha sources of a project without any', () => {
+  it('turns them off under Node.js and names an empty one under Deno', () => {
+    const root = projectWith({});
+    const [option, empty = '', ...rest] = mochaLoadArguments(root, [], { deno: '2.9.6' });
+
+    expect(mochaLoadArguments(root, [], {})).toEqual(['--no-config', '--no-package']);
+    expect([option, ...rest]).toEqual(['--config', '--package', empty]);
+    expect(JSON.parse(readFileSync(empty, 'utf8'))).toEqual({});
+    expect(noSourceOptions({})).toEqual({ 'no-config': true, 'no-package': true });
+    expect(noSourceOptions({ deno: '2.9.6' })).toEqual({ config: empty, package: empty });
+    expect(mochaLoadArguments(root, ['--no-config', '--no-package'], { deno: '2.9.6' })).toEqual([
+      '--config',
+      empty,
+      '--package',
+      empty,
+    ]);
   });
 });

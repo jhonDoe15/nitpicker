@@ -6,6 +6,7 @@ export type CaptureHead = (repositoryRoot: string, headSha: string) => unknown;
 
 export type SharedWorktree = {
   readonly root: string;
+  readonly repositoryRoot: string;
   readonly commitSha: string;
   readonly lockPath: string;
   /** The run stamp's digest of the working tree, when the checkout was captured from it. */

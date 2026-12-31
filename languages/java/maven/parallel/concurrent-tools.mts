@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
+import { SUPERVISOR_FILE } from './tool-supervisor.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { toolSlots } from './slots/tool-slots.mts';
 import { runToolCalls, toolRunsCeilingMs } from './calls/tool-calls.mts';
@@ -16,16 +16,6 @@ export type ToolTask = {
 };
 type RunMode = { readonly spawn?: JavaSpawn | undefined };
 
-const SUPERVISOR_URL = textOf(
-  checkoutModuleUrl(new URL('tool-supervisor.mjs', import.meta.url)).href,
-);
-const SUPERVISOR_SOURCE = [
-  `import { superviseTools } from ${JSON.stringify(SUPERVISOR_URL)};`,
-  'const chunks = [];',
-  'for await (const chunk of process.stdin) chunks.push(chunk);',
-  "const outcomes = await superviseTools(JSON.parse(Buffer.concat(chunks).toString('utf8')));",
-  'process.stdout.write(JSON.stringify(outcomes));',
-].join('\n');
 const MAX_OUTCOME_BYTES = 16 * 1024 * 1024;
 
 export function rerunUnserved(
@@ -59,7 +49,7 @@ function runInProcesses(tasks: readonly ToolTask[]): readonly unknown[] {
 
 function runInSupervisor(tasks: readonly ToolTask[]): readonly unknown[] {
   const limit = toolSlots();
-  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', SUPERVISOR_SOURCE], {
+  const result = spawnSync(process.execPath, [SUPERVISOR_FILE], {
     input: JSON.stringify({
       tasks: tasks.map(({ url, name, options }) => ({ url, name, options })),
       limit,

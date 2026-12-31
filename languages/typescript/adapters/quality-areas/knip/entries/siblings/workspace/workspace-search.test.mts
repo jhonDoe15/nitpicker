@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../../../../../shared/processes/run-folder/run-folder.mts';
 import {
   SIBLING_IMPORTS_VARIABLE,
@@ -190,6 +190,55 @@ describe('in-process classification of fixed-string grep lines', () => {
       },
     });
   });
+
+  it.each([
+    ['regular expression characters', ['@a.c/(x)*+?[y]{1}^$|\\/']],
+    [
+      'more terms than one pattern holds',
+      Array.from({ length: 900 }, (_, index) => `@scope/package-${String(index)}/`),
+    ],
+    ['a term that is not plain ASCII', ['@café/']],
+  ])('finds the lines that hold %s, taken literally', (_name, terms) => {
+    const last = terms.at(-1) ?? '';
+    const root = workspaceRepo({
+      'apps/web/a.ts': `// ${last}\n`,
+      'apps/web/b.ts': '// @abc/x yy\n',
+    });
+
+    expect(
+      gitFixedSearch({
+        workspaceRoot: root,
+        searchRoots: [path.join(root, 'apps')],
+        terms,
+        environment: {},
+      }),
+    ).toEqual([`apps/web/a.ts\0// ${last}`, '']);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'searches with fixed strings when git cannot run Perl patterns',
+    () => {
+      const root = workspaceRepo({ 'apps/web/a.ts': "import '/lib';\n" });
+      const shim = mkdtempSync(path.join(tmpdir(), 'git-without-pcre-'));
+      const realPath = process.env['PATH'] ?? '';
+      const script = `#!/bin/sh\ncase " $* " in *" -P "*) exit 128 ;; esac\nPATH='${realPath}' exec git "$@"\n`;
+      writeFileSync(path.join(shim, 'git'), script, { mode: 0o755 });
+      vi.stubEnv('PATH', `${shim}${path.delimiter}${realPath}`);
+      onTestFinished(() => {
+        vi.unstubAllEnvs();
+        rmSync(shim, { recursive: true, force: true });
+      });
+
+      expect(
+        gitFixedSearch({
+          workspaceRoot: root,
+          searchRoots: [path.join(root, 'apps')],
+          terms: ['/lib'],
+          environment: {},
+        }),
+      ).toEqual(["apps/web/a.ts\0import '/lib';", '']);
+    },
+  );
 
   it('returns empty lines without invoking git when terms or search roots are empty', () => {
     expect(

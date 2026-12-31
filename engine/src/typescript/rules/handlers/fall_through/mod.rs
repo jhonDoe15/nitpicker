@@ -110,10 +110,13 @@ impl<'s> File<'_, '_, 's> {
             if target.is("MemberExpression") {
                 found.insert(plain_text(self.text, target));
             } else {
-                let names = std::iter::once(target)
-                    .chain(target.subtree())
-                    .filter(|name| name.is("Identifier"));
-                found.extend(names.filter_map(|name| name.name()).map(Cow::into_owned));
+                for part in std::iter::once(target).chain(target.subtree()) {
+                    if part.is("MemberExpression") {
+                        found.insert(plain_text(self.text, part));
+                    } else if part.is("Identifier") {
+                        found.extend(part.name().map(Cow::into_owned));
+                    }
+                }
             }
         }
         let found = Rc::new(found);

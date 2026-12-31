@@ -94,7 +94,7 @@ impl<'t> Visitor<'_, 't> {
         } else {
             let indent = self.plus_if(type_break);
             self.builder.open(match self.builder.peek() {
-                "switch" => Opening::from(indent),
+                "switch" if !self.has_plain_switches => Opening::from(indent),
                 _ => Opening::new(indent, Manner::InlinePrefix { keeps_indent: true }, AsLast::Never),
             });
             self.builder.fill(" ");
