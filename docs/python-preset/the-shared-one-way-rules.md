@@ -1662,8 +1662,7 @@ x.key == value)` and `any(x.key == value for x in xs)` inside a loop, comprehens
   that is waiting, and later awaits run normally unless the task is cancelled again), so the Trio
   assumption does not carry over: modules without that evidence are not checked. `asyncio.shield`
   is not a scope: it protects the inner task but the shielding `await` is still interrupted, and
-  its inner task must stay referenced; neither is modeled. Ruff 0.16.8 (the version pinned in
-  `.github/python-e2e-constraints.txt`) and 0.16.9 have no ASYNC102, and no flake8-async code is
+  its inner task must stay referenced; neither is modeled. Ruff 0.16.8 and 0.16.9 have no ASYNC102, and no flake8-async code is
   used. The identity is the checkpoint, the block and the enclosing function.
 - `timeout-scope-path-without-checkpoint` reports a timeout or cancel scope in production code
   whose body suspends on some paths but also has a path that runs real work without reaching a
@@ -2540,7 +2539,7 @@ __getattr__` that warns or maps removed names to new ones (a PEP 562 lazy import
   `TRY300` and `TRY301` (`else` after `try`, `raise` inside `try`), and, for `PT`, `PT009` and `PT027` (`unittest` assertions, which `unittest`
   projects use by design). `PT011` and `PT030` ask for a `match` or a more specific class.
 - The pitfall groups `ASYNC`, `DTZ`, `LOG`, `PLE`, `PLW` and `T10` list every stable code of
-  ruff 0.16.8 (the version CI pins) except these, each with its reason at the end of
+  ruff 0.17.7 (the version CI pins) except these, each with its reason at the end of
   `nitpicker-ruff.toml`: `PLW1641` (equality without a hash: a mutable class may be unhashable on
   purpose), `PLE0116` (`continue` in `finally`, which ruff reports only below Python 3.8, and the
   lint always passes `--target-version py38` or later), and the codes another selected rule

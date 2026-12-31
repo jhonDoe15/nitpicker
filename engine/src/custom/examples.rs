@@ -8,7 +8,7 @@ mod rows;
 use super::language::Language;
 use super::rule::Rule;
 use java_text::java_text;
-use rows::{rows_of_java, rows_of_rust, rows_of_typescript};
+use rows::{rows_of_java, rows_of_python, rows_of_rust, rows_of_typescript};
 use std::path::{Path, PathBuf};
 
 pub const MARKER: &str = "/*^*/";
@@ -39,6 +39,7 @@ fn extension(language: Language, snippet: &str) -> &'static str {
         Language::JavaScript => "js",
         Language::Java => "java",
         Language::Rust => "rs",
+        Language::Python => "py",
     }
 }
 
@@ -148,6 +149,8 @@ pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result
     rows.extend(rows_of_java(&java, java_rules));
     let (rust, rust_rules) = on(Language::Rust)?;
     rows.extend(rows_of_rust(&rust, rust_rules));
+    let (python, python_rules) = on(Language::Python)?;
+    rows.extend(rows_of_python(&python, python_rules));
     let failures = examples
         .iter()
         .filter_map(|example| {

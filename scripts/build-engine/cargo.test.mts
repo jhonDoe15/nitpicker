@@ -2,10 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { rmSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { useTempProjects } from '../../shared/test-support/temp-projects.mts';
+import { built, useEngineWorktrees } from './test-support/engine-worktrees.mts';
 import { prepareEngine } from './build-engine.mts';
 
-const project = useTempProjects('cargo-worktree-');
+const engineWorktrees = useEngineWorktrees('cargo-worktree-');
 const SOURCE = 'engine/src/main.rs';
 const TABLE = 'shared/library-behaviours/value.json';
 const main = (value: string) =>
@@ -13,7 +13,7 @@ const main = (value: string) =>
 
 describe('Cargo freshness across engine worktrees', () => {
   it.each(['source', 'embedded table'])('rebuilds changed %s even with older mtimes', (changed) => {
-    const root = project({
+    const { root, other } = engineWorktrees({
       '.github/actions/engine/action.yml':
         'runs:\n  steps:\n    - env:\n        SOURCES: ' +
         "hashFiles('engine/src/**', 'shared/library-behaviours/**', 'engine/Cargo.toml')\n",
@@ -24,20 +24,6 @@ describe('Cargo freshness across engine worktrees', () => {
       [SOURCE]: main('A'),
       [TABLE]: '"A"',
     });
-    const git = (...args: string[]) => execFileSync('git', args, { cwd: root });
-    git('init', '-q');
-    git('add', '.');
-    git(
-      '-c',
-      'user.name=contributor',
-      '-c',
-      'user.email=contributor@users.noreply.github.com',
-      'commit',
-      '-qm',
-      'fixture',
-    );
-    const other = path.join(root, 'other');
-    git('worktree', 'add', '--quiet', '--detach', other);
     writeFileSync(
       path.join(other, changed === 'source' ? SOURCE : TABLE),
       changed === 'source' ? main('B') : '"B"',
@@ -48,12 +34,14 @@ describe('Cargo freshness across engine worktrees', () => {
         utimesSync(path.join(folder, file), old, old);
       }
     }
-    const run = (binary: string | undefined) => execFileSync(binary!, { encoding: 'utf8' });
-    expect(run(prepareEngine(root))).toBe('A|"A"');
-    const second = prepareEngine(other);
+    const run = (binary: string) => execFileSync(binary, { encoding: 'utf8', timeout: 10_000 });
+    const environment = process.env;
+    const build = (folder: string) => built(prepareEngine(folder, { mode: 'build', environment }));
+    expect(run(build(root))).toBe('A|"A"');
+    const second = build(other);
     expect(run(second)).toBe(changed === 'source' ? 'B|"A"' : 'A|"B"');
-    rmSync(second!);
-    expect(run(prepareEngine(other, { build: false }))).toBe(
+    rmSync(second);
+    expect(run(built(prepareEngine(other, { mode: 'restore', environment })))).toBe(
       changed === 'source' ? 'B|"A"' : 'A|"B"',
     );
   });

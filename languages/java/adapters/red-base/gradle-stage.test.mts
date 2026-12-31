@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { assertGradleSucceeded } from './gradle-stage.mts';
+import { assertGradleSucceeded, runGradleStage } from './gradle-stage.mts';
 import type { GradleResult } from '../gradle-wrapper/gradle-process.mts';
 import type { JavaPolicy } from '../typed/java-values.mts';
 import {
@@ -268,5 +268,33 @@ describe('a Gradle run that reports no output', () => {
     const error = stage({ error: Object.assign(new Error('late'), { code: 'ETIMEDOUT' }) });
 
     expect(fieldOf(error, 'timedOut')).toEqual({ build: 'Gradle', minutes: 0 });
+  });
+});
+
+describe('runGradleStage', () => {
+  it('runs one stage and judges it without a preset policy', () => {
+    const started: unknown[] = [];
+    const run = () => {
+      runGradleStage({
+        args: ['check'],
+        projectRoot: '/p',
+        gradle: 'gradle',
+        budget: {},
+        reportBase: '/p/reports',
+        since: 0,
+        checkTests: false,
+        spawn: (...invocation) => {
+          started.push(invocation);
+          return {
+            status: 0,
+            stdout: JSON.stringify({ status: 0, stdout: '', stderr: '' }),
+            stderr: '',
+          };
+        },
+      });
+    };
+
+    expect(run).not.toThrow();
+    expect(started).toHaveLength(1);
   });
 });

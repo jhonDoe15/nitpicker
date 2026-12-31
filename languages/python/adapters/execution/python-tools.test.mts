@@ -190,10 +190,6 @@ describe('running the tools', () => {
   });
   it('names each failing step with its command and output', () => {
     const calls = ['ruff format', 'coverage run', 'mypy', 'python'];
-    const structureScript = path.resolve(
-      fileURLToPath(new URL('../', import.meta.url)),
-      '../metrics/structure_metrics.py',
-    );
     const root = project({
       'fail.json': JSON.stringify(
         Object.fromEntries(calls.map((call) => [call, `${call} blew up`])),
@@ -209,7 +205,6 @@ describe('running the tools', () => {
         ['tests-not-run', 'coverage run', 'coverage run'],
         ['rules-failed', 'python', 'python'],
         ['types-failed', 'mypy', 'mypy'],
-        ['structure-failed', `python ${structureScript}`, 'python'],
         ['dependencies-failed', 'python', 'python'],
       ].map(([rule, command, call]) => ({
         rule,

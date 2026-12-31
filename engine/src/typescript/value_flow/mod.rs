@@ -5,7 +5,8 @@ mod modules;
 mod shape;
 mod value;
 
-pub use machine::{Call, Machine, Rules, segments};
+pub use machine::{Call, Machine, Rules, Write, segments};
+pub use machine::{decorator_name, function_of, parameter_name, route_path};
 pub use module::{Export, Module, Top};
 pub use modules::{Exported, Project};
 pub use shape::{Check, Field, Function, Object, Schema, Shape, Value};

@@ -106,7 +106,7 @@ describe('Python analyzer', () => {
       'shared/ingest/sarif.mts',
       'shared/policy.mts',
       'shared/rules/baseline-expansion.mts',
-      'languages/python/metrics/structure_metrics.py',
+      'languages/python/adapters/definition-facts.py',
     ];
     expect(required.filter((file) => !files.includes(file))).toEqual([]);
     expect(
@@ -209,8 +209,8 @@ describe('Python analyzer', () => {
 
   it('keeps the configuration hash when Python writes bytecode next to the bundled scripts', () => {
     const hash = createPythonAnalyzer().configurationHash;
-    const cache = path.join(import.meta.dirname, '../metrics/__pycache__');
-    const compiled = path.join(cache, `structure_metrics.${randomUUID()}.pyc`);
+    const cache = path.join(import.meta.dirname, '__pycache__');
+    const compiled = path.join(cache, `definition-facts.${randomUUID()}.pyc`);
     mkdirSync(cache, { recursive: true });
     writeFileSync(compiled, 'bytecode');
     try {

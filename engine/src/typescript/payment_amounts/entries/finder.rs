@@ -1,5 +1,5 @@
-use super::{Entries, Handler, Kind, decorator_name, routes::inputs_of, wrapped};
-use crate::typescript::value_flow::{Function, Module, Top, key_name};
+use super::{Entries, Handler, Kind, routes::inputs_of, wrapped};
+use crate::typescript::value_flow::{Function, Module, Top, decorator_name, key_name};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Class, FormalParameter, FunctionBody, TSType, TSTypeName};
 use oxc_semantic::NodeId;

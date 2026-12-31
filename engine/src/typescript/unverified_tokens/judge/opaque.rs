@@ -97,33 +97,77 @@ fn is_project(value: &Value) -> bool {
     )
 }
 
+/// A call on something that the project did not write.
+struct Unread<'n> {
+    name: &'n str,
+    on_data: bool,
+    records: bool,
+}
+
+impl Unread<'_> {
+    /// What an argument of the call is trusted with.
+    fn trusts(&self, site: &Call) -> Option<Kind> {
+        if SIGNING.contains(&self.name) {
+            return Some(Kind::Token);
+        }
+        if self.name == "set" && site.receiver.is_some_and(|receiver| !receiver.reaching().is_empty()) {
+            let cookies = written(site).contains("cookies");
+            return Some(if cookies { Kind::Token } else { Kind::User });
+        }
+        (self.records && !self.on_data).then_some(Kind::Records)
+    }
+
+    fn judges(&self) -> bool {
+        !self.on_data && !INERT.contains(&self.name) && !WRITES.contains(&self.name)
+    }
+}
+
 /// What a call into code that cannot be read does with a token or a claim it is given.
 pub fn handed(judge: &mut Judge, site: &Call, name: &str) {
     if site.receiver.is_some_and(is_project) || is_project(site.function) {
         return;
     }
-    let on_data = site
-        .receiver
-        .is_some_and(|receiver| matches!(receiver.shape, Shape::Caller));
-    let records = LOOKUPS.contains(&name) || CHANGES.contains(&name) || WRITES.contains(&name);
-    for argument in site.arguments {
-        if SIGNING.contains(&name) {
-            judge.trusted(argument, Kind::Token);
-        } else if name == "set" && site.receiver.is_some_and(|receiver| !receiver.reaching().is_empty()) {
-            let cookies = written(site).contains("cookies");
-            judge.trusted(argument, if cookies { Kind::Token } else { Kind::User });
-        } else if records && !on_data {
-            judge.trusted(argument, Kind::Records);
+    let unread = Unread {
+        name,
+        on_data: site
+            .receiver
+            .is_some_and(|receiver| matches!(receiver.shape, Shape::Caller)),
+        records: LOOKUPS.contains(&name) || CHANGES.contains(&name) || WRITES.contains(&name),
+    };
+    if let Some(kind) = unread.trusts(site) {
+        for argument in site.arguments {
+            judge.trusted(argument, kind);
         }
     }
-    let judges = !on_data && !INERT.contains(&name) && !WRITES.contains(&name);
-    if judges {
-        let given: Vec<String> = site.arguments.iter().flat_map(tokens_in).collect();
-        for (id, _) in site.arguments.iter().flat_map(claims_in) {
-            judge.sent_along(id, &given);
-        }
-        judge.verify(given);
+    if unread.judges() {
+        judged(judge, site);
     }
+}
+
+/// Code that is given a token or its claims is taken to check them.
+fn judged(judge: &mut Judge, site: &Call) {
+    let given: Vec<String> = site.arguments.iter().flat_map(tokens_in).collect();
+    for (id, _) in site.arguments.iter().flat_map(claims_in) {
+        judge.sent_along(id, &given);
+    }
+    judge.verify(given);
+}
+
+/// Moves what was decoded inside a function to the call of it, and says where it went.
+fn moved(judge: &mut Judge, site: &Call, (id, given): (usize, &[String])) -> Option<usize> {
+    let known = judge.candidates.get(id)?;
+    let span = site.expression.span;
+    let inside = known.place.0 == site.module && span.start <= known.place.1.start && known.place.1.end <= span.end;
+    if known.superseded || inside || !known.tokens.iter().any(|token| given.contains(token)) {
+        return None;
+    }
+    let mut moved = known.clone();
+    moved.place = (site.module, span);
+    moved.call = Some(written(site).to_string());
+    moved.trusts.retain(|trust| trust.kind != Kind::Readable);
+    judge.candidates[id].superseded = true;
+    judge.candidates.push(moved);
+    Some(judge.candidates.len() - 1)
 }
 
 /// A function that only hands back what it decoded of its argument is reported where it is called.
@@ -134,21 +178,9 @@ pub fn returned<'a>(judge: &mut Judge, site: &Call<'_, 'a>, found: Value<'a>) ->
     }
     let mut result = found;
     for (id, _) in claims_in(&result) {
-        let Some(known) = judge.candidates.get(id) else {
-            continue;
-        };
-        let span = site.expression.span;
-        let inside = known.place.0 == site.module && span.start <= known.place.1.start && known.place.1.end <= span.end;
-        if known.superseded || inside || !known.tokens.iter().any(|token| given.contains(token)) {
-            continue;
+        if let Some(to) = moved(judge, site, (id, &given)) {
+            result = renumbered(&result, id, to);
         }
-        let mut moved = known.clone();
-        moved.place = (site.module, span);
-        moved.call = Some(written(site).to_string());
-        moved.trusts.retain(|trust| trust.kind != Kind::Readable);
-        judge.candidates[id].superseded = true;
-        judge.candidates.push(moved);
-        result = renumbered(&result, id, judge.candidates.len() - 1);
     }
     result
 }

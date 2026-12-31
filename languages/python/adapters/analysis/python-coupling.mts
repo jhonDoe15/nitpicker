@@ -10,16 +10,14 @@ import {
   PUBLIC_FACES,
 } from '../../../../shared/rules/features/feature-roles.mts';
 import { listOtherModules, listProductionModules } from './python-sources.mts';
-import { fileURLToPath } from 'node:url';
+import { scanFiles } from './engine/python-engine.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import { entryOf } from '../imports/typed/import-rule-types.mts';
 import {
-  isImportsByFile,
   isImportsReport,
   type CouplingInput,
   type CouplingOptions,
   type CouplingReport,
-  type StdoutRun,
   type ScanContext,
 } from './typed/coupling-types.mts';
 import type {
@@ -30,49 +28,38 @@ import type {
   OtherModule,
   PythonModule,
 } from './typed/python-graph-types.mts';
-import { writeLines } from '../../../../shared/filesystem.mts';
 import { keptName } from '../../libraries/import-names.mts';
 import { parseNamedJson } from '../../../../shared/values/readers.mts';
 
 const IMPORTS_REPORT = 'imports.json';
-const COUPLING_FAILED_RULE = 'coupling-failed';
 const COUPLING_TOOL = 'coupling';
-const SCAN_SCRIPT = path.join(fileURLToPath(new URL('../', import.meta.url)), 'import-scan.py');
-const SCAN_REQUEST = 'import-scan-request.json';
 const ROOT_PACKAGE = '(root)';
 const TYPE_ONLY = 'type-only';
 
-export function collectImports<Context extends ScanContext>(
-  context: Context,
-  run: StdoutRun<Context>,
-): { modules: PythonModule[]; others: OtherModule[]; imports: ImportsByFile } {
-  const { projectRoot, reportRoot } = context;
-  const modules = listProductionModules(projectRoot, context.project.sourceRoots);
-  const others = listOtherModules(projectRoot, context.project.sourceRoots, modules);
-  let imports: ImportsByFile = {};
-  if (modules.length + others.length > 0) {
-    const request = path.join(reportRoot, SCAN_REQUEST);
-    const files = [...modules, ...others].map(({ file }) => file);
-    writeLines(request, [{ root: projectRoot }, ...files], (entry) => JSON.stringify(entry));
-    const result = run(context, ['python', '-I', SCAN_SCRIPT, request], {
-      rule: COUPLING_FAILED_RULE,
-    });
-    const scanned: unknown = JSON.parse(result.stdout);
-    if (!isImportsByFile(scanned)) {
-      throw new TypeError('The import scan report is malformed');
-    }
-    imports = scanned;
+function importsOf(context: ScanContext, files: readonly string[]): ImportsByFile {
+  try {
+    return scanFiles(context, files);
+  } catch (error) {
+    throw Object.assign(new Error(String(error)), { rule: 'coupling-failed' });
   }
-  return { modules, others, imports };
 }
 
-export function scanImports<Context extends ScanContext>(
-  context: Context,
-  run: StdoutRun<Context>,
-): void {
+export function collectImports(context: ScanContext): {
+  modules: PythonModule[];
+  others: OtherModule[];
+  imports: ImportsByFile;
+} {
+  const { projectRoot } = context;
+  const modules = listProductionModules(projectRoot, context.project.sourceRoots);
+  const others = listOtherModules(projectRoot, context.project.sourceRoots, modules);
+  const files = [...modules, ...others].map(({ file }) => file);
+  return { modules, others, imports: importsOf(context, files) };
+}
+
+export function scanImports(context: ScanContext): void {
   writeFileSync(
     path.join(context.reportRoot, IMPORTS_REPORT),
-    JSON.stringify(collectImports(context, run)),
+    JSON.stringify(collectImports(context)),
   );
 }
 

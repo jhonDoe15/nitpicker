@@ -2,7 +2,8 @@
 
 The Python preset checks a Python project and fails a change only for the problems it adds. It runs
 inside the project's own environment, on the commit your branch started from and on your change, and
-compares the two reports. The findings follow
+compares the two reports. It reads structure and imports with the
+engine binary nitpicker ships ([platforms](compatibility.md)). The findings follow
 [`spec/findings.schema.json`](../spec/findings.schema.json), and the comparison is the same for every
 language ([`spec/conformance`](../spec/conformance/README.md) tests it).
 

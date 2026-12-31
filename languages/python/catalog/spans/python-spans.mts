@@ -1,24 +1,17 @@
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { listOf, parseJson } from '../../../../shared/values/readers.mts';
+import { attempt } from '../../../../shared/values/attempt/attempt.mts';
+import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
+import { pythonEngine } from '../../adapters/analysis/engine/python-engine.mts';
 
-const SPANS_SCRIPT = fileURLToPath(new URL('../../metrics/function_spans.py', import.meta.url));
-const TIME_LIMIT_MS = 60_000;
-const MAX_OUTPUT_BYTES = 2 ** 30;
-
-export function pythonCommand(platform: NodeJS.Platform): string {
-  return platform === 'win32' ? 'python' : 'python3';
+function spanOf(entry: unknown): unknown {
+  return Object.fromEntries(
+    ['file', 'name', 'start', 'end'].map((field) => [field, fieldOf(entry, field)]),
+  );
 }
 
 export function pythonSpans(request: {
   readonly root: string;
   readonly files: readonly string[];
 }): readonly unknown[] {
-  const { stdout } = spawnSync(pythonCommand(process.platform), ['-E', '-B', SPANS_SCRIPT], {
-    input: JSON.stringify({ root: request.root, files: request.files }),
-    encoding: 'utf8',
-    timeout: TIME_LIMIT_MS,
-    maxBuffer: MAX_OUTPUT_BYTES,
-  });
-  return listOf(parseJson(stdout));
+  const measured = attempt(() => pythonEngine({ projectRoot: request.root }, request.files));
+  return measured.ok ? listOf(measured.value.functions).map((entry) => spanOf(entry)) : [];
 }

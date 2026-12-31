@@ -38,6 +38,10 @@ The sample runs check these differences from the Linux run under Node.js 24; eve
 
 <!-- support-matrix:end -->
 
+The Python preset reads structure and imports with the engine binary the package ships for Linux (x64, arm64),
+macOS (x64, arm64) and Windows (x64). On another platform, or in a source checkout without a built engine,
+those steps report tool errors.
+
 Versions not listed are not tested. A newer patch or minor release of a listed tool usually works.
 The preset guides list what a project must provide: [TypeScript](typescript-strict-preset.md),
 [JavaScript](usage.md#javascript-preset), [Java](java-preset.md), [Kotlin](kotlin-preset.md) and

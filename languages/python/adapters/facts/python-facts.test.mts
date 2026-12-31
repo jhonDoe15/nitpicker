@@ -236,7 +236,7 @@ describe('collecting the Python facts', () => {
     });
 
     expect(calls.map(({ options }) => options)).toEqual([{ rule: 'facts-failed' }]);
-    expect(listOf(fieldOf(calls[0]?.request, 'files'))).toEqual([
+    expect(listOf(fieldOf(calls[0]?.request, 'files')).map((entry) => listOf(entry)[0])).toEqual([
       'src/shop/admin.py',
       'src/shop/migrations/0001.py',
       'tests/test_admin.py',

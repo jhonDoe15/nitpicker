@@ -1,8 +1,9 @@
+import { rmSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   coverageOf,
   enforceable,
-  fn,
 } from '../../../languages/python/adapters/test-support/structure-data.mts';
 import { runCli as nitpickerCli } from '../../cli.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
@@ -28,29 +29,26 @@ const CLONE_SOURCE = [
   '',
 ].join('\n');
 
+const legacy = (parameters: string, first = 'a') =>
+  `import os\n\n\ndef value(${parameters}):\n    return ${first} and b and c and d and a\n`;
+
 describe('nitpicker with "preset": "python" and function structure', () => {
   describe('function structure and CRAP', () => {
     it('gates new structure and CRAP findings, and holds a touched legacy function at its limit unless it grows', async () => {
-      const root = pythonRepository({
-        'structure-data.json': JSON.stringify([fn('value', 4, { complexity: 5 })]),
-      });
+      const root = pythonRepository({ 'src/demo/a.py': legacy('a, b, c, d') });
       writeFiles(root, {
-        'src/demo/a.py': 'import os\n\n\ndef value():\n    return 2\n',
+        'src/demo/a.py': `${legacy('a, b, c, d', 'b')}\n\ndef fresh(a, b, c, d):\n    return a\n`,
         'src/demo/b.py': 'def ghost():\n    return 1\n',
-        'structure-data.json': JSON.stringify([
-          fn('value', 4, { complexity: 5 }),
-          fn('fresh', 4),
-          fn('ghost', 0, { file: 'src/demo/b.py' }),
-        ]),
-        'coverage-data.json': coverageOf('value', 'fresh'),
+        'coverage-data.json': coverageOf('value'),
         'coverage-omitted.txt': 'src/demo/b.py\n',
       });
       commit(root, 'add new functions, touch the legacy one');
       const added = await run(root);
 
+      rmSync(path.join(root, 'src/demo/b.py'));
       writeFiles(root, {
         'nitpicker.config.json': '{ "preset": "python", "thresholds": { "crapLimit": 40 } }\n',
-        'structure-data.json': JSON.stringify([fn('value', 5, { complexity: 5 })]),
+        'src/demo/a.py': legacy('a, b, c, d, e', 'b'),
       });
       commit(root, 'raise the CRAP limit, grow the legacy function');
       const grown = await run(root);

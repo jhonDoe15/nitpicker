@@ -3,7 +3,7 @@ mod routes;
 
 pub use finder::{collect, registered};
 
-use crate::typescript::value_flow::Function;
+use crate::typescript::value_flow::{Function, function_of};
 use oxc_ast::ast::{Argument, Class, Expression};
 use oxc_span::Span;
 
@@ -44,14 +44,6 @@ pub struct Entries<'a> {
     pub mounts: Vec<Route<'a>>,
 }
 
-fn function_of<'a>(expression: &'a Expression<'a>) -> Option<Function<'a>> {
-    match expression.get_inner_expression() {
-        Expression::ArrowFunctionExpression(arrow) => Some(Function::Arrow(arrow)),
-        Expression::FunctionExpression(function) => Some(Function::Declared(function)),
-        _ => None,
-    }
-}
-
 pub fn wrapped<'a>(expression: &'a Expression<'a>, gates: &mut Vec<&'a Expression<'a>>) -> Option<Function<'a>> {
     if let Some(found) = function_of(expression) {
         return Some(found);
@@ -70,12 +62,4 @@ pub fn wrapped<'a>(expression: &'a Expression<'a>, gates: &mut Vec<&'a Expressio
         gates.push(&call.callee);
     }
     found
-}
-
-pub fn decorator_name<'a>(expression: &'a Expression<'a>) -> Option<&'a str> {
-    match expression {
-        Expression::Identifier(name) => Some(name.name.as_str()),
-        Expression::CallExpression(call) => decorator_name(&call.callee),
-        _ => None,
-    }
 }

@@ -136,6 +136,23 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         Some(found)
     }
 
+    /// A call that asks whether two things are equal, or whether one holds the other.
+    fn equality(&mut self, receiver: &Value<'a>, name: &str, arguments: &[Value<'a>]) -> Option<Value<'a>> {
+        let asks_member = MEMBERSHIP_METHODS.contains(&name) && receiver.reaching().is_empty();
+        if !(asks_member || EQUALITY_METHODS.contains(&name)) {
+            return None;
+        }
+        let stored = Value {
+            stored: true,
+            ..receiver.clone()
+        };
+        for argument in arguments {
+            self.rules.compare(true, &stored, argument);
+        }
+        let inputs: Vec<&Value<'a>> = arguments.iter().chain([receiver]).collect();
+        Some(self.rules.decided(&inputs))
+    }
+
     pub(super) fn method(
         &mut self,
         callee: &'a Expression<'a>,
@@ -169,20 +186,8 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         {
             return Self::zod(name, arguments);
         }
-        let asks_member = MEMBERSHIP_METHODS.contains(&name) && receiver.reaching().is_empty();
-        if asks_member || EQUALITY_METHODS.contains(&name) {
-            for argument in arguments {
-                self.rules.compare(
-                    true,
-                    &Value {
-                        stored: true,
-                        ..receiver.clone()
-                    },
-                    argument,
-                );
-            }
-            let inputs: Vec<&Value<'a>> = arguments.iter().chain([receiver]).collect();
-            return self.rules.decided(&inputs);
+        if let Some(found) = self.equality(receiver, name, arguments) {
+            return found;
         }
         if matches!(
             receiver.shape,

@@ -13,6 +13,8 @@ on:
       - '.github/sample-project/**'
       - '.github/sample-python/**'
       - '.github/sample-seed/**'
+      - 'engine/**'
+      - '.github/actions/engine/**'
       - 'scripts/ci/**'
       - '.github/workflows/github-action.yml'
   pull_request:
@@ -129,10 +131,15 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+      - uses: ./.github/actions/engine
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
       - run: npm ci
+      - name: Put the engine where the package ships it
+        run: |
+          mkdir -p engine/bin/linux-x64
+          cp engine/target/release/nitpicker-engine engine/bin/linux-x64/
       - name: Pack this checkout
         id: pack
         run: |

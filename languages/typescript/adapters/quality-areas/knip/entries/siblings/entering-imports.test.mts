@@ -5,6 +5,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 import { useTemplateRepository } from '../../../../../../../shared/test-support/environment/template-repository.mts';
 import { writeFileTree } from '../../../../test-support/file-tree.mts';
 import { siblingImportEntries } from '../sibling-entries.mts';
+import { enteredFiles } from './entering-imports.mts';
 
 const LAYOUT = { excludedGlobs: [], sourceRoots: ['src'] };
 const WORKSPACE = {
@@ -109,5 +110,13 @@ describe.each([
     ],
   ])('are found through %s', (_form, files, expected) => {
     expect(entered(files, isRepository)).toEqual(expected);
+  });
+});
+
+describe('a sibling file that can no longer be read', () => {
+  it('enters nothing', () => {
+    const root = path.join(tmpdir(), 'entering-imports-missing');
+
+    expect(enteredFiles(root, [path.join(root, 'gone.ts')])).toEqual([]);
   });
 });

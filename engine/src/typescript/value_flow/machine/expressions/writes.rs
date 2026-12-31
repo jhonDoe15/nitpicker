@@ -1,5 +1,5 @@
 use super::{fallback, scaled};
-use crate::typescript::value_flow::machine::{Machine, Rules};
+use crate::typescript::value_flow::machine::{Machine, Rules, Write};
 use crate::typescript::value_flow::{Field, Shape, Value, key_name};
 use oxc_ast::ast::{AssignmentExpression, AssignmentOperator, AssignmentTarget, BindingPattern, Expression};
 use oxc_span::GetSpan;
@@ -59,8 +59,13 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
 
     fn store(&mut self, object: &'a Expression<'a>, key: &str, field: Field<'a>) {
         let base = self.evaluate(object);
-        let written = self.text(object.span());
-        if self.rules.stored(&base, written, key, &field.value) {
+        let write = Write {
+            base: &base,
+            object: self.text(object.span()),
+            key,
+            value: &field.value,
+        };
+        if self.rules.stored(&write) {
             return;
         }
         if let (Shape::Caller, Some(origin)) = (&base.shape, base.origins.first()) {

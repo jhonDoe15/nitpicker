@@ -14,6 +14,7 @@ mod mirrored;
 mod mocked;
 mod near;
 mod persisted;
+mod python;
 mod repeated;
 mod rust;
 mod solver;
@@ -83,6 +84,7 @@ fn main() {
 fn run(command: &str, rest: &[String]) {
     match command {
         "java" => cli::java::run(rest),
+        "python" => python::run(rest),
         "rust" => rust::cli::run(rest),
         "rust-structure" => rust::cli::structure(rest),
         "rust-reuse" => rust::cli::reuse(rest),

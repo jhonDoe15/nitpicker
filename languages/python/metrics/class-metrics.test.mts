@@ -1,14 +1,13 @@
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pythonClassLimitFindings } from '../adapters/size/python-size.mts';
 import { classesReportOf } from '../adapters/size/typed/classes-report-reader.mts';
 import { textOf } from '../../../shared/values/readers.mts';
-import { createMetrics, pythonUsable, script } from './test-support/metrics-project.mts';
+import { createMetrics } from './test-support/metrics-project.mts';
 import { listProductionModules, writeSourceListing } from '../adapters/analysis/python-sources.mts';
 import { pythonFileLimitFindings } from '../adapters/analysis/python-structure.mts';
-import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
+import { pythonEngine } from '../adapters/analysis/engine/python-engine.mts';
 
 const { directory, cleanup } = createMetrics();
 
@@ -26,14 +25,9 @@ function classFindings(files: Record<string, string>, sourceRoots = ['.']) {
   }
   const reportRoot = directory();
   const project = { sourceRoots };
-  const { listing } = writeSourceListing({ projectRoot: root, reportRoot, project });
-  const output = [path.join(reportRoot, 's.json'), root, listing, path.join(reportRoot, 'c.json')];
-  const result = spawnSync('python3', [script, ...output], {
-    encoding: 'utf8',
-    timeout: PROBE_TIMEOUT_MS,
-  });
-  expect(result.stderr).toBe('');
-  const report = classesReportOf(readFileSync(path.join(reportRoot, 'c.json'), 'utf8'));
+  const { files: sources } = writeSourceListing({ projectRoot: root, reportRoot, project });
+  const { classes } = pythonEngine({ projectRoot: root }, sources);
+  const report = classesReportOf(JSON.stringify(classes));
   const modules = listProductionModules(root, sourceRoots);
   return {
     root,
@@ -45,7 +39,7 @@ function classFindings(files: Record<string, string>, sourceRoots = ['.']) {
 
 const ATTRIBUTES = lines(11, (index) => `    attr_${String(index)}: int\n`);
 
-describe.skipIf(!pythonUsable())('the class limits of the structure metrics script', () => {
+describe('the class limits of the facts the engine reads', () => {
   it('counts no fields on a Protocol or an abstract interface, as Java skips interfaces', () => {
     const { messages } = classFindings({
       'app/__init__.py': '',
