@@ -116,7 +116,8 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   older run). The `keep-clean`, `keep-covered` and `optimized-engine` workflows are the exception: they finish a started
   run. For now, the only pull request that runs CI is the one from `integration` into `main`.
   A pull request into `integration` merges without a CI run of its own: run the focused local checks
-  and, for a code, rule or workflow change, `npm run check:coverage` before it merges, and fix forward what the
+  and, for a code, rule or workflow change, `npm run check:coverage` and the quick self-check
+  (`node core/cli.mts --base origin/integration --quick`) before it merges, and fix forward what the
   `integration` run finds.
 - A change to the Rust engine builds without compiler warnings before it merges: the `engine` workflow fails on any,
   such as an unused import. `npm run check:coverage` and `npm run check` look for them. To run that check alone:

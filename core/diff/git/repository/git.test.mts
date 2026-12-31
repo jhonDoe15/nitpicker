@@ -4,11 +4,17 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../test-support/fixture-files.mts';
 import { commit, fixtureGit, useGitFixtures } from '../test-support/git-repository.mts';
-import { captureWorkingTree, resolveComparison, UNDECLARED_PROJECTS_FILE } from './git.mts';
+import { tracedGit } from '../../../projects/run/test-support/git-trace.mts';
+import {
+  captureWorkingTree,
+  resolveComparison,
+  treeOfCommit,
+  UNDECLARED_PROJECTS_FILE,
+} from './git.mts';
 import { commitOf, resolveBase } from './base-ref.mts';
 import { GitCommandError, runGit } from './command.mts';
 
-const { createGitRepository } = useGitFixtures();
+const { createGitRepository, temporaryRoot } = useGitFixtures();
 
 const SECOND = Date.UTC(2026, 0, 1) / 1000;
 
@@ -17,6 +23,21 @@ describe('a repository folder git cannot start in', () => {
     const folder = path.join(createGitRepository().root, 'missing');
 
     expect(() => commitOf(folder, 'HEAD')).toThrow('ENOENT');
+  });
+});
+
+describe('the tree of a commit', () => {
+  it('is asked once per commit and differs between commits', () => {
+    const { root, baseSha } = createGitRepository();
+    writeFiles(root, { 'added.txt': 'added\n' });
+    commit(root, 'more');
+    const headSha = commitOf(root, 'HEAD') ?? '';
+    const questions = tracedGit(temporaryRoot, /built-in: git rev-parse/u);
+
+    const trees = [baseSha, headSha, baseSha].map((sha) => treeOfCommit(root, sha));
+
+    expect(questions()).toHaveLength(2);
+    expect([trees[0] === trees[2], trees[0] === trees[1]]).toEqual([true, false]);
   });
 });
 

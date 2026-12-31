@@ -4,7 +4,7 @@ import { readLayeredConfig } from '../../configuration/layers/read-layered.mts';
 import { sharedConfigFiles } from '../../configuration/layers/shared-files.mts';
 import { presetAnalyzers, withRepositoryChecks } from '../../configuration/preset-analyzers.mts';
 import { resolveBase } from '../../diff/git/repository/base-ref.mts';
-import { resolveComparison } from '../../diff/git/repository/git.mts';
+import { type ResolvedComparison, resolveComparison } from '../../diff/git/repository/git.mts';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
 import { PROJECT_FILES } from '../discovery/declared-projects.mts';
 import { isInside, isSkippedLocation } from '../discovery/repository-files.mts';
@@ -21,7 +21,7 @@ type BaseQuery = {
 
 export function comparisonBase({ repositoryRoot, configuredBase, cli }: BaseQuery): {
   readonly base: ReturnType<typeof resolveBase>;
-  readonly mergeBaseSha: string;
+  readonly resolved: ResolvedComparison;
 } {
   const base = resolveBase({
     repositoryRoot,
@@ -30,7 +30,7 @@ export function comparisonBase({ repositoryRoot, configuredBase, cli }: BaseQuer
     environment: cli.environment,
     staged: cli.options.staged,
   });
-  return { base, mergeBaseSha: resolveComparison(repositoryRoot, base.baseRef).mergeBaseSha };
+  return { base, resolved: resolveComparison(repositoryRoot, base.baseRef) };
 }
 
 function analyzerNamesOf(
