@@ -91,11 +91,9 @@ function leftByEngine(
   { directory, entries, environment }: Workspace,
 ): Entry[] {
   const files = entries.map(({ relative }) => containedPath(directory, relative));
-  const { left } = javaFormatOnEngine(
-    { ...formatter, files, task: 'replace' },
-    environment,
-    { log: process.stderr },
-  );
+  const { left } = javaFormatOnEngine({ ...formatter, files, task: 'replace' }, environment, {
+    log: process.stderr,
+  });
   const leftFiles = new Set(left);
   return entries.filter((entry) => leftFiles.has(containedPath(directory, entry.relative)));
 }
