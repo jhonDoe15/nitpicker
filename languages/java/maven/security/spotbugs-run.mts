@@ -23,6 +23,7 @@ import {
 } from '../../builds/spotbugs/spotbugs-engine.mts';
 import { OWN_SETTINGS_REASON } from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
 import { classFiles } from '../../builds/class-file/class-file.mts';
+import { mainClassFolders, type WithAnsweredSets } from '../compile-sets/answered-sets.mts';
 import { javaFiles } from '../lint/java-files.mts';
 import { EMPTY_SARIF } from '../results/empty-sarif.mts';
 import {
@@ -37,21 +38,23 @@ type SpotbugsOptions = {
   readonly tools: ToolClasspaths;
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
-  readonly module: SourceModule & { readonly buildDirectory?: string };
+  readonly module: SourceModule & WithAnsweredSets & { readonly buildDirectory?: string };
   readonly configs: unknown;
   readonly auxClasspath?: readonly string[];
   readonly engine?: SpotbugsEngineInput | undefined;
   readonly leftBecause?: string | undefined;
 };
 
-function emptyOutput({ outputDirectory }: SourceModule): boolean {
-  return !existsSync(outputDirectory) || readdirSync(outputDirectory).length === 0;
+function emptyOutput(module: SpotbugsOptions['module']): boolean {
+  return mainClassFolders(module).every(
+    (folder) => !existsSync(folder) || readdirSync(folder).length === 0,
+  );
 }
 
-function resourcesOnly({ outputDirectory, sourceRoots }: SourceModule): boolean {
+function resourcesOnly(module: SpotbugsOptions['module']): boolean {
   return (
-    classFiles(outputDirectory).length === 0 &&
-    javaFiles(sourceRoots.filter((root) => existsSync(root))).length === 0
+    mainClassFolders(module).every((folder) => classFiles(folder).length === 0) &&
+    javaFiles(module.sourceRoots.filter((root) => existsSync(root))).length === 0
   );
 }
 
@@ -104,7 +107,8 @@ function spotbugsAnalysis(
   const { module, reportDir, tools, spawn, timeoutMs } = options;
   const { settings, targets, auxiliary } = files;
   const report = path.join(reportDir, SPOTBUGS_SARIF);
-  const aux = targets === undefined ? auxiliary : [...auxiliary, module.outputDirectory];
+  const folders = mainClassFolders(module).filter((folder) => existsSync(folder));
+  const aux = targets === undefined ? auxiliary : [...auxiliary, ...folders];
   const auxClasspathFile = path.join(reportDir, 'spotbugs-aux-classpath.txt');
   writeFileSync(auxClasspathFile, [...new Set(aux)].join('\n'));
   return (added) => {
@@ -120,7 +124,7 @@ function spotbugsAnalysis(
         settings,
         engine: added,
         auxClasspathFile: aux.length === 0 ? undefined : auxClasspathFile,
-        ...(targets === undefined ? {} : { targets: ['-analyzeFromFile', targets.list] }),
+        targets: targets === undefined ? folders : ['-analyzeFromFile', targets.list],
       }),
       cwd: module.basedir,
       accept: () => existsSync(report),
@@ -186,7 +190,7 @@ export function runSpotbugs(options: SpotbugsOptions): void {
   if (writtenWhenNoClass(options)) {
     return;
   }
-  const auxiliary = existingEntries(options.module.outputDirectory, options.auxClasspath ?? []);
+  const auxiliary = existingEntries(mainClassFolders(options.module), options.auxClasspath ?? []);
   const { settings, started } = settingsNextToEngine(options, auxiliary);
   const outcome = engineOutcome(options.reportDir, started);
   if (outcome !== 'covered') {

@@ -122,8 +122,8 @@ fn load(store: &Store, source: &str) -> Vec<(String, Option<Arc<Loaded>>)> {
     {
         let Some(jar) = store.jar(path) else { return Vec::new() };
         let opened = store.opened(source);
-        let entries = jar.names.iter().filter(|name| class_file(name));
-        let read = |name: &String| {
+        let entries = jar.names().filter(|name| class_file(name));
+        let read = |name: &str| {
             let origin = format!("{source}!{name}");
             let loaded = store.loaded(&opened, &origin, || jar.read(name));
             (origin, loaded)
