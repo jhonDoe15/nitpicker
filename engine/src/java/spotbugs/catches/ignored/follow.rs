@@ -121,12 +121,14 @@ fn in_try(context: &Context, part: Node, tried: Node) -> Next {
     if tried.kind() == "try_with_resources_statement" && at.is_none() {
         return Next::Lands(closing(context, part));
     }
+    let end = Some(closing(context, tried));
+    let over = Next::Jumps { own: end, after: end };
     match clauses.get(at.map_or(0, |at| at + 1)) {
-        Some(clause) => Next::Jumps {
-            own: None,
-            after: Some(context.line(*clause)),
+        Some(_) => over,
+        None => match next(context, tried) {
+            Next::Jumps { own: None, .. } => over,
+            other => other,
         },
-        None => next(context, tried),
     }
 }
 

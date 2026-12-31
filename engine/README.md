@@ -3575,6 +3575,9 @@ Known differences, also with `--spotbugs-exact`:
   leave before the store, can get another priority or be missed.
 - A field that only another file dereferences is `UWF_NULL_FIELD` at priority 2 in some orders of the files, 1 in
   SpotBugs.
+- `DE_MIGHT_IGNORE` misses a `catch` of a try-with-resources with a `return` inside a `null` test, one in a `finally`
+  right before a returned value, and one in a handler after a `switch` that always returns. It has one extra finding
+  for a handler that throws its exception again after a `try` that ends with a `throw`.
 - A `switch` whose other groups leave the method, and the `finally` copy javac writes before the `catch`, can move the
   end of the range `DE_MIGHT_IGNORE` reads.
 - The bridge methods javac adds for generic and covariant overrides are not looked at for `NM_VERY_CONFUSING`, and a
@@ -3582,7 +3585,11 @@ Known differences, also with `--spotbugs-exact`:
 - SpotBugs reports `OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE` for a lambda made while a stream is open, which cannot
   throw. The engine does not.
 
-@@NUM@@
+Compared with SpotBugs on 42 libraries, counting the findings that are shown: 93 match, 16 are missed (8 of them
+`UC_USELESS_VOID_METHOD`, #7437) and 9 are extra. Of the misses, 3 are in classes older versions of javac compiled.
+
+The patterns cost 4 to 9 of 65 CPU seconds on solr-core (349,000 lines) and about 1 of 31 on hadoop-common (309,000
+lines), SpotBugs rules alone on the quicker engine build, with a few seconds between two runs of the same rules.
 
 ### Untrusted input patterns (FindSecBugs)
 
