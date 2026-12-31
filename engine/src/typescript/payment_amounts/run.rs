@@ -1,8 +1,10 @@
-use super::entries::{Entries, Handler, Kind, Route, decorator_name};
+use super::entries::{Entries, Handler, Kind, Route};
 use super::judge::{Finding, Judge};
 use super::words;
 use crate::typescript::support::words::words as split;
-use crate::typescript::value_flow::{Field, Machine, Object, Origin, Project, Shape, Value, key_name, segments};
+use crate::typescript::value_flow::{
+    Field, Machine, Object, Origin, Project, Shape, Value, decorator_name, key_name, parameter_name, segments,
+};
 use oxc_ast::ast::{Argument, ClassElement, Expression, FormalParameter};
 
 struct Gate<'a> {
@@ -66,11 +68,6 @@ pub fn applying<'e, 'a>(entries: &'e Entries<'a>, routes: &[&'e Route<'a>]) -> V
     found
 }
 
-fn parameter_names(parameter: &FormalParameter, at: usize) -> String {
-    let id = parameter.pattern.get_binding_identifier();
-    id.map_or_else(|| format!("argument{at}"), |id| id.name.to_string())
-}
-
 fn decorated<'a>(parameter: &FormalParameter<'a>, at: usize) -> Value<'a> {
     for one in &parameter.decorators {
         let root = match decorator_name(&one.expression) {
@@ -87,7 +84,7 @@ fn decorated<'a>(parameter: &FormalParameter<'a>, at: usize) -> Value<'a> {
             _ => None,
         };
         let path = key.map_or_else(|| root.to_string(), |key| format!("{root}.{key}"));
-        return Value::caller(Origin::of(&path, &parameter_names(parameter, at)));
+        return Value::caller(Origin::of(&path, &parameter_name(parameter, at)));
     }
     Value::server()
 }
@@ -97,7 +94,7 @@ fn arguments<'a>(handler: &Handler<'a>) -> Vec<Value<'a>> {
     let each = |at: usize, parameter: &FormalParameter<'a>| match handler.kind {
         Kind::Request if at == 0 => Value::shaped(Shape::Request(None)),
         Kind::Caller => {
-            let name = parameter_names(parameter, at);
+            let name = parameter_name(parameter, at);
             Value::caller(Origin::of(&name, &name))
         }
         Kind::Nest => decorated(parameter, at),

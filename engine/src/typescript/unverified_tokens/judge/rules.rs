@@ -1,7 +1,7 @@
 use super::calls::call;
 use super::opaque;
 use super::{Judge, Kind, VERIFIED, claims_in, is_ignored, tokens_in};
-use crate::typescript::value_flow::{Call, Rules, Shape, Value};
+use crate::typescript::value_flow::{Call, Rules, Shape, Value, Write};
 
 const REFUSALS: [&str; 13] = [
     "throw ",
@@ -64,6 +64,14 @@ impl Judge {
         }
     }
 
+    /// Verifies the tokens that the claims of a value were decoded from.
+    fn verify_decoded(&mut self, value: &Value) {
+        for (id, _) in claims_in(value) {
+            let found = self.candidates.get(id).map(|one| one.tokens.clone());
+            self.verify(found.unwrap_or_default());
+        }
+    }
+
     /// The claims that a refusal or a choice depends on.
     fn decides(&mut self, test: &Value, refuses: bool) {
         for (id, field) in claims_in(test) {
@@ -96,10 +104,7 @@ impl<'a> Rules<'a> for Judge {
                 self.verify(tokens_in(one));
             }
             if other.reaching().iter().any(|origin| origin.path.starts_with(VERIFIED)) {
-                for (id, _) in claims_in(one) {
-                    let found = self.candidates.get(id).map(|one| one.tokens.clone());
-                    self.verify(found.unwrap_or_default());
-                }
+                self.verify_decoded(one);
             }
         }
     }
@@ -159,19 +164,21 @@ impl<'a> Rules<'a> for Judge {
         }
     }
 
-    fn stored(&mut self, base: &Value<'a>, object: &'a str, key: &str, value: &Value<'a>) -> bool {
-        let of_request = matches!(base.shape, Shape::Caller) && claims_in(base).is_empty() && !LOGGED.contains(&key);
-        let mut parts = object.split(['.', '?', '[']).skip(1);
+    fn stored(&mut self, write: &Write<'_, 'a>) -> bool {
+        let base = write.base;
+        let of_request =
+            matches!(base.shape, Shape::Caller) && claims_in(base).is_empty() && !LOGGED.contains(&write.key);
+        let mut parts = write.object.split(['.', '?', '[']).skip(1);
         let kept = parts.any(|part| part == "locals" || part == "session");
-        if !(of_request || kept) || claims_in(value).is_empty() {
+        if !(of_request || kept) || claims_in(write.value).is_empty() {
             return false;
         }
-        let kind = if object.contains(".session") {
+        let kind = if write.object.contains(".session") {
             Kind::Token
         } else {
             Kind::User
         };
-        self.trusted(value, kind);
+        self.trusted(write.value, kind);
         true
     }
 

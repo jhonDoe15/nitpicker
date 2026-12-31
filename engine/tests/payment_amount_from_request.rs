@@ -150,3 +150,18 @@ export async function pay(req, res) {
 ";
     assert_eq!(messages("paypal-http", paypal), [expected("req.body.total", "PayPal")]);
 }
+
+#[test]
+fn a_url_with_a_value_in_it_stays_a_url_beside_another_text_of_that_value() {
+    let paypal = "import axios from 'axios';
+export async function pay(req, res) {
+  const id = req.body.id;
+  const url = req.body.live ? `https://api-m.paypal.com/v2/checkout/orders?ref=${id}` : '' + id;
+  await axios.post(url, { purchase_units: [{ amount: { value: req.body.price } }] });
+}
+";
+    assert_eq!(
+        messages("paypal-either", paypal),
+        [expected("req.body.price", "PayPal")]
+    );
+}

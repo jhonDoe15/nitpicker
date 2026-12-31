@@ -99,13 +99,13 @@ fn answered(group: &str, index: usize, files: &[(String, String)]) -> Value {
 
 /// The message starts with the decoder that the marked call uses, or says that the token is parsed by hand.
 fn fits(message: &str, marked: &str) -> bool {
-    match marked.starts_with("JSON.parse(") {
-        true => message.starts_with("The token is parsed by hand"),
-        false => message
-            .split('`')
-            .nth(1)
-            .is_some_and(|name| !name.is_empty() && marked.starts_with(name)),
+    if marked.starts_with("JSON.parse(") {
+        return message.starts_with("The token is parsed by hand");
     }
+    message
+        .split('`')
+        .nth(1)
+        .is_some_and(|name| !name.is_empty() && marked.starts_with(name))
 }
 
 fn found(output: &Value) -> Vec<(String, usize, usize, String)> {
