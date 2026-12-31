@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { coverageGlobs, coverageOutputFile, coverageSourceFiles } from '../test-run.mts';
+import { hasMeasurableCode } from './runtime-code.mts';
 import { parseReportJson } from '../../quality-areas/typed/tooling.mts';
 import { formatProcessOutput } from '../../quality-areas/reporting/test-report.mts';
 import type { TestOptions } from '../typed/runner-types.mts';
@@ -110,9 +111,11 @@ export function coverageArguments(options: TestOptions, rootDir: string): string
 }
 
 export function assertSourcesCovered(options: TestOptions, rootDir: string): void {
-  const sources = coverageSourceFiles(options);
   const covered = new Set(
     Object.keys(fieldsOf(parseReportJson(readFileSync(coverageOutputFile(options), 'utf8')))),
+  );
+  const sources = coverageSourceFiles(options).filter(
+    (file) => covered.has(file) || hasMeasurableCode(file, readFileSync(file, 'utf8')),
   );
   const missing = sources.filter((file) => !covered.has(file));
   if (missing.length === 0) {
