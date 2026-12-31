@@ -1,6 +1,6 @@
 [package]
 name = "mimalloc-safe"
-version = "0.1.67"
+version = "0.2.1"
 edition = "2024"
 license = "MIT"
 description = "Stands in for the allocator that only the tsrs-lint binary uses, so the engine needs no CMake to build"
