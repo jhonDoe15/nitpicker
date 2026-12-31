@@ -23,9 +23,12 @@ use std::sync::Mutex;
 pub const ID: &str = "no-unused-public-item";
 const VENDORED: &[&str] = &["vendor", "vendored", "third_party", "third-party"];
 
-/// The items that may be reported, by the root of their repository.
+/// The items that may be reported, by the root of their repository, and what was read about each package.
 #[derive(Default)]
-pub struct UnusedPublicItem(Mutex<BTreeMap<PathBuf, Vec<Item>>>);
+pub struct UnusedPublicItem {
+    items: Mutex<BTreeMap<PathBuf, Vec<Item>>>,
+    manifests: kept::Manifests,
+}
 
 impl FileRule for UnusedPublicItem {
     fn id(&self) -> &'static str {
@@ -33,19 +36,19 @@ impl FileRule for UnusedPublicItem {
     }
 
     fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
-        if in_test_folder(&file.path) || items::left_alone(&file.text) || !in_private_library(file) {
+        if in_test_folder(&file.path) || items::left_alone(&file.text) || !in_private_library(file, &self.manifests) {
             return;
         }
         let found = items::of(&View::of(file));
         let folder = Path::new(&file.path).parent().filter(|_| !found.is_empty());
         let root = folder.map(root_of).filter(|root| !is_vendored(root, &file.path));
         if let Some(root) = root {
-            self.0.lock().expect("lock").entry(root).or_default().extend(found);
+            self.items.lock().expect("lock").entry(root).or_default().extend(found);
         }
     }
 
     fn finish(&self, _project: &Project, out: &mut Vec<Finding>) {
-        for (root, mut items) in std::mem::take(&mut *self.0.lock().expect("lock")) {
+        for (root, mut items) in std::mem::take(&mut *self.items.lock().expect("lock")) {
             let wanted = Wanted::new(items.iter().map(|item| item.name.as_str()));
             let Some(names) = Names::of(&root, &wanted) else {
                 continue;
@@ -68,11 +71,11 @@ fn is_vendored(root: &Path, path: &str) -> bool {
 
 /// Whether the file is a module of the library crate of a package that no registry hands on, and nothing around it
 /// says to keep dead code.
-fn in_private_library(file: &SourceFile) -> bool {
+fn in_private_library(file: &SourceFile, manifests: &kept::Manifests) -> bool {
     let path = crates::normal(Path::new(&file.path));
     let Some(package) = crates::manifest::of(&path).filter(|package| package.private && package.library) else {
         return false;
     };
     let place = package.crates.first().and_then(|library| library.locate(&path));
-    place.is_some_and(|place| !kept::around(&package, &place) && !kept::in_manifest(&package))
+    place.is_some_and(|place| !kept::around(&package, &place) && !manifests.allow_dead_code(&package))
 }

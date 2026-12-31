@@ -6,10 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { signalChildProcess } from '../../../../core/diff/execution/processes/children.mts';
 import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
-import { collectEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
-import { withFrozenListings } from '../../../../shared/project-files/scope/frozen-checks.mts';
 import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
-import { computeAheadPart, plainWarningsOf } from './reuse-ahead-compute.mts';
 import {
   HEARTBEAT_FILE,
   HEARTBEAT_MS,
@@ -18,8 +15,6 @@ import {
   STAMPS_FILE,
   STATUS_FILE,
 } from './reuse-files.mts';
-import { sourceStamps } from './reuse-request.mts';
-import { plannedRunRequest } from './planned/planned-request.mts';
 
 const COMPUTE = 'compute';
 const STOP_SIGNALS: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
@@ -34,11 +29,12 @@ function writeWhole(file: string, value: unknown): void {
   writeText(file, JSON.stringify(value));
 }
 
-function requestIn(folder: string): string {
+async function requestIn(folder: string): Promise<string> {
   const file = path.join(folder, REQUEST_FILE);
   if (existsSync(file)) {
     return readFileSync(file, 'utf8');
   }
+  const { plannedRunRequest } = await import('./planned/planned-request.mts');
   const planned = plannedRunRequest(folder);
   if (planned === undefined) {
     process.exit(1);
@@ -48,12 +44,20 @@ function requestIn(folder: string): string {
 }
 
 async function compute(folder: string): Promise<void> {
-  const warnings = plainWarningsOf(process);
-  const request = requestIn(folder);
-  const result = withFrozenListings(() => {
-    const stamps = sourceStamps(request);
+  const [notice, frozen, ahead, requests] = await Promise.all([
+    import('../../../../shared/engine/notices/notice-scope.mts'),
+    import('../../../../shared/project-files/scope/frozen-checks.mts'),
+    import('./reuse-ahead-compute.mts'),
+    import('./reuse-request.mts'),
+  ]);
+  const warnings = ahead.plainWarningsOf(process);
+  const request = await requestIn(folder);
+  const result = frozen.withFrozenListings(() => {
+    const stamps = requests.sourceStamps(request);
     writeWhole(path.join(folder, STAMPS_FILE), stamps);
-    const { value: part, notices } = collectEngineNotices(() => computeAheadPart(request));
+    const { value: part, notices } = notice.collectEngineNotices(() =>
+      ahead.computeAheadPart(request),
+    );
     return { stamps, part, notices };
   });
   await setImmediate();

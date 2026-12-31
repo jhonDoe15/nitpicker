@@ -78,12 +78,16 @@ export function reuseRequest(projectRoot: string, { projects, kotlin, policy }: 
 }
 
 /**
- * The only policy options the review rules read (`mainSourceTexts` and its siblings). The
+ * The only policy options the review rules read (`mainSourceTexts`, its siblings and the engine's setting). The
  * in-process run gets the same subset, so a rule that starts reading another option sees it
  * missing in both runs rather than only in the ahead one.
  */
 export function reviewPolicy(policy: JavaPolicy): JavaPolicy {
-  return { exclude: policy.exclude, neverReturns: policy['neverReturns'] };
+  return {
+    exclude: policy.exclude,
+    neverReturns: policy['neverReturns'],
+    engineSetting: policy.engineSetting,
+  };
 }
 
 function isPlainObject(value: object): boolean {

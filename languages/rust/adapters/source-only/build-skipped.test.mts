@@ -7,6 +7,7 @@ import { temporaryRootMaker, writeFiles } from '../../../../core/test-support/te
 import { configureRunnerAnalyzer } from '../../../../core/tooling/runner-language/configure/configure-runner.mts';
 import { createRustAnalyzers } from '../rust-analyzer.mts';
 import { analyzeRustSnapshot } from '../rust-runner.mts';
+import { fakeEngineScript } from '../test-support/fake-engine.mts';
 import { metadataJson } from '../test-support/cargo-messages.mts';
 import type { FindingRow, ProcessResult, Spawn } from '../rust-types.mts';
 
@@ -20,13 +21,8 @@ const ENGINE_FINDING = {
   column: 5,
   message: 'Sliced.',
 };
-const FAKE_ENGINE = [
-  `#!${process.execPath}`,
-  "const { writeFileSync } = process.getBuiltinModule('node:fs');",
-  "const out = process.argv[process.argv.indexOf('--out') + 1];",
-  `const report = ${JSON.stringify({ schemaVersion: 1, findings: [ENGINE_FINDING], handBacks: [] })};`,
-  'writeFileSync(out, JSON.stringify(report));',
-].join('\n');
+const REPORT = JSON.stringify({ schemaVersion: 1, findings: [ENGINE_FINDING], handBacks: [] });
+const FAKE_ENGINE = fakeEngineScript(`writeFileSync(out, ${JSON.stringify(REPORT)});`);
 const MISSING: ProcessResult = {
   stdout: '',
   stderr: '',

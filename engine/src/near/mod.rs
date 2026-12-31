@@ -1,4 +1,5 @@
 pub(crate) mod canonical;
+pub(crate) mod findings;
 pub(crate) mod inline;
 pub(crate) mod judge;
 pub(crate) mod kept;

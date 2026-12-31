@@ -3,6 +3,7 @@
 //! path this port cannot answer for exactly (characters outside the Basic Multilingual Plane, brace ranges `new RegExp`
 //! might reject, a source the JavaScript matcher does not cover) answers `None`.
 mod fast;
+mod globs;
 mod parse;
 mod quick;
 pub mod scan;
@@ -11,6 +12,7 @@ pub mod scan;
 mod tests;
 
 use crate::typescript::js_regex::{JsRegex, is_valid};
+pub use globs::Globs;
 pub use parse::js_trim;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -115,6 +117,10 @@ impl Matcher {
         matcher
     }
 
+    pub(crate) fn glob(&self) -> &str {
+        &self.0.glob
+    }
+
     pub fn is_match(&self, path: &str) -> Option<bool> {
         if path.is_empty() {
             return Some(false);
@@ -129,8 +135,8 @@ impl Matcher {
 
 /// `picomatch(globs, { ...options, ignore })`: any glob matches and no ignore glob does.
 pub struct Set {
-    globs: Vec<Matcher>,
-    ignore: Vec<Matcher>,
+    globs: Globs,
+    ignore: Globs,
 }
 
 impl Set {
@@ -138,7 +144,7 @@ impl Set {
         let build = |list: &[S]| {
             list.iter()
                 .map(|glob| Matcher::new(glob.as_ref(), opts))
-                .collect::<Option<Vec<_>>>()
+                .collect::<Option<Globs>>()
         };
         Some(Set {
             globs: build(globs)?,
@@ -147,20 +153,11 @@ impl Set {
     }
 
     pub fn is_match(&self, path: &str) -> Option<bool> {
-        if !any(&self.globs, path)? {
+        if !self.globs.any(path)? {
             return Some(false);
         }
-        Some(!any(&self.ignore, path)?)
+        Some(!self.ignore.any(path)?)
     }
-}
-
-fn any(matchers: &[Matcher], path: &str) -> Option<bool> {
-    for matcher in matchers {
-        if matcher.is_match(path)? {
-            return Some(true);
-        }
-    }
-    Some(false)
 }
 
 /// picomatch's string helpers.

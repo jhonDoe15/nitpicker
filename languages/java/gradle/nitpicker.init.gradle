@@ -1434,7 +1434,7 @@ allprojects {
                     }
                 }
             }
-            onlyIf { analyzedClassDirs().any { it.exists() && it.list()?.length } }
+            onlyIf { hasClassFiles(analyzedClassDirs()) }
         }
 
         tasks.register('nitpickerFormat') { task ->

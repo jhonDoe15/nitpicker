@@ -186,6 +186,11 @@ export function uncheckedGradleCode(root: string, files: readonly string[]): str
   return [...new Set([...missed, ...loose])].toSorted();
 }
 
+/** Whether the settings of a folder include builds with code of their own. */
+export function declaresGradleComposite(directory: string): boolean {
+  return includedSourceBuilds(directory).length > 0;
+}
+
 export function gradleComposite(root: string, files: readonly string[]): WorkspaceDeclaration {
   const builds = includedSourceBuilds(root);
   if (builds.length === 0) {

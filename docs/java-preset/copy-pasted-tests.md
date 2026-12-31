@@ -1,7 +1,7 @@
 # Copy-pasted tests
 
 Three or more test methods of one class whose bodies are the same once literals are ignored are an
-enforceable `pmd/CopyPastedTest` finding (`languages/java/adapters/review-rules/copy-pasted-tests/`),
+enforceable `pmd/CopyPastedTest` finding (`engine/src/java/review/copied_tests/`),
 in the Java and Kotlin presets alike. It is the counterpart of `nitpicker/no-copy-pasted-tests` of the
 TypeScript preset. A copy per case hides which value is the case and makes a new case a copy-paste; a
 table has one row per case and one body to read. The rule prints as a PMD rule like the other test

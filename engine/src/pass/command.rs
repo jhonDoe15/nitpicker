@@ -86,6 +86,8 @@ pub fn run(args: &[String]) {
     }
     let out = arguments.required(out, "--out");
     let listed = listed(&arguments.required(steps, "--steps"));
+    let rust = listed.iter().filter(|(command, _)| command.starts_with("rust")).count();
+    let _parses = (rust > 0).then(crate::rust::crates::listed::keeping);
     let planned: Vec<Planned> = listed.into_iter().map(planned).collect();
     let reading = planned.iter().filter_map(|planned| match planned {
         Planned::Step(step) => Some(&**step),

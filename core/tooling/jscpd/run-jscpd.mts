@@ -30,7 +30,7 @@ type Request = Omit<Scanned, 'settings'> & {
 
 export const DUPLICATES_TOOL = 'duplicates';
 export const DUPLICATES_REPORT = 'duplicates.json';
-const JSCPD_SETTINGS = { minTokens: 50, minLines: 5, threshold: 100, mode: DUPLICATES_MODE };
+const JSCPD_SETTINGS = { minTokens: 50, minLines: 5, mode: DUPLICATES_MODE };
 const PATTERN_WILDCARD = /[*?]/u;
 
 export function insideReportRoot(reportRoot: string, ...segments: string[]): string {
