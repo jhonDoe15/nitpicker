@@ -2,6 +2,7 @@ package p;
 
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import org.apache.ibatis.annotations.Select;
 import org.springframework.data.mongodb.core.query.Query;
 
 public class BuiltEdges {
@@ -56,6 +57,14 @@ public class BuiltEdges {
 
     String schemaName() {
         return "select id from ${schema}.customer limit ? offset ?"; // reported
+    }
+
+    interface Rows {
+        @Select({"select id from customer", "limit #{size} offset #{start}"})
+        List<String> inTwoStrings(int size, int start); // reported on the line above
+
+        @Select({"select id from customer", "order by id limit #{size} offset #{start}"})
+        List<String> sortedInTwoStrings(int size, int start);
     }
 
     interface Loader {
