@@ -1,6 +1,8 @@
 //! The command line: which subcommand runs, its flags, `--help`, `--version` and the exit statuses.
 pub mod args;
+pub mod checks;
 pub mod help;
+mod help_settings;
 pub mod java;
 pub mod rules;
 pub mod typescript;

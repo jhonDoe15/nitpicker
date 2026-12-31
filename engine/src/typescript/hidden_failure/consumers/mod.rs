@@ -73,13 +73,14 @@ pub fn method_subject(function: At) -> Option<String> {
     Some(format!("{class}.{}", name.display()))
 }
 
-pub fn handled<'w>(
-    world: &World<'w>,
-    given: At<'w>,
-    library: Library,
-    settle: Settle,
-    queue: Option<String>,
-) -> Option<Consumer<'w>> {
+pub struct Taken {
+    pub library: Library,
+    pub settle: Settle,
+    pub queue: Option<String>,
+}
+
+pub fn handled<'w>(world: &World<'w>, given: At<'w>, taken: Taken) -> Option<Consumer<'w>> {
+    let Taken { library, settle, queue } = taken;
     let handler = origin::function(world, given)?;
     let subject = method_subject(handler)
         .or_else(|| queue.clone())

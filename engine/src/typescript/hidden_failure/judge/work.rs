@@ -177,19 +177,15 @@ impl<'w, 'c> Body<'w, 'c> {
                     .any(|above| matches!(above.kind(), AstKind::FormalParameter(_)))
             })
         };
-        match iterated.member() {
-            Some((object, name)) => {
-                matches!(name, "Records" | "messages") && (in_handler(object) || destructured(object))
-            }
-            None => {
-                let takes_in_batches = matches!(
-                    consumer.library,
-                    Library::PgBoss | Library::PgBossBatch | Library::SqsConsumer
-                );
-                takes_in_batches && in_handler(iterated)
-                    || matches!(iterated.text(), "Records" | "messages") && destructured(iterated)
-            }
-        }
+        let Some((object, name)) = iterated.member() else {
+            let takes_in_batches = matches!(
+                consumer.library,
+                Library::PgBoss | Library::PgBossBatch | Library::SqsConsumer
+            );
+            return takes_in_batches && in_handler(iterated)
+                || matches!(iterated.text(), "Records" | "messages") && destructured(iterated);
+        };
+        matches!(name, "Records" | "messages") && (in_handler(object) || destructured(object))
     }
 
     pub fn is_one_of_many(&self, region: At<'w>) -> bool {
@@ -233,13 +229,8 @@ impl<'w, 'c> Body<'w, 'c> {
         })
     }
 
-    pub fn settles(&self, site: &Site<'w>) -> bool {
-        let Some(consumer) = self.consumer else { return true };
-        if consumer.settle == Settle::Return {
-            return true;
-        }
-        let first = consumer.handler.parameters().first().and_then(|first| first.bound());
-        let is_settle = |at: &At<'w>| match (consumer.settle, at.kind()) {
+    fn is_settle(&self, settle: Settle, at: At<'w>) -> bool {
+        match (settle, at.kind()) {
             (Settle::Call(name), AstKind::CallExpression(_)) => at.called() == name,
             (Settle::Done, AstKind::CallExpression(_)) => {
                 at.called() == "done"
@@ -248,35 +239,49 @@ impl<'w, 'c> Body<'w, 'c> {
                         .first()
                         .is_none_or(|given| matches!(given.text(), "null" | "undefined"))
             }
-            (Settle::GivenBack, AstKind::ReturnStatement(it)) => it
-                .argument
-                .as_ref()
-                .is_some_and(|value| at.to(value).bare().name().is_some_and(|name| Some(name) == first)),
+            (Settle::GivenBack, AstKind::ReturnStatement(it)) => it.argument.as_ref().is_some_and(|value| {
+                let first = self.function.parameters().first().and_then(|first| first.bound());
+                at.to(value).bare().name().is_some_and(|name| Some(name) == first)
+            }),
             _ => false,
-        };
-        let settles: Vec<At<'w>> = self.function.all().filter(is_settle).collect();
+        }
+    }
+
+    pub fn settles(&self, site: &Site<'w>) -> bool {
+        let Some(consumer) = self.consumer else { return true };
+        if consumer.settle == Settle::Return {
+            return true;
+        }
+        let settles: Vec<At<'w>> = self
+            .function
+            .all()
+            .filter(|at| self.is_settle(consumer.settle, *at))
+            .collect();
         let is_early = |at: &At<'w>| at.span().end <= site.region.span().start && !apart(*at, site.region);
         if consumer.settle != Settle::GivenBack && settles.iter().any(is_early) {
             return false;
         }
-        let leaves = site.handler.is_some_and(|handler| {
-            handler.own().any(|at| {
-                matches!(
-                    at.kind(),
-                    AstKind::ReturnStatement(_) | AstKind::BreakStatement(_) | AstKind::ContinueStatement(_)
-                )
-            })
-        });
-        let finalizer = match site.region.kind() {
-            AstKind::TryStatement(it) => it.finalizer.as_ref().map(|last| site.region.to(&**last)),
-            _ => None,
-        };
-        settles.into_iter().any(|at| {
-            site.handler.is_some_and(|handler| handler.holds(at))
-                || finalizer.is_some_and(|last| last.holds(at))
-                || !leaves && at.span().start >= site.region.span().end && !apart(at, site.region)
-        })
+        settles.into_iter().any(|at| settles_after(site, at))
     }
+}
+
+fn leaves(handler: At) -> bool {
+    handler.own().any(|at| {
+        matches!(
+            at.kind(),
+            AstKind::ReturnStatement(_) | AstKind::BreakStatement(_) | AstKind::ContinueStatement(_)
+        )
+    })
+}
+
+fn settles_after(site: &Site, at: At) -> bool {
+    let finalizer = match site.region.kind() {
+        AstKind::TryStatement(it) => it.finalizer.as_ref().map(|last| site.region.to(&**last)),
+        _ => None,
+    };
+    site.handler.is_some_and(|handler| handler.holds(at))
+        || finalizer.is_some_and(|last| last.holds(at))
+        || !site.handler.is_some_and(leaves) && at.span().start >= site.region.span().end && !apart(at, site.region)
 }
 
 fn is_used_later_or_kept(call: At) -> bool {

@@ -1,4 +1,4 @@
-use super::{Consumer, Library, Settle, handled, origin};
+use super::{Consumer, Library, Settle, Taken, handled, origin};
 use crate::typescript::outlived_timeout::world::World;
 use crate::typescript::outlived_timeout::world::at::At;
 use oxc_ast::AstKind;
@@ -10,8 +10,16 @@ fn last_handler<'w>(world: &World<'w>, call: At<'w>) -> Option<At<'w>> {
         .find(|argument| origin::function(world, *argument).is_some())
 }
 
-fn option<'w>(world: &World<'w>, call: At<'w>, index: usize, name: &str) -> Option<At<'w>> {
-    let object = world.object(call.argument(index)?)?;
+fn returning(library: Library, queue: Option<String>) -> Taken {
+    Taken {
+        library,
+        settle: Settle::Return,
+        queue,
+    }
+}
+
+fn option<'w>(world: &World<'w>, call: At<'w>, name: &str) -> Option<At<'w>> {
+    let object = world.object(call.argument(1)?)?;
     world.property(object, name)
 }
 
@@ -26,16 +34,17 @@ fn processed<'w>(world: &World<'w>, call: At<'w>, object: At<'w>) -> Option<Cons
     let takes_done = library == Library::Bull
         && origin::function(world, given).is_some_and(|handler| handler.parameters().len() > 1);
     let settle = if takes_done { Settle::Done } else { Settle::Return };
-    handled(world, given, library, settle, origin::queue_name(world, object))
+    let queue = origin::queue_name(world, object);
+    handled(world, given, Taken { library, settle, queue })
 }
 
 fn worked<'w>(world: &World<'w>, call: At<'w>, object: At<'w>) -> Option<Consumer<'w>> {
     if !origin::is_from(world, object, &["pg-boss"]) {
         return None;
     }
-    let size = option(world, call, 1, "batchSize").and_then(|size| world.number(size));
+    let size = option(world, call, "batchSize").and_then(|size| world.number(size));
     let is_batch = size.is_some_and(|size| size > 1.0);
-    if option(world, call, 1, "perJobResults").is_some_and(|set| set.text() == "true") {
+    if option(world, call, "perJobResults").is_some_and(|set| set.text() == "true") {
         return None;
     }
     let library = if is_batch {
@@ -44,7 +53,7 @@ fn worked<'w>(world: &World<'w>, call: At<'w>, object: At<'w>) -> Option<Consume
         Library::PgBoss
     };
     let queue = call.argument(0).and_then(|name| world.string(name));
-    handled(world, last_handler(world, call)?, library, Settle::Return, queue)
+    handled(world, last_handler(world, call)?, returning(library, queue))
 }
 
 pub fn of<'w>(world: &World<'w>, at: At<'w>) -> Option<Consumer<'w>> {
@@ -54,7 +63,7 @@ pub fn of<'w>(world: &World<'w>, at: At<'w>) -> Option<Consumer<'w>> {
             return None;
         }
         let queue = at.argument(0).and_then(|name| world.string(name));
-        return handled(world, at.argument(1)?, Library::BullMq, Settle::Return, queue);
+        return handled(world, at.argument(1)?, returning(Library::BullMq, queue));
     }
     let (object, method) = at.callee()?.member()?;
     match method {
@@ -62,7 +71,7 @@ pub fn of<'w>(world: &World<'w>, at: At<'w>) -> Option<Consumer<'w>> {
         "work" => worked(world, at, object),
         "define" if origin::is_from(world, object, &["agenda", "@hokify/agenda"]) => {
             let queue = at.argument(0).and_then(|name| world.string(name));
-            handled(world, last_handler(world, at)?, Library::Agenda, Settle::Return, queue)
+            handled(world, last_handler(world, at)?, returning(Library::Agenda, queue))
         }
         _ => None,
     }

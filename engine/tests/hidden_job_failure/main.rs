@@ -173,7 +173,7 @@ macro_rules! case_files {
     ($($test:ident $file:literal)*) => {
         $(#[test]
         fn $test() {
-            assert_cases(include_str!(concat!("hidden_job_failure/", $file)));
+            assert_cases(include_str!($file));
         })*
     };
 }
@@ -208,8 +208,6 @@ fn told(text: &str) -> Vec<String> {
 
 #[test]
 fn the_message_names_what_the_queue_does_and_the_fix() {
-    let expected: Vec<&str> = include_str!("hidden_job_failure/messages/expected.txt")
-        .lines()
-        .collect();
-    assert_eq!(told(include_str!("hidden_job_failure/messages/code.txt")), expected);
+    let expected: Vec<&str> = include_str!("messages/expected.txt").lines().collect();
+    assert_eq!(told(include_str!("messages/code.txt")), expected);
 }

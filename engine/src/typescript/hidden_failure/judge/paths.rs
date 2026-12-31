@@ -27,6 +27,28 @@ fn has_left(unit: At, region: At) -> bool {
     false
 }
 
+fn is_other_branch(above: At, unit: At, region: At) -> bool {
+    match above.kind() {
+        AstKind::IfStatement(it) => {
+            let other = it.alternate.as_ref().map(|other| above.to(other));
+            let consequent = above.to(&it.consequent);
+            other.is_some_and(|other| {
+                consequent.holds(unit) && other.holds(region) || other.holds(unit) && consequent.holds(region)
+            })
+        }
+        AstKind::SwitchStatement(_) => true,
+        _ => false,
+    }
+}
+
+fn is_way_out(above: At, below: At) -> bool {
+    match above.kind() {
+        AstKind::CatchClause(_) => true,
+        AstKind::IfStatement(it) => !above.to(&it.test).holds(below) && exits(below),
+        _ => false,
+    }
+}
+
 pub fn apart(unit: At, region: At) -> bool {
     if has_left(unit, region) {
         return true;
@@ -34,27 +56,10 @@ pub fn apart(unit: At, region: At) -> bool {
     let mut below = unit;
     for above in unit.ancestors() {
         if above.holds(region) {
-            return match above.kind() {
-                AstKind::IfStatement(it) => {
-                    let other = it.alternate.as_ref().map(|other| above.to(other));
-                    let consequent = above.to(&it.consequent);
-                    other.is_some_and(|other| {
-                        consequent.holds(unit) && other.holds(region) || other.holds(unit) && consequent.holds(region)
-                    })
-                }
-                AstKind::SwitchStatement(_) => true,
-                _ => false,
-            };
+            return is_other_branch(above, unit, region);
         }
-        match above.kind() {
-            AstKind::CatchClause(_) => return true,
-            AstKind::IfStatement(it) => {
-                let is_test = above.to(&it.test).holds(below);
-                if !is_test && exits(below) {
-                    return true;
-                }
-            }
-            _ => {}
+        if is_way_out(above, below) {
+            return true;
         }
         below = above;
     }

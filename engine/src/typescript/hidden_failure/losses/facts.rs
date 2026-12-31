@@ -31,10 +31,14 @@ impl Facts {
                 let allocator = Allocator::default();
                 let shelf = Shelf::new(&allocator);
                 let world = World::new(&shelf, index);
-                let found = world.file(file).map_or_else(Vec::new, |file| {
-                    world.whole(file).all().filter_map(|at| scheduled(&world, at)).collect()
-                });
-                found
+                let Some(read) = world.file(file) else {
+                    return Vec::new();
+                };
+                world
+                    .whole(read)
+                    .all()
+                    .filter_map(|at| scheduled(&world, at))
+                    .collect::<Vec<_>>()
             })
             .collect();
         let reading = texts

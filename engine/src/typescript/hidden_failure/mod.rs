@@ -1,5 +1,6 @@
 mod consumers;
 mod judge;
+mod judged;
 mod losses;
 mod message;
 mod scan;
@@ -14,5 +15,5 @@ pub fn run(args: &[String]) {
     let ListedProject { out, project, names } = ListedProject::read(COMMAND, args, scan::is_read);
     let (findings, hand_backs) = scan::findings(COMMAND, &project, &names);
     let output = report::facts(COMMAND, hand_backs, json!({ "findings": findings }));
-    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+    crate::cli::args::write(&out, &format!("{output}\n"));
 }

@@ -1,4 +1,4 @@
-use super::{Consumer, Library, Settle, handled, origin};
+use super::{Consumer, Library, Settle, Taken, handled, origin};
 use crate::typescript::outlived_timeout::world::World;
 use crate::typescript::outlived_timeout::world::at::At;
 use oxc_ast::AstKind;
@@ -33,7 +33,15 @@ fn kafka<'w>(world: &World<'w>, call: At<'w>, consumer: At<'w>) -> Vec<Consumer<
                 _ => Settle::Return,
             };
             let given = world.property(options, name)?;
-            handled(world, given, Library::Kafka, settle, group.clone())
+            handled(
+                world,
+                given,
+                Taken {
+                    library: Library::Kafka,
+                    settle,
+                    queue: group.clone(),
+                },
+            )
         })
         .collect()
 }
@@ -47,7 +55,15 @@ fn amqp<'w>(world: &World<'w>, call: At<'w>, channel: At<'w>) -> Option<Consumer
         return None;
     }
     let queue = call.argument(0).and_then(|name| world.string(name));
-    handled(world, call.argument(1)?, Library::Amqp, Settle::Call("ack"), queue)
+    handled(
+        world,
+        call.argument(1)?,
+        Taken {
+            library: Library::Amqp,
+            settle: Settle::Call("ack"),
+            queue,
+        },
+    )
 }
 
 fn sqs<'w>(world: &World<'w>, call: At<'w>) -> Vec<Consumer<'w>> {
@@ -66,7 +82,15 @@ fn sqs<'w>(world: &World<'w>, call: At<'w>) -> Vec<Consumer<'w>> {
         .iter()
         .filter_map(|name| {
             let given = world.property(options, name)?;
-            let mut found = handled(world, given, Library::SqsConsumer, settle, None)?;
+            let mut found = handled(
+                world,
+                given,
+                Taken {
+                    library: Library::SqsConsumer,
+                    settle,
+                    queue: None,
+                },
+            )?;
             found.subject = (*name).to_string();
             Some(found)
         })
@@ -80,7 +104,15 @@ fn pubsub<'w>(world: &World<'w>, call: At<'w>, subscription: At<'w>) -> Option<C
     }
     let queue = origin::created(world, subscription, |code| code.called() == "subscription")
         .and_then(|made| world.string(made.argument(0)?));
-    handled(world, call.argument(1)?, Library::PubSub, Settle::Call("ack"), queue)
+    handled(
+        world,
+        call.argument(1)?,
+        Taken {
+            library: Library::PubSub,
+            settle: Settle::Call("ack"),
+            queue,
+        },
+    )
 }
 
 pub fn of<'w>(world: &World<'w>, at: At<'w>) -> Vec<Consumer<'w>> {

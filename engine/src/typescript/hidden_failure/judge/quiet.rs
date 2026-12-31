@@ -65,6 +65,7 @@ pub struct Caught<'w> {
     pub returns: bool,
     pub does_something: bool,
     pub collects: bool,
+    pub depth: usize,
     pub written: Vec<Name<'w>>,
 }
 
@@ -80,19 +81,15 @@ pub fn is_logger(word: &str) -> bool {
 fn is_log(call: At) -> bool {
     let Some(callee) = call.callee() else { return false };
     let last_word = |text: &str| words(text).pop().unwrap_or_default();
-    match callee.member() {
-        Some((object, method)) => {
-            let owner = object.member().map_or_else(|| object.text(), |(_, name)| name);
-            object.text() == "console"
-                || LEVELS.contains(&method) && is_logger(&last_word(owner))
-                || words(method).first().is_some_and(|word| word == "log")
-                || object.text() == "process.stdout"
-        }
-        None => {
-            let name = callee.text();
-            is_logger(name) || words(name).first().is_some_and(|word| word == "log")
-        }
-    }
+    let Some((object, method)) = callee.member() else {
+        let name = callee.text();
+        return is_logger(name) || words(name).first().is_some_and(|word| word == "log");
+    };
+    let owner = object.member().map_or_else(|| object.text(), |(_, name)| name);
+    object.text() == "console"
+        || LEVELS.contains(&method) && is_logger(&last_word(owner))
+        || words(method).first().is_some_and(|word| word == "log")
+        || object.text() == "process.stdout"
 }
 
 fn is_done(call: At) -> bool {
@@ -135,8 +132,11 @@ fn tells_elsewhere<'w>(world: &World<'w>, function: At<'w>, depth: usize) -> boo
 
 fn only_tells<'w>(world: &World<'w>, function: At<'w>, depth: usize) -> bool {
     let Some(body) = function.body() else { return false };
-    let mut caught = Caught::default();
-    world.step(1) && is_quiet(world, body, &mut caught, depth)
+    let mut caught = Caught {
+        depth,
+        ..Caught::default()
+    };
+    world.step(1) && is_quiet(world, body, &mut caught)
 }
 
 fn is_told_back(at: At) -> bool {
@@ -149,7 +149,7 @@ fn is_told_back(at: At) -> bool {
     })
 }
 
-fn collection<'w>(call: At<'w>) -> Option<Name<'w>> {
+fn collection(call: At<'_>) -> Option<Name<'_>> {
     let (object, method) = call.callee()?.member()?;
     let name = object.name().filter(|_| COLLECTS.contains(&method))?;
     let is_local = !matches!(name.declaration().kind(), AstKind::FormalParameter(_))
@@ -172,11 +172,49 @@ fn root(target: At) -> Option<Name> {
     }
 }
 
-fn children<'w>(at: At<'w>) -> impl Iterator<Item = At<'w>> {
+fn children(at: At<'_>) -> impl Iterator<Item = At<'_>> {
     at.all().skip(1).filter(move |inner| inner.parent() == at)
 }
 
-pub fn is_quiet<'w>(world: &World<'w>, at: At<'w>, caught: &mut Caught<'w>, depth: usize) -> bool {
+fn is_quiet_in_call<'w>(world: &World<'w>, at: At<'w>, caught: &mut Caught<'w>) -> bool {
+    caught.does_something = true;
+    let collected = collection(at).filter(|_| caught.collects);
+    let is_collected = collected.is_some() && !at.arguments().into_iter().any(is_told_back);
+    caught.written.extend(collected);
+    (is_collected || is_quiet_call(world, at, caught.depth))
+        && at
+            .arguments()
+            .into_iter()
+            .all(|argument| argument.is_function() || is_quiet(world, argument, caught))
+}
+
+fn is_quiet_write<'w>(world: &World<'w>, at: At<'w>, caught: &mut Caught<'w>) -> bool {
+    let AstKind::AssignmentExpression(it) = at.kind() else {
+        return false;
+    };
+    let target = at.to(&it.left);
+    let Some(name) = root(target).filter(|_| !target.text().starts_with("this.")) else {
+        return false;
+    };
+    caught.does_something = true;
+    caught.written.push(name);
+    is_quiet(world, at.to(&it.right), caught)
+}
+
+fn is_quiet_return<'w>(world: &World<'w>, at: At<'w>, caught: &mut Caught<'w>) -> bool {
+    let AstKind::ReturnStatement(it) = at.kind() else {
+        return false;
+    };
+    let Some(value) = it.argument.as_ref().map(|value| at.to(value)) else {
+        return true;
+    };
+    if value.text() != "undefined" {
+        caught.returns = true;
+    }
+    !is_told_back(value) && is_quiet(world, value, caught)
+}
+
+pub fn is_quiet<'w>(world: &World<'w>, at: At<'w>, caught: &mut Caught<'w>) -> bool {
     if !world.step(1) {
         return false;
     }
@@ -186,36 +224,10 @@ pub fn is_quiet<'w>(world: &World<'w>, at: At<'w>, caught: &mut Caught<'w>, dept
             let made = it.callee.get_identifier_reference().map(|name| name.name.as_str());
             matches!(made, Some("Date" | "Error"))
         }
-        AstKind::CallExpression(_) => {
-            caught.does_something = true;
-            let collected = collection(at).filter(|_| caught.collects);
-            let is_collected = collected.is_some() && !at.arguments().into_iter().any(is_told_back);
-            caught.written.extend(collected);
-            (is_collected || is_quiet_call(world, at, depth))
-                && at
-                    .arguments()
-                    .into_iter()
-                    .all(|argument| argument.is_function() || is_quiet(world, argument, caught, depth))
-        }
-        AstKind::AssignmentExpression(it) => {
-            let target = at.to(&it.left);
-            let Some(name) = root(target).filter(|_| !target.text().starts_with("this.")) else {
-                return false;
-            };
-            caught.does_something = true;
-            caught.written.push(name);
-            is_quiet(world, at.to(&it.right), caught, depth)
-        }
-        AstKind::ReturnStatement(it) => {
-            let Some(value) = it.argument.as_ref().map(|value| at.to(value)) else {
-                return true;
-            };
-            if value.text() != "undefined" {
-                caught.returns = true;
-            }
-            !is_told_back(value) && is_quiet(world, value, caught, depth)
-        }
+        AstKind::CallExpression(_) => is_quiet_in_call(world, at, caught),
+        AstKind::AssignmentExpression(_) => is_quiet_write(world, at, caught),
+        AstKind::ReturnStatement(_) => is_quiet_return(world, at, caught),
         AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) => true,
-        _ => children(at).all(|child| is_quiet(world, child, caught, depth)),
+        _ => children(at).all(|child| is_quiet(world, child, caught)),
     }
 }

@@ -1,5 +1,5 @@
 use super::consumers::Library;
-use super::judge::{Found, Hidden};
+use super::judged::{Found, Hidden};
 use crate::cli::typescript::shown;
 use std::path::Path;
 
@@ -25,6 +25,17 @@ fn message(effect: &str, caught: &'static str) -> Said {
     }
 }
 
+fn kafka() -> Said {
+    Said {
+        thrown: ", and send the message to a dead-letter topic here",
+        ..message(
+            "so Kafka moves on and the message is lost",
+            "Send the message to a dead-letter topic here. Throw only when a later try can succeed, because \
+             KafkaJS repeats the message or stops the consumer until it does.",
+        )
+    }
+}
+
 fn said(library: Library) -> Said {
     const RABBIT: &str = "so the message is acknowledged and RabbitMQ deletes it";
     const AGAIN: &str = "Throw the error again.";
@@ -47,14 +58,7 @@ fn said(library: Library) -> Said {
         ),
         Library::BeeQueue => job("Bee-Queue", AGAIN),
         Library::Agenda => job("Agenda", AGAIN),
-        Library::Kafka => Said {
-            thrown: ", and send the message to a dead-letter topic here",
-            ..message(
-                "so Kafka moves on and the message is lost",
-                "Send the message to a dead-letter topic here. Throw only when a later try can succeed, because \
-                 KafkaJS repeats the message or stops the consumer until it does.",
-            )
-        },
+        Library::Kafka => kafka(),
         Library::Amqp => message(
             RABBIT,
             "Call `nack(message, false, false)` in place of `ack`, which hands it to the dead-letter exchange of the \

@@ -43,9 +43,9 @@ fn read<'w>(world: &World<'w>, site: &mut Site<'w>, handler: At<'w>) -> bool {
             let is_value = !matches!(body.kind(), AstKind::FunctionBody(_));
             let is_nothing = is_value && matches!(body.text(), "undefined" | "{}");
             caught.returns = is_value && !matches!(body.kind(), AstKind::CallExpression(_)) && !is_nothing;
-            is_quiet(world, body, &mut caught, 0)
+            is_quiet(world, body, &mut caught)
         }
-        None => is_quiet(world, handler, &mut caught, 0),
+        None => is_quiet(world, handler, &mut caught),
     };
     site.returns = caught.returns;
     site.is_empty = !caught.does_something && !caught.returns;
@@ -149,17 +149,21 @@ impl Helpers {
             .into_iter()
             .find(|site| body.stands_alone(site.region))
             .map(|_| answers(function));
-        let found = own.or_else(|| {
-            let [only] = body.units()[..] else { return None };
-            let is_call = matches!(only.kind(), AstKind::CallExpression(_));
-            if !is_call || body.is_one_of_many(only) || !flows::ends_quietly(world, only) {
-                return None;
-            }
-            let called = origin::function(world, only.callee()?)?;
-            self.hides(world, called, left - 1)
-        });
+        let found = own.or_else(|| self.delegated(world, &body, left));
         self.known.insert((function.key(), left), found);
         found
+    }
+}
+
+impl Helpers {
+    fn delegated<'w>(&mut self, world: &World<'w>, body: &work::Body<'w, '_>, left: usize) -> Option<bool> {
+        let [only] = body.units()[..] else { return None };
+        let is_call = matches!(only.kind(), AstKind::CallExpression(_));
+        if !is_call || body.is_one_of_many(only) || !flows::ends_quietly(world, only) {
+            return None;
+        }
+        let called = origin::function(world, only.callee()?)?;
+        self.hides(world, called, left - 1)
     }
 }
 

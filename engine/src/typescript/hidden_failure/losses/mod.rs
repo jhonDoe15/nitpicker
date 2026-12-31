@@ -1,7 +1,6 @@
 pub mod facts;
 
 use super::consumers::Consumer;
-use super::judge::{Body, Site};
 use crate::typescript::outlived_timeout::world::World;
 use crate::typescript::outlived_timeout::world::at::At;
 use crate::typescript::support::words::words;
@@ -53,10 +52,6 @@ pub fn is_accepted_name<'w>(world: &World<'w>, consumer: &Consumer<'w>, work: &[
 
 pub fn comes_again(consumer: &Consumer, facts: &Facts) -> bool {
     consumer.queue.as_deref().is_some_and(|queue| facts.repeats(queue))
-}
-
-pub fn accepted<'w>(world: &World<'w>, consumer: &Consumer<'w>, body: &Body<'w, '_>, site: &Site<'w>) -> bool {
-    is_accepted_name(world, consumer, &body.work_in(site.protected))
 }
 
 fn listens<'w>(world: &World<'w>, function: At<'w>) -> bool {

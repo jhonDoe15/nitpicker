@@ -6,7 +6,7 @@ use oxc_ast::ast::{TSType, TSTypeAnnotation, TSTypeName};
 
 const MAX_HOPS: usize = 8;
 
-pub fn annotation<'w>(at: At<'w>) -> Option<&'w TSTypeAnnotation<'w>> {
+pub fn annotation(at: At<'_>) -> Option<&TSTypeAnnotation<'_>> {
     match at.kind() {
         AstKind::FormalParameter(it) => it.type_annotation.as_deref(),
         AstKind::VariableDeclarator(it) => it.type_annotation.as_deref(),
@@ -63,23 +63,26 @@ fn declared<'w>(world: &World<'w>, at: At<'w>) -> Option<At<'w>> {
     }
 }
 
+fn maker(code: At<'_>) -> Option<At<'_>> {
+    match code.kind() {
+        AstKind::CallExpression(_) => {
+            let callee = code.callee()?;
+            Some(callee.member().map_or(callee, |(object, _)| object))
+        }
+        AstKind::NewExpression(_) => code.callee(),
+        _ => None,
+    }
+}
+
 pub fn package<'w>(world: &World<'w>, at: At<'w>) -> Option<(String, String)> {
     let mut at = at;
     for _ in 0..MAX_HOPS {
         let value = world.value(at);
-        let next = match value {
-            Value::Package { package, path } => return Some((package, path)),
-            Value::Code(code) => match code.kind() {
-                AstKind::CallExpression(_) => {
-                    let callee = code.callee()?;
-                    Some(callee.member().map_or(callee, |(object, _)| object))
-                }
-                AstKind::NewExpression(_) => code.callee(),
-                _ => None,
-            },
-            _ => None,
-        };
-        let Some(next) = next else { break };
+        if let Value::Package { package, path } = value {
+            return Some((package, path));
+        }
+        let Value::Code(code) = value else { break };
+        let Some(next) = maker(code) else { break };
         at = next;
     }
     let place = match world.value(at) {
