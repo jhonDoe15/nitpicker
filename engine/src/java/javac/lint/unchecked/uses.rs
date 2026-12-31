@@ -4,6 +4,7 @@
 //! raw type in the same places (`Class<List>` into `Class<?>`). The engine reports a conversion in a declaration, an
 //! assignment, a `return` and an argument (`passed`), and leaves every other use it cannot place to javac.
 pub mod passed;
+mod target;
 
 use super::values::is_receiver;
 use super::{Unchecked, reifiable};
@@ -13,8 +14,8 @@ use tree_sitter::Node;
 
 pub enum Use<'t> {
     Fine,
-    /// javac converts the value with an unchecked conversion, reported at this node.
-    Converted(Node<'t>),
+    /// javac converts the value with an unchecked conversion, reported once at each of these nodes.
+    Converted(Vec<Node<'t>>),
     Unsure(&'static str),
 }
 
@@ -25,17 +26,34 @@ pub fn use_of<'t>(unchecked: &Unchecked, node: Node<'t>, kind: &Type) -> Use<'t>
         return Use::Unsure("a value of a raw type at the top of the file");
     };
     match context(unchecked, node, (holder, child), kind) {
-        Use::Converted(_) if parenthesized => {
-            Use::Unsure("a converted value in parentheses, which javac reports once per pair")
+        Use::Converted(_) if parenthesized && holder.kind() == "argument_list" => {
+            Use::Unsure("a converted argument in parentheses, which javac reports its own way")
+        }
+        Use::Converted(_) if holder.kind() == "enhanced_for_statement" => Use::Converted(vec![child]),
+        Use::Converted(mut at) => {
+            at.extend(parentheses(node));
+            Use::Converted(at)
         }
         found => found,
     }
 }
 
+/// The parentheses directly around a value, each of which javac converts again; those around a conditional or a
+/// switch already have the type it is converted to.
+fn parentheses(node: Node<'_>) -> Vec<Node<'_>> {
+    std::iter::successors(parent(node), |holder| parent(*holder))
+        .take_while(|holder| holder.kind() == "parenthesized_expression")
+        .collect()
+}
+
 fn context<'t>(unchecked: &Unchecked, node: Node<'t>, (holder, child): (Node<'t>, Node<'t>), kind: &Type) -> Use<'t> {
     match holder.kind() {
-        "expression_statement" if parent(holder).is_some_and(|rule| rule.kind() == "switch_rule") => {
-            Use::Unsure("the value of a switch rule")
+        "expression_statement" if target::switch_of(holder).is_some_and(|switch| !target::discards(switch)) => {
+            converted(unchecked, node, kind, target::of(unchecked, holder, child))
+        }
+        "yield_statement" => converted(unchecked, node, kind, target::of(unchecked, holder, child)),
+        "lambda_expression" if holder.child_by_field_name("body") == Some(child) => {
+            converted(unchecked, node, kind, target::of(unchecked, holder, child))
         }
         "enhanced_for_statement" => iterated_use(unchecked, holder, kind),
         "expression_statement"
@@ -59,13 +77,7 @@ fn context<'t>(unchecked: &Unchecked, node: Node<'t>, (holder, child): (Node<'t>
             converted(unchecked, node, kind, target)
         }
         "assignment_expression" => Use::Fine,
-        "return_statement" => {
-            let target = unchecked
-                .resolver
-                .returned_type(holder)
-                .filter(|_| inside_method(holder));
-            converted(unchecked, node, kind, target)
-        }
+        "return_statement" => converted(unchecked, node, kind, target::of(unchecked, holder, child)),
         _ => Use::Unsure("a value of a raw type used where the engine does not follow it"),
     }
 }
@@ -87,23 +99,38 @@ fn climbed(node: Node<'_>) -> (Option<Node<'_>>, Node<'_>, bool) {
     (None, child, parenthesized)
 }
 
-/// The value a `for (X x : value)` iterates: fine when the variable's type is reifiable and the elements come out of
-/// a raw class type as `Object`; an array of raw types converts each element, which goes to javac.
+/// The value a `for (X x : value)` iterates: fine when the variable's type is reifiable or `var` and the elements come
+/// out of a raw class type as `Object`; raw elements of an array or an `Iterable` are converted to a parameterized
+/// variable type, once for the loop.
 fn iterated_use<'t>(unchecked: &Unchecked, statement: Node<'t>, kind: &Type) -> Use<'t> {
     let Some(written) = statement.child_by_field_name("type") else {
         return Use::Unsure("a loop variable without a written type");
     };
-    let raw_top =
-        matches!(kind, Type::Class(name, arguments) if arguments.is_empty() && unchecked.lint.index.generic(name));
+    let index = unchecked.lint.index;
+    let raw = |kind: &Type| matches!(kind, Type::Class(name, arguments) if arguments.is_empty() && index.generic(name));
+    let target = unchecked
+        .resolver
+        .generic_type_node(written)
+        .filter(|_| unchecked.lint.file.text_of(written) != "var");
     let plain = unchecked.lint.file.text_of(written) == "var"
-        || unchecked
-            .resolver
-            .generic_type_node(written)
-            .is_some_and(|target| reifiable(&target) && !target.mentions_variable());
-    if raw_top && plain {
-        Use::Fine
-    } else {
-        Use::Unsure("the elements of a value of a raw type in a for loop")
+        || target
+            .as_ref()
+            .is_some_and(|target| reifiable(target) && !target.mentions_variable());
+    let element = match kind {
+        Type::Array(element) => Some(element.as_ref().clone()),
+        Type::Class(..) if !raw(kind) => index
+            .declared_arguments_as(kind, "java.lang.Iterable")
+            .and_then(|arguments| arguments.first().cloned()),
+        _ => None,
+    };
+    if raw(kind) && plain || element.as_ref().is_some_and(|element| raw(element) && plain) {
+        return Use::Fine;
+    }
+    match (element, target.filter(|target| unchecked.known(target))) {
+        (Some(element), Some(target)) if raw_conversion(unchecked, &element, &target) => {
+            Use::Converted(vec![statement])
+        }
+        _ => Use::Unsure("the elements of a value of a raw type in a for loop"),
     }
 }
 
@@ -162,7 +189,7 @@ fn converted<'t>(unchecked: &Unchecked, value: Node<'t>, kind: &Type, target: Op
         return Use::Fine;
     }
     if raw_conversion(unchecked, kind, &target) {
-        return Use::Converted(value);
+        return Use::Converted(vec![value]);
     }
     Use::Unsure("a value of a raw type converted to a type the engine does not judge")
 }
