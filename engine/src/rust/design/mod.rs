@@ -18,7 +18,8 @@ use crate::rust::typed::{self, Opened, Project};
 use crate::rust::{attributes, is_test, repeats};
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
 const PANICS: &[&str] = &["panic", "unreachable", "unimplemented", "todo"];
@@ -95,6 +96,7 @@ fn decided(opened: &Opened) -> Design {
         file,
         shown,
         model,
+        declared: RefCell::default(),
         found: Design::default(),
     };
     reader.items(file.tree.root_node());
@@ -127,6 +129,8 @@ struct Reader<'r, 'f> {
     file: &'f SourceFile,
     shown: &'r str,
     model: &'r Model<'f>,
+    /// The names the items of each block asked about declare.
+    declared: RefCell<HashMap<usize, HashSet<&'f str>>>,
     found: Design,
 }
 
@@ -233,23 +237,34 @@ impl<'f> Reader<'_, 'f> {
         std::iter::successors(Some(node), |inner| parent(*inner))
             .take_while(|inner| inner.kind() != "function_item")
             .any(|inner| {
-                let own: Vec<&str> = named_children(inner)
-                    .into_iter()
-                    .filter(|child| child.kind() == "attribute_item")
-                    .map(|child| self.file.text_of(child))
-                    .collect();
-                is_test(&attributes(self.file, inner)) || (inner.kind() == "match_arm" && is_test(&own))
+                is_test(&attributes(self.file, inner))
+                    || (inner.kind() == "match_arm" && is_test(&self.arm_attributes(inner)))
             })
+    }
+
+    /// The attributes a match arm holds as its own children.
+    fn arm_attributes(&self, arm: Node<'f>) -> Vec<&'f str> {
+        named_children(arm)
+            .into_iter()
+            .filter(|child| child.kind() == "attribute_item")
+            .map(|child| self.file.text_of(child))
+            .collect()
     }
 
     /// Whether a block around the node declares `name` itself, which the path of its module does not tell apart.
     fn declared_in_block(&self, at: Node<'f>, name: &str) -> bool {
         std::iter::successors(Some(at), |inner| parent(*inner))
             .filter(|inner| inner.kind() == "block")
-            .flat_map(named_children)
-            .any(|item| {
-                item.child_by_field_name("name")
-                    .is_some_and(|found| self.file.text_of(found) == name)
+            .any(|block| {
+                let mut declared = self.declared.borrow_mut();
+                let names = declared.entry(block.id()).or_insert_with(|| {
+                    named_children(block)
+                        .into_iter()
+                        .filter_map(|item| item.child_by_field_name("name"))
+                        .map(|found| self.file.text_of(found))
+                        .collect()
+                });
+                names.contains(name)
             })
     }
 

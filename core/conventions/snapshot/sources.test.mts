@@ -1,8 +1,10 @@
-import { mkdirSync, symlinkSync } from 'node:fs';
+import { mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { nestedCheckout, useGitCheckouts } from '../../diff/git/test-support/git-checkout.mts';
 import { commit, fixtureGit, useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
+import { tracedGit } from '../../projects/run/test-support/git-trace.mts';
 import { commitSource, headCommit, workingTreeSource } from '../sources.mts';
 
 const { createGitRepository, temporaryRoot } = useGitFixtures();
@@ -64,6 +66,98 @@ describe('a symbolic link in the sources', () => {
     expect(fromTree.readMany(['escape.txt', 'inside.txt'])).toEqual(
       fromCommit.readMany(['escape.txt', 'inside.txt']),
     );
+  });
+});
+
+function changedAfterCommit(): ReturnType<typeof headCommit> {
+  const { root } = createGitRepository({
+    'app/kept.txt': 'kept',
+    'app/edited.txt': 'before',
+    'app/removed.txt': 'gone',
+    'apps/other.txt': 'other',
+  });
+  writeFiles(root, { 'app/edited.txt': 'behind' });
+  rmSync(path.join(root, 'app/removed.txt'));
+  return headCommit(root);
+}
+
+describe('the files of a commit', () => {
+  it.each(['project', 'repository'] as const)(
+    'are read as committed (listed per %s)',
+    (listing) => {
+      const ref = changedAfterCommit();
+      const source = commitSource({
+        ...ref,
+        listing,
+        projectRoot: path.join(ref.repositoryRoot, 'app'),
+      });
+
+      const files = source.paths();
+
+      expect(Object.fromEntries(source.readMany(files))).toEqual({
+        'edited.txt': 'before',
+        'kept.txt': 'kept',
+        'removed.txt': 'gone',
+      });
+    },
+  );
+
+  it('are compared by the longer ids of a SHA-256 repository', () => {
+    const root = path.join(temporaryRoot('nitpicker-sha256-'), 'project');
+    writeFiles(root, { 'kept.txt': 'kept' });
+    fixtureGit(root, ['init', '--quiet', '--object-format=sha256']);
+    commit(root, 'first');
+    const ref = headCommit(root);
+    const questions = tracedGit(temporaryRoot, /built-in: git cat-file/u);
+
+    const texts = commitSource({ ...ref, projectRoot: ref.repositoryRoot }).readMany(['kept.txt']);
+
+    expect([texts, questions()]).toEqual([new Map([['kept.txt', 'kept']]), []]);
+  });
+
+  it('ask git for no text that the working tree still holds', () => {
+    const { repositoryRoot, commitSha } = changedAfterCommit();
+    const questions = tracedGit(temporaryRoot, /built-in: git cat-file/u);
+    const source = commitSource({ repositoryRoot, commitSha, projectRoot: repositoryRoot });
+
+    source.readMany(['app/kept.txt', 'apps/other.txt']);
+    const unchanged = questions().length;
+    source.readMany(['app/kept.txt', 'app/edited.txt']);
+
+    expect([unchanged, questions().length]).toEqual([0, 1]);
+  });
+
+  it('are listed once for all projects that share the commit', () => {
+    const { repositoryRoot, commitSha } = changedAfterCommit();
+    const questions = tracedGit(temporaryRoot, /built-in: git ls-tree/u);
+
+    const listed = ['app', 'apps'].map((project) =>
+      commitSource({
+        repositoryRoot,
+        commitSha,
+        listing: 'repository',
+        projectRoot: path.join(repositoryRoot, project),
+      }).paths(),
+    );
+
+    expect(listed.map((files) => files.length)).toEqual([3, 1]);
+    expect(questions()).toHaveLength(1);
+  });
+
+  it('are listed per project in a clone that fetches missing files on demand', () => {
+    const { repositoryRoot, commitSha } = changedAfterCommit();
+    fixtureGit(repositoryRoot, ['config', 'remote.origin.promisor', 'true']);
+    const questions = tracedGit(temporaryRoot, /built-in: git ls-tree/u);
+
+    const listed = commitSource({
+      repositoryRoot,
+      commitSha,
+      listing: 'repository',
+      projectRoot: path.join(repositoryRoot, 'app'),
+    }).paths();
+
+    expect(listed).toHaveLength(3);
+    expect(questions().map((question) => question.split(' ').at(-1))).toEqual(['app/']);
   });
 });
 
