@@ -4,7 +4,8 @@
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::bindings::Bindings;
-use crate::rust::bindings::scopes::{binds, pattern_of};
+use crate::rust::bindings::declared::declared;
+use crate::rust::bindings::scopes::binds;
 use crate::rust::tree::RustTree;
 use std::rc::Rc;
 
@@ -280,26 +281,9 @@ pub fn holder_value(view: &View, holder: u32) -> Option<u32> {
 pub fn declaration(view: &View, used: u32, name: &str) -> Option<u32> {
     let function = outer_function(view, used)?;
     let at = view.nodes[used as usize].start;
-    let mut found = None;
-    for node in view
-        .below(function)
-        .filter(|node| view.nodes[*node as usize].start < at)
-    {
-        let Some((holder, pattern, scope)) = pattern_of(view, node) else {
-            continue;
-        };
-        if scope.contains(&at)
-            && view
-                .below(pattern)
-                .any(|inner| view.text(inner) == name && binds(view, inner))
-        {
-            let closure = view
-                .parent(holder)
-                .filter(|list| view.kind(*list) == "closure_parameters");
-            found = closure.or(Some(holder));
-        }
-    }
-    found
+    let names = declared(view, function);
+    let mut bindings = names.get(name)?.iter().rev();
+    bindings.find(|(scope, _)| scope.contains(&at)).map(|(_, found)| *found)
 }
 
 /// Where the binding of `name` that `used` reads gets its value.

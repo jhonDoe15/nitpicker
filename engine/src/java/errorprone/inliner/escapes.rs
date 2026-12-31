@@ -15,7 +15,10 @@ pub(super) fn unsafe_escapes(text: &str, root: Node) -> bool {
         let decoded = u32::from_str_radix(&digits, 16)
             .ok()
             .filter(|_| hex)
-            .and_then(char::from_u32);
+            .and_then(|code| match code {
+                0xD800..=0xDFFF => Some(char::REPLACEMENT_CHARACTER),
+                code => char::from_u32(code),
+            });
         let Some(character) = decoded.filter(|character| *character != '\\') else {
             return true;
         };
@@ -55,6 +58,8 @@ mod tests {
         assert!(!unsafe_in("/** caf\\u00e9 */ class A {}"));
         assert!(!unsafe_in("class A { // caf\\u00e9 and \\u002a\\u002f\n}"));
         assert!(!unsafe_in("class A { String s = \"caf\\u00e9\"; }"));
+        assert!(!unsafe_in("class A { String s = \"\\uD83D\\uDCA9\"; char c = '\\uDBFF'; }"));
+        assert!(!unsafe_in("class A { // \\uD83D\n}"));
     }
 
     #[test]
@@ -64,6 +69,7 @@ mod tests {
         assert!(unsafe_in("/** C:\\users */ class A {}"));
         assert!(unsafe_in("class A { String s = \"\\u0022\"; }"));
         assert!(unsafe_in("class A { int caf\\u00e9 = 1; }"));
+        assert!(unsafe_in("class A { int a\\uD83D = 1; }"));
         assert!(unsafe_in("class A { String s = \"\\\\\\u0022\"; }"));
         assert!(unsafe_in("class A { // \\u005c\\\\u000a int x;\n}"));
         assert!(unsafe_in("class A { // \\u+123\n}"));

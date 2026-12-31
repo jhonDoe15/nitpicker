@@ -2215,8 +2215,8 @@ By default a run whose module the engine covers starts no SpotBugs at all, even 
 rebuilt yet (#4499): the engine's patterns are the SpotBugs findings, and the patterns of the detectors in
 `languages/java/builds/spotbugs/detectors/spotbugs-left.json` are no longer reported. On Spring Boot that JVM was
 about 2,270 of 5,970 CPU seconds (38%) for 541 of 1,505 findings, most of them `CRLF_INJECTION_LOGS` and
-`IMPROPER_UNICODE` after #4498. `NITPICKER_SPOTBUGS_JVM=1` (any non-blank value) keeps SpotBugs running beside the
-engine for those detectors, as before. A module outside the engine's plan (Kotlin, annotation processors other than
+`IMPROPER_UNICODE` after #4498; the engine reports both itself since #2520. `NITPICKER_SPOTBUGS_JVM=1` (any non-blank
+value) keeps SpotBugs running beside the engine for those detectors, as before. A module outside the engine's plan (Kotlin, annotation processors other than
 Lombok, project SpotBugs settings, no classes of `compileJava`, Java files another language's compiler compiled)
 still runs SpotBugs, with a run note that says why, and so does a module the engine hands back; an engine that is off or fails leaves a notice and starts no SpotBugs (#4501). A Lombok module runs fewer patterns on the
 engine, so by default it loses the ones the engine leaves to SpotBugs there too.
@@ -3341,6 +3341,63 @@ measured:
 Real code: commons-lang 3.14.0, jackson-databind 2.17.0 and mybatis 3.5.16 (release jars, sources jars) give the
 same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not modelled as safe for SQL yet
 (#3614).
+
+#### Log forging and the other injection sinks (#2520)
+
+`CRLF_INJECTION_LOGS`, `XPATH_INJECTION`, `SPEL_INJECTION`, `EL_INJECTION`, `SCRIPT_ENGINE_INJECTION`,
+`EXTERNAL_CONFIG_CONTROL`, `SMTP_HEADER_INJECTION`, `HTTP_PARAMETER_POLLUTION`, `BEAN_PROPERTY_INJECTION`,
+`SPRING_FILE_DISCLOSURE`, `STRUTS_FILE_DISCLOSURE`, `FORMAT_STRING_MANIPULATION` and `TRUST_BOUNDARY_VIOLATION` use the
+same layer (fixtures `taint_log_forging`, `taint_more_sinks`, `taint_new_objects`, `taint_typed_values`,
+`taint_kept_objects` and `taint_static_fields`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
+each public method of the libraries a tainted value at every position. Three detectors stay in `spotbugs-left.json` for
+what the engine does not have yet: `ScriptInjectionDetector` (`SEAM_LOG_INJECTION`, `OGNL_INJECTION`),
+`FileDisclosureDetector` (`REQUESTDISPATCHER_FILE_DISCLOSURE`) and `SpelViewDetector`. What was measured:
+
+- `CRLF_INJECTION_LOGS` is reported at priority 2 for a tainted value and 3 for an unknown one. A value counts as clean
+  only with both line breaks taken out. A parameter whose callers in the run hand it only safe values stays a priority 3
+  finding, since other callers (a framework, an interface) may not show in the run.
+- `SMTP_HEADER_INJECTION` needs both line breaks taken out too, and `HTTP_PARAMETER_POLLUTION` a URL encoder (`url` in
+  `taint/jdk-taint.tsv`; `Encode.forUri` and the HTML encoders are none).
+- `FORMAT_STRING_MANIPULATION` and `TRUST_BOUNDARY_VIOLATION` are priority 3 for an unknown value, below what a run
+  reports, so the engine reports tainted values only.
+- A field, method result, cast or pattern of some JDK types (`Long`, `BigDecimal`, `Instant`, `java.util.Date`, `SAFE` in
+  `taint/kinds.rs`) is always safe; a parameter of such a type is not, nor is a value of a subclass.
+  A number or boolean is safe once it is boxed, wherever that happens.
+- A method body of the run counts before the table row of a library method it overrides.
+- Some JDK methods (`String.valueOf(Object)`, `Collections.max`) make an argument unknown only while it is still the
+  object `new` made; the first call that adds to it ends that (`spoils-new` in `taint/jdk-taint.tsv`).
+- A log call leaves the objects it takes as they were, and so does any call an object it takes among a variable number of
+  arguments. Every other call without a table row makes an object it takes unknown.
+- A new array of primitive values or with several lengths is unknown for FindSecBugs. It holds no text, so the hardened
+  engine takes it as what it holds.
+- After a method stores a value in a static field, it reads that value merged with what the class holds in the field,
+  even when the store was a constant. The hardened engine reads the stored value alone, and takes a field
+  as tainted when any method of the class stores a tainted value in it. FindSecBugs goes by the order it reads the
+  methods in, so a few reads of a field with a constant initializer or in a lambda differ from the engine (a known
+  difference).
+- `toString()` of an enum is safe only where the written type is `java.lang.Enum` itself (`exact` in the table).
+
+Real code: on 42 released libraries, among them Hadoop, Solr, Kafka clients, Hibernate, Jetty and Spring, these thirteen
+patterns and the two of the next section give 8,862 rows that match SpotBugs. The engine does not report 145 findings of
+`FORMAT_STRING_MANIPULATION`, `TRUST_BOUNDARY_VIOLATION`, `XPATH_INJECTION` and
+`INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE` that are priority 3 and that a run hides. Of `CRLF_INJECTION_LOGS` it misses
+380 and adds 31, most of the misses in five libraries whose class path lacks classes or whose sources are Kotlin, and of
+`IMPROPER_UNICODE` it misses 18.
+
+#### Case changes and printed stack traces (#2520)
+
+`misused/` holds two checks that judge a call without following its values (fixtures `unicode_transforms` and
+`error_message_exposure`):
+
+- `IMPROPER_UNICODE` (priority 3): every call of `String.equalsIgnoreCase`, `Normalizer.normalize`, `IDN.toASCII` and
+  `URI.toASCIIString`, and each `toLowerCase` or `toUpperCase` in a method that also calls `String.equals` or
+  `String.indexOf` on any text, or has a `switch` over text with a label for a value.
+  `languages/java/adapters/security/decisions` then drops those that decide nothing.
+- `INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE` (priority 2): `printStackTrace` with a `PrintWriter` or `PrintStream`,
+  on an exception whose written type is one of twelve. Known difference: the hardened engine leaves out a trace that goes
+  to `System.out`, `System.err`, or through a writer made in the same method into a `StringWriter` or
+  `ByteArrayOutputStream`, because none of them reaches a client by itself. One written to memory stays when the method
+  uses a servlet response.
 
 ### Untrusted input patterns (FindSecBugs)
 

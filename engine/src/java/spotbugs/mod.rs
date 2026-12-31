@@ -34,6 +34,7 @@ mod known;
 mod locals;
 mod lombok;
 mod methods;
+mod misused;
 mod mutable;
 mod names;
 mod naming;
@@ -377,7 +378,7 @@ impl FileRule for SpotBugs {
             return;
         };
         let scope = &FileScope::of(file);
-        let resolver = &Resolver::new(&project.index, file, scope);
+        let resolver = &Resolver::guarding(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());
         let selected = crate::java::selection::of(&project.request, "_SpotBugs");
         let (context, declared) = Context::of(resolver, project, &self.elsewhere, selected);
@@ -420,6 +421,7 @@ impl FileRule for SpotBugs {
         floats::floats(&context, &declared, &self.floats);
         crypto::crypto(&context, &declared, &self.crypto);
         tls::tls(&context, &declared);
+        misused::misused(&context, &declared);
         cookies::cookies(&context, &declared);
         xml::xml(&context, &declared);
         inconsistent::gather(&context, &self.sync);

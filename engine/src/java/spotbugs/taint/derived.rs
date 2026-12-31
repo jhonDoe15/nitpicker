@@ -49,10 +49,10 @@ pub struct Derived {
 /// nothing is known about (`None`), then safe, unknown and tainted values.
 type Handed = Option<Level>;
 
-/// What each parameter is handed by the calls of the run, worked out until nothing changes. A value with a tag in
-/// `guard` counts as safe, though it still comes from the parameters it comes from. With `answering`, only the calls
+/// What each parameter is handed by the calls of the run, worked out until nothing changes. A value that
+/// `pattern` takes as cleaned counts as safe, though it still comes from the parameters it comes from. With `answering`, only the calls
 /// made in classes that hold a servlet response count.
-fn parameters(sites: &[(Option<Key>, Site, bool)], guard: u8, answering: bool) -> HashMap<(Key, usize), Handed> {
+fn parameters(sites: &[(Option<Key>, Site, bool)], pattern: &str, answering: bool) -> HashMap<(Key, usize), Handed> {
     let mut levels: HashMap<(Key, usize), Handed> = HashMap::new();
     loop {
         let mut next: HashMap<(Key, usize), Handed> = HashMap::new();
@@ -61,7 +61,7 @@ fn parameters(sites: &[(Option<Key>, Site, bool)], guard: u8, answering: bool) -
                 continue;
             }
             for (position, argument) in site.arguments.iter().enumerate() {
-                let argument = if argument.tags & guard != 0 {
+                let argument = if injection::cleaned(pattern, argument.tags) {
                     Value {
                         level: Level::Safe,
                         ..*argument
@@ -162,7 +162,7 @@ impl Derived {
         }
         self.reach(project, elsewhere, &waiting);
         let Ok(sites) = self.sites.lock() else { return };
-        let mut levels: HashMap<(u8, bool), HashMap<(Key, usize), Handed>> = HashMap::new();
+        let mut levels: HashMap<&str, HashMap<(Key, usize), Handed>> = HashMap::new();
         for Waiting {
             method,
             pattern,
@@ -171,10 +171,9 @@ impl Derived {
             mut finding,
         } in waiting.drain(..)
         {
-            let (guard, answering) = (injection::guard(pattern), injection::answering(pattern));
             let known = levels
-                .entry((guard, answering))
-                .or_insert_with(|| parameters(&sites, guard, answering));
+                .entry(injection::group(pattern))
+                .or_insert_with(|| parameters(&sites, pattern, injection::answering(pattern)));
             let handed = (0..63).filter(|bit| params & (1 << bit) != 0).map(|bit| {
                 known
                     .get(&(method.clone(), bit))

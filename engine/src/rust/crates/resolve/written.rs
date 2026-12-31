@@ -21,7 +21,10 @@ impl<'f> Model<'f> {
     ) -> Option<String> {
         let path = segments(written)?;
         let first = path.first()?;
-        if first == "Self" || first == "$crate" || (path.len() == 1 && bound_locally(self.file, node, first)) {
+        if first == "Self"
+            || first == "$crate"
+            || (path.len() == 1 && bound_locally(self.file, &mut self.cache.locals.borrow_mut(), node, first))
+        {
             return None;
         }
         self.placed(node, &path, blocks)
