@@ -5,6 +5,7 @@ import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,
 } from '../../../../../shared/messages/troubleshooting.mts';
+import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -91,6 +92,23 @@ function optionNames(tokens: readonly string[]): Set<string> {
   return new Set(tokens.map((token) => textOf(token.split('=')[0])));
 }
 
+const EMPTY_SOURCE = checkoutModulePath(path.join(import.meta.dirname, 'empty-mocha-source.json'));
+
+const NAMED_SOURCE: Readonly<Record<string, string>> = {
+  '--no-config': CONFIG_OPTION,
+  '--no-package': PACKAGE_OPTION,
+};
+
+function withEmptySources(
+  tokens: readonly string[],
+  versions: Partial<Record<string, string>>,
+): string[] {
+  return tokens.flatMap((token) => {
+    const option = versions['deno'] === undefined ? undefined : NAMED_SOURCE[token];
+    return option === undefined ? [token] : [option, EMPTY_SOURCE];
+  });
+}
+
 function sourceArguments(projectRoot: string, tokens: readonly string[]): string[] {
   const names = optionNames(tokens);
   const { config, package: manifest } = mochaSources(projectRoot);
@@ -154,14 +172,21 @@ function grepOption(loaded: MochaOptions): { grep?: string } {
     : {};
 }
 
+export function noSourceOptions(
+  versions: Partial<Record<string, string>> = process.versions,
+): Readonly<Record<string, string | boolean>> {
+  return versions['deno'] === undefined
+    ? { 'no-config': true, 'no-package': true }
+    : { config: EMPTY_SOURCE, package: EMPTY_SOURCE };
+}
+
 function strykerMochaOptions(
   loaded: MochaOptions,
   spec: readonly string[],
 ): MochaMutationOptions['mochaOptions'] {
   const lists = LIST_OPTIONS.filter((key) => listOf(loaded[key]).length > 0);
   return {
-    'no-config': true,
-    'no-package': true,
+    ...noSourceOptions(),
     ...Object.fromEntries(lists.map((key) => [key, textsOf(loaded[key])])),
     ...(typeof loaded['ui'] === 'string' ? { ui: loaded['ui'] } : {}),
     ...grepOption(loaded),
@@ -185,8 +210,15 @@ function nodeFlagArguments(mocha: MochaInstall, loaded: MochaOptions): string[] 
   return textsOf(callModule(flags, 'unparseNodeFlags', Object.fromEntries(nodeFlags)));
 }
 
-export function mochaLoadArguments(projectRoot: string, tokens: readonly string[]): string[] {
-  return [...sourceArguments(projectRoot, tokens), ...absoluteFileOptions(projectRoot, tokens)];
+export function mochaLoadArguments(
+  projectRoot: string,
+  tokens: readonly string[],
+  versions: Partial<Record<string, string>> = process.versions,
+): string[] {
+  return withEmptySources(
+    [...sourceArguments(projectRoot, tokens), ...absoluteFileOptions(projectRoot, tokens)],
+    versions,
+  );
 }
 
 function loadedWith(
