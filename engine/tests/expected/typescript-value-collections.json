@@ -717,7 +717,7 @@
   83
  ],
  [
-  "fixes/fallback-spread-fix-on-type-parameters/0/tmp/nitpicker-fallback-spread-cbghWv/src/case-ff8c0272-51b2-4707-93c4-b41747fa513f.ts",
+  "fixes/fallback-spread-fix-on-type-parameters/0/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   62,
@@ -726,7 +726,7 @@
   74
  ],
  [
-  "fixes/fallback-spread-fix-on-type-parameters/1/tmp/nitpicker-fallback-spread-cbghWv/src/case-fbc6d477-ed5c-47fe-9df8-d603e016b747.ts",
+  "fixes/fallback-spread-fix-on-type-parameters/1/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   79,
@@ -735,7 +735,7 @@
   91
  ],
  [
-  "fixes/fallback-spread-fix-on-type-parameters/2/tmp/nitpicker-fallback-spread-cbghWv/src/case-e0bb830e-d3cc-4239-9ce2-3fef24416399.ts",
+  "fixes/fallback-spread-fix-on-type-parameters/2/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   77,
@@ -744,7 +744,7 @@
   89
  ],
  [
-  "fixes/fallback-spread-fix-on-type-parameters/3/tmp/nitpicker-fallback-spread-cbghWv/src/case-9e2d6b4a-9b1e-43a1-9ec9-6065f1e3d938.ts",
+  "fixes/fallback-spread-fix-on-type-parameters/3/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   66,
@@ -786,7 +786,7 @@
   ]
  ],
  [
-  "fixes/fallback-spread-fix/0/tmp/nitpicker-fallback-spread-cbghWv/src/case-2d950799-8a05-4c45-80f7-be8cb6d8b4a7.ts",
+  "fixes/fallback-spread-fix/0/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   136,
@@ -795,7 +795,7 @@
   148
  ],
  [
-  "fixes/fallback-spread-fix/1/tmp/nitpicker-fallback-spread-cbghWv/src/case-cc5d6038-3c7c-44d7-b786-f21008cb896b.ts",
+  "fixes/fallback-spread-fix/1/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   136,
@@ -804,7 +804,7 @@
   148
  ],
  [
-  "fixes/fallback-spread-fix/10/tmp/nitpicker-fallback-spread-cbghWv/src/case-4a947018-9cb3-4fd0-92b3-f2e3dfee5315.ts",
+  "fixes/fallback-spread-fix/10/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   138,
@@ -813,7 +813,7 @@
   150
  ],
  [
-  "fixes/fallback-spread-fix/11/tmp/nitpicker-fallback-spread-cbghWv/src/case-28ed7d4e-f54d-4049-8aaf-b5fd6fe4b61e.ts",
+  "fixes/fallback-spread-fix/11/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   138,
@@ -822,7 +822,7 @@
   150
  ],
  [
-  "fixes/fallback-spread-fix/12/tmp/nitpicker-fallback-spread-cbghWv/src/case-2c87ce3e-2a22-4eb0-950d-390763c9eb3a.ts",
+  "fixes/fallback-spread-fix/12/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   122,
@@ -831,7 +831,7 @@
   134
  ],
  [
-  "fixes/fallback-spread-fix/13/tmp/nitpicker-fallback-spread-cbghWv/src/case-c78c4400-4dbc-4a74-9509-1d3c3dfe56e0.ts",
+  "fixes/fallback-spread-fix/13/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   122,
@@ -840,7 +840,7 @@
   134
  ],
  [
-  "fixes/fallback-spread-fix/14/tmp/nitpicker-fallback-spread-cbghWv/src/case-0b4058ff-5458-41f6-a756-8fd05e4100d0.ts",
+  "fixes/fallback-spread-fix/14/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   128,
@@ -849,7 +849,7 @@
   140
  ],
  [
-  "fixes/fallback-spread-fix/15/tmp/nitpicker-fallback-spread-cbghWv/src/case-acc39056-585d-428e-9c64-1e134aa35517.ts",
+  "fixes/fallback-spread-fix/15/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   128,
@@ -858,7 +858,7 @@
   140
  ],
  [
-  "fixes/fallback-spread-fix/16/tmp/nitpicker-fallback-spread-cbghWv/src/case-3be7f438-a202-4775-a86b-31ae04b896e4.ts",
+  "fixes/fallback-spread-fix/16/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   144,
@@ -867,7 +867,7 @@
   156
  ],
  [
-  "fixes/fallback-spread-fix/17/tmp/nitpicker-fallback-spread-cbghWv/src/case-601bcf52-d58b-452a-94e5-7209481fd6bf.ts",
+  "fixes/fallback-spread-fix/17/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   144,
@@ -876,7 +876,7 @@
   156
  ],
  [
-  "fixes/fallback-spread-fix/18/tmp/nitpicker-fallback-spread-cbghWv/src/case-97897ac6-3e22-4297-9ae7-8bd741ce7fef.ts",
+  "fixes/fallback-spread-fix/18/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   154,
@@ -885,7 +885,7 @@
   166
  ],
  [
-  "fixes/fallback-spread-fix/19/tmp/nitpicker-fallback-spread-cbghWv/src/case-2d441c54-c743-4277-9098-3155d78b6b64.ts",
+  "fixes/fallback-spread-fix/19/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   154,
@@ -894,7 +894,7 @@
   166
  ],
  [
-  "fixes/fallback-spread-fix/2/tmp/nitpicker-fallback-spread-cbghWv/src/case-54535c94-ea23-4dfb-b087-bec7f895d2b6.ts",
+  "fixes/fallback-spread-fix/2/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   131,
@@ -903,7 +903,7 @@
   143
  ],
  [
-  "fixes/fallback-spread-fix/20/tmp/nitpicker-fallback-spread-cbghWv/src/case-b34c585a-8b72-47c3-af49-612faa426a52.ts",
+  "fixes/fallback-spread-fix/20/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   135,
@@ -912,7 +912,7 @@
   147
  ],
  [
-  "fixes/fallback-spread-fix/21/tmp/nitpicker-fallback-spread-cbghWv/src/case-226c6e3a-c1b7-423b-b518-09aaab690ca4.ts",
+  "fixes/fallback-spread-fix/21/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   135,
@@ -921,7 +921,7 @@
   147
  ],
  [
-  "fixes/fallback-spread-fix/22/tmp/nitpicker-fallback-spread-cbghWv/src/case-7a9b7097-2f2c-4461-93eb-e5a607077266.ts",
+  "fixes/fallback-spread-fix/22/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   140,
@@ -930,7 +930,7 @@
   152
  ],
  [
-  "fixes/fallback-spread-fix/23/tmp/nitpicker-fallback-spread-cbghWv/src/case-29ab371b-909a-4fd2-8cf1-485bb4db90ad.ts",
+  "fixes/fallback-spread-fix/23/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   140,
@@ -939,7 +939,7 @@
   152
  ],
  [
-  "fixes/fallback-spread-fix/24/tmp/nitpicker-fallback-spread-cbghWv/src/case-ef4d03df-7579-46be-a91a-3e099e601643.ts",
+  "fixes/fallback-spread-fix/24/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   151,
@@ -948,7 +948,7 @@
   163
  ],
  [
-  "fixes/fallback-spread-fix/25/tmp/nitpicker-fallback-spread-cbghWv/src/case-4af3fbec-1bc8-4fbd-9ccc-8b1589fbcd15.ts",
+  "fixes/fallback-spread-fix/25/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   151,
@@ -957,7 +957,7 @@
   163
  ],
  [
-  "fixes/fallback-spread-fix/26/tmp/nitpicker-fallback-spread-cbghWv/src/case-ba4504dc-1da6-436b-852b-1754d335c3b4.ts",
+  "fixes/fallback-spread-fix/26/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   139,
@@ -966,7 +966,7 @@
   151
  ],
  [
-  "fixes/fallback-spread-fix/27/tmp/nitpicker-fallback-spread-cbghWv/src/case-aa7bfdac-b112-4443-8a5e-74c0142281cb.ts",
+  "fixes/fallback-spread-fix/27/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   139,
@@ -975,7 +975,7 @@
   151
  ],
  [
-  "fixes/fallback-spread-fix/28/tmp/nitpicker-fallback-spread-cbghWv/src/case-9e163369-f635-4543-84d7-bdc5fc74ca69.ts",
+  "fixes/fallback-spread-fix/28/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   135,
@@ -984,7 +984,7 @@
   147
  ],
  [
-  "fixes/fallback-spread-fix/29/tmp/nitpicker-fallback-spread-cbghWv/src/case-e7313370-6561-4bc2-8b8a-143aa36f5a61.ts",
+  "fixes/fallback-spread-fix/29/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   135,
@@ -993,7 +993,7 @@
   147
  ],
  [
-  "fixes/fallback-spread-fix/3/tmp/nitpicker-fallback-spread-cbghWv/src/case-399e3e5c-1fe9-4db2-b3e2-3b85fa0e4d62.ts",
+  "fixes/fallback-spread-fix/3/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   131,
@@ -1002,7 +1002,7 @@
   143
  ],
  [
-  "fixes/fallback-spread-fix/30/tmp/nitpicker-fallback-spread-cbghWv/src/case-f006b3d8-5237-4e6b-bb8c-e60d2955400b.ts",
+  "fixes/fallback-spread-fix/30/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   126,
@@ -1011,7 +1011,7 @@
   138
  ],
  [
-  "fixes/fallback-spread-fix/31/tmp/nitpicker-fallback-spread-cbghWv/src/case-d6cad495-5d1c-4f11-a9c9-ac9e01f7186c.ts",
+  "fixes/fallback-spread-fix/31/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   126,
@@ -1020,7 +1020,7 @@
   138
  ],
  [
-  "fixes/fallback-spread-fix/32/tmp/nitpicker-fallback-spread-cbghWv/src/case-3468c46b-c82d-4a0a-8650-13b914abc61e.ts",
+  "fixes/fallback-spread-fix/32/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   138,
@@ -1029,7 +1029,7 @@
   150
  ],
  [
-  "fixes/fallback-spread-fix/33/tmp/nitpicker-fallback-spread-cbghWv/src/case-f3f57ffc-3bde-4c9f-80ce-51d2db6a4f25.ts",
+  "fixes/fallback-spread-fix/33/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   138,
@@ -1038,7 +1038,7 @@
   150
  ],
  [
-  "fixes/fallback-spread-fix/34/tmp/nitpicker-fallback-spread-cbghWv/src/case-dcc2f350-3974-46ec-bb3c-c14c044b2cfc.ts",
+  "fixes/fallback-spread-fix/34/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   126,
@@ -1047,7 +1047,7 @@
   138
  ],
  [
-  "fixes/fallback-spread-fix/35/tmp/nitpicker-fallback-spread-cbghWv/src/case-1e6582fa-4d6c-43a6-b97e-e2e6413c3bfa.ts",
+  "fixes/fallback-spread-fix/35/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   126,
@@ -1056,7 +1056,7 @@
   138
  ],
  [
-  "fixes/fallback-spread-fix/36/tmp/nitpicker-fallback-spread-cbghWv/src/case-2feb10ec-2cd1-45e9-8851-d324bc8e180f.ts",
+  "fixes/fallback-spread-fix/36/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   138,
@@ -1065,7 +1065,7 @@
   150
  ],
  [
-  "fixes/fallback-spread-fix/37/tmp/nitpicker-fallback-spread-cbghWv/src/case-a968d6fa-3349-49b2-bd9a-bd1355b16c7c.ts",
+  "fixes/fallback-spread-fix/37/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   138,
@@ -1074,7 +1074,7 @@
   150
  ],
  [
-  "fixes/fallback-spread-fix/38/tmp/nitpicker-fallback-spread-cbghWv/src/case-35b9a702-dd4d-42b5-80bc-b02cb2beb9d6.ts",
+  "fixes/fallback-spread-fix/38/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   139,
@@ -1083,7 +1083,7 @@
   151
  ],
  [
-  "fixes/fallback-spread-fix/39/tmp/nitpicker-fallback-spread-cbghWv/src/case-01aa0f08-d545-4c3b-bf48-c7c4f6e7eaea.ts",
+  "fixes/fallback-spread-fix/39/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   139,
@@ -1092,7 +1092,7 @@
   151
  ],
  [
-  "fixes/fallback-spread-fix/4/tmp/nitpicker-fallback-spread-cbghWv/src/case-9f505571-024e-4381-8d04-d075c6face2a.ts",
+  "fixes/fallback-spread-fix/4/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   124,
@@ -1101,7 +1101,7 @@
   136
  ],
  [
-  "fixes/fallback-spread-fix/40/tmp/nitpicker-fallback-spread-cbghWv/src/case-145d809b-4d18-49cf-bee6-985587ccea2c.ts",
+  "fixes/fallback-spread-fix/40/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   127,
@@ -1110,7 +1110,7 @@
   139
  ],
  [
-  "fixes/fallback-spread-fix/41/tmp/nitpicker-fallback-spread-cbghWv/src/case-73ca01f6-6cc7-4af1-8cf4-065fc8dd7aea.ts",
+  "fixes/fallback-spread-fix/41/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   127,
@@ -1119,7 +1119,7 @@
   139
  ],
  [
-  "fixes/fallback-spread-fix/42/tmp/nitpicker-fallback-spread-cbghWv/src/case-8e58c4f2-0d8e-474f-97ff-5f6328df866c.ts",
+  "fixes/fallback-spread-fix/42/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   139,
@@ -1128,7 +1128,7 @@
   151
  ],
  [
-  "fixes/fallback-spread-fix/43/tmp/nitpicker-fallback-spread-cbghWv/src/case-3913ee35-63be-4fd6-81cd-741312f6d1da.ts",
+  "fixes/fallback-spread-fix/43/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   139,
@@ -1137,7 +1137,7 @@
   151
  ],
  [
-  "fixes/fallback-spread-fix/44/tmp/nitpicker-fallback-spread-cbghWv/src/case-1d3d14a5-a3c0-4186-ac4d-084a07a77425.ts",
+  "fixes/fallback-spread-fix/44/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   138,
@@ -1146,7 +1146,7 @@
   150
  ],
  [
-  "fixes/fallback-spread-fix/45/tmp/nitpicker-fallback-spread-cbghWv/src/case-51822ba0-7f17-4cc0-b3e6-e2602126f5e8.ts",
+  "fixes/fallback-spread-fix/45/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   138,
@@ -1155,7 +1155,7 @@
   150
  ],
  [
-  "fixes/fallback-spread-fix/46/tmp/nitpicker-fallback-spread-cbghWv/src/case-9b144fad-fedb-4fee-8ae8-d0ea64cd3e78.ts",
+  "fixes/fallback-spread-fix/46/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   138,
@@ -1164,7 +1164,7 @@
   150
  ],
  [
-  "fixes/fallback-spread-fix/47/tmp/nitpicker-fallback-spread-cbghWv/src/case-060220a3-838c-4dc1-ba4d-9cd40143f752.ts",
+  "fixes/fallback-spread-fix/47/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   138,
@@ -1173,7 +1173,7 @@
   150
  ],
  [
-  "fixes/fallback-spread-fix/48/tmp/nitpicker-fallback-spread-cbghWv/src/case-d7c93df4-fcee-4d64-a872-4f11a3ecd1c5.ts",
+  "fixes/fallback-spread-fix/48/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   136,
@@ -1182,7 +1182,7 @@
   148
  ],
  [
-  "fixes/fallback-spread-fix/49/tmp/nitpicker-fallback-spread-cbghWv/src/case-cc8ea8d7-bc71-4c95-88ee-b250301a764a.ts",
+  "fixes/fallback-spread-fix/49/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   136,
@@ -1191,7 +1191,7 @@
   148
  ],
  [
-  "fixes/fallback-spread-fix/5/tmp/nitpicker-fallback-spread-cbghWv/src/case-82828c97-8aee-425c-becf-9d52da91d286.ts",
+  "fixes/fallback-spread-fix/5/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   124,
@@ -1200,7 +1200,7 @@
   136
  ],
  [
-  "fixes/fallback-spread-fix/50/tmp/nitpicker-fallback-spread-cbghWv/src/case-672c3c93-6340-474a-ab64-41d9c5e8c659.ts",
+  "fixes/fallback-spread-fix/50/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   133,
@@ -1209,7 +1209,7 @@
   145
  ],
  [
-  "fixes/fallback-spread-fix/51/tmp/nitpicker-fallback-spread-cbghWv/src/case-3cf7c808-f4dc-487c-b38e-119aab0375f7.ts",
+  "fixes/fallback-spread-fix/51/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   133,
@@ -1218,7 +1218,7 @@
   145
  ],
  [
-  "fixes/fallback-spread-fix/52/tmp/nitpicker-fallback-spread-cbghWv/src/case-d1c7f15a-5fb5-40e3-be98-20a02121034f.ts",
+  "fixes/fallback-spread-fix/52/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   145,
@@ -1227,7 +1227,7 @@
   157
  ],
  [
-  "fixes/fallback-spread-fix/53/tmp/nitpicker-fallback-spread-cbghWv/src/case-aa00b694-b921-4a48-9c93-21848d4cf33b.ts",
+  "fixes/fallback-spread-fix/53/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   145,
@@ -1236,7 +1236,7 @@
   157
  ],
  [
-  "fixes/fallback-spread-fix/54/tmp/nitpicker-fallback-spread-cbghWv/src/case-b2132814-fec5-42d1-8e3b-7de235e69084.ts",
+  "fixes/fallback-spread-fix/54/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   141,
@@ -1245,7 +1245,7 @@
   153
  ],
  [
-  "fixes/fallback-spread-fix/55/tmp/nitpicker-fallback-spread-cbghWv/src/case-c3bb2fdc-acdc-42e6-a6eb-5c3e83f52a36.ts",
+  "fixes/fallback-spread-fix/55/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   141,
@@ -1254,7 +1254,7 @@
   153
  ],
  [
-  "fixes/fallback-spread-fix/56/tmp/nitpicker-fallback-spread-cbghWv/src/case-633bba48-5e3a-45fc-bdc2-84c5de6d23bd.ts",
+  "fixes/fallback-spread-fix/56/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   125,
@@ -1263,7 +1263,7 @@
   137
  ],
  [
-  "fixes/fallback-spread-fix/57/tmp/nitpicker-fallback-spread-cbghWv/src/case-bfc0d601-f1f9-4d6c-9496-717570166dd1.ts",
+  "fixes/fallback-spread-fix/57/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   125,
@@ -1272,7 +1272,7 @@
   137
  ],
  [
-  "fixes/fallback-spread-fix/58/tmp/nitpicker-fallback-spread-cbghWv/src/case-955f1ee8-e333-4dd7-9967-7fa711cd9f79.ts",
+  "fixes/fallback-spread-fix/58/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   124,
@@ -1281,7 +1281,7 @@
   136
  ],
  [
-  "fixes/fallback-spread-fix/59/tmp/nitpicker-fallback-spread-cbghWv/src/case-c53f49af-e87a-4974-9a47-c9339998af8e.ts",
+  "fixes/fallback-spread-fix/59/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   124,
@@ -1290,7 +1290,7 @@
   136
  ],
  [
-  "fixes/fallback-spread-fix/6/tmp/nitpicker-fallback-spread-cbghWv/src/case-7d875570-ca69-4984-93c0-79826be5cf00.ts",
+  "fixes/fallback-spread-fix/6/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   123,
@@ -1299,7 +1299,7 @@
   135
  ],
  [
-  "fixes/fallback-spread-fix/60/tmp/nitpicker-fallback-spread-cbghWv/src/case-64e3a36c-ec9f-48b7-adba-aff3ed32461a.ts",
+  "fixes/fallback-spread-fix/60/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   129,
@@ -1308,7 +1308,7 @@
   141
  ],
  [
-  "fixes/fallback-spread-fix/61/tmp/nitpicker-fallback-spread-cbghWv/src/case-df7e2a72-e211-4c4e-9dfe-0baf202c2431.ts",
+  "fixes/fallback-spread-fix/61/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   129,
@@ -1317,7 +1317,7 @@
   141
  ],
  [
-  "fixes/fallback-spread-fix/62/tmp/nitpicker-fallback-spread-cbghWv/src/case-0173cf51-e297-404d-bbf6-cc60152e2cba.ts",
+  "fixes/fallback-spread-fix/62/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   135,
@@ -1326,7 +1326,7 @@
   147
  ],
  [
-  "fixes/fallback-spread-fix/63/tmp/nitpicker-fallback-spread-cbghWv/src/case-902b9a3e-87b2-4036-a6f5-e080c3206701.ts",
+  "fixes/fallback-spread-fix/63/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   135,
@@ -1335,7 +1335,7 @@
   147
  ],
  [
-  "fixes/fallback-spread-fix/64/tmp/nitpicker-fallback-spread-cbghWv/src/case-e5be4e1e-11fe-4789-b057-898f0d620984.ts",
+  "fixes/fallback-spread-fix/64/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   121,
@@ -1344,7 +1344,7 @@
   133
  ],
  [
-  "fixes/fallback-spread-fix/65/tmp/nitpicker-fallback-spread-cbghWv/src/case-58fdc1f0-6324-4c6c-b200-7432da240ab8.ts",
+  "fixes/fallback-spread-fix/65/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   136,
@@ -1353,7 +1353,7 @@
   150
  ],
  [
-  "fixes/fallback-spread-fix/66/tmp/nitpicker-fallback-spread-cbghWv/src/case-68841e15-6ed8-4679-be52-129f5076ac20.ts",
+  "fixes/fallback-spread-fix/66/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   136,
@@ -1362,7 +1362,7 @@
   150
  ],
  [
-  "fixes/fallback-spread-fix/67/tmp/nitpicker-fallback-spread-cbghWv/src/case-a0853361-c47f-4366-b510-bc90eda5fa8d.ts",
+  "fixes/fallback-spread-fix/67/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   142,
@@ -1371,7 +1371,7 @@
   154
  ],
  [
-  "fixes/fallback-spread-fix/68/tmp/nitpicker-fallback-spread-cbghWv/src/case-f1f28c24-836d-4344-8ecf-960012f57314.ts",
+  "fixes/fallback-spread-fix/68/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   148,
@@ -1380,7 +1380,7 @@
   167
  ],
  [
-  "fixes/fallback-spread-fix/69/tmp/nitpicker-fallback-spread-cbghWv/src/case-76cc6a4d-7f89-4120-8747-677559ff5f9a.ts",
+  "fixes/fallback-spread-fix/69/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   164,
@@ -1389,7 +1389,7 @@
   195
  ],
  [
-  "fixes/fallback-spread-fix/7/tmp/nitpicker-fallback-spread-cbghWv/src/case-05c2834f-22e2-4b36-8471-df03d5c9bfdb.ts",
+  "fixes/fallback-spread-fix/7/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   123,
@@ -1398,7 +1398,7 @@
   135
  ],
  [
-  "fixes/fallback-spread-fix/70/tmp/nitpicker-fallback-spread-cbghWv/src/case-8663a9c4-ed72-4266-a575-ce9a1c317692.ts",
+  "fixes/fallback-spread-fix/70/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   126,
@@ -1407,7 +1407,7 @@
   153
  ],
  [
-  "fixes/fallback-spread-fix/71/tmp/nitpicker-fallback-spread-cbghWv/src/case-f9283c94-2e14-446d-a4f5-6114a6b69747.ts",
+  "fixes/fallback-spread-fix/71/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   159,
@@ -1416,7 +1416,7 @@
   178
  ],
  [
-  "fixes/fallback-spread-fix/72/tmp/nitpicker-fallback-spread-cbghWv/src/case-c568b2dd-2a35-4671-b601-ceeb46fb3687.ts",
+  "fixes/fallback-spread-fix/72/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   159,
@@ -1425,7 +1425,7 @@
   176
  ],
  [
-  "fixes/fallback-spread-fix/73/tmp/nitpicker-fallback-spread-cbghWv/src/case-93d40870-c0f8-4672-844d-ef4ff6dfdc6d.ts",
+  "fixes/fallback-spread-fix/73/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   162,
@@ -1434,7 +1434,7 @@
   192
  ],
  [
-  "fixes/fallback-spread-fix/74/tmp/nitpicker-fallback-spread-cbghWv/src/case-2c4c41f1-aedc-4a8b-b421-f991eba157ea.ts",
+  "fixes/fallback-spread-fix/74/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   139,
@@ -1443,7 +1443,7 @@
   155
  ],
  [
-  "fixes/fallback-spread-fix/75/tmp/nitpicker-fallback-spread-cbghWv/src/case-e451642a-6b8b-4394-9652-acf99a15da6b.ts",
+  "fixes/fallback-spread-fix/75/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   142,
@@ -1452,7 +1452,7 @@
   156
  ],
  [
-  "fixes/fallback-spread-fix/76/tmp/nitpicker-fallback-spread-cbghWv/src/case-7d9997c6-6c9d-405b-b61d-d02179a9c03f.ts",
+  "fixes/fallback-spread-fix/76/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   147,
@@ -1461,7 +1461,7 @@
   164
  ],
  [
-  "fixes/fallback-spread-fix/77/tmp/nitpicker-fallback-spread-cbghWv/src/case-13ec73e0-db5d-4a73-9c63-2c9f67898b73.ts",
+  "fixes/fallback-spread-fix/77/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   136,
@@ -1470,7 +1470,7 @@
   162
  ],
  [
-  "fixes/fallback-spread-fix/78/tmp/nitpicker-fallback-spread-cbghWv/src/case-93fc7062-9a87-49c2-936c-d6a44874d5eb.ts",
+  "fixes/fallback-spread-fix/78/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   136,
@@ -1479,7 +1479,7 @@
   159
  ],
  [
-  "fixes/fallback-spread-fix/79/tmp/nitpicker-fallback-spread-cbghWv/src/case-dacd3cd3-9e2f-4a0f-98e9-4cce088f6030.ts",
+  "fixes/fallback-spread-fix/79/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   136,
@@ -1488,7 +1488,7 @@
   159
  ],
  [
-  "fixes/fallback-spread-fix/8/tmp/nitpicker-fallback-spread-cbghWv/src/case-e7f88bbb-9d37-4ede-867f-a984ebab18ca.ts",
+  "fixes/fallback-spread-fix/8/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   126,
@@ -1497,7 +1497,7 @@
   138
  ],
  [
-  "fixes/fallback-spread-fix/80/tmp/nitpicker-fallback-spread-cbghWv/src/case-2dbddb4a-10e3-4991-af47-94a509c59c48.ts",
+  "fixes/fallback-spread-fix/80/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   136,
@@ -1506,7 +1506,7 @@
   158
  ],
  [
-  "fixes/fallback-spread-fix/81/tmp/nitpicker-fallback-spread-cbghWv/src/case-bf1abd1d-c262-4c7c-8bcc-e8020b6ec1dc.ts",
+  "fixes/fallback-spread-fix/81/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   136,
@@ -1515,7 +1515,7 @@
   151
  ],
  [
-  "fixes/fallback-spread-fix/82/tmp/nitpicker-fallback-spread-cbghWv/src/case-8d41f217-6ae4-4391-8ad9-bae023218bff.ts",
+  "fixes/fallback-spread-fix/82/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   136,
@@ -1524,7 +1524,7 @@
   165
  ],
  [
-  "fixes/fallback-spread-fix/83/tmp/nitpicker-fallback-spread-cbghWv/src/case-012dbdfe-d6f8-4eb7-9228-6e0cb1b0676c.ts",
+  "fixes/fallback-spread-fix/83/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   145,
@@ -1533,7 +1533,7 @@
   157
  ],
  [
-  "fixes/fallback-spread-fix/9/tmp/nitpicker-fallback-spread-cbghWv/src/case-a0446e4d-e538-4a2d-976c-0217dc51b064.ts",
+  "fixes/fallback-spread-fix/9/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   1,
   126,
@@ -1618,7 +1618,7 @@
   16
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/10/tmp/nitpicker-loop-push-yW1EFD/src/case-eeda32bb-6c69-42e8-a81e-c8ddee7159bb.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/10/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1627,7 +1627,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/11/tmp/nitpicker-loop-push-yW1EFD/src/case-f8656c5f-6bde-47a3-931a-6fa824f8bc7b.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/11/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   21,
@@ -1636,7 +1636,7 @@
   27
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/11/tmp/nitpicker-loop-push-yW1EFD/src/case-f8656c5f-6bde-47a3-931a-6fa824f8bc7b.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/11/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   48,
@@ -1645,7 +1645,7 @@
   54
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/12/tmp/nitpicker-loop-push-yW1EFD/src/case-6c97d93e-aba3-462f-bf81-55c750672ca4.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/12/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   21,
@@ -1654,7 +1654,7 @@
   27
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/13/tmp/nitpicker-loop-push-yW1EFD/src/case-8e2d73ff-fd62-450c-a490-6f6a95e605f2.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/13/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1663,7 +1663,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/14/tmp/nitpicker-loop-push-yW1EFD/src/case-abe85839-6a30-42ef-a623-23fcb393669b.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/14/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1672,7 +1672,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/15/tmp/nitpicker-loop-push-yW1EFD/src/case-054cf47d-8c4a-4fec-b10a-7eedbc62f441.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/15/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1681,7 +1681,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/15/tmp/nitpicker-loop-push-yW1EFD/src/case-054cf47d-8c4a-4fec-b10a-7eedbc62f441.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/15/src/case.ts",
   "nitpicker/no-accumulating-spread",
   9,
   12,
@@ -1690,7 +1690,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/16/tmp/nitpicker-loop-push-yW1EFD/src/case-7abe9b9c-79a4-49d5-88f9-d10cb50388a2.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/16/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1699,7 +1699,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/17/tmp/nitpicker-loop-push-yW1EFD/src/case-41347b77-7e41-4351-a3e4-7dfb56fa5843.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/17/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1708,7 +1708,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/18/tmp/nitpicker-loop-push-yW1EFD/src/case-ea0342eb-07e8-43c2-8fc8-f8b721744267.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/18/src/case.ts",
   "nitpicker/no-accumulating-spread",
   7,
   30,
@@ -1717,7 +1717,7 @@
   36
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/19/tmp/nitpicker-loop-push-yW1EFD/src/case-8f9e4078-dcb7-4894-9cc3-16c5d5cce45d.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/19/src/case.ts",
   "nitpicker/no-accumulating-spread",
   9,
   12,
@@ -1726,7 +1726,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/20/tmp/nitpicker-loop-push-yW1EFD/src/case-50ba66a3-32fe-4120-8723-bbe0efdf6009.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/20/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1735,7 +1735,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/21/tmp/nitpicker-loop-push-yW1EFD/src/case-4f1b4477-fbcc-4567-9c7f-2df91ec1188c.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/21/src/case.ts",
   "nitpicker/no-accumulating-spread",
   9,
   14,
@@ -1744,7 +1744,7 @@
   20
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/22/tmp/nitpicker-loop-push-yW1EFD/src/case-68f2bf80-11cb-4493-9305-befced34c42b.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/22/src/case.ts",
   "nitpicker/no-accumulating-spread",
   10,
   14,
@@ -1753,7 +1753,7 @@
   20
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/23/tmp/nitpicker-loop-push-yW1EFD/src/case-ca8f7a4d-7152-49d8-a1e9-74c7fd28a9cf.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/23/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1762,7 +1762,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/24/tmp/nitpicker-loop-push-yW1EFD/src/case-43a6f56b-c1d1-45ab-a6f4-463f6d088919.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/24/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1771,7 +1771,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/25/tmp/nitpicker-loop-push-yW1EFD/src/case-21f43436-5fe7-4e51-9d42-a957cd2c63e7.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/25/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1780,16 +1780,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/26/tmp/nitpicker-loop-push-yW1EFD/src/case-f1a351f7-8c08-411e-b979-369ec7f055f1.ts",
-  "nitpicker/no-accumulating-spread",
-  9,
-  12,
-  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
-  9,
-  18
- ],
- [
-  "fixes/no-accumulating-spread-loop-suggestion/27/tmp/nitpicker-loop-push-yW1EFD/src/case-29bd822a-9c45-46c3-87aa-857654426395.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/26/src/case.ts",
   "nitpicker/no-accumulating-spread",
   9,
   12,
@@ -1798,7 +1789,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/28/tmp/nitpicker-loop-push-yW1EFD/src/case-e12d46f0-eb94-4252-9885-84a18ef3ff9b.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/27/src/case.ts",
   "nitpicker/no-accumulating-spread",
   9,
   12,
@@ -1807,7 +1798,16 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/30/tmp/nitpicker-loop-push-yW1EFD/src/case-7d2def84-4276-4875-999c-1f7235906ee1.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/28/src/case.ts",
+  "nitpicker/no-accumulating-spread",
+  9,
+  12,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  9,
+  18
+ ],
+ [
+  "fixes/no-accumulating-spread-loop-suggestion/30/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1816,7 +1816,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/31/tmp/nitpicker-loop-push-yW1EFD/src/case-b63cfb52-9d52-447b-bb42-f76656ef764b.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/31/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1825,7 +1825,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/32/tmp/nitpicker-loop-push-yW1EFD/src/case-db8b6ccc-d3ae-4e8e-948a-3b890467597c.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/32/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1834,7 +1834,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/33/tmp/nitpicker-loop-push-yW1EFD/src/case-fba0cce3-e5e8-4385-a5d9-4a65d84e7274.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/33/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1843,7 +1843,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/34/tmp/nitpicker-loop-push-yW1EFD/src/case-c2db3070-d3f7-4632-977f-4797412491b3.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/34/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1852,7 +1852,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/35/tmp/nitpicker-loop-push-yW1EFD/src/case-9f6339d2-f121-4464-92c4-207180cc0109.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/35/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1861,7 +1861,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/36/tmp/nitpicker-loop-push-yW1EFD/src/case-0f7bb02e-64dc-4d4a-922b-9d50a5f1cb32.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/36/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1870,7 +1870,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/37/tmp/nitpicker-loop-push-yW1EFD/src/case-6f5dcd32-6ec0-4121-9f3d-c67af7cbdb1a.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/37/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1879,7 +1879,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/38/tmp/nitpicker-loop-push-yW1EFD/src/case-3a89b062-0e37-4104-8e77-c56397e81b85.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/38/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1888,7 +1888,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/39/tmp/nitpicker-loop-push-yW1EFD/src/case-2a9d0568-6cb0-4dee-a5d5-d260c5df6ea6.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/39/src/case.ts",
   "nitpicker/no-accumulating-spread",
   9,
   14,
@@ -1897,7 +1897,7 @@
   20
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/40/tmp/nitpicker-loop-push-yW1EFD/src/case-5bb55a1c-f4f1-48af-a02a-24b53bddf88e.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/40/src/case.ts",
   "nitpicker/no-accumulating-spread",
   11,
   12,
@@ -1906,7 +1906,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/41/tmp/nitpicker-loop-push-yW1EFD/src/case-932f92cb-5257-4c84-93b9-f12654497942.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/41/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   18,
@@ -1915,7 +1915,7 @@
   24
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/42/tmp/nitpicker-loop-push-yW1EFD/src/case-25ed1cb0-29e9-4a3b-8d9c-53e371b42f5a.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/42/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1924,7 +1924,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/43/tmp/nitpicker-loop-push-yW1EFD/src/case-f3bad532-5b8c-428f-804f-05c70ccc6232.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/43/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1933,7 +1933,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/44/tmp/nitpicker-loop-push-yW1EFD/src/case-0018b16c-8a2e-40a4-9721-a8a381e41fd8.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/44/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1942,7 +1942,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/45/tmp/nitpicker-loop-push-yW1EFD/src/case-e6a8c5b9-2545-4c96-bf01-433515f79e14.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/45/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1951,7 +1951,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/46/tmp/nitpicker-loop-push-yW1EFD/src/case-aeb6a081-3bea-4e34-ac21-a0a323955ffc.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/46/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1960,7 +1960,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/47/tmp/nitpicker-loop-push-yW1EFD/src/case-1a6216c8-420c-4afc-8364-6c1a2bbcc26c.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/47/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1969,7 +1969,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/48/tmp/nitpicker-loop-push-yW1EFD/src/case-514dd1e1-fb68-46d1-85a6-10ed5ae37140.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/48/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1978,7 +1978,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/49/tmp/nitpicker-loop-push-yW1EFD/src/case-b701ca61-d872-4618-be13-4e80d949fc2b.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/49/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1987,7 +1987,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/5/tmp/nitpicker-loop-push-yW1EFD/src/case-2856f57c-7344-45c8-8b63-89293cfb7584.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/5/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -1996,7 +1996,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/50/tmp/nitpicker-loop-push-yW1EFD/src/case-39a0ddf8-1828-485b-932a-70a00d9632f1.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/50/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2005,7 +2005,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/51/tmp/nitpicker-loop-push-yW1EFD/src/case-437e2e9d-4bda-4a9a-814f-caf0ad90fcd3.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/51/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   26,
@@ -2014,7 +2014,7 @@
   32
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/52/tmp/nitpicker-loop-push-yW1EFD/src/case-13916e02-6e8f-4e5e-bdb9-e9d1c62824c4.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/52/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2023,7 +2023,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/53/tmp/nitpicker-loop-push-yW1EFD/src/case-763786e7-dada-4e2c-919e-99fd4af048a3.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/53/src/case.ts",
   "nitpicker/no-accumulating-spread",
   12,
   12,
@@ -2032,7 +2032,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/53/tmp/nitpicker-loop-push-yW1EFD/src/case-763786e7-dada-4e2c-919e-99fd4af048a3.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/53/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2041,7 +2041,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/54/tmp/nitpicker-loop-push-yW1EFD/src/case-e74d0226-43f8-43bd-8a09-204413fb97c0.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/54/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2050,7 +2050,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/55/tmp/nitpicker-loop-push-yW1EFD/src/case-580ea91e-eb6f-4230-adc3-1d1dbbb5df3d.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/55/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2059,7 +2059,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/56/tmp/nitpicker-loop-push-yW1EFD/src/case-d7399404-bb3f-4c00-bbc0-c06b52caee66.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/56/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2068,7 +2068,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/57/tmp/nitpicker-loop-push-yW1EFD/src/case-37f686ee-6918-40c4-a820-057555f9460a.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/57/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2077,7 +2077,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/58/tmp/nitpicker-loop-push-yW1EFD/src/case-eb4134f1-6c81-4d9e-88f3-e84129d2beef.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/58/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2086,7 +2086,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/59/tmp/nitpicker-loop-push-yW1EFD/src/case-3b532c50-f3dd-4956-a7b5-948a85f61826.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/59/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2095,7 +2095,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/6/tmp/nitpicker-loop-push-yW1EFD/src/case-12b2820c-ba22-4b53-bb0a-a20776725114.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/6/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2117,7 +2117,7 @@
   ]
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/60/tmp/nitpicker-loop-push-yW1EFD/src/case-afedf845-d367-4720-84f6-457fa4feb75a.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/60/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2126,7 +2126,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/7/tmp/nitpicker-loop-push-yW1EFD/src/case-07de4cd8-2504-4078-bf17-267f481466c2.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/7/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2135,7 +2135,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/8/tmp/nitpicker-loop-push-yW1EFD/src/case-ab7a3a82-ff56-49a9-95dc-413036e6a977.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/8/src/case.ts",
   "nitpicker/no-accumulating-spread",
   8,
   12,
@@ -2144,7 +2144,7 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/9/tmp/nitpicker-loop-push-yW1EFD/src/case-6a8c63e2-4e0a-45a5-8915-7d24ff8e4304.ts",
+  "fixes/no-accumulating-spread-loop-suggestion/9/src/case.ts",
   "nitpicker/no-accumulating-spread",
   9,
   12,
@@ -2193,7 +2193,7 @@
   77
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/0/tmp/nitpicker-set-fix-K8bQtU/src/case-29c09f4b-86f1-4b00-ba53-e0d812f4bb87.ts",
+  "fixes/no-costly-collection-form-set-suggestion/0/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   142,
@@ -2215,7 +2215,7 @@
   ]
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/1/tmp/nitpicker-set-fix-K8bQtU/src/case-76cfbb9c-e277-414e-8679-352a50d5378d.ts",
+  "fixes/no-costly-collection-form-set-suggestion/1/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   142,
@@ -2237,7 +2237,7 @@
   ]
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/10/tmp/nitpicker-set-fix-K8bQtU/src/case-983b4432-ae17-46ac-b485-b1b87411e150.ts",
+  "fixes/no-costly-collection-form-set-suggestion/10/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   157,
@@ -2246,7 +2246,7 @@
   161
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/11/tmp/nitpicker-set-fix-K8bQtU/src/case-73eb3c79-1d99-4e75-8bba-51a0ea3f4436.ts",
+  "fixes/no-costly-collection-form-set-suggestion/11/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2268,7 +2268,7 @@
   ]
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/12/tmp/nitpicker-set-fix-K8bQtU/src/case-ef1ce762-2d8c-4ba6-a84b-6b226aec803e.ts",
+  "fixes/no-costly-collection-form-set-suggestion/12/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   159,
@@ -2277,7 +2277,7 @@
   163
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/13/tmp/nitpicker-set-fix-K8bQtU/src/case-3e687163-843c-48c4-823f-5efa313735f5.ts",
+  "fixes/no-costly-collection-form-set-suggestion/13/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2286,7 +2286,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/14/tmp/nitpicker-set-fix-K8bQtU/src/case-1ede7a8f-b691-41b5-9beb-fdd07f7f64ac.ts",
+  "fixes/no-costly-collection-form-set-suggestion/14/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2295,7 +2295,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/15/tmp/nitpicker-set-fix-K8bQtU/src/case-cb1ed2b1-d9bf-4d89-8f38-59f7ed55e662.ts",
+  "fixes/no-costly-collection-form-set-suggestion/15/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2304,7 +2304,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/16/tmp/nitpicker-set-fix-K8bQtU/src/case-4cd03409-3c8c-4b85-b6d4-61932c9044f0.ts",
+  "fixes/no-costly-collection-form-set-suggestion/16/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2313,7 +2313,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/17/tmp/nitpicker-set-fix-K8bQtU/src/case-0d82d88e-0ada-4468-8bfd-26101d22577e.ts",
+  "fixes/no-costly-collection-form-set-suggestion/17/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2322,7 +2322,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/18/tmp/nitpicker-set-fix-K8bQtU/src/case-eae5f62f-386d-48a4-85b6-48dc91fc2b7f.ts",
+  "fixes/no-costly-collection-form-set-suggestion/18/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   162,
@@ -2331,7 +2331,7 @@
   166
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/19/tmp/nitpicker-set-fix-K8bQtU/src/case-c1ec4b73-8480-42d2-9967-a169cb325b59.ts",
+  "fixes/no-costly-collection-form-set-suggestion/19/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2340,7 +2340,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/2/tmp/nitpicker-set-fix-K8bQtU/src/case-66404655-f607-470d-93fe-4cd209debf82.ts",
+  "fixes/no-costly-collection-form-set-suggestion/2/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   156,
@@ -2362,7 +2362,7 @@
   ]
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/20/tmp/nitpicker-set-fix-K8bQtU/src/case-26e8f5ba-3168-4309-911f-b6848f48e616.ts",
+  "fixes/no-costly-collection-form-set-suggestion/20/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2371,7 +2371,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/21/tmp/nitpicker-set-fix-K8bQtU/src/case-1e11b326-d2ed-4502-845c-c22cef7cfed6.ts",
+  "fixes/no-costly-collection-form-set-suggestion/21/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2380,7 +2380,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/22/tmp/nitpicker-set-fix-K8bQtU/src/case-ed2682ab-2f8c-4a96-a386-369c41967bc0.ts",
+  "fixes/no-costly-collection-form-set-suggestion/22/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   143,
@@ -2389,7 +2389,7 @@
   147
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/23/tmp/nitpicker-set-fix-K8bQtU/src/case-e3d4c5a6-529d-49cf-acfb-0d434b705255.ts",
+  "fixes/no-costly-collection-form-set-suggestion/23/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   156,
@@ -2398,7 +2398,7 @@
   160
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/24/tmp/nitpicker-set-fix-K8bQtU/src/case-f0e06655-d7a2-4b90-80fe-a4144f375b8e.ts",
+  "fixes/no-costly-collection-form-set-suggestion/24/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   143,
@@ -2407,7 +2407,7 @@
   147
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/25/tmp/nitpicker-set-fix-K8bQtU/src/case-506fc74f-9c52-40f0-a65b-000640491567.ts",
+  "fixes/no-costly-collection-form-set-suggestion/25/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2416,7 +2416,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/26/tmp/nitpicker-set-fix-K8bQtU/src/case-e188b2b0-1de6-4f01-957d-124bfb900d8d.ts",
+  "fixes/no-costly-collection-form-set-suggestion/26/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2425,7 +2425,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/27/tmp/nitpicker-set-fix-K8bQtU/src/case-fa9c21f1-9c36-4d97-a72c-582038a821fd.ts",
+  "fixes/no-costly-collection-form-set-suggestion/27/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2434,7 +2434,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/28/tmp/nitpicker-set-fix-K8bQtU/src/case-e28dcadb-58f4-4502-b0cd-4998da3a7758.ts",
+  "fixes/no-costly-collection-form-set-suggestion/28/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2443,7 +2443,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/29/tmp/nitpicker-set-fix-K8bQtU/src/case-674b63c4-7d53-4115-bf2c-25ad6e0c1578.ts",
+  "fixes/no-costly-collection-form-set-suggestion/29/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2452,7 +2452,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/3/tmp/nitpicker-set-fix-K8bQtU/src/case-cb09288b-d2a8-4894-a19c-59a01246f176.ts",
+  "fixes/no-costly-collection-form-set-suggestion/3/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   142,
@@ -2461,7 +2461,7 @@
   145
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/30/tmp/nitpicker-set-fix-K8bQtU/src/case-5af66224-7e1f-4f6b-8c1b-d6eae6b94f45.ts",
+  "fixes/no-costly-collection-form-set-suggestion/30/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2470,7 +2470,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/31/tmp/nitpicker-set-fix-K8bQtU/src/case-a350c478-fa81-415c-9854-90cecefe6b94.ts",
+  "fixes/no-costly-collection-form-set-suggestion/31/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   145,
@@ -2479,7 +2479,7 @@
   149
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/32/tmp/nitpicker-set-fix-K8bQtU/src/case-41c0a65b-1c3b-48d8-9444-d0a336da6ff5.ts",
+  "fixes/no-costly-collection-form-set-suggestion/32/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2488,7 +2488,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/33/tmp/nitpicker-set-fix-K8bQtU/src/case-7fdd3bc9-adf1-43d8-ab83-db564061a151.ts",
+  "fixes/no-costly-collection-form-set-suggestion/33/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2497,7 +2497,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/34/tmp/nitpicker-set-fix-K8bQtU/src/case-6b14bb4c-687d-439e-9eb0-39aa3f74f4ee.ts",
+  "fixes/no-costly-collection-form-set-suggestion/34/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   181,
@@ -2506,7 +2506,7 @@
   185
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/35/tmp/nitpicker-set-fix-K8bQtU/src/case-2549829f-fd2a-427e-8145-98f3031600d1.ts",
+  "fixes/no-costly-collection-form-set-suggestion/35/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2515,7 +2515,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/36/tmp/nitpicker-set-fix-K8bQtU/src/case-2109d256-a270-4954-90bb-eb59b560c342.ts",
+  "fixes/no-costly-collection-form-set-suggestion/36/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2524,7 +2524,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/37/tmp/nitpicker-set-fix-K8bQtU/src/case-42c58ead-58dd-4090-b692-18ed6bb9ae46.ts",
+  "fixes/no-costly-collection-form-set-suggestion/37/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2533,7 +2533,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/38/tmp/nitpicker-set-fix-K8bQtU/src/case-ce7748ad-b01d-4980-9b06-2da0c33d3212.ts",
+  "fixes/no-costly-collection-form-set-suggestion/38/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   150,
@@ -2542,7 +2542,7 @@
   154
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/39/tmp/nitpicker-set-fix-K8bQtU/src/case-f39ccb43-c07d-4d26-a852-deed82ac2e1c.ts",
+  "fixes/no-costly-collection-form-set-suggestion/39/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   176,
@@ -2551,7 +2551,7 @@
   180
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/4/tmp/nitpicker-set-fix-K8bQtU/src/case-d0fba33e-8faf-484b-81c0-b47ee30e5f60.ts",
+  "fixes/no-costly-collection-form-set-suggestion/4/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   142,
@@ -2560,7 +2560,7 @@
   145
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/40/tmp/nitpicker-set-fix-K8bQtU/src/case-7c03a93e-1118-4d29-be79-e066ca35bcb8.ts",
+  "fixes/no-costly-collection-form-set-suggestion/40/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2569,7 +2569,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/41/tmp/nitpicker-set-fix-K8bQtU/src/case-d7ccc83d-15a3-4ce2-bdf9-d143c4e9daf9.ts",
+  "fixes/no-costly-collection-form-set-suggestion/41/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   142,
@@ -2578,7 +2578,7 @@
   146
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/42/tmp/nitpicker-set-fix-K8bQtU/src/case-f46d0a79-7917-4171-9c56-772786adf552.ts",
+  "fixes/no-costly-collection-form-set-suggestion/42/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   142,
@@ -2587,7 +2587,7 @@
   146
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/43/tmp/nitpicker-set-fix-K8bQtU/src/case-b78a2ca0-24fd-4307-b9c7-4eba8df3d076.ts",
+  "fixes/no-costly-collection-form-set-suggestion/43/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   134,
@@ -2596,7 +2596,7 @@
   138
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/44/tmp/nitpicker-set-fix-K8bQtU/src/case-a5f15e5a-f40a-44bc-abd5-693ef9ed9e4d.ts",
+  "fixes/no-costly-collection-form-set-suggestion/44/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   153,
@@ -2605,7 +2605,7 @@
   157
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/45/tmp/nitpicker-set-fix-K8bQtU/src/case-b18ee211-2845-4249-8635-b81b60cc9e79.ts",
+  "fixes/no-costly-collection-form-set-suggestion/45/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   159,
@@ -2614,7 +2614,7 @@
   163
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/46/tmp/nitpicker-set-fix-K8bQtU/src/case-7e5761f0-17da-4dd6-be25-eb17c21a3f93.ts",
+  "fixes/no-costly-collection-form-set-suggestion/46/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   155,
@@ -2623,7 +2623,7 @@
   159
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/47/tmp/nitpicker-set-fix-K8bQtU/src/case-0317b0fb-48d3-4b1e-b392-9a87f75205aa.ts",
+  "fixes/no-costly-collection-form-set-suggestion/47/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2632,7 +2632,7 @@
   148
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/48/tmp/nitpicker-set-fix-K8bQtU/src/case-1f9c5fcb-3d5f-409d-adf1-0bcd043177b2.ts",
+  "fixes/no-costly-collection-form-set-suggestion/48/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   154,
@@ -2641,7 +2641,7 @@
   158
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/49/tmp/nitpicker-set-fix-K8bQtU/src/case-afdc2ae8-cd9d-486b-a8d0-677af72bf569.ts",
+  "fixes/no-costly-collection-form-set-suggestion/49/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   155,
@@ -2650,7 +2650,7 @@
   159
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/5/tmp/nitpicker-set-fix-K8bQtU/src/case-efa7f32e-6a53-48e5-ad8b-4c0cee5606d4.ts",
+  "fixes/no-costly-collection-form-set-suggestion/5/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   142,
@@ -2659,7 +2659,7 @@
   145
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/50/tmp/nitpicker-set-fix-K8bQtU/src/case-e168f701-aed0-45ff-983c-c637d2cfc925.ts",
+  "fixes/no-costly-collection-form-set-suggestion/50/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   174,
@@ -2668,7 +2668,7 @@
   178
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/51/tmp/nitpicker-set-fix-K8bQtU/src/case-a59a73ca-0d32-491c-9680-e2de7d19109c.ts",
+  "fixes/no-costly-collection-form-set-suggestion/51/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   148,
@@ -2677,7 +2677,7 @@
   152
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/52/tmp/nitpicker-set-fix-K8bQtU/src/case-e572adae-726f-40b3-b123-18edc684d145.ts",
+  "fixes/no-costly-collection-form-set-suggestion/52/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   177,
@@ -2686,7 +2686,7 @@
   181
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/53/tmp/nitpicker-set-fix-K8bQtU/src/case-e489c66a-2ea1-4a63-9ddd-01e68f06b75e.ts",
+  "fixes/no-costly-collection-form-set-suggestion/53/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   145,
@@ -2695,7 +2695,7 @@
   149
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/6/tmp/nitpicker-set-fix-K8bQtU/src/case-22c82c0c-f416-462c-a127-a4ab431b6f83.ts",
+  "fixes/no-costly-collection-form-set-suggestion/6/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   142,
@@ -2704,7 +2704,7 @@
   145
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/7/tmp/nitpicker-set-fix-K8bQtU/src/case-828beb63-88dc-45f1-9986-e4f331ff9139.ts",
+  "fixes/no-costly-collection-form-set-suggestion/7/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   143,
@@ -2713,7 +2713,7 @@
   146
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/8/tmp/nitpicker-set-fix-K8bQtU/src/case-5d6c2743-4a1e-45bb-a97e-599f3f51cd01.ts",
+  "fixes/no-costly-collection-form-set-suggestion/8/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   144,
@@ -2735,7 +2735,7 @@
   ]
  ],
  [
-  "fixes/no-costly-collection-form-set-suggestion/9/tmp/nitpicker-set-fix-K8bQtU/src/case-e0357cc3-c13c-42e0-a380-c3725063a66d.ts",
+  "fixes/no-costly-collection-form-set-suggestion/9/src/case.ts",
   "nitpicker/no-costly-collection-form",
   1,
   155,
@@ -3107,7 +3107,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/10/tmp/nitpicker-spread-copy-kwnmmY/src/case-c00b1b1c-acfc-4fe8-85f4-b4cb8d943142.ts",
+  "fixes/spread-copy-fix-of-a-new-array/10/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3122,7 +3122,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/11/tmp/nitpicker-spread-copy-kwnmmY/src/case-1c49f421-5268-472f-b622-9b8543b58d92.ts",
+  "fixes/spread-copy-fix-of-a-new-array/11/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3137,7 +3137,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/11/tmp/nitpicker-spread-copy-kwnmmY/src/case-1c49f421-5268-472f-b622-9b8543b58d92.ts",
+  "fixes/spread-copy-fix-of-a-new-array/11/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   147,
@@ -3152,7 +3152,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/3/tmp/nitpicker-spread-copy-kwnmmY/src/case-40e9b96c-a01c-4de3-887d-5addf604db91.ts",
+  "fixes/spread-copy-fix-of-a-new-array/3/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3167,7 +3167,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/35/tmp/nitpicker-spread-copy-kwnmmY/src/case-e48c62da-9fc1-496a-a226-a5179d08d645.ts",
+  "fixes/spread-copy-fix-of-a-new-array/35/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3182,7 +3182,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/36/tmp/nitpicker-spread-copy-kwnmmY/src/case-379f6dab-eb3b-4334-a0e4-00da849c0c6d.ts",
+  "fixes/spread-copy-fix-of-a-new-array/36/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3197,7 +3197,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/37/tmp/nitpicker-spread-copy-kwnmmY/src/case-c5cc10a6-909c-42c7-ba32-d9f6c959e914.ts",
+  "fixes/spread-copy-fix-of-a-new-array/37/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3212,7 +3212,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/38/tmp/nitpicker-spread-copy-kwnmmY/src/case-c6ce56a3-52b7-444d-a446-e7434dc7fa18.ts",
+  "fixes/spread-copy-fix-of-a-new-array/38/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   145,
@@ -3227,7 +3227,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/39/tmp/nitpicker-spread-copy-kwnmmY/src/case-4c4f0c9b-67ae-4f14-b849-8823301999dc.ts",
+  "fixes/spread-copy-fix-of-a-new-array/39/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   147,
@@ -3242,7 +3242,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/4/tmp/nitpicker-spread-copy-kwnmmY/src/case-e08bfbe8-4428-469b-bd31-f7c52654935b.ts",
+  "fixes/spread-copy-fix-of-a-new-array/4/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3257,7 +3257,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/40/tmp/nitpicker-spread-copy-kwnmmY/src/case-e56ee25f-fce0-49ba-b0c7-2bacd6ac9362.ts",
+  "fixes/spread-copy-fix-of-a-new-array/40/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3272,7 +3272,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/41/tmp/nitpicker-spread-copy-kwnmmY/src/case-0d9678be-8bb9-4d62-a332-d60cced6e805.ts",
+  "fixes/spread-copy-fix-of-a-new-array/41/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   184,
@@ -3287,7 +3287,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/42/tmp/nitpicker-spread-copy-kwnmmY/src/case-4b251e81-8509-498c-83cf-f7204ae5d67b.ts",
+  "fixes/spread-copy-fix-of-a-new-array/42/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3302,7 +3302,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/49/tmp/nitpicker-spread-copy-kwnmmY/src/case-3e591839-5f4e-4405-bbe8-4e80a4b53d52.ts",
+  "fixes/spread-copy-fix-of-a-new-array/49/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3311,7 +3311,7 @@
   151
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/5/tmp/nitpicker-spread-copy-kwnmmY/src/case-23ba6750-f7b2-4741-b48c-461dc12b9c7d.ts",
+  "fixes/spread-copy-fix-of-a-new-array/5/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3326,7 +3326,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/50/tmp/nitpicker-spread-copy-kwnmmY/src/case-646c2ad4-783e-4384-b0f3-c505bc9ccdf9.ts",
+  "fixes/spread-copy-fix-of-a-new-array/50/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3335,7 +3335,7 @@
   176
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/52/tmp/nitpicker-spread-copy-kwnmmY/src/case-05bf7f3a-e5b0-4598-bad2-bfdc2adf0570.ts",
+  "fixes/spread-copy-fix-of-a-new-array/52/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   154,
@@ -3344,7 +3344,7 @@
   173
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/53/tmp/nitpicker-spread-copy-kwnmmY/src/case-d20e1681-7ae0-4909-b007-f0ab657f8193.ts",
+  "fixes/spread-copy-fix-of-a-new-array/53/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3353,7 +3353,7 @@
   162
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/56/tmp/nitpicker-spread-copy-kwnmmY/src/case-f9219d2e-a108-47cb-92c0-d4932bf2bfa2.ts",
+  "fixes/spread-copy-fix-of-a-new-array/56/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3362,7 +3362,7 @@
   162
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/57/tmp/nitpicker-spread-copy-kwnmmY/src/case-f1766400-8d00-40aa-89df-f69d7cc0b3c0.ts",
+  "fixes/spread-copy-fix-of-a-new-array/57/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3371,7 +3371,7 @@
   162
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/6/tmp/nitpicker-spread-copy-kwnmmY/src/case-823f4819-1524-499d-bfaf-fba6bc4bd06c.ts",
+  "fixes/spread-copy-fix-of-a-new-array/6/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3386,7 +3386,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/60/tmp/nitpicker-spread-copy-kwnmmY/src/case-b4dc1de7-3aee-4f70-8e38-9b14371a3cf3.ts",
+  "fixes/spread-copy-fix-of-a-new-array/60/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3401,7 +3401,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/61/tmp/nitpicker-spread-copy-kwnmmY/src/case-29b4314f-eee3-4f4b-9c68-48ad9f20723c.ts",
+  "fixes/spread-copy-fix-of-a-new-array/61/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3416,7 +3416,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/7/tmp/nitpicker-spread-copy-kwnmmY/src/case-bf1d5cab-a9e5-4bde-a63a-6e617b4f75d3.ts",
+  "fixes/spread-copy-fix-of-a-new-array/7/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3431,7 +3431,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/8/tmp/nitpicker-spread-copy-kwnmmY/src/case-b0d8bc0f-1008-48cd-aa11-d6dd3e4dd09a.ts",
+  "fixes/spread-copy-fix-of-a-new-array/8/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3446,7 +3446,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-new-array/9/tmp/nitpicker-spread-copy-kwnmmY/src/case-be954da0-af28-429a-bf05-c17e7691fd1c.ts",
+  "fixes/spread-copy-fix-of-a-new-array/9/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
@@ -3461,7 +3461,7 @@
   ]
  ],
  [
-  "fixes/spread-copy-fix-of-a-shadowed-global/0/tmp/nitpicker-spread-copy-kwnmmY/src/case-327cf197-7430-4fb8-8d56-c75f4f97d90f.ts",
+  "fixes/spread-copy-fix-of-a-shadowed-global/0/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   154,
@@ -3470,7 +3470,7 @@
   173
  ],
  [
-  "fixes/spread-copy-fix-of-a-shadowed-global/1/tmp/nitpicker-spread-copy-kwnmmY/src/case-e27d2922-ca32-4c68-b680-4cd3eeccbd58.ts",
+  "fixes/spread-copy-fix-of-a-shadowed-global/1/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   153,
@@ -3479,7 +3479,7 @@
   171
  ],
  [
-  "fixes/spread-copy-fix-of-a-shadowed-global/2/tmp/nitpicker-spread-copy-kwnmmY/src/case-1747f412-7f60-453f-af10-8689b9b8bd2d.ts",
+  "fixes/spread-copy-fix-of-a-shadowed-global/2/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   155,
@@ -3488,7 +3488,7 @@
   181
  ],
  [
-  "fixes/spread-copy-fix-of-a-shadowed-global/3/tmp/nitpicker-spread-copy-kwnmmY/src/case-85cbfd9d-42cb-497c-8599-7d11d4b73463.ts",
+  "fixes/spread-copy-fix-of-a-shadowed-global/3/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   159,
@@ -3497,7 +3497,7 @@
   165
  ],
  [
-  "fixes/spread-copy-fix-of-a-shadowed-global/4/tmp/nitpicker-spread-copy-kwnmmY/src/case-c4740a45-2c4a-46d4-b2f2-bbe9a8354eb5.ts",
+  "fixes/spread-copy-fix-of-a-shadowed-global/4/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   167,
@@ -3506,7 +3506,7 @@
   177
  ],
  [
-  "fixes/spread-copy-fix-of-a-shadowed-global/5/tmp/nitpicker-spread-copy-kwnmmY/src/case-903b9068-6d41-418b-9c99-ebdb4eebf676.ts",
+  "fixes/spread-copy-fix-of-a-shadowed-global/5/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   164,
@@ -3515,7 +3515,7 @@
   170
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/10/tmp/nitpicker-spread-copy-kwnmmY/src/case-05c80c7a-befd-4e9e-9092-e2883d3e03a8.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/10/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   154,
@@ -3524,7 +3524,7 @@
   160
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/11/tmp/nitpicker-spread-copy-kwnmmY/src/case-748e89e3-fa88-493a-8732-41467112ce45.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/11/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   154,
@@ -3533,7 +3533,7 @@
   174
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/12/tmp/nitpicker-spread-copy-kwnmmY/src/case-24176ddc-8f47-4153-b5c0-4f13cc006855.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/12/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   155,
@@ -3542,7 +3542,7 @@
   165
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/13/tmp/nitpicker-spread-copy-kwnmmY/src/case-7740e74d-c1ff-4413-b3e0-9d7122177ac2.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/13/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   162,
@@ -3551,7 +3551,7 @@
   167
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/14/tmp/nitpicker-spread-copy-kwnmmY/src/case-18edd7e5-efe1-4dca-a83d-78afa53028ad.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/14/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   156,
@@ -3560,7 +3560,7 @@
   161
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/15/tmp/nitpicker-spread-copy-kwnmmY/src/case-32740060-e77a-418d-a762-c53574c408f5.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/15/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   155,
@@ -3569,7 +3569,7 @@
   160
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/16/tmp/nitpicker-spread-copy-kwnmmY/src/case-98db7a48-c7b9-4383-bf03-adc17baa40a5.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/16/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3578,7 +3578,7 @@
   179
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/17/tmp/nitpicker-spread-copy-kwnmmY/src/case-fb0f2ea9-bb7f-4421-b15f-bd70ad7d87f8.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/17/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3587,7 +3587,7 @@
   162
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/18/tmp/nitpicker-spread-copy-kwnmmY/src/case-741d1e87-a71d-48e3-9db0-a75be834d24a.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/18/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3596,7 +3596,7 @@
   162
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/19/tmp/nitpicker-spread-copy-kwnmmY/src/case-db95eba3-0cf8-4a88-adba-451ac697b2f9.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/19/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3605,7 +3605,7 @@
   174
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/20/tmp/nitpicker-spread-copy-kwnmmY/src/case-499dbee2-7d84-42ca-ad4e-5b828c46c831.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/20/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   162,
@@ -3614,7 +3614,7 @@
   168
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/21/tmp/nitpicker-spread-copy-kwnmmY/src/case-a1d8ff6e-5334-42c4-84c1-0571f679c811.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/21/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3623,7 +3623,7 @@
   157
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/22/tmp/nitpicker-spread-copy-kwnmmY/src/case-a1a5d840-c41c-47ac-b77c-70b6ba6cdcfa.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/22/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   155,
@@ -3632,7 +3632,7 @@
   181
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/4/tmp/nitpicker-spread-copy-kwnmmY/src/case-3945fbd9-28d9-47d8-b904-960e1ddd1170.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/4/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3641,7 +3641,7 @@
   157
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/5/tmp/nitpicker-spread-copy-kwnmmY/src/case-77b58014-67db-49f5-9884-f48ec2a76901.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/5/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3650,7 +3650,7 @@
   156
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/6/tmp/nitpicker-spread-copy-kwnmmY/src/case-0a01c512-ea1d-4610-8106-04631a27fb88.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/6/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3659,7 +3659,7 @@
   157
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/7/tmp/nitpicker-spread-copy-kwnmmY/src/case-a54669bc-f0f5-473c-a358-95f13f435eb1.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/7/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3668,7 +3668,7 @@
   157
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/8/tmp/nitpicker-spread-copy-kwnmmY/src/case-242f1d14-65e6-448d-b7b7-38b8d57201e1.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/8/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3677,7 +3677,7 @@
   167
  ],
  [
-  "fixes/spread-copy-fix-of-an-iterable-argument/9/tmp/nitpicker-spread-copy-kwnmmY/src/case-6f987a25-e365-432f-abdd-230c65add298.ts",
+  "fixes/spread-copy-fix-of-an-iterable-argument/9/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   155,
@@ -3686,7 +3686,7 @@
   165
  ],
  [
-  "fixes/spread-copy-fix-without-strict-null-checks/0/tmp/nitpicker-spread-copy-loose-f7U2S4/src/case-2431a332-72c7-46a4-b473-26667e5a54c8.ts",
+  "fixes/spread-copy-fix-without-strict-null-checks/0/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   151,
@@ -3695,7 +3695,7 @@
   157
  ],
  [
-  "fixes/spread-copy-fix-without-strict-null-checks/1/tmp/nitpicker-spread-copy-loose-f7U2S4/src/case-81de2a41-6570-4080-b4e6-961b4eef7b21.ts",
+  "fixes/spread-copy-fix-without-strict-null-checks/1/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   155,
@@ -3704,7 +3704,7 @@
   165
  ],
  [
-  "fixes/spread-copy-fix-without-strict-null-checks/2/tmp/nitpicker-spread-copy-loose-f7U2S4/src/case-59e448e1-8480-41d7-8a80-2e682a1a6656.ts",
+  "fixes/spread-copy-fix-without-strict-null-checks/2/src/case.ts",
   "nitpicker/no-wasted-collection-step",
   14,
   143,
