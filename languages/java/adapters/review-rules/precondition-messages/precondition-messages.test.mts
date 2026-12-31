@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { PRECONDITION_MESSAGE_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { sourceRunners } from '../test-support/source-runners.mts';
-import { findMismatchedPreconditions } from './precondition-messages.mts';
 
 const { java, kotlin } = sourceRunners({
-  find: findMismatchedPreconditions,
-  pick: ({ named }) => named,
+  rule: PRECONDITION_MESSAGE_RULE,
+  pick: (data) => data['name'],
   java: {
     file: 'Cache.java',
     wrap: (members) =>

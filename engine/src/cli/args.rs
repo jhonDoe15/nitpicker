@@ -161,13 +161,37 @@ pub fn write(path: &str, text: &str) {
 }
 
 /// Where a command writes: the file `--out` names, or stdout.
-pub fn sink(out: Option<&str>) -> Box<dyn Write> {
+pub fn sink(out: Option<&str>) -> Sink {
     crate::engine::cancel::before_write();
-    match out {
-        Some(path) => Box::new(std::io::BufWriter::new(
+    let inner: Box<dyn Write> = match out {
+        Some(path) => Box::new(
             std::fs::File::create(path).unwrap_or_else(|problem| fail(&format!("cannot write {path}: {problem}"))),
-        )),
-        None => Box::new(std::io::BufWriter::new(std::io::stdout().lock())),
+        ),
+        None => Box::new(std::io::stdout().lock()),
+    };
+    Sink(std::io::BufWriter::new(inner))
+}
+
+/// The output of a command. The last lines are written when it is dropped, and a failure then fails the command: a
+/// plain `BufWriter` would hide it, and the run would look complete.
+pub struct Sink(std::io::BufWriter<Box<dyn Write>>);
+
+impl Write for Sink {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
+impl Drop for Sink {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            self.flush()
+                .unwrap_or_else(|problem| fail(&format!("cannot write: {problem}")));
+        }
     }
 }
 

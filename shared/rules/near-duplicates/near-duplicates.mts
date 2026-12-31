@@ -7,7 +7,7 @@ import { RULE_IDS } from '../../policy.mts';
 import { skippedPairFindings } from '../crashes/skipped-pairs.mts';
 import { isLeftToCloneAnalyzer } from './clones/clone-analyzer.mts';
 import { copyGroups, type CopyCheck } from './groups/copy-groups.mts';
-import { engineReport } from './report/engine-report.mts';
+import { engineMatches, engineReport } from './report/engine-report.mts';
 import { groupFinding } from './report/group-finding.mts';
 import { unitIdOf } from './unit-id.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
@@ -106,7 +106,19 @@ export function nearDuplicateMatches(
   units: readonly FactUnit[],
   options: MatchOptions,
 ): NearMatch[] {
-  return allMatches(units, options).filter((match) => isReported(match, options));
+  const byId = identifiedUnits(units);
+  const staysHere =
+    options.search !== undefined ||
+    options.proveLogic !== undefined ||
+    options.searched !== undefined;
+  const exactCopiesReported = options.exactCopies === WITH_CLONES.exactCopies;
+  const found = staysHere
+    ? undefined
+    : engineMatches(units, options.isExcepted, exactCopiesReported);
+  return (
+    found?.map((finding) => ({ finding, pair: sides(finding, byId) })) ??
+    allMatches(units, options).filter((match) => isReported(match, options))
+  );
 }
 
 function versionCopies(matches: readonly NearMatch[], options: MatchOptions): NearMatch[] {

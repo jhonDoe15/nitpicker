@@ -50,7 +50,7 @@ fn java_review_request(folder: &Path) -> PathBuf {
         "class Sum { int f(int from) { return Math.min(from + Integer.MAX_VALUE, 3); } }\n",
     )
     .expect("java");
-    let file = serde_json::json!({ "path": path(&source), "display": "Sum.java", "test": false });
+    let file = serde_json::json!({ "path": path(&source), "display": "Sum.java", "part": "main" });
     let request = folder.join("review.jsonl");
     std::fs::write(&request, format!("{{\"checks\":[\"MaxValueOverflow\"]}}\n{file}\n")).expect("request");
     request

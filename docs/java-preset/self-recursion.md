@@ -1,7 +1,7 @@
 # Self-recursion
 
 A method or function that calls itself, directly or through another function of the same file, is an enforceable
-`pmd/SelfRecursion` finding (`languages/java/adapters/review-rules/self-recursion/`), in the Java and Kotlin
+`pmd/SelfRecursion` finding (`engine/src/java/review/self_recursion/`), in the Java and Kotlin
 presets alike. Recursion over input of unknown depth overflows the stack. The rule is read from the main sources
 of every module and printed as a PMD rule, so it runs the same on Gradle and Maven builds. The finding is on the
 recursive call.

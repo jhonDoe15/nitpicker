@@ -1,18 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { parseSource as parse } from '../max-value-sums/source/source-file.mts';
-import { findCaseLookups } from './case-lookups.mts';
+import { CASE_LOOKUP_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import { wholeFileRunners } from '../test-support/source-runners.mts';
+
+const run = wholeFileRunners(CASE_LOOKUP_RULE, 'Audit');
 
 function java(members: string) {
   const text = `import java.util.*;\nclass Audit {\n${members}\n}\n`;
-  return findCaseLookups(parse(text, { file: 'Audit.java', kotlin: false })).map(
-    ({ kind }) => kind,
-  );
+  return run.java(text);
 }
 
 function kotlin(members: string) {
-  return findCaseLookups(
-    parse(`class Audit {\n${members}\n}\n`, { file: 'Audit.kt', kotlin: true }),
-  ).map(({ kind }) => kind);
+  return run.kotlin(`class Audit {\n${members}\n}\n`);
 }
 
 describe('CaseMismatchedLookup in Java', () => {
