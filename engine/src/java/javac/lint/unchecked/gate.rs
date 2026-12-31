@@ -3,9 +3,9 @@
 //! signature holds a raw type, or an override of a generic method by one that is not. The gate looks at every place
 //! of the file that can bring one in and hands the file back to javac at the first it finds, or at the first whose
 //! type the engine does not know.
-use super::super::cast::captured;
-mod overrides;
+mod generic_overrides;
 
+use super::super::cast::captured;
 use super::Unchecked;
 use super::casts::inferred_result;
 use super::varargs::in_scope;
@@ -228,19 +228,21 @@ fn generic_overrides<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<
         };
         let name = lint.file.text_of(node.child_by_field_name("name")?);
         let arity = parameter_count(node);
-        if overrides::generic(lint, &owner, name, arity) {
+        if generic_overrides::declares(lint, &owner, name, arity) {
             return Some((node, "a method that overrides a generic method"));
         }
     }
     None
 }
 
-/// A type variable with one bound has the members of that bound.
+/// A type variable with one bound has the members of that bound. A name that two type variables around the use share
+/// stays a variable.
 pub(super) fn bounded(unchecked: &Unchecked, at: Node, owner: Type) -> Type {
     let Type::Variable(name) = &owner else {
         return owner;
     };
-    match unchecked.resolver.upper_bounds(at, name).as_deref() {
+    let bounds = unchecked.resolver.upper_bounds(at, name);
+    match bounds.as_deref().filter(|_| unchecked.resolver.unambiguous(at, &owner)) {
         Some([only]) => only.clone(),
         _ => owner,
     }

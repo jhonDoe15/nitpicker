@@ -4,7 +4,7 @@ use crate::java::types::model::{Method, Type};
 
 /// Whether a supertype declares a generic method that a method of the class with this name and arity may override.
 /// Every supertype is asked: the index's lookup leaves out a declaration that a nearer one overrides.
-pub fn generic(lint: &Lint, owner: &str, name: &str, arity: usize) -> bool {
+pub fn declares(lint: &Lint, owner: &str, name: &str, arity: usize) -> bool {
     let fits = |method: &&Method| method.name == name && method.parameters.len() == arity;
     let Some(class) = lint.index.get(owner) else {
         return true;
@@ -25,7 +25,8 @@ pub fn generic(lint: &Lint, owner: &str, name: &str, arity: usize) -> bool {
         let Some(info) = lint.index.get(parent) else {
             return true;
         };
-        let overridden = info.methods.iter().filter(fits).any(|method| {
+        let inherited = |method: &&Method| !method.is_private && !(info.is_interface && method.is_static);
+        let overridden = info.methods.iter().filter(fits).filter(inherited).any(|method| {
             !method.type_parameters.is_empty() && (own.is_empty() || own.iter().any(|own| may_override(own, method)))
         });
         if overridden {
