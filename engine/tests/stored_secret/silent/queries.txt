@@ -233,3 +233,11 @@ export const member = async (req, res) => {
   res.json(await Member.findById(req.params.id).select(fields));
 };
 export const chosen = async (req, res) => res.json(await Member.findById(req.params.id).select(req.fields));
+=== populate that names the fields of the other record in a list
+--- src/models/user.ts
+import { model, Schema, Types } from 'mongoose';
+export const User = model('User', new Schema({ email: String, password: String }));
+export const Profile = model('Profile', new Schema({ bio: String, user: { type: Types.ObjectId, ref: 'User' } }));
+--- src/profiles.ts
+import { Profile } from './models/user';
+export const list = async (_req, res) => res.json(await Profile.find().populate('user', ['email']));

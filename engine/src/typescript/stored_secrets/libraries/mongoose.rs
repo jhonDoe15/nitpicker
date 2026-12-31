@@ -26,6 +26,7 @@ impl Machine<'_> {
         let mut found = Selection::default();
         match value {
             Value::Text(text) => selection(text, &mut found),
+            value if !self.texts(value).is_empty() => selection(&self.texts(value).join(" "), &mut found),
             value => {
                 for (name, value) in self.entries(value).unwrap_or_default() {
                     let off = matches!(value, Value::Flag(false)) || matches!(&value, Value::Empty);
