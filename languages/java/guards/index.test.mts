@@ -71,10 +71,14 @@ describe('readGuardFindings', () => {
     });
 
     expect(finding?.path).toBe('src/main/java/A.java');
-    expect(finding?.identity).toMatch(
-      /^cpd:pair:modules\/a\/src\/main\/java\/A\.java\|modules\/b\/src\/main\/java\/B\.java/u,
+    expect(finding?.identity?.split(':fragment:')[0]).toBe(
+      'cpd:pair:modules/a/src/main/java/A.java|modules/b/src/main/java/B.java',
     );
-    expect(finding?.message).toContain('modules/a/src/main/java/A.java');
+    expect(finding?.message.split(' ').filter((word) => word.includes('.java'))).toEqual([
+      'modules/b/src/main/java/B.java:2',
+      'modules/a/src/main/java/A.java',
+      'modules/b/src/main/java/B.java',
+    ]);
   });
 
   it.each([

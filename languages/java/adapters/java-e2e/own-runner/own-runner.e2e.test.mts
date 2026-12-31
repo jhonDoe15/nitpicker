@@ -91,5 +91,9 @@ describe.skipIf(!enabled)('the projects a module requires', () => {
       [':empty', []],
       [':testkit', []],
     ]);
+    expect(others.map((project) => [project.path, project.requires])).toEqual([
+      [':', []],
+      [':platform', [':empty']],
+    ]);
   }, 120_000);
 });

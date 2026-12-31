@@ -19,20 +19,15 @@ export function sourceFiles(
   const everywhere = module.answered !== undefined;
   const generated = analyzesGenerated(configs);
   return roots
-    .flatMap((root) =>
-      javaFiles([root], {
-        includeIgnored: everywhere || (generated && isGeneratedRoot(module, root)),
-      }),
-    )
+    .flatMap((root) => filesUnder(root, everywhere || (generated && isGeneratedRoot(module, root))))
     .sort();
 }
 
-export function javaFiles(
-  roots: readonly string[],
-  { includeIgnored = false }: { readonly includeIgnored?: boolean } = {},
-): string[] {
-  return roots
-    .flatMap((root) => (isFile(root) ? [root] : projectFilesUnder(root, { includeIgnored })))
-    .filter((file) => file.endsWith('.java'))
-    .sort();
+function filesUnder(root: string, includeIgnored: boolean): string[] {
+  const files = isFile(root) ? [root] : projectFilesUnder(root, { includeIgnored });
+  return files.filter((file) => file.endsWith('.java'));
+}
+
+export function javaFiles(roots: readonly string[]): string[] {
+  return roots.flatMap((root) => filesUnder(root, false)).sort();
 }

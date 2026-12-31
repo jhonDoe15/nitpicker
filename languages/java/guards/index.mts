@@ -26,8 +26,7 @@ type GuardReports = {
   readonly dependencyUsage?: DependencyUsage | undefined;
 };
 
-/** A clone names two files, so it is read from the root of the whole build; only its own path is the module's. */
-function readClones({
+function readClonesFromBuildRoot({
   reportRoot,
   projectRoot,
   reactorRoot,
@@ -36,8 +35,9 @@ function readClones({
 }: Omit<GuardReports, 'locate' | 'reactorRoot'> & { readonly reactorRoot: string }): JavaFinding[] {
   const folder = path.relative(reactorRoot, projectRoot).split(path.sep).join('/');
   const fromRoot = folder === '' ? module?.modulePath : undefined;
-  const rootsOf = (roots: unknown): string[] =>
-    textsOf(roots).map((root) => inModule(folder, root));
+  function rootsOf(roots: unknown): string[] {
+    return textsOf(roots).map((root) => inModule(folder, root));
+  }
   const findings = readCpdFindings(reportRoot, {
     projectRoot: reactorRoot,
     sourceRoots: rootsOf(manifest.sourceRoots),
@@ -70,7 +70,7 @@ export function readGuardFindings({
       module,
     }),
     ...readForbiddenApiFindings(reportRoot, { locate, projectRoot }),
-    ...readClones({ reportRoot, projectRoot, reactorRoot, manifest, module }),
+    ...readClonesFromBuildRoot({ reportRoot, projectRoot, reactorRoot, manifest, module }),
     ...readDependencyFindings(reportRoot, dependencyUsage),
   ];
   const inProject = memoized((file: string) => liesInProject(file, module));

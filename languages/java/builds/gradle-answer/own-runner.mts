@@ -45,7 +45,6 @@ function sharesSources({ directory, sets }: AnsweredModule): boolean {
   );
 }
 
-/** What the runner does not check as the Gradle tasks do yet, or undefined when it can check the whole build. */
 function uncovered({ modules }: GradleAnswer): string | undefined {
   const other = modules.find(holdsOtherLanguages);
   if (other !== undefined) {

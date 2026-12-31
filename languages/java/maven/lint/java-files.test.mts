@@ -1,9 +1,16 @@
-import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
+import {
+  copyGitTemplate,
+  createGitTemplate,
+} from '../../../../core/diff/git/test-support/git-repository.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { javaFiles, sourceFiles } from './java-files.mts';
 
+let template = '';
+beforeAll(() => {
+  template = createGitTemplate();
+});
 const projectWith = useTempProjects('nitpicker-java-files-');
 
 it('lists the Java files of folders and of single files, sorted', () => {
@@ -21,7 +28,7 @@ it('lists generated code that git ignores only when it is asked for', () => {
     'src/A.java': '',
     'build/generated/B.java': '',
   });
-  execFileSync('git', ['init', '--quiet', root]);
+  copyGitTemplate(template, root);
   const module = { basedir: root, buildDirectory: path.join(root, 'build') };
   const roots = ['src', 'build/generated'].map((name) => path.join(root, name));
   const listed = (configs: unknown) =>

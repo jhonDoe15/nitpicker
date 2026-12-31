@@ -44,9 +44,10 @@ describe('an answered module', () => {
   it('takes its dependencies from the answer, not from a build file', () => {
     const { module } = analyzed('/p', answeredModuleFields('/p', { name: 'p', sets: SETS }));
 
-    expect(dependencyReport({ module, resolved: [], reactor: [] })).toMatchObject({
+    expect(dependencyReport({ module, resolved: [], reactor: [] })).toEqual({
       buildFile: 'build.gradle.kts',
       analyzed: false,
+      classDirectories: ['/p/build/classes/java/main'],
       declared: [],
     });
   });
@@ -65,9 +66,7 @@ describe('an answered module', () => {
     const sets = [{ name: 'main' }, { name, classpath: [AWAITILITY] }];
     const { module, classpaths } = analyzed('/p', answeredModuleFields('/p', { name: 'p', sets }));
 
-    expect(moduleManifest({ module, classpaths, pinned: {} })).toMatchObject({
-      testAwaitility: offered,
-    });
+    expect(moduleManifest({ module, classpaths, pinned: {} })['testAwaitility']).toBe(offered);
   });
 });
 

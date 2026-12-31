@@ -165,7 +165,6 @@ function processorOutputOf(module: EngineModule): string {
   return mainSet(module)?.processorOutput ?? path.join(buildDirectoryOf(module), PROCESSOR_OUTPUT);
 }
 
-/** The sources of the classes SpotBugs reads: what the build tool says it compiled, or else what lies in the folders. */
 function compiledSources(module: EngineModule): {
   readonly files: readonly string[];
   readonly reason?: string | undefined;
