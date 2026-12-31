@@ -7,7 +7,7 @@ import type { Environment } from '../../../../../../shared/processes/environment
 import { typeCheckArguments } from '../../../eslint/carried/type-check-job.mts';
 import { withTypescript7Project } from '../../../typecheck/removed-options/typescript7-config.mts';
 import { LINT_COMMAND, LINT_STEP } from './lint-step.mts';
-import { typescriptFileCount, withTypedSessions } from './typed-sessions.mts';
+import { typescriptFiles, withTypedSessions } from './typed-sessions.mts';
 import { type TypesSource, typesSource } from './types-source.mts';
 
 type Request = {
@@ -40,9 +40,17 @@ export function typesArguments(types: TypesSource, compilers: readonly string[])
   return ['--compiler', types.compiler, '--project', types.project, ...compilers];
 }
 
-function runOf(start: Start, fileCount: number, input: Promise<string>): Promise<EngineRun> {
-  const { environment, types, binary, timeoutMs } = start;
-  return withTypedSessions({ environment, fileCount }, (compilers) =>
+function runOf(
+  start: Start,
+  fileCount: number | undefined,
+  input: Promise<string>,
+): Promise<EngineRun> {
+  const { environment, projectRoot, types, binary, timeoutMs } = start;
+  function linted() {
+    const listed = typescriptFiles(projectRoot, environment);
+    return fileCount === undefined ? listed : { ...listed, fileCount };
+  }
+  return withTypedSessions({ environment, linted }, (compilers) =>
     withTypescript7Project(types.project, (project) =>
       runEngine(
         [
@@ -61,10 +69,13 @@ function runOf(start: Start, fileCount: number, input: Promise<string>): Promise
 type EarlyRun = { readonly ended: Promise<EngineRun> };
 
 async function earlyRun(start: Start, input: Promise<string>): Promise<EarlyRun | undefined> {
-  const { environment, projectRoot, typedFiles } = start;
+  const { environment, typedFiles } = start;
   const carriesCheck = typeCheckArguments(environment).length > 0;
-  const fileCount = carriesCheck ? typescriptFileCount(projectRoot, environment) : await typedFiles;
-  return fileCount === undefined ? undefined : { ended: runOf(start, fileCount, input) };
+  const fileCount = carriesCheck ? undefined : await typedFiles;
+  if (!carriesCheck && fileCount === undefined) {
+    return undefined;
+  }
+  return { ended: runOf(start, fileCount, input) };
 }
 
 /**

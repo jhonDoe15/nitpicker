@@ -146,6 +146,10 @@ impl Set {
         self.0.is_empty()
     }
 
+    pub fn nonnegative(&self) -> bool {
+        self.0.iter().all(|(low, _)| *low >= 0)
+    }
+
     pub fn and(&self, other: &Set) -> Set {
         let mut runs = Vec::new();
         for (low, high) in &self.0 {

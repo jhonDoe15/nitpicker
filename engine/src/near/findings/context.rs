@@ -14,13 +14,13 @@ impl Context {
     pub(super) fn of_child(node: &Node, at: usize) -> Self {
         let is_pattern_holder = matches!(node.value.as_deref(), Some("let_condition" | "match_pattern"));
         Self {
-            write: match &*node.kind {
+            write: match node.kind {
                 "declare" | "parameter" | "foreach" => at == 1,
                 "assign" | "update" => at == 0,
                 "expression" => is_pattern_holder && at == 0,
                 _ => false,
             },
-            is_type: at == 0 && matches!(&*node.kind, "function" | "parameter" | "declare" | "foreach"),
+            is_type: at == 0 && matches!(node.kind, "function" | "parameter" | "declare" | "foreach"),
             callee: at == 0 && node.is("call"),
         }
     }

@@ -11,7 +11,7 @@ fn is_number(node: &Node) -> bool {
     if node.is("unary") && node.value_is("-") {
         return node.children.first().is_some_and(|operand| is_number(operand));
     }
-    node.is("literal") && node.literal.as_deref() == Some("number")
+    node.is("literal") && node.literal == Some("number")
 }
 
 fn compares_a_call(node: &Tree) -> bool {

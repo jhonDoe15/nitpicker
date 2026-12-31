@@ -53,7 +53,7 @@ fn is_platform_variant(found: &Match) -> bool {
 }
 
 fn are_translations(found: &Match) -> bool {
-    let is_string = |node: &crate::near::tree::Node| node.is("literal") && node.literal.as_deref() == Some("string");
+    let is_string = |node: &crate::near::tree::Node| node.is("literal") && node.literal == Some("string");
     let [here, other] = found.pair.map(|side| side.unit.file.as_str());
     if found.finding.verdict != "parameterizable" || ![here, other].iter().all(|file| LOCALE_FOLDER.is_match(file)) {
         return false;

@@ -43,11 +43,13 @@ mod observed;
 mod order;
 pub mod place;
 mod practice;
+mod puzzlers;
 mod resources;
 mod returns;
 mod sequence;
 mod serial;
 mod statements;
+mod static_fields;
 mod stored_anywhere;
 mod stores;
 mod suppression;
@@ -338,6 +340,7 @@ const DETECTORS: &[Detector] = &[
     circuit::circuits as Detector,
     comparators::comparators as Detector,
     declared::declared as Detector,
+    static_fields::static_fields as Detector,
 ];
 
 pub fn patterns() -> impl Iterator<Item = &'static str> {

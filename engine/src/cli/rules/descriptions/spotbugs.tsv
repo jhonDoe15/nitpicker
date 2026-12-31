@@ -336,3 +336,21 @@ PERMISSIVE_CORS	own	Cross-origin access allowed for every origin or for one the 
 LDAP_ANONYMOUS	own	An LDAP connection opened without a user or password.
 JACKSON_UNSAFE_DESERIALIZATION	own	A Jackson mapper that lets the JSON choose which class it creates.
 TDES_USAGE	own	Triple DES used to encrypt, which is too weak today.
+IM_BAD_CHECK_FOR_ODD	own	An odd check `x % 2 == 1` that is false for negative odd numbers.
+IM_AVERAGE_COMPUTATION_COULD_OVERFLOW	own	An average of two indexes computed with a sum that can overflow.
+ICAST_QUESTIONABLE_UNSIGNED_RIGHT_SHIFT	own	A `>>>` whose result is cast to `byte` or `short`, which can bring the cleared bits back.
+BSHIFT_WRONG_ADD_PRIORITY	own	A shift such as `x << 8 + y`, which shifts by the sum.
+RV_NEGATING_RESULT_OF_COMPARETO	own	A minus on the result of a `compareTo` or `compare`, which does not always turn the order around.
+RV_CHECK_COMPARETO_FOR_SPECIFIC_RETURN_VALUE	own	A `compareTo` or `compare` result compared with a number other than 0.
+DLS_OVERWRITTEN_INCREMENT	own	An increment such as `i = i++`, which leaves `i` as it was.
+DMI_BAD_MONTH	own	A constant month outside 0 to 11 given to a date or calendar.
+ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	own	A static field written by an instance method or constructor, which every other instance sees.
+SSD_DO_NOT_USE_INSTANCE_LOCK_ON_SHARED_STATIC_DATA	own	A static field written under a lock of one instance, which does not keep other instances out.
+LI_LAZY_INIT_STATIC	own	A static field filled on first use without a lock, so two threads can both fill it.
+LI_LAZY_INIT_UPDATE_STATIC	own	A static field filled on first use without a lock and changed after it is stored, so others can see it half filled.
+EQ_OVERRIDING_EQUALS_NOT_SYMMETRIC	own	An `equals` that tests for its own class over one that tests for the superclass, so `a.equals(b)` and `b.equals(a)` can differ.
+EQ_ALWAYS_TRUE	own	An `equals` that always returns true.
+EQ_ALWAYS_FALSE	own	An `equals` that always returns false.
+EQ_GETCLASS_AND_CLASS_CONSTANT	own	An `equals` that compares the class with a class literal, so it fails for subclasses.
+EQ_COMPARING_CLASS_NAMES	own	An `equals` that compares the names of classes, which can be equal for classes of different class loaders.
+EQ_UNUSUAL	own	An `equals` that never checks that its argument is of its own class.

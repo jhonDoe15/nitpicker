@@ -22,7 +22,6 @@ use decided::{Found, Part, decided_conditions};
 use node::Node;
 pub(crate) use node::Tree;
 use node::neutral::{addressed_names, neutral};
-pub(crate) use node::raw::{read as read_tree, tree_of};
 use rayon::prelude::*;
 use reading::modelled;
 use shorter::{Shorter, shorter_conditions};

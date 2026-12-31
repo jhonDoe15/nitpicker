@@ -4,6 +4,7 @@ use crate::java::pmd::xpath::parse::{Axis, Test};
 use crate::java::pmd::xpath::quick::predicates::Predicates;
 use crate::java::pmd::xpath::value::{Env, Item};
 use std::ops::ControlFlow;
+use std::rc::Rc;
 
 type Visit = ControlFlow<()>;
 
@@ -83,6 +84,20 @@ impl Machine<'_, '_> {
         }
     }
 
+    /// Visits the nodes of `likely`, else those the step reaches.
+    fn visit_among(
+        &self,
+        likely: Option<Rc<[u32]>>,
+        from: &Item,
+        step: (Axis, &Test),
+        visit: impl FnMut(u32) -> Visit,
+    ) -> Option<Visit> {
+        match likely {
+            Some(ids) => Some(ids.iter().copied().try_for_each(visit)),
+            None => self.visit(from, step, visit),
+        }
+    }
+
     fn kept(&self, id: u32, predicates: &Predicates, env: &mut Env) -> bool {
         let item = Item::Node(id);
         let focus = Focus {
@@ -108,7 +123,8 @@ impl Machine<'_, '_> {
         if predicates.is_empty() || !self.in_turn(predicates) {
             return false;
         }
-        let visited = self.visit(from, (axis, test), |id| {
+        let likely = self.likely(from, (axis, test), predicates, env);
+        let visited = self.visit_among(likely, from, (axis, test), |id| {
             if self.kept(id, predicates, env) {
                 out.push(Item::Node(id));
             }
@@ -127,7 +143,8 @@ impl Machine<'_, '_> {
         if !self.in_turn(predicates) {
             return None;
         }
-        let visited = self.visit(from, step, |id| {
+        let likely = self.likely(from, step, predicates, env);
+        let visited = self.visit_among(likely, from, step, |id| {
             if self.kept(id, predicates, env) {
                 Visit::Break(())
             } else {

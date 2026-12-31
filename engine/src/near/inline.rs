@@ -100,7 +100,7 @@ fn helper_of<'u>(label: &Label<'u>, tree: &'u Tree) -> Option<Helper<'u>> {
     }
     let block = tree.children.get(2).filter(|body| body.is("block"))?;
     let closes_over = |node: &Tree| {
-        CLOSED_OVER.contains(&&*node.kind)
+        CLOSED_OVER.contains(&node.kind)
             || (node.is_bound() && !node.value.as_ref().is_some_and(|value| parameters.contains(value)))
     };
     let reads_only = !block
@@ -155,7 +155,7 @@ impl Helper<'_> {
 }
 
 fn called_name(callee: &Node) -> Option<&str> {
-    if callee.is("name") && callee.binding.as_deref() == Some("free") {
+    if callee.is("name") && callee.binding == Some("free") {
         return callee.text.as_deref().filter(|text| is_word(text));
     }
     let on_this = callee.is("member") && callee.children.first().is_some_and(|owner| owner.is("this"));
