@@ -1554,6 +1554,24 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   other state does not exempt the call, and inside a transaction it never does. Every waiter queues
   behind the remote latency: make the remote call before taking the lock or after releasing it and
   keep only the shared-state change under it. Broker publishes are `nitpicker/no-dual-write`'s.
+- `nitpicker/no-ignored-cloud-batch-failure`: an AWS SDK v3 batch call whose response is discarded,
+  left unread in a local, or read only for HTTP metadata is reported. A successful request can still
+  lose some items: inspect the failure list or count, retry those items, or report their failure.
+  It covers DynamoDB `BatchWriteItemCommand` and document-client `BatchWriteCommand`
+  (`UnprocessedItems`), S3 `DeleteObjectsCommand` (`Errors`), SQS batch send, delete and visibility
+  changes (`Failed`), Kinesis `PutRecordsCommand` (`FailedRecordCount` or `Records`), and Firehose
+  `PutRecordBatchCommand` (`FailedPutCount` or `RequestResponses`). These are service contracts,
+  independent of SDK retry counts. A request-level `catch`, including `.catch(...)`, does not read
+  a successful response's partial failures.
+  - Imports and constant aliases must identify both the SDK client and the command. Clients can also
+    be parameters with an imported SDK type; document clients can be built with `from`.
+  - Returned or forwarded responses, callbacks, unknown `.then` or `.finally` handlers, dynamic
+    property reads, and non-metadata field reads stay silent. A success-count check can prove the
+    operation complete without reading the failure list, so these reads are left to the caller.
+  - Customized middleware, overwritten methods or prototypes, and clients or constructors passed
+    to unknown code stay silent. This also preserves SDK waiters that verify deletion afterward.
+    Imported client instances, fields of a class, SDK v2 and CommonJS bindings are not followed.
+    Java and Rust SDK contracts and proofs are tracked in #7139.
 - `nitpicker/no-nested-client-retry`: a retry around a client call that the client already retries is
   reported, since a service that is failing then gets the product of both counts.
   - The clients are `openai` (`OpenAI`, `AzureOpenAI`) and `@anthropic-ai/sdk`, which retry twice by
@@ -1649,10 +1667,12 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   (in its arguments, in the cockatiel policy it runs, or in the loop), around `repository.save(entity)` or
   `manager.save(Order, entity)`. Two shapes: the saved entity, or the object spread into the saved literal,
   was loaded before the retried scope and nothing inside the scope reads the database or assigns it (every
-  attempt carries the old version and fails the same way), and the entity was re-read inside the scope by a
-  `find*` call but saved as it is, with no field assigned and no helper given it (the update is lost). Allowed:
-  re-read by id and re-apply the change inside the retried scope (`const row = await repo.findOneByOrFail({ id });
-row.status = next; return repo.save(row);`). A retry that does not name the conflict error is not reported.
+  attempt writes the same stale values), and the entity was re-read inside the scope by a `find*` call but
+  saved as it is, with no field assigned and no helper given it (the update is lost). TypeORM's `save` never
+  throws the conflict error, so the fix is to re-read the row inside the retried scope, re-apply the change,
+  `update` only the changed columns with the old version in the condition, and throw the conflict error when
+  `affected` is 0. A retry that does not name
+  the conflict error is not reported.
   Prisma, Sequelize and MikroORM have no equivalent in this check, which reads TypeORM's `save`.
 - Related writes in one transaction (`nitpicker/no-unatomic-writes`, and `nitpicker/no-check-then-write`
   as a report-only advisory): both apply only to a project that depends on TypeORM, Prisma, Drizzle,
@@ -1797,18 +1817,24 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   `health`, `ready`, `live`, `ping`, `metrics`, `status`, `login`, `signup`, `register`, `logout`, `callback`, `webhook`,
   `public` or `oauth` is left alone. The service form (a request id reaching a repository call
   without the project's access check) needs data flow and is not covered.
-- No entity loaded and saved again without a version column (`nitpicker/no-unversioned-orm-entity`, the
+- No entity loaded and saved again without a lock or a compared version (`nitpicker/no-unversioned-orm-entity`, the
   TypeScript and JavaScript counterpart of the Java rule `JpaVersion`): a row loaded by `find`, `findOne`,
   `findBy`, `findOneBy`, `findOneOrFail`, `findAll`, `findByPk` or `findAndCount` (or each row of a loaded
   list), assigned a field, and then passed to `save` or `persistAndFlush`, saved with its own `save()` or
   `update()`, or flushed with `flush()`, in the same function. The entity class comes from the type
-  checker. Reported: a TypeORM `@Entity` without a `@VersionColumn()` (the entity or a base class), a
-  MikroORM `@Entity` without a `@Property({ version: true })`, and a Sequelize model (`@Table` or
-  `Model.init` in the model's file) without `version: true`. Prisma and Drizzle have no version column
-  feature, so they are not reported; an entity that is only read or only inserted is left alone. Allowed:
-  `@VersionColumn() version!: number`, `@Property({ version: true }) version!: number`, or
-  `version: true` in the model options. An exception fits only when concurrent writers of the table are
-  ruled out another way, such as a pessimistic lock or a single writer.
+  checker. Reported: a TypeORM `@Entity`, a MikroORM `@Entity` without a `@Property({ version: true })`
+  (the entity or a base class), and a Sequelize model (`@Table` or `Model.init` in the model's file)
+  without `version: true`. TypeORM's `save` does not compare a `@VersionColumn()`, so a TypeORM entity
+  with one is reported too, when the installed `typeorm` is a version on which that was checked
+  (`typeorm/save-ignores-version-column`). Prisma and Drizzle have no version column feature, so they are
+  not reported; an entity that is only read or only inserted is left alone. Allowed: for TypeORM,
+  `increment`/`decrement`, a load with `lock: { mode: 'pessimistic_write' }` inside a transaction
+  (`mode: 'optimistic'` compares the version only while reading, so it does not count), or an `update`
+  of only the changed columns with the old value or version in its condition and a check of `affected` (a
+  version among the new values stops TypeORM counting it up);
+  `@Property({ version: true }) version!: number` (MikroORM) or `version: true` in the Sequelize model
+  options. An exception fits only when concurrent writers of the table are ruled out another way, such as
+  a pessimistic lock or a single writer.
 - No schema change by the ORM at startup (`nitpicker/no-orm-schema-sync`, the TypeScript and
   JavaScript counterpart of the Spring rule `spring/ddl-auto`): TypeORM `synchronize` or
   `dropSchema` on in ORM options (an object passed to `new DataSource`, `new Sequelize`,

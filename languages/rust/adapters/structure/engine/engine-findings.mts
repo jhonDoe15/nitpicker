@@ -1,11 +1,8 @@
 import { structureFindings } from '../../../../../shared/function-reports/structure-report.mts';
 import { sharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
-import {
-  hasGeneratorHeader,
-  hasGeneratorMarker,
-} from '../../../../../shared/conventions/generated/generator-marker.mts';
 import { RULE_IDS } from '../../../../../shared/policy.mts';
 import type { FactUnit } from '../../../../../shared/rules/facts/typed/fact-types.mts';
+import { generatedRustPaths } from '../rust-sources.mts';
 import type { FindingRow, RustContext, RustPolicy, RustSource } from '../../rust-types.mts';
 import { withFreshReads } from './fresh-reads.mts';
 import { engineFunctions, engineUnits, type RustFunction } from './engine-facts.mts';
@@ -30,23 +27,21 @@ const STRUCTURE_HINTS = {
 export function rustFunctionFindings(
   context: RustContext,
   functions: readonly RustFunction[] | undefined,
+  sources: readonly RustSource[] = [],
 ): FindingRow[] {
+  const generated = generatedRustPaths(sources);
   return functions === undefined
     ? []
     : structureFindings(
-        functions.filter(({ test }) => !test),
+        functions.filter(({ test, file }) => !(test || generated.has(file))),
         context.projectRoot,
         { hints: STRUCTURE_HINTS },
       );
 }
 
-function isGenerated({ text }: RustSource): boolean {
-  return hasGeneratorMarker(text) || hasGeneratorHeader(text);
-}
-
-function unitsToJoin(units: readonly FactUnit[], sources: readonly RustSource[]): FactUnit[] {
-  const generated = new Set(sources.filter(isGenerated).map((source) => source.path));
-  return units.filter(({ file }) => !(STANDALONE_SOURCE.test(file) || generated.has(file)));
+function writtenUnits(units: readonly FactUnit[], sources: readonly RustSource[]): FactUnit[] {
+  const generated = generatedRustPaths(sources);
+  return units.filter(({ file }) => !generated.has(file));
 }
 
 export { engineFunctions };
@@ -64,6 +59,7 @@ export function rustUnitFindings(
   if (units === undefined || units.length === 0) {
     return [];
   }
+  const written = writtenUnits(units, sources);
   const options = {
     language: LANGUAGE,
     analyzerName: STRUCTURE_TOOL,
@@ -71,11 +67,11 @@ export function rustUnitFindings(
   };
   return [
     ...sharedFactFindings(
-      { nearDuplicateUnits: unitsToJoin(units, sources) },
+      { nearDuplicateUnits: written.filter(({ file }) => !STANDALONE_SOURCE.test(file)) },
       { ...options, rules: [RULE_IDS.nearDuplicate], exactCopies: 'reported' },
     ),
     ...sharedFactFindings(
-      { nearDuplicateUnits: units.map(withFreshReads) },
+      { nearDuplicateUnits: written.map(withFreshReads) },
       { ...options, rules: CONDITION_RULES },
     ),
   ];

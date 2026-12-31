@@ -22,7 +22,8 @@ const CLEAN = 'export const clean = true;\n';
 
 const UNREADABLE_INDEX = new RegExp(
   [
-    '^nitpicker failed: Cannot read the staged changes: git write-tree failed in .+\\. ',
+    '^nitpicker failed: Cannot read the staged changes: ',
+    'git -c core\\.splitIndex=false write-tree failed in .+\\. ',
     'Resolve the conflicts and stage the files, or run nitpicker without --staged\\.\\n$',
   ].join(''),
   'su',
@@ -224,6 +225,17 @@ describe('nitpicker --staged', () => {
 
     expect(exitCode).toBe(1);
     expect(findingLines(outputRoot, 'findings.json')).toEqual(['src/main/staged.ts:1']);
+  });
+
+  it('judges the staged content while git holds the index lock', async () => {
+    const project = repository();
+    stage(project.root, { 'src/main/staged.ts': dirty('staged-finding') });
+    writeFileSync(path.join(project.root, '.git', 'index.lock'), '');
+
+    const { exitCode, outputRoot } = await run(project, ['--staged']);
+
+    expect(exitCode).toBe(1);
+    expect(findingLines(outputRoot, 'new-findings.json')).toEqual(['src/main/staged.ts:1']);
   });
 
   it('refuses --fix', async () => {

@@ -3,7 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readReportModules } from '../../adapters/gradle-reports/report-modules.mts';
-import { includedBuilds, includedSourceBuilds, includesSubprojects } from './included-builds.mts';
+import {
+  hasJvmSources,
+  includedBuilds,
+  includedSourceBuilds,
+  includesSubprojects,
+} from './included-builds.mts';
 
 const roots: string[] = [];
 
@@ -57,6 +62,15 @@ describe('included builds', () => {
     expect(includesSubprojects(project({ 'settings.gradle.kts': 'include("app", "lib")\n' }))).toBe(
       true,
     );
+  });
+
+  it('ignores non-file settings entries and non-directory source paths', () => {
+    const root = project({ 'plain.txt': '' });
+    mkdirSync(path.join(root, 'settings.gradle'));
+
+    expect(includedSourceBuilds(root)).toEqual([]);
+    expect(hasJvmSources(path.join(root, 'missing'))).toBe(false);
+    expect(hasJvmSources(path.join(root, 'plain.txt'))).toBe(false);
   });
 
   it('names the included builds when no project of the build applies the java plugin', () => {

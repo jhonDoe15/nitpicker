@@ -193,7 +193,7 @@
   "nitpicker/no-stale-retry-after-conflict",
   30,
   28,
-  "This retry after an optimistic-lock conflict saves `order`, which was loaded before the retried scope and carries the old version: every attempt fails the same way. Retry the whole read-modify-write: re-read the row by id and re-apply the change inside the retried scope (`retry(async () => { const row = await repo.findOneByOrFail({ id }); row.status = next; return repo.save(row); })`). An exception fits only when the retry is not meant for a version conflict.",
+  "This retry after an optimistic-lock conflict saves `order`, which was loaded before the retried scope. TypeORM's `save` never throws `OptimisticLockVersionMismatchError`: it overwrites a newer row, and a retry for another reason writes the same stale values again. Retry the whole read-modify-write and make the write notice the conflict: re-read the row inside the retried scope, re-apply the change, `update` only the changed columns with the old version in the condition (a version among the new values stops TypeORM counting it up), and throw the conflict error when `affected` is 0. An exception fits only when the retry is not meant for a version conflict.",
   30,
   49
  ],

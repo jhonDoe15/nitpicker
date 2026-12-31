@@ -20,6 +20,10 @@ cases!(
     the_price_is_followed_from_the_request_of_every_framework,
     "reported/frameworks"
 );
+cases!(
+    the_price_is_followed_from_netlify_and_aws_lambda_handlers,
+    "reported/serverless"
+);
 cases!(every_payment_provider_counts, "reported/providers");
 cases!(checks_that_do_not_know_the_price_change_nothing, "reported/unchecked");
 cases!(the_price_is_followed_through_values_and_sums, "reported/values");
@@ -163,5 +167,33 @@ export async function pay(req, res) {
     assert_eq!(
         messages("paypal-either", paypal),
         [expected("req.body.price", "PayPal")]
+    );
+}
+
+#[test]
+fn a_lambda_handler_names_the_event_value() {
+    let lambda = "const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async (event) => {
+  await stripe.paymentIntents.create({ amount: Number(event.queryStringParameters.price), currency: 'usd' });
+  return { statusCode: 200 };
+};
+";
+    assert_eq!(
+        messages("lambda-query", lambda),
+        [expected("event.queryStringParameters.price", "Stripe")]
+    );
+    let helper = "const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+function charge(event) {
+  const price = new URLSearchParams(event.rawQueryString).get('price');
+  return stripe.paymentIntents.create({ amount: Number(price), currency: 'usd' });
+}
+exports.handler = async (event) => {
+  await charge(event);
+  return { statusCode: 200 };
+};
+";
+    assert_eq!(
+        messages("lambda-helper-raw-query", helper),
+        [expected("event.rawQueryString.price", "Stripe")]
     );
 }

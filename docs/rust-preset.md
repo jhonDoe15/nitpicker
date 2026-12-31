@@ -25,8 +25,8 @@ The project root is a folder with a `Cargo.toml`: one package, or a workspace.
 
 ### Cargo workspaces
 
-A `[workspace]` in the top `Cargo.toml` makes the run a [monorepo run](usage.md#monorepos) once the
-top has a `nitpicker.config.json` (`{ "preset": "rust" }` is enough): each member is a project with its own report, thresholds and exceptions, and only the members the change
+A `[workspace]` in the top `Cargo.toml` makes the run a [monorepo run](usage.md#monorepos) without
+needing a top `nitpicker.config.json`: each member is a project with its own report, thresholds and exceptions, and only the members the change
 touches, and those that depend on them by path, run. Members are found the way cargo finds them:
 `members` with its globs, less `exclude`, plus the path dependencies inside the workspace folder. The
 root is a project too when its `Cargo.toml` has a `[package]`. A change to the root `Cargo.toml`,
@@ -124,7 +124,8 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
    run, so the code is checked once, not once for `cargo check` and again for clippy. When a lint
    error stops the build, clippy runs a second time with `--cap-lints warn`, so
    the packages and targets behind it are checked too.
-4. The file limits over every `.rs` file under the project root, except `target/`.
+4. The file limits over every hand-written `.rs` file under the project root, except `target/`
+   (generated files are left out; see [Generated files](#generated-files)).
 5. The function limits, near-duplicate functions and the condition rules, from the engine's
    `rust-structure` and `rust-reuse` commands on the production sources.
 6. nitpicker's own rules, `shallow-module`, `repeated-policy-decision`, `repeated-condition` and
@@ -185,6 +186,18 @@ member that a change touches has a folder of its own for mutation testing.
 | Advisories, bans, sources, licenses | cargo-deny                                          | `cargo-deny/<code>`                                                     |
 | Unused dependencies                 | cargo-machete                                       | `dependencies/unused-dependency`                                        |
 | nitpicker's own rules               | the nitpicker engine                                | `rust-rules/<rule>`                                                     |
+
+## Generated files
+
+A Rust source counts as generated when its leading comments carry a generator marker or a known
+generator header (`shared/conventions/generated/generator-marker.mts`), or when it lies in a folder
+named `generated` directly under `src` (`src/generated/`, including inside a workspace crate such as
+`crates/api/src/generated/pbjson.rs`). Generated files need no `exclude` and are left out of format
+checks and `nitpicker --fix`, preset clippy and rustc warnings, file and function limits,
+`near-duplicate`, conditions, stated-value checks, depth and design checks, feature boundaries,
+module cycles, `rust-rules/*`, coverage, CRAP and mutation testing. Compile errors
+(`build/compile-error`) and lints the project itself denies stay reported because they fail the
+build.
 
 ## Feature boundaries
 
@@ -374,7 +387,8 @@ or a macro is compared by its spelling, and so is a method of a trait. These pai
 - Functions that only hand their arguments on to another function, or only copy or convert the
   fields of one value.
 - Functions in `examples/` and in `build.rs`, which cannot share code with the crate, and in
-  generated files.
+  generated files (files carrying a generator marker or a known generator header from
+  `shared/conventions/generated/generator-marker.mts`, or lying in a `src/generated/` folder).
 
 ## Conditions
 
@@ -427,7 +441,8 @@ does not run.
   of its code regions the tests ran, and of its branch outcomes when measured) give its CRAP score;
   `crap/crap-score-limit` at 9 or more, or `thresholds.crapLimit`.
 
-Test code (`#[cfg(test)]` modules, `#[test]` functions, `tests/` and `benches/`) is not measured.
+Test code (`#[cfg(test)]` modules, `#[test]` functions, `tests/` and `benches/`) and generated files
+are not measured.
 A test build that does not compile adds nothing here: the `rust` analyzer reports the compile
 error.
 
@@ -479,7 +494,7 @@ does not show (a proc-macro dependency named in generated code, say) goes under
 
 The nitpicker engine reads the production sources with tree-sitter-rust and checks the rules below
 (`rust-rules/<rule>`). Test code (`#[cfg(test)]` modules, `#[test]` functions, files under `tests/`
-and `benches/`, and `test.rs`, `tests.rs`, `*_test.rs` files) is left out. The exceptions are
+and `benches/`, and `test.rs`, `tests.rs`, `*_test.rs` files) and generated files are left out. The exceptions are
 `no-moving-image-in-tests`, `no-shared-temp-path-in-tests`, `no-test-without-assertion`,
 `no-sleep-before-assertion-in-tests` and
 `no-inherited-git-environment-in-tests`, which read test code only. Some are the Rust forms of rules the
@@ -519,6 +534,7 @@ rule reports, or where it sees that nothing is lost, the lint's finding is left 
 | `no-uncommitted-transaction`            | A transaction of sqlx, tokio-postgres, postgres or rusqlite that writes, where `commit` is never called or a `return Ok` leaves before the first one. Left alone: read-only transactions, `rollback`, a transaction returned or handed on, closure APIs, exits that ask what a statement returned or whether this is a dry run, test code                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `tx.commit()` before the success exit                                                           |
 | `no-ignored-failure-in-transaction`     | Report-only: listed, never fails the run (#6001). A statement in a transaction of sqlx, tokio-postgres, postgres, SeaORM, Diesel or diesel-async whose failure is dropped (`let _ =`, `.ok()`, `unwrap_or..`, `if let Ok`) or only logged, when the commit can still be reached and other writes are lost with it; also in a helper that is lent the transaction, in any file of the run. Only for PostgreSQL and the [checked versions](internals/shared/analysis.md#library-behaviours-sharedlibrary-behaviours). Left alone: a failure that is passed on, told to the caller or ends the transaction, statements in a savepoint, a transaction that loses no other write, a transaction kept in a struct, more than one database in the features, test code                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `?`, or a savepoint (`tx.begin()`) around a statement that may fail                             |
 | `failed-read-as-empty`                  | Report-only: listed, never fails the run (#6001). An awaited call named like a read (`get_`, `find_`, `list_`, `load_`, ...) or a query of sqlx, tokio-postgres, postgres, rusqlite, Diesel or SeaORM whose failure becomes an empty answer (`unwrap_or..`, `.ok()`, `is_ok`, `if let Ok`, an `Err` arm), also through up to two helpers in any file of the run, when that skips a removal and the function goes on as if it had run, makes something a second time, or writes the empty value back over the stored one. A log line alone does not count as handling it. Left alone: a failure that is passed on, told to the caller or asked for its kind; `ON CONFLICT`, an upsert, or a unique key in the SQL or the SeaORM migrations of the project that refuses the second row; a write in the PostgreSQL transaction that the failed read cancelled; limits, caches, schema versions, clean-ups of expired things, things that exist once by name, files, locks and parsing, functions that return nothing, test code ([how it works](internals/engine/rust.md#failed-reads-that-look-like-nothing-found-rust-enginesrcrustrulesfailuresas_empty))                                                                              | `?`, or a result that tells "none" from "could not load"                                        |
+| `not-found-never-returned`              | Report-only: listed, never fails the run (#6202). The error of a sqlx `execute` that is checked for `sqlx::Error::RowNotFound`, inline or by a function of the project that is handed it and something else (`.map_err(\|e\| map_row_not_found(e, ..))`). `execute` succeeds with no changed rows when no row matches, so that answer is never given. Silent where the function reads `rows_affected`, in test code, and on sqlx outside 0.5 to 0.9                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `no-formatted-sql-query`                | A value put between the quotes of an SQL string with `format!`, `+` or `push_str`, in a query of sqlx, tokio-postgres, postgres, deadpool-postgres, rusqlite or diesel. Left alone: numbers, constants, literal lists, generated ids, table and column names, catalog queries, JSON paths, a value checked or with its quotes doubled before, or named as escaped, a value whose type is not known to be text, test code. One value per statement is reported                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | a bound parameter, or doubled quotes where the statement takes none                             |
 | `no-axum-path-syntax-mismatch`          | A literal path of `route`, `route_service`, `nest` or `nest_service` on an axum `Router` with `/:id` or `/*rest` under axum 0.8 and later, or `/{id}` or `/{*rest}` under axum 0.7 and earlier. Left alone: a version the manifest does not give, two axum versions in one package, a file that calls `without_v07_checks`, a router that comes from a field or a function, a wildcard in `nest`, which no version takes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | the form of the axum version in `Cargo.toml`                                                    |
 | `no-unbounded-input-allocation`         | `with_capacity`, `vec![x; n]`, `resize` or `reserve` sized by a 32 or 64 bit number decoded from input in the same function. Passes when the number, or one computed from it, is first compared (not with 0), given to `min`, `clamp`, `contains`, `filter`, an assertion, a `helper(n)?;` statement or a function named like a check (check, valid, limit, bound, verify, ensure, guard), or narrowed to 8 or 16 bits                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | a limit checked before the allocation                                                           |
@@ -536,7 +552,7 @@ rule reports, or where it sees that nothing is lost, the lint's finding is left 
 The rules run when the engine binary is there (the published package carries it for the common
 platforms). Without it, or with `NITPICKER_ENGINE=off`, they are skipped without a notice. A file
 the engine cannot read fails the step. Findings of `no-unused-public-item`,
-`no-ignored-failure-in-transaction`, `failed-read-as-empty`, `no-silent-error-drop`, `no-unbuffered-file-io` and `no-http-client-per-call` are
+`no-ignored-failure-in-transaction`, `failed-read-as-empty`, `not-found-never-returned`, `no-silent-error-drop`, `no-unbuffered-file-io` and `no-http-client-per-call` are
 report-only; those of the other rules fail the run.
 
 ## Exceptions

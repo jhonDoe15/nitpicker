@@ -165,6 +165,19 @@ Known limits:
 - A saving helper that only inserts, but logs a text that starts with a word such as `update`, counts as one that changes
   the row, so a refused insert through it is reported.
 
+## "Not found" answers that are never given, Rust (`engine/src/rust/rules/failures/never_found/`)
+
+`not-found-never-returned` starts at each awaited sqlx `execute` on a query in a crate whose sqlx version is one of
+`sqlx/execute-never-row-not-found` in `shared/library-behaviours/behaviours.json`. `sites.rs` follows the error: into
+a `map_err` or `or_else` closure, a `match` or `if let` on the result, and a `let` without `mut` that keeps it. It is
+checked where a pattern, `matches!` or `==` names `sqlx::Error::RowNotFound`, resolved through the imports. An error
+that is handed to a function together with something else (the answer to give, as in `map_row_not_found(e,
+Error::NoAccount)`) is reported in `finish` when every function of the run with that name, type and number of
+parameters checks that parameter for it. A mapper that gets only the error (`map_err(map_db_error)`, `?` with `From`)
+is left alone: one is written for reads and writes alike, so it says nothing about what this call is expected to
+report. So are `and_then`, which can raise the error, an arm that also takes `Ok`, a body that reads `rows_affected`,
+test code, and a query that is passed to an executor (`tx.execute(query)`).
+
 ## Results with no failure to answer
 
 `rust/rules/certain/` reports marks, not findings: `_CertainResult`, and `_CertainResult-in-tests` for test code. The

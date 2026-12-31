@@ -8,7 +8,7 @@ import { RUST_ANALYZER_NAME } from '../catalog/rust-config.mts';
 import { clippy } from './lint/clippy-run.mts';
 import { lintFindings } from './lint/lint-findings.mts';
 import { formatFindings, unformattedFiles } from './format/rustfmt-check.mts';
-import { readRustSources } from './structure/rust-sources.mts';
+import { generatedRustPaths, isGeneratedRust, readRustSources } from './structure/rust-sources.mts';
 import { rustStructureFindings } from './structure/rust-structure.mts';
 import { globsMatcher } from '../../../shared/paths/glob.mts';
 import { statedValueFindings } from '../../../shared/engine-checks/stated-values/stated-values.mts';
@@ -94,7 +94,10 @@ function cargoFindings(
   workspace: CargoWorkspace,
   { sources, failures, found }: Steps & { readonly found: readonly FindingRow[] },
 ): FindingRow[] {
-  const unformatted = attempt(() => unformattedFiles(context, workspace), failures) ?? [];
+  const generated = generatedRustPaths(sources);
+  const unformatted = (attempt(() => unformattedFiles(context, workspace), failures) ?? []).filter(
+    (file) => !generated.has(file),
+  );
   const diagnostics: Diagnostic[] =
     attempt(() => clippy(inWorkspaceBuild(context, workspace, 'checks'), workspace), failures) ??
     [];
@@ -116,12 +119,12 @@ function engineFindings(
   const functions = engineFunctions(context, sources);
   const isExcluded = globsMatcher(policy.exclude);
   return [
-    ...rustFunctionFindings(context, functions),
+    ...rustFunctionFindings(context, functions, sources),
     ...(functions === undefined ? [] : rustUnitFindings(context, sources, { policy, functions })),
     ...statedValueFindings({
       projectRoot: context.projectRoot,
       files: sources
-        .filter((source) => !(source.test || isExcluded(source.path)))
+        .filter((source) => !(source.test || isGeneratedRust(source) || isExcluded(source.path)))
         .map((source) => source.path),
       environment: context.environment,
       analyzerName: 'structure',

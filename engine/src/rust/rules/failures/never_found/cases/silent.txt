@@ -1,0 +1,156 @@
+== fetch_one does report a missing row
+async fn name(db: &PgPool) -> Result<String, AppError> {
+    sqlx::query_scalar("SELECT name FROM users")
+        .fetch_one(db)
+        .await
+        .map_err(|e| match e {
+            sqlx::Error::RowNotFound => AppError::AccountNotFound,
+            other => AppError::Database(other),
+        })
+}
+== the changed rows are counted
+async fn remove(db: &PgPool) -> Result<(), AppError> {
+    let done = sqlx::query("DELETE FROM tags").execute(db).await.map_err(|e| match e {
+        sqlx::Error::RowNotFound => AppError::Missing,
+        other => AppError::Database(other),
+    })?;
+    if done.rows_affected() == 0 {
+        return Err(AppError::Missing);
+    }
+    Ok(())
+}
+== the error is passed on as it is
+async fn remove(db: &PgPool) -> Result<(), AppError> {
+    sqlx::query("DELETE FROM tags").execute(db).await.map_err(AppError::from)?;
+    sqlx::query("DELETE FROM users").execute(db).await?;
+    Ok(())
+}
+
+struct Other;
+
+impl From<sqlx::Error> for Other {
+    fn from(e: sqlx::Error) -> Other {
+        match e {
+            sqlx::Error::RowNotFound => Other,
+            _ => Other,
+        }
+    }
+}
+== another function of the helper's name does not ask
+async fn remove(db: &PgPool) -> Result<(), DBError> {
+    sqlx::query("DELETE FROM tags").execute(db).await.map_err(|e| lost(e, DBError::Missing))?;
+    Ok(())
+}
+@@ src/one.rs
+pub fn lost(e: sqlx::Error, missing: DBError) -> DBError {
+    if let sqlx::Error::RowNotFound = e { missing } else { DBError::Other }
+}
+@@ src/two.rs
+pub fn lost(e: sqlx::Error, missing: DBError) -> DBError {
+    DBError::Other
+}
+== the helper asks about its other value
+async fn remove(db: &PgPool) -> Result<(), DBError> {
+    sqlx::query("DELETE FROM tags").execute(db).await.map_err(|e| lost(e, sqlx::Error::PoolClosed))?;
+    Ok(())
+}
+
+fn lost(e: sqlx::Error, known: sqlx::Error) -> DBError {
+    if let sqlx::Error::RowNotFound = known { DBError::Missing } else { DBError::Other }
+}
+== a RowNotFound of the project
+enum Error {
+    RowNotFound,
+}
+
+async fn remove(db: &PgPool) -> Status {
+    match sqlx::query("DELETE FROM tags").execute(db).await.map_err(|_| Error::RowNotFound) {
+        Err(Error::RowNotFound) => Status::NotFound,
+        _ => Status::Ok,
+    }
+}
+== execute of another library
+async fn remove(db: &Client) -> Result<(), Status> {
+    db.execute("DELETE FROM tags", &[]).await.map_err(|e| match e {
+        sqlx::Error::RowNotFound => Status::NotFound,
+        _ => Status::Failed,
+    })?;
+    Ok(())
+}
+== the version of sqlx is not one that was checked
+## sqlx = "0.10"
+async fn remove(db: &PgPool) -> Status {
+    match sqlx::query("DELETE FROM tags").execute(db).await {
+        Err(sqlx::Error::RowNotFound) => Status::NotFound,
+        _ => Status::Ok,
+    }
+}
+== a test expects what it expects
+#[cfg(test)]
+mod tests {
+    #[tokio::test]
+    async fn remove() {
+        match sqlx::query("DELETE FROM tags").execute(&db).await {
+            Err(sqlx::Error::RowNotFound) => panic!(),
+            _ => {}
+        }
+    }
+}
+== a mapper that is given only the error states no answer of the call
+async fn add(db: &PgPool) -> Result<(), ApiError> {
+    sqlx::query("INSERT INTO tags VALUES (1)").execute(db).await.map_err(as_api)?;
+    sqlx::query("INSERT INTO tags VALUES (2)").execute(db).await.map_err(|e| as_api(e))?;
+    Ok(())
+}
+
+fn as_api(error: sqlx::Error) -> ApiError {
+    match error {
+        sqlx::Error::RowNotFound => ApiError::Missing,
+        _ => ApiError::Internal,
+    }
+}
+== a later step can raise it
+async fn remove(db: &PgPool) -> Status {
+    match sqlx::query("DELETE FROM tags").execute(db).await.and_then(one_row) {
+        Err(sqlx::Error::RowNotFound) => Status::NotFound,
+        _ => Status::Ok,
+    }
+}
+== a wrapper of the project runs the query
+async fn remove(db: &Db) -> Status {
+    match db.execute(sqlx::query("DELETE FROM tags")).await {
+        Err(sqlx::Error::RowNotFound) => Status::NotFound,
+        _ => Status::Ok,
+    }
+}
+== the result can be replaced by a read
+async fn find(db: &PgPool, strict: bool) -> Status {
+    let mut found = sqlx::query("DELETE FROM tags").execute(db).await.map(drop);
+    if strict {
+        found = sqlx::query("SELECT 1 FROM tags").fetch_one(db).await.map(drop);
+    }
+    match found {
+        Err(sqlx::Error::RowNotFound) => Status::NotFound,
+        _ => Status::Ok,
+    }
+}
+== the name is bound again by a read
+async fn remove(db: &PgPool) -> Status {
+    if let Err(e) = sqlx::query("DELETE FROM tags").execute(db).await {
+        match sqlx::query("SELECT 1 FROM tags").fetch_one(db).await {
+            Err(e) => match e {
+                sqlx::Error::RowNotFound => return Status::NotFound,
+                _ => return Status::Failed,
+            },
+            Ok(_) => return Status::Failed,
+        }
+    }
+    Status::Ok
+}
+== a missing row is taken as done
+async fn remove(db: &PgPool) -> Result<(), Status> {
+    match sqlx::query("DELETE FROM tags").execute(db).await {
+        Ok(_) | Err(sqlx::Error::RowNotFound) => Ok(()),
+        Err(_) => Err(Status::Failed),
+    }
+}

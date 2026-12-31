@@ -1,0 +1,153 @@
+{
+  "issue": 6202,
+  "language": "java",
+  "runner": "effects",
+  "rules": ["NotFoundNeverThrown"],
+  "expect": "Reports a catch of EmptyResultDataAccessException around deleteById that answers \"not found\", on a Spring Data version where deleteById does nothing for a missing row: a real fix that asks existsById instead, reported before and silent after. No other rule reports it.",
+  "cases": [
+    {
+      "name": "return-404-for-a-missing-article",
+      "kind": "fix",
+      "repo": "https://github.com/andrei-punko/client-cursor",
+      "commit": "d3db06af94f26a5073a05ec690f6c24016dc1f48",
+      "fixed": "b9ce034ef79ab10a9410ebb57bdc7bb167095468",
+      "at": [
+        {
+          "file": "src/main/java/by/andd3dfx/clientcursor/services/impl/ArticleService.java",
+          "lines": [59, 59]
+        }
+      ],
+      "files": [
+        "src/main/java/by/andd3dfx/clientcursor/dto/ArticleDto.java",
+        "src/main/java/by/andd3dfx/clientcursor/dto/ArticleSearchCriteria.java",
+        "src/main/java/by/andd3dfx/clientcursor/dto/ArticleUpdateDto.java",
+        "src/main/java/by/andd3dfx/clientcursor/dto/Cursor.java",
+        "src/main/java/by/andd3dfx/clientcursor/dto/CursorResponse.java",
+        "src/main/java/by/andd3dfx/clientcursor/exceptions/ArticleNotFoundException.java",
+        "src/main/java/by/andd3dfx/clientcursor/exceptions/NotFoundException.java",
+        "src/main/java/by/andd3dfx/clientcursor/mappers/ArticleMapper.java",
+        "src/main/java/by/andd3dfx/clientcursor/persistence/dao/ArticleRepository.java",
+        "src/main/java/by/andd3dfx/clientcursor/persistence/dao/ArticleRepositoryCustom.java",
+        "src/main/java/by/andd3dfx/clientcursor/persistence/dao/ArticleRepositoryCustomImpl.java",
+        "src/main/java/by/andd3dfx/clientcursor/persistence/entities/Article.java",
+        "src/main/java/by/andd3dfx/clientcursor/services/IArticleService.java",
+        "src/main/java/by/andd3dfx/clientcursor/services/impl/ArticleService.java",
+        "src/main/java/by/andd3dfx/clientcursor/util/CursorHelper.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.1/spring-core-6.2.1.jar",
+          "sha256": "67f0e17811dc8d5d6c3aed5540afaee02c83e3a8b3f9abbc510d4d95db5cc226"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.1/spring-beans-6.2.1.jar",
+          "sha256": "3afc928c036bc557b650df75ae33ccdd440bc48f9184d19b463df0d2ea74c509"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.1/spring-context-6.2.1.jar",
+          "sha256": "226617237451b420f5742517d1aaa27fb20bb3dbe23db6fb5ea1570bf97ce162"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.1/spring-tx-6.2.1.jar",
+          "sha256": "388ca8b88a8a8e252973a1491e5de5b85b909cc16e5ac6aa426174f161c23b93"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.2.1/spring-web-6.2.1.jar",
+          "sha256": "6bf5a036390de810a4e78a07a17051e7f222e802b2249bde18c05740504a7888"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.4.2/spring-data-commons-3.4.2.jar",
+          "sha256": "57a92c28c02195d87d1aa43098bda6a9a5a06707644e86b90e7b3dfdc44c2649"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.4.2/spring-data-jpa-3.4.2.jar",
+          "sha256": "8ec10a21d16d965719a7b5ecf1bc54c276b371d894214602af69d04ecc09f77e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.18.2/jackson-annotations-2.18.2.jar",
+          "sha256": "581bd61000ef7648943f781ca05689e56d03f6052748365a8e2b3a9b5d3fa32f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.18.2/jackson-databind-2.18.2.jar",
+          "sha256": "4b364e6850dc89172fcf1d4dd26b8ff5488eda44ff4657e22dd265203dd5ab3c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.18.2/jackson-core-2.18.2.jar",
+          "sha256": "d8054ae7c0d1c2d2f55d28e46026ebe5892881f3fab5f439233184381c3b4a1f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/io/swagger/core/v3/swagger-annotations-jakarta/2.2.27/swagger-annotations-jakarta-2.2.27.jar",
+          "sha256": "88a0747d443514dfd0b9e8cfc8a659c9adfb7127c0d50436abb20d1d19fd8938"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.36/lombok-1.18.36.jar",
+          "sha256": "73b6b05b6a2d365b700bab08d30f94de9d336490bc0acce5b6181fef48cbf18e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/mapstruct/mapstruct/1.5.5.Final/mapstruct-1.5.5.Final.jar",
+          "sha256": "6391e07982855dd804d825b63a55ab9251003716547216e5f581123c841328d5"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "delete-a-product",
+      "kind": "sample",
+      "repo": "https://github.com/jesslourenco/bloom",
+      "commit": "8a142cd66c76896c72208fb226f0f80d4971e24d",
+      "files": [
+        "src/main/java/com/evilcorp/bloom/service/ProductService.java",
+        "src/main/java/com/evilcorp/bloom/service/PaginatedResult.java",
+        "src/main/java/com/evilcorp/bloom/repo/ProductRepo.java",
+        "src/main/java/com/evilcorp/bloom/model/Product.java",
+        "src/main/java/com/evilcorp/bloom/dto/ProductFilterDto.java",
+        "src/main/java/com/evilcorp/bloom/dto/ProductDto.java",
+        "src/main/java/com/evilcorp/bloom/dto/ProductMapper.java",
+        "src/main/java/com/evilcorp/bloom/exception/NotFoundException.java",
+        "src/main/java/com/evilcorp/bloom/util/CapitalizeUtil.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.1/spring-core-6.2.1.jar",
+          "sha256": "67f0e17811dc8d5d6c3aed5540afaee02c83e3a8b3f9abbc510d4d95db5cc226"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.1/spring-context-6.2.1.jar",
+          "sha256": "226617237451b420f5742517d1aaa27fb20bb3dbe23db6fb5ea1570bf97ce162"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.1/spring-tx-6.2.1.jar",
+          "sha256": "388ca8b88a8a8e252973a1491e5de5b85b909cc16e5ac6aa426174f161c23b93"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.4.2/spring-data-commons-3.4.2.jar",
+          "sha256": "57a92c28c02195d87d1aa43098bda6a9a5a06707644e86b90e7b3dfdc44c2649"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jdbc/3.4.2/spring-data-jdbc-3.4.2.jar",
+          "sha256": "65109633eed8ed5089c70892fd289679145eec029d1431506c4de45b4a2505ba"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-relational/3.4.2/spring-data-relational-3.4.2.jar",
+          "sha256": "fd64fd84790e66fa9d962d520b36526e238701ad677f3ce0506303997f76c73e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/mapstruct/mapstruct/1.5.5.Final/mapstruct-1.5.5.Final.jar",
+          "sha256": "6391e07982855dd804d825b63a55ab9251003716547216e5f581123c841328d5"
+        }
+      ]
+    }
+  ]
+}

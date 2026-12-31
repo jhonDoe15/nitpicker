@@ -128,6 +128,7 @@ export const productionGuardEntries: Record<string, Linter.RuleEntry> = {
   'nitpicker/no-aggregate-package-for-one-member': 'error',
   'nitpicker/require-client-timeout': 'error',
   'nitpicker/no-nested-client-retry': 'error',
+  'nitpicker/no-ignored-cloud-batch-failure': 'error',
   'nitpicker/time-unit-mismatch': 'error',
   'nitpicker/no-sync-node-api-in-async': 'error',
   'nitpicker/no-unsafe-path-join': 'error',

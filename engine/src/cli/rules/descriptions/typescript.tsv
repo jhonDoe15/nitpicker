@@ -301,7 +301,7 @@ no-unstripped-remote-text	eslint/nitpicker/no-unstripped-remote-text	Disallow pr
 no-untrimmed-request-text	eslint/nitpicker/no-untrimmed-request-text	Disallow request text that reaches a search, filter or lookup without being trimmed, unless the application trims request text in one place.
 no-unused-dom-environment	eslint/nitpicker/no-unused-dom-environment	This test file declares {{environment}} but never uses the DOM.
 no-unvalidated-schema-field	eslint/nitpicker/no-unvalidated-schema-field	Disallow unchecked fields (z.unknown(), v.any(), Joi.any(), Type.Unknown() and the like) and objects that keep unknown keys in the schemas of every validation library the preset knows.
-no-unversioned-orm-entity	eslint/nitpicker/no-unversioned-orm-entity	Disallow ORM entities that are loaded and saved again without an optimistic-lock version column.
+no-unversioned-orm-entity	eslint/nitpicker/no-unversioned-orm-entity	Disallow ORM entities that are loaded and saved again with no lock or version that the save compares.
 no-use-after-await-when-disposed	eslint/nitpicker/no-use-after-await-when-disposed	Report an async method of a disposable class that fires an event or starts a resource after an await without checking the disposed flag.
 no-utc-date-as-local-date	eslint/nitpicker/no-utc-date-as-local-date	Report the UTC date cut out of toISOString() where it is used as the calendar date of the user.
 no-wait-for-with-fake-timers	eslint/nitpicker/no-wait-for-with-fake-timers	Use an explicit completion signal or advanceTimersByTimeAsync and a direct assertion; waitFor advances fake time.
@@ -527,3 +527,4 @@ react-web-api/no-leaked-intersection-observer	eslint/react-web-api/no-leaked-int
 react-web-api/no-leaked-interval	eslint/react-web-api/no-leaked-interval	Enforces that every 'setInterval' in a component or custom hook has a corresponding 'clearInterval'.
 react-web-api/no-leaked-resize-observer	eslint/react-web-api/no-leaked-resize-observer	Enforces that every 'ResizeObserver' created in a component or custom hook has a corresponding 'ResizeObserver.disconnect()'.
 react-web-api/no-leaked-timeout	eslint/react-web-api/no-leaked-timeout	Enforces that every 'setTimeout' in a component or custom hook has a corresponding 'clearTimeout'.
+no-ignored-cloud-batch-failure	eslint/nitpicker/no-ignored-cloud-batch-failure	Read partial item failures returned by cloud batch calls.

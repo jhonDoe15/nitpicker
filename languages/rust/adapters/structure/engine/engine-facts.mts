@@ -81,14 +81,8 @@ export function engineFunctions(
   return answered.map(functionOf);
 }
 
-function inTestFunction(
-  functions: readonly RustFunction[],
-  file: string,
-  { start, end }: FactUnit,
-): boolean {
-  return functions.some(
-    (found) => found.test && found.file === file && found.start <= start && end <= found.end,
-  );
+function inTestFunction(functions: readonly RustFunction[], { start, end }: FactUnit): boolean {
+  return functions.some((found) => found.start <= start && end <= found.end);
 }
 
 type ReuseLine = {
@@ -117,12 +111,17 @@ export function engineUnits(
   if (answered === undefined || isUnanswered(answered)) {
     return undefined;
   }
+  const testsByFile = Map.groupBy(
+    functions.filter((found) => found.test),
+    (found) => found.file,
+  );
   return answered.flatMap(({ path: file = '', nearDuplicateUnits = [] }) => {
     const source = bySource.get(file);
+    const testFunctions = testsByFile.get(file) ?? [];
     return source === undefined
       ? []
       : nearDuplicateUnits.filter(
-          (unit) => !(isTestLine(source, unit.start) || inTestFunction(functions, file, unit)),
+          (unit) => !(isTestLine(source, unit.start) || inTestFunction(testFunctions, unit)),
         );
   });
 }

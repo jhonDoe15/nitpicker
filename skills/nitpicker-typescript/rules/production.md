@@ -320,9 +320,11 @@ Date(), 'yyyy-MM-dd')`, not cut out of `new Date().toISOString()`, which is the 
 - Change or delete many rows with one statement (`update(criteria, values)`, `updateMany`, `delete(criteria)`,
   `deleteMany`, `nativeUpdate`), not by loading them, assigning a constant to each and saving them back
   (`nitpicker/no-loaded-rows-saved-back`).
-- Give an entity that is loaded, changed and saved again a version column (`nitpicker/no-unversioned-orm-entity`):
-  `@VersionColumn()` (TypeORM), `@Property({ version: true })` (MikroORM) or `version: true` in the Sequelize model
-  options, so a stale save fails instead of overwriting the other write. Prisma and Drizzle are not reported.
+- Do not let a row that is loaded, changed and saved again overwrite another write
+  (`nitpicker/no-unversioned-orm-entity`): `@Property({ version: true })` (MikroORM) or `version: true` in the
+  Sequelize model options make the stale save fail. TypeORM's `save` does not compare `@VersionColumn()`: use
+  `increment`/`decrement`, a `pessimistic_write` lock in a transaction, or an `update` of only the changed columns
+  with the old version in its condition and a check of `affected`. Prisma and Drizzle are not reported.
 - Select the one column you read (`select: { email: true }`) and test existence with `exists`/`existsBy`
   (TypeORM) or `findFirst({ where, select: { id: true } })` (Prisma), not by loading whole rows or counting
   (`nitpicker/no-whole-rows-for-one-value`).
@@ -415,6 +417,8 @@ Promise.all([getUser(id), listOrders(id)])`, not two awaits in a row (`nitpicker
   a repository or service call per parent (`nitpicker/no-query-per-parent`).
 - Retry an optimistic-lock conflict by re-reading the row by id and re-applying the change inside the retried
   scope, never by saving the entity you loaded before the retry (`nitpicker/no-stale-retry-after-conflict`).
+  TypeORM's `save` never throws the conflict: `update` only the changed columns with the old version in the
+  condition and throw it when `affected` is 0.
 - Write related rows in one transaction and write through the transaction's own manager, never a repository
   injected from outside (`nitpicker/no-unatomic-writes`); decide a write from a read inside the transaction with a
   row lock, or with an atomic `upsert` or `update ... where version = ?` (`nitpicker/no-check-then-write`).

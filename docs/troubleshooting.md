@@ -116,8 +116,10 @@ that runs before the checkout step, and a checkout owned by another user, which 
 <root>`.
 
 **Cause.** The project is the nearest directory, from where you ran nitpicker up to the repository
-root, that holds a `package.json` or a `nitpicker.config.json`. Neither exists on that path. A Java,
-Kotlin, Python or Go project often has no `package.json`.
+root, that holds a `package.json`, a `nitpicker.config.json` or a uv workspace — or, when none of
+those exists up to the repository root, a Cargo workspace or a Gradle composite build. None exists
+on that path. A Java, Kotlin, Python, Go or Rust project outside a workspace often has no
+`package.json`.
 
 **Fix.** Run nitpicker from inside the project, or create the config with its preset at the project
 root: `{"preset": "java"}` (or `"kotlin"`, `"python"`, `"go"`, `"javascript"`, `"typescript"`). In a repository

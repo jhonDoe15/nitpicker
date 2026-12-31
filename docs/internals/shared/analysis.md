@@ -24,7 +24,7 @@ An ecosystem needs a lookup before a rule can use its entries. Four have one so 
 
 - `npm`, for typed rules: `beside_declaration` reads the `package.json` beside the
   declaration file the compiler resolved, which also finds hoisted and pnpm installs.
-- `npm`, for rules without types: `behaviours::for_source` in the engine starts from the source file and stops at the
+- `npm`, for rules without types and typed rules that judge the file that writes: `behaviours::for_source` starts from the source file and stops at the
   first step that knows:
   1. The installed package that Node would load.
   2. The lockfiles (npm, pnpm, Yarn, `bun.lock`) in the nearest folder that holds one beside a `package.json`, starting

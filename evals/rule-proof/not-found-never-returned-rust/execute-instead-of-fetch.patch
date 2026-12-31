@@ -1,0 +1,17 @@
+diff --git a/db/db-sqlx-postgres/src/lib.rs b/db/db-sqlx-postgres/src/lib.rs
+index f52e1b28..1741a31f 100644
+--- a/db/db-sqlx-postgres/src/lib.rs
++++ b/db/db-sqlx-postgres/src/lib.rs
+@@ -166,10 +166,9 @@ impl MCDatabase for Database {
+             "SELECT email FROM mcaptcha_users WHERE name = $1",
+             username
+         )
+-        .fetch_one(&self.pool)
+-        .await
++        .execute(&self.pool).await
+         .map_err(|e| map_row_not_found_err(e, DBError::AccountNotFound))?;
+-        Ok(res.email)
++        Ok(None)
+     }
+ 
+     /// check if email exists

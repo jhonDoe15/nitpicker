@@ -130,11 +130,14 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
     }
 
     pub(super) fn run(&mut self, function: &Value<'a>, arguments: &[Value<'a>]) -> Option<Value<'a>> {
-        let Shape::Function(module, found, this) = &function.shape else {
+        let target = match &function.shape {
+            Shape::Module(module) => self.module_default(*module)?,
+            _ => function.clone(),
+        };
+        let Shape::Function(module, found, this) = &target.shape else {
             return None;
         };
-        let this = this.as_deref().cloned();
-        Some(self.invoke(*module, *found, this, arguments))
+        Some(self.invoke(*module, *found, this.as_deref().cloned(), arguments))
     }
 
     pub(super) fn callbacks(&mut self, arguments: &[Value<'a>]) {
@@ -156,7 +159,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         if let Some(found) = self.run(function, handed) {
             return found;
         }
-        if name == "require"
+        if matches!(call.callee.get_inner_expression(), Expression::Identifier(id) if id.name == "require")
             && let Some(Argument::StringLiteral(source)) = call.arguments.first()
         {
             let found = self

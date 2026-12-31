@@ -815,8 +815,8 @@
     },
     "schema": [],
     "messages": {
-      "stale": "This retry after an optimistic-lock conflict saves `{{entity}}`, which was loaded before the retried scope and carries the old version: every attempt fails the same way. Retry the whole read-modify-write: re-read the row by id and re-apply the change inside the retried scope (`retry(async () => { const row = await repo.findOneByOrFail({ id }); row.status = next; return repo.save(row); })`). An exception fits only when the retry is not meant for a version conflict.",
-      "lost": "This retry after an optimistic-lock conflict saves `{{entity}}` as it was re-read, without re-applying the change: the update is lost. Retry the whole read-modify-write: re-read the row by id and re-apply the change inside the retried scope (`retry(async () => { const row = await repo.findOneByOrFail({ id }); row.status = next; return repo.save(row); })`). An exception fits only when the retry is not meant for a version conflict."
+      "stale": "This retry after an optimistic-lock conflict saves `{{entity}}`, which was loaded before the retried scope. TypeORM's `save` never throws `OptimisticLockVersionMismatchError`: it overwrites a newer row, and a retry for another reason writes the same stale values again. Retry the whole read-modify-write and make the write notice the conflict: re-read the row inside the retried scope, re-apply the change, `update` only the changed columns with the old version in the condition (a version among the new values stops TypeORM counting it up), and throw the conflict error when `affected` is 0. An exception fits only when the retry is not meant for a version conflict.",
+      "lost": "This retry after an optimistic-lock conflict saves `{{entity}}` as it was re-read, without re-applying the change: the update is lost. TypeORM's `save` never throws `OptimisticLockVersionMismatchError`, so this retry does not see a conflict. Retry the whole read-modify-write and make the write notice the conflict: re-read the row inside the retried scope, re-apply the change, `update` only the changed columns with the old version in the condition (a version among the new values stops TypeORM counting it up), and throw the conflict error when `affected` is 0. An exception fits only when the retry is not meant for a version conflict."
     }
   },
   "no-status-only-spawn-check": {
@@ -1244,12 +1244,12 @@
   "no-unversioned-orm-entity": {
     "type": "problem",
     "docs": {
-      "description": "Disallow ORM entities that are loaded and saved again without an optimistic-lock version column",
+      "description": "Disallow ORM entities that are loaded and saved again with no lock or version that the save compares",
       "requiresTypeChecking": true
     },
     "schema": [],
     "messages": {
-      "typeorm": "`{{entity}}` is loaded and saved again without a version column, so two requests that update the same row both succeed and the later one silently overwrites the earlier one. Add `@VersionColumn() version!: number` to the entity: TypeORM then fails the stale save with an error. An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer.",
+      "typeorm": "`{{entity}}` is loaded and saved again without a lock or a compared version, so two requests that update the same row both succeed and the later one silently overwrites the earlier one. TypeORM's `save` does not compare a `@VersionColumn`. Change the number with `increment` or `decrement`, load the row with `lock: { mode: 'pessimistic_write' }` inside a transaction, or `update` only the changed columns with the old value or version in the condition and check `affected` (a version among the new values stops TypeORM counting it up). An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer.",
       "mikro": "`{{entity}}` is loaded and saved again without a version property, so two requests that update the same row both succeed and the later one silently overwrites the earlier one. Add `@Property({ version: true }) version!: number` to the entity: MikroORM then fails the stale flush with an OptimisticLockError. An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer.",
       "sequelize": "`{{entity}}` is loaded and saved again without a version column, so two requests that update the same row both succeed and the later one silently overwrites the earlier one. Set `version: true` in the model options (`Model.init(attributes, { sequelize, version: true })`, or `@Table({ version: true })`): Sequelize then fails the stale save with an OptimisticLockError. An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer."
     }

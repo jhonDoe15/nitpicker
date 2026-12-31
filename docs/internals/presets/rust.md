@@ -1,5 +1,11 @@
 # Rust preset
 
+## Near-duplicate units (`languages/rust/adapters/structure/engine/engine-facts.mts`)
+
+The `rust-reuse` report excludes units on test lines or wholly inside an engine-marked test function.
+Test functions are grouped by their exact source path once per report, so a unit scans only the test
+functions of its own file. The bounds are inclusive; units crossing a function boundary remain eligible.
+
 ## Rust build folders (`languages/rust/adapters/execution/build-folders/`)
 
 Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project):
@@ -52,7 +58,16 @@ A monorepo run names its selected projects and itself in `NITPICKER_RUN_PROJECTS
 (`languages/rust/adapters/lint/shared/`): `cargo tree` puts together the crates that
 get the same features in one build as alone on the workspace crates they build on and on the direct dependencies of
 those, so the same code is linted either way, and one `cargo clippy -p ...` run in the
-workspace folder serves a group. Workers skip busy single-crate queries until they have tried the other crates,
+workspace folder serves a group. For ordinary, unconditional path dependencies within the workspace, the planner
+can follow default features, explicitly requested features and local aliases in the existing Cargo metadata.
+When all selected crates qualify, one Cargo query checks their resolved paths and combined features.
+Each dependency is always active and local aliases only add features. The selection therefore enables the union
+of the individual feature sets, so crates can share a group exactly when they agree on every common dependency.
+A path override can change a dependency’s defaults even when the combined features agree. A mismatch sends
+the planner back to individual queries. External, optional, build, development and target-specific dependencies,
+proc macros, feature forwarding and names starting with digits also use individual queries.
+
+Workers skip busy single-crate queries until they have tried the other crates,
 then wait for the remaining results. They group crates in the same order regardless of which worker finished first.
 Two different feature lists for the same dependency rule out a group immediately. Otherwise Cargo still checks
 the combined selection. Clippy output, like that of `cargo tree`, is kept for the run in
@@ -66,3 +81,13 @@ the workspace failed. A crate takes only the messages of its own build and of th
 A pedantic lint that is off is passed as `-A clippy::<lint>`. A lint in `TOO_NEW_TO_NAME` is not: an older Clippy does
 not know it, and in a project that denies warnings the unknown name alone fails the build with an error that names no
 file. Its reports are dropped after the run instead.
+
+## Generated files (`languages/rust/adapters/structure/rust-sources.mts`)
+
+`isGeneratedRust` marks files with a generator marker or a known generator header from
+`shared/conventions/generated/generator-marker.mts`, plus files under a `src/generated/` folder
+(including workspace crates such as `crates/api/src/generated/`). The folder check is Rust-only so
+other languages do not drop hand-written folders without checking them on real projects. Both the
+TypeScript Rust adapters and the Rust engine (`engine/src/stated/facts.rs`) apply it so cross-file
+checks (`repeated-policy-decision`, `caller-protocol`, `repeated-condition`, `stated-values`,
+`no-unused-public-item`) do not pair generated files with hand-written code.

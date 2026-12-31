@@ -25,9 +25,16 @@ function scopeFlags(
 ): string[] {
   return [
     ...(scope.exclude ?? []).flatMap((entry) => ['--exclude', patternFor(entry, paths)]),
-    ...scope.extendExclude.flatMap((entry) => ['--extend-exclude', patternFor(entry, paths)]),
     ...(scope.forceExclude === true ? ['--force-exclude'] : []),
   ];
+}
+
+function extendExcludeFlags(settings: RuffPlanInput, exclude: readonly string[]): string[] {
+  const patterns = [
+    ...(settings.project?.scope.extendExclude ?? []).map((entry) => patternFor(entry, settings)),
+    ...exclude,
+  ];
+  return patterns.length === 0 ? [] : [CONFIG_FLAG, `extend-exclude = ${JSON.stringify(patterns)}`];
 }
 
 function targetFlags({ project, optedIn, targetVersion }: RuffPlanInput): string[] {
@@ -80,13 +87,14 @@ export function ruffPlan(settings: RuffPlanInput): FormatPlan {
     options: [
       ...configuration(optedIn ? project.file : undefined),
       ...flags,
-      ...exclude.flatMap((glob) => ['--extend-exclude', glob]),
+      ...extendExcludeFlags(settings, exclude),
     ],
     command: shellCommand([
       'ruff',
       'format',
       ...configuration(optedIn ? path.relative(policyRoot, project.file) : undefined),
       ...flags,
+      ...(optedIn ? [] : extendExcludeFlags(settings, [])),
       '.',
     ]),
   };

@@ -436,10 +436,11 @@ exactly, cannot read the file, knows Error Prone crashes on it, cannot model a L
 recompile decides a suggestion) no longer starts a narrowed Error Prone compile on its own. The source set's plan is
 `none`, and the engine's rows of each handed-back check in each handed-back file are dropped, since the engine cannot
 answer them exactly: those findings are lost, not moved, so a file with a `_LombokRewrite` row gets no Error Prone
-findings at all. The record lists the files and checks under `handedBack`, and the run note names them (the first 10,
-then a count): `Error Prone did not start for main of module core. The engine cannot check 2 of its files exactly for
-the checks named, so those checks were not run there: core/src/main/java/A.java (MissingFail), ...`. A check that Error
-Prone crashes on keeps the engine's rows in every other file, as Error Prone's own rerun without the crashing file does.
+findings at all. The record lists the files and checks under `handedBack`, and the run note names the first 10 files and the first 10 checks per file,
+then gives omitted counts: `Not checked: Error Prone did not start for main of module core. The engine cannot check 2 of its files
+exactly for the checks named, so those checks were not run there: core/src/main/java/A.java (MissingFail), ...`. The
+`Not checked:` prefix also puts the note in the console summary. A check that Error Prone crashes on keeps the engine's
+rows in every other file, as Error Prone's own rerun without the crashing file does.
 When a remaining check starts Error Prone for the source set anyway, the handed-back files and checks go to that compile
 as before. `NITPICKER_ERRORPRONE_HAND_BACKS=compile` brings back the narrowed compile for handed-back files; it is meant
 for parity work, and `scripts/errorprone-skip/skip-compare.mts` sets it. On the rc.5 Spring Boot run these compiles took
