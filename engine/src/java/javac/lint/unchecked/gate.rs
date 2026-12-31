@@ -108,7 +108,13 @@ fn inferred_local(unchecked: &Unchecked, written: Node) -> bool {
     }
 }
 
+/// Whether javac infers the type of a `var` initializer. A call with written type arguments infers nothing, and
+/// another `var` is judged where it is declared.
 fn inferred_value(unchecked: &Unchecked, value: Node) -> bool {
+    let written = value.kind() == "method_invocation" && value.child_by_field_name("type_arguments").is_some();
+    if written || value.kind() == "identifier" {
+        return false;
+    }
     inferred_result(unchecked, value)
         || (value.kind() == "object_creation_expression"
             && crate::java::javac::classes::diamond(unchecked.lint.file, value))

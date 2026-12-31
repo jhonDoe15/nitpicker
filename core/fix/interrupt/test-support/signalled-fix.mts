@@ -6,7 +6,7 @@ import { fakeJvmTools } from '../../../../languages/java/fix/test-support/fake-j
 import { loadLanguages } from '../../../languages/language-table.mts';
 import type { FixInvocation } from '../../typed/fix-types.mts';
 
-const [root = '', cacheHome = '', moment = '', edit = ''] = process.argv.slice(2) as string[];
+const [root = '', cacheHome = '', moment = '', edit = ''] = process.argv.slice(2);
 
 await loadLanguages(['java']);
 

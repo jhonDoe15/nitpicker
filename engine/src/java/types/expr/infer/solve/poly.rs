@@ -123,7 +123,7 @@ impl<'a> Resolver<'a> {
                 let declared = self.index.declared(name);
                 self.below(&mut problem.bounds, variable, &declared);
                 if let Some(at) = inference(variable) {
-                    problem.bounds.variables[at].vague = true;
+                    problem.bounds.variables[at].vague = Some(name.clone());
                 }
             } else {
                 self.below(&mut problem.bounds, variable, bound);
