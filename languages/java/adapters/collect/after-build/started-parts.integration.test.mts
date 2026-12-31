@@ -70,7 +70,14 @@ describe('the parts of the report that run side by side after the build', () => 
       },
     });
 
-    expect(startedParts()).toEqual(['class-uses', 'duplicates', REUSE_PART, REVIEW_PART, 'spring']);
+    expect(startedParts()).toEqual([
+      'class-uses',
+      'duplicates',
+      'error-prone',
+      REUSE_PART,
+      REVIEW_PART,
+      'spring',
+    ]);
   });
 
   it('start with the Maven report', () => {
