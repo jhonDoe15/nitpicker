@@ -16,7 +16,7 @@ import {
   runsOnEngine,
   runsOnPmd,
 } from './pmd-rule-parts.mts';
-import { TUNED_RULES } from './ported/pmd-ported-rules.mts';
+import { TUNED_RULES } from './ported/pmd-tuned-rules.mts';
 
 const XPATH = 'net.sourceforge.pmd.lang.rule.xpath.XPathRule';
 const PORTED = 'net.sourceforge.pmd.lang.java.rule.bestpractices.MissingOverrideRule';
@@ -395,15 +395,14 @@ describe('rules whose limits a project sets', () => {
   });
 
   it('names the rules the engine reads every property of', () => {
-    const listed = new URL(
-      '../../../../../engine/tests/rules/metrics/limits.json',
-      import.meta.url,
-    );
-    const ports = listOf(parseJson(readFileSync(listed, 'utf8'))).map((rule) =>
-      textOf(fieldOf(rule, 'port')),
-    );
+    const ports = ['metrics/limits', 'tuned/set', 'tuned/defaults'].flatMap((name) => {
+      const listed = new URL(`../../../../../engine/tests/rules/${name}.json`, import.meta.url);
+      return listOf(parseJson(readFileSync(listed, 'utf8'))).map((rule) =>
+        textOf(fieldOf(rule, 'port')),
+      );
+    });
 
-    expect([...TUNED_RULES].toSorted()).toEqual(ports.toSorted());
+    expect([...TUNED_RULES].toSorted()).toEqual([...new Set(ports)].toSorted());
   });
 });
 

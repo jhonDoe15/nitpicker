@@ -6,8 +6,7 @@ use crate::java::pmd::coded::naming::printable_kind;
 
 const METHOD: Limit = ("methodReportLevel", 10);
 const CLASS: Limit = ("classReportLevel", 80);
-pub const LIMITS: &[Limit] = &[METHOD, CLASS];
-pub const OPTIONS: (&str, &[&str]) = ("cycloOptions", &["ignoreBooleanPaths", "considerAssert"]);
+const OPTIONS: &str = "cycloOptions";
 
 pub fn cyclomatic_complexity(ctx: &Ctx, out: &mut Vec<Hit>) {
     let complexity = complexities(ctx);
@@ -44,7 +43,7 @@ fn class_hit(ctx: &Ctx, complexity: &[i64], (declaration, level): (u32, i64)) ->
 }
 
 /// The complexity of every method and constructor, at its node.
-fn complexities(ctx: &Ctx) -> Vec<i64> {
+pub fn complexities(ctx: &Ctx) -> Vec<i64> {
     let booleans = (!has_option(ctx, OPTIONS, "ignoreBooleanPaths")).then(|| boolean_paths(ctx));
     let paths = |condition: Option<u32>| match (&booleans, condition) {
         (Some(booleans), Some(condition)) => booleans[condition as usize],

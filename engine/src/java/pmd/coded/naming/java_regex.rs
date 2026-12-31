@@ -4,8 +4,6 @@
 //! POSIX classes are ASCII only, where the Rust engine's are Unicode.
 mod class;
 
-use std::fmt::Write as _;
-
 /// Classes as the Rust regex writes them; `case` marks those whose meaning changes under `(?i)` in Java.
 const CLASSES: &[(&str, &str, bool)] = &[
     ("w", "[0-9A-Za-z_]", false),
@@ -53,11 +51,22 @@ const PLAIN: &[(char, &str)] = &[
     ('e', "\\x1B"),
 ];
 
+/// `.` outside `(?s)`: Java stops at more line ends than the Rust engine.
+const DOT: &str = "[^\\n\\r\\x{85}\\x{2028}\\x{2029}]";
+
+#[derive(Clone, Copy, Default)]
+struct Flags {
+    /// `(?i)`
+    folds: bool,
+    /// `(?s)`
+    dot_is_all: bool,
+}
+
 struct Reader<'a> {
     rest: &'a str,
     out: String,
-    /// Whether `(?i)` is on, one entry per open group.
-    folds: Vec<bool>,
+    /// The flags that are on, one entry per open group.
+    flags: Vec<Flags>,
 }
 
 /// The Rust form of a Java pattern, or nothing when it uses what this port does not know to match the same.
@@ -65,14 +74,14 @@ pub fn translated(java: &str) -> Option<String> {
     let mut reader = Reader {
         rest: java,
         out: String::with_capacity(java.len() * 2),
-        folds: vec![false],
+        flags: vec![Flags::default()],
     };
     while let Some(next) = reader.take() {
         match next {
             '(' => reader.group()?,
             ')' => {
-                reader.folds.pop();
-                if reader.folds.is_empty() {
+                reader.flags.pop();
+                if reader.flags.is_empty() {
                     return None;
                 }
                 reader.out.push(')');
@@ -85,13 +94,17 @@ pub fn translated(java: &str) -> Option<String> {
                 let escaped = reader.escape(false)?;
                 reader.out.push_str(&escaped);
             }
+            '{' => reader.count()?,
+            '.' => reader
+                .out
+                .push_str(if reader.flags().dot_is_all { "(?s:.)" } else { DOT }),
             other => {
                 let literal = reader.literal(other);
                 reader.out.push_str(&literal);
             }
         }
     }
-    (reader.folds.len() == 1).then_some(reader.out)
+    (reader.flags.len() == 1).then_some(reader.out)
 }
 
 impl Reader<'_> {
@@ -112,8 +125,31 @@ impl Reader<'_> {
             .is_some_and(|after| !after.is_empty() && !after.starts_with(']'))
     }
 
+    fn flags(&self) -> Flags {
+        self.flags.last().copied().unwrap_or_default()
+    }
+
+    /// A count after `{`, as in `a{2,3}`; nothing for one Java refuses or that stands beside another quantifier.
+    fn count(&mut self) -> Option<()> {
+        let (count, after) = self.rest.split_once('}')?;
+        let (least, most) = count.split_once(',').unwrap_or((count, count));
+        let number = |digits: &str| {
+            let is_plain = digits.bytes().all(|digit| digit.is_ascii_digit());
+            digits.parse::<u32>().ok().filter(|_| is_plain)
+        };
+        let least = number(least)?;
+        let is_possessive = after.starts_with('+');
+        let is_repeated = self.out.ends_with(['*', '+', '?', '}']) && !self.out.ends_with("\\}");
+        if is_possessive || is_repeated || !most.is_empty() && number(most)? < least {
+            return None;
+        }
+        self.out.push_str(&format!("{{{count}}}"));
+        self.rest = after;
+        Some(())
+    }
+
     fn folds(&self) -> bool {
-        self.folds.last().copied().unwrap_or(false)
+        self.flags().folds
     }
 
     /// A character that stands for itself, also where it is a regex operator (`\\.`, `\\Q.\\E`).
@@ -125,10 +161,18 @@ impl Reader<'_> {
         }
     }
 
+    fn quoted_in(&self, character: char, within: bool) -> String {
+        if within && character.is_ascii_punctuation() {
+            format!("\\{character}")
+        } else {
+            self.quoted(character)
+        }
+    }
+
     fn literal(&self, character: char) -> String {
         if character.is_ascii_alphabetic() && self.folds() {
             format!("[{}{}]", character.to_ascii_lowercase(), character.to_ascii_uppercase())
-        } else if "^$.|*+?{}".contains(character) {
+        } else if "^$|*+?".contains(character) {
             character.to_string()
         } else {
             fancy_regex::escape(&character.to_string()).into_owned()
@@ -137,34 +181,32 @@ impl Reader<'_> {
 
     /// A group opening after `(`: flags change the fold of the group they are in, or of their own `(?i:` group.
     fn group(&mut self) -> Option<()> {
-        let folds = self.folds();
+        let flags = self.flags();
         if !self.rest.starts_with('?') {
-            self.folds.push(folds);
+            self.flags.push(flags);
             self.out.push('(');
             return Some(());
         }
         let openings = ["?:", "?=", "?!", "?<=", "?<!", "?>"];
         if let Some(opening) = openings.iter().find(|opening| self.rest.starts_with(**opening)) {
             self.rest = &self.rest[opening.len()..];
-            self.folds.push(folds);
+            self.flags.push(flags);
             self.out.push('(');
             self.out.push_str(opening);
             return Some(());
         }
         let end = self.rest.find([')', ':'])?;
-        let (flags, after) = self.rest[1..].split_at(end - 1);
-        let (fold, kept) = read_flags(flags, folds)?;
+        let (written, after) = self.rest[1..].split_at(end - 1);
+        let flags = read_flags(written, flags)?;
         self.rest = &after[1..];
         if after.starts_with(':') {
-            self.folds.push(fold);
-            self.out.push_str("(?");
-            self.out.push_str(&kept);
-            self.out.push(':');
+            self.flags.push(flags);
+            self.out.push_str("(?:");
         } else {
-            *self.folds.last_mut()? = fold;
-            if !kept.is_empty() {
-                let _ = write!(self.out, "(?{kept})");
+            if self.rest.starts_with(['*', '+', '?', '{']) {
+                return None;
             }
+            *self.flags.last_mut()? = flags;
         }
         Some(())
     }
@@ -206,7 +248,15 @@ impl Reader<'_> {
             'Q' => {
                 let (quoted, after) = self.rest.split_once("\\E").unwrap_or((self.rest, ""));
                 self.rest = after;
-                Some(quoted.chars().map(|character| self.quoted(character)).collect())
+                if within && after.starts_with('-') {
+                    return None;
+                }
+                Some(
+                    quoted
+                        .chars()
+                        .map(|character| self.quoted_in(character, within))
+                        .collect(),
+                )
             }
             'A' | 'z' if !within => Some(format!("\\{next}")),
             other if other.is_ascii_alphanumeric() => None,
@@ -230,22 +280,17 @@ impl Reader<'_> {
     }
 }
 
-/// Whether `(?i)` is on after the flags of a group, and the flags to keep; nothing for a flag that is not known.
-fn read_flags(flags: &str, mut fold: bool) -> Option<(bool, String)> {
+/// The flags after those written in a group; nothing for one that is not known. `(?m)` is not: its line ends differ.
+fn read_flags(written: &str, mut flags: Flags) -> Option<Flags> {
     let mut on = true;
-    let mut kept = String::new();
-    for flag in flags.chars() {
+    for flag in written.chars() {
         match flag {
             '-' if on => on = false,
-            'i' => fold = on,
-            's' | 'm' => {
-                if !on && !kept.contains('-') {
-                    kept.push('-');
-                }
-                kept.push(flag);
-            }
+            'i' => flags.folds = on,
+            's' => flags.dot_is_all = on,
+            'm' if !on => {}
             _ => return None,
         }
     }
-    Some((fold, kept))
+    Some(flags)
 }

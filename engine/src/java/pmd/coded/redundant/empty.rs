@@ -1,6 +1,7 @@
 //! Control statements with an empty body or branch.
 use crate::java::pmd::coded::bestpractices::explicitly_unused;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
+use crate::java::pmd::coded::hit;
 use crate::java::pmd::coded::hit_saying;
 
 fn contains_comment(ctx: &Ctx, block: u32) -> bool {
@@ -39,9 +40,9 @@ fn try_statement(ctx: &Ctx, node: u32, allow: bool, out: &mut Vec<Hit>) {
             if simple(ctx, init) {
                 let printed: String = ctx.source_text(init).chars().filter(|c| !c.is_whitespace()).collect();
                 out.push(Hit {
-                    node,
                     args: vec![printed],
                     message: Some("Empty try-with-resources statement. Should be written {0}.close()".to_string()),
+                    ..hit(node)
                 });
                 return;
             }

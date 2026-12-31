@@ -4,6 +4,7 @@ use super::types::{
     Settings, allowed, initializer, instance_of_resource, resource_or_subtype, type_name, type_of_variable,
 };
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
+use crate::java::pmd::coded::hit_with;
 use std::collections::HashSet;
 
 const WRAPPING: &str = "it is recommended to wrap resource ''{0}'' in try-with-resource declaration directly";
@@ -13,9 +14,8 @@ const NOT_IN_FINALLY: &str =
 
 fn saying(node: u32, pattern: &str, name: String) -> Hit {
     Hit {
-        node,
-        args: vec![name],
         message: Some(pattern.to_string()),
+        ..hit_with(node, &[&name])
     }
 }
 
@@ -77,11 +77,7 @@ fn check_method(
             let Some(printed) = type_name(ctx, variable, runtime) else {
                 return false;
             };
-            out.push(Hit {
-                node: variable,
-                args: vec![printed],
-                message: None,
-            });
+            out.push(hit_with(variable, &[&printed]));
         } else if !allowed(ctx, settings, kind)
             && let Some(statement) = super::reassign::reassigned_before_closed(ctx, settings, variable, method)
         {

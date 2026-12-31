@@ -1,6 +1,7 @@
 //! Runs PMD XPath rules, read from a rule list, on the PMD-shaped tree of each file.
 mod compiled;
 mod prepared;
+mod reporting;
 mod running;
 mod scope;
 

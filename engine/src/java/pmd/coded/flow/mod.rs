@@ -15,6 +15,8 @@ pub fn port(class: &str) -> Option<Port> {
     Some(match class {
         "UnusedAssignmentRule" => rules::unused_assignment,
         "ImplicitSwitchFallThroughRule" => rules::implicit_switch_fall_through,
+        "LocalVariableCouldBeFinalRule" => rules::local_variable_could_be_final,
+        "MethodArgumentCouldBeFinalRule" => rules::method_argument_could_be_final,
         _ => return None,
     })
 }

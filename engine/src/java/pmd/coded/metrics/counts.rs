@@ -5,10 +5,9 @@ use crate::java::pmd::coded::hit;
 use crate::java::pmd::coded::message::receiver;
 
 const DEPTH_LIMIT: Limit = ("problemDepth", 3);
-pub const TEN: &[Limit] = &[("minimum", 10)];
-pub const THIRTY: &[Limit] = &[("minimum", 30)];
-pub const FORTY_FIVE: &[Limit] = &[("minimum", 45)];
-pub const DEPTH: &[Limit] = &[DEPTH_LIMIT];
+const TEN: Limit = ("minimum", 10);
+const THIRTY: Limit = ("minimum", 30);
+const FORTY_FIVE: Limit = ("minimum", 45);
 
 /// The members of a type that have modifiers.
 const MEMBERS: &[&str] = &[
@@ -24,7 +23,7 @@ const MEMBERS: &[&str] = &[
 ];
 
 pub fn excessive_parameter_list(ctx: &Ctx, out: &mut Vec<Hit>) {
-    let level = limit(ctx, TEN[0]);
+    let level = limit(ctx, TEN);
     for &list in ctx.all("FormalParameters") {
         let is_private_constructor = ctx
             .parent(list)
@@ -39,13 +38,13 @@ pub fn excessive_parameter_list(ctx: &Ctx, out: &mut Vec<Hit>) {
 }
 
 pub fn excessive_imports(ctx: &Ctx, out: &mut Vec<Hit>) {
-    if ctx.all("ImportDeclaration").len() as i64 >= limit(ctx, THIRTY[0]) {
+    if ctx.all("ImportDeclaration").len() as i64 >= limit(ctx, THIRTY) {
         out.extend(ctx.all("CompilationUnit").iter().map(|unit| hit(*unit)));
     }
 }
 
 pub fn excessive_public_count(ctx: &Ctx, out: &mut Vec<Hit>) {
-    let level = limit(ctx, FORTY_FIVE[0]);
+    let level = limit(ctx, FORTY_FIVE);
     for declaration in types(ctx) {
         let members = MEMBERS.iter().flat_map(|name| ctx.declarations(declaration, name));
         let counted = members.filter(|member| {
@@ -64,7 +63,7 @@ pub fn switch_density(ctx: &Ctx, out: &mut Vec<Hit>) {
     if switches.is_empty() {
         return;
     }
-    let level = limit(ctx, TEN[0]) as f64;
+    let level = limit(ctx, TEN) as f64;
     let statements = sums(ctx, |node| i64::from(ctx.is_statement(node)), |node| ctx.boundary(node));
     for switch in switches {
         let labels: usize = ctx
