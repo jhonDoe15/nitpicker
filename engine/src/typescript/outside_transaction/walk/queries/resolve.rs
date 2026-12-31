@@ -32,6 +32,23 @@ pub(super) fn database(thing: &Thing) -> bool {
     )
 }
 
+fn take<'a>(found: &mut Found<'a>, step: Step<'a>) -> bool {
+    match step {
+        Step::Again(thing) => found.thing = thing,
+        Step::Next(thing) => {
+            found.thing = thing;
+            found.from += 1;
+        }
+        Step::Last(thing) => {
+            found.thing = thing;
+            found.links[found.from].name = "";
+            return false;
+        }
+        Step::Stop => return false,
+    }
+    true
+}
+
 impl<'a> Walk<'_, '_, 'a, '_> {
     pub(super) fn is_outer_path(&self, thing: &Thing) -> bool {
         matches!(thing, Thing::Unknown(path) if *path == self.client.id)
@@ -84,20 +101,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             Some(call) => self.through_call(&found.thing, name, call),
             None => self.through_member(&found.thing, name),
         };
-        match step {
-            Step::Again(thing) => found.thing = thing,
-            Step::Next(thing) => {
-                found.thing = thing;
-                found.from += 1;
-            }
-            Step::Last(thing) => {
-                found.thing = thing;
-                found.links[found.from].name = "";
-                return false;
-            }
-            Step::Stop => return false,
-        }
-        true
+        take(found, step)
     }
 
     fn through_call(&mut self, thing: &Thing<'a>, name: &str, call: &'a CallExpression<'a>) -> Step<'a> {

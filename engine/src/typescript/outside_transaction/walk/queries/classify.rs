@@ -31,6 +31,13 @@ impl<'a> Walk<'_, '_, 'a, '_> {
         if library == Library::Mikro {
             return self.mikro(expression, runs);
         }
+        self.pooled(expression, runs, at)
+    }
+
+    fn pooled(&mut self, expression: &'a Expression<'a>, runs: bool, at: Option<u32>) -> bool {
+        let Some(library) = self.client.library else {
+            return false;
+        };
         let Some(found) = self.resolve(expression) else {
             return false;
         };

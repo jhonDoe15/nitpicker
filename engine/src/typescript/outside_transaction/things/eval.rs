@@ -12,34 +12,41 @@ use std::rc::Rc;
 const MAX_DEPTH: usize = 24;
 const MAX_STEPS: usize = 20_000;
 
-fn path_of(pattern: &BindingPattern, name: &str, path: &mut Vec<String>) -> bool {
-    match pattern {
-        BindingPattern::BindingIdentifier(identifier) => identifier.name == name,
-        BindingPattern::ObjectPattern(object) => object
-            .properties
-            .iter()
-            .any(|property| key_name(&property.key).is_some_and(|key| step(key, &property.value, name, path))),
-        BindingPattern::ArrayPattern(array) => array
-            .elements
-            .iter()
-            .flatten()
-            .any(|element| step("[]".to_string(), element, name, path)),
-        BindingPattern::AssignmentPattern(assignment) => path_of(&assignment.left, name, path),
-    }
+struct Search<'s> {
+    name: &'s str,
+    path: Vec<String>,
 }
 
-fn step(key: String, pattern: &BindingPattern, name: &str, path: &mut Vec<String>) -> bool {
-    path.push(key);
-    let found = path_of(pattern, name, path);
-    if !found {
-        path.pop();
+impl Search<'_> {
+    fn found_in(&mut self, pattern: &BindingPattern) -> bool {
+        match pattern {
+            BindingPattern::BindingIdentifier(identifier) => identifier.name == self.name,
+            BindingPattern::ObjectPattern(object) => object
+                .properties
+                .iter()
+                .any(|property| key_name(&property.key).is_some_and(|key| self.under(key, &property.value))),
+            BindingPattern::ArrayPattern(array) => array
+                .elements
+                .iter()
+                .flatten()
+                .any(|element| self.under("[]".to_string(), element)),
+            BindingPattern::AssignmentPattern(assignment) => self.found_in(&assignment.left),
+        }
     }
-    found
+
+    fn under(&mut self, key: String, pattern: &BindingPattern) -> bool {
+        self.path.push(key);
+        let found = self.found_in(pattern);
+        if !found {
+            self.path.pop();
+        }
+        found
+    }
 }
 
 fn path_to(pattern: &BindingPattern, name: &str) -> Option<Vec<String>> {
-    let mut path = Vec::new();
-    path_of(pattern, name, &mut path).then_some(path)
+    let mut search = Search { name, path: Vec::new() };
+    search.found_in(pattern).then_some(search.path)
 }
 
 impl<'a> World<'_, 'a> {

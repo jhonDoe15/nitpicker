@@ -52,10 +52,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
         let name = member.property.name.as_str();
         if matches!(name, "then" | "catch" | "finally") {
             self.expression(&member.object, true);
-            let in_catch = self.in_catch;
-            self.in_catch |= name == "catch";
-            self.callbacks(call, false);
-            self.in_catch = in_catch;
+            self.settled(call, name == "catch");
             return true;
         }
         let promise = matches!(&member.object, Expression::Identifier(id) if id.name == "Promise");
@@ -69,6 +66,13 @@ impl<'a> Walk<'_, '_, 'a, '_> {
         self.expression(&member.object, false);
         self.callbacks(call, runs);
         true
+    }
+
+    fn settled(&mut self, call: &'a CallExpression<'a>, catches: bool) {
+        let in_catch = self.in_catch;
+        self.in_catch |= catches;
+        self.callbacks(call, false);
+        self.in_catch = in_catch;
     }
 
     fn plain(&mut self, whole: &'a Expression<'a>, call: &'a CallExpression<'a>, runs: bool) {

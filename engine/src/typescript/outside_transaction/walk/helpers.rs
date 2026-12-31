@@ -15,6 +15,15 @@ struct Target<'a> {
     this: Option<Rc<Thing<'a>>>,
 }
 
+fn memo_key(target: &Target, arguments: &str) -> String {
+    let receiver = match target.this.as_deref() {
+        Some(Thing::Instance(at, class)) => format!("{at}:{}", class.span.start),
+        _ => String::new(),
+    };
+    let start = target.function.span().start;
+    format!("{}:{start}:{receiver}:{arguments}", target.module)
+}
+
 impl<'a> Walk<'_, '_, 'a, '_> {
     pub(super) fn helper(&mut self, call: &'a CallExpression<'a>, runs: bool) -> bool {
         if !runs || !self.active || self.taint.refers(call.span) {
@@ -113,11 +122,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             return Rc::default();
         }
         let (env, arguments) = self.bind(target.module, target.function.parameters(), call);
-        let receiver = match target.this.as_deref() {
-            Some(Thing::Instance(at, class)) => format!("{at}:{}", class.span.start),
-            _ => String::new(),
-        };
-        let key = format!("{}:{}:{receiver}:{arguments}", target.module, span.start);
+        let key = memo_key(&target, &arguments);
         if let Some(known) = self.shared.memo.get(&key) {
             return known.clone();
         }
