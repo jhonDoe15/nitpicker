@@ -195,6 +195,21 @@ flags named there.
 
 When the engine is off or fails, the run says that this check did not run and reports nothing for it.
 
+## PMD's counting rules (`engine/src/java/pmd/coded/metrics/`)
+
+`CyclomaticComplexity`, `CognitiveComplexity`, `NPathComplexity`, `NcssCount`, `ExcessiveParameterList`, `ExcessiveImports`, `ExcessivePublicCount`, `SwitchDensity` and `AvoidDeeplyNestedIfStmts` are off in nitpicker's own rulesets. They are ported for projects whose ruleset sets their limits, because one rule left to PMD sends every rule there.
+
+- **Properties.** `metrics/mod.rs` lists the limits and options each rule reads. `TUNED_RULES` (`languages/java/builds/rulesets/engine/ported/pmd-ported-rules.mts`) names the ported rules whose properties a project may override and still get the engine; an override on any other ported rule keeps it on PMD. PMD keeps the first of two properties of one name in a `<properties>` block and the last of a rule's blocks, and prefers `<value>` to the attribute; `pmd-rule-parts.mts` reads them the same way. A property the port does not know, a limit PMD refuses (not a positive `int`) or an unknown or empty option hands the rule back to PMD.
+- **Sums.** Cyclomatic complexity and NCSS add up in one pass from the last node to the first (`sums`), so nested types cost nothing extra. A node PMD does not look into, such as a lambda for the cyclomatic complexity, gives its parent only its own count.
+- **NPath** (`npath/`): a port of `NPathMetricCalculator`. Its `CfPoint` objects are shared between states and changed in place, so points are indexes into one list, and the steps keep PMD's order.
+- **Oddities kept.** `NcssCount` shows `Highest = -2147483648` for a type without methods. `AvoidDeeplyNestedIfStmts` counts down for every `if` it leaves but up only for one without `else`. An enum constant counts as a public member.
+- **Fixtures.** `engine/tests/rules/metrics/` lists the rules at very low limits, with their options and at the defaults; `engine/tests/expected/metrics/` is what PMD 7.16.0 reports for `engine/tests/fixtures/pmd-metrics/` (`engine/parity/pmd-coded-expected.py`).
+
+**Known upstream bugs** (`expected/metrics/limits-pmd-wrong.json`, with what the engine reports in `limits-pmd-missed.json`):
+
+- `CognitiveComplexity` adds one for a recursive call, and PMD takes some calls of another method for recursive, or misses a recursive one. It picks the wider overload of a generic method for a narrower argument (`add(List<E>, List<E>)` beside `add(List<E>, Collection<E>)`), picks `Runnable` over `Callable` for a lambda that never returns, and takes `Name.super.run()` for a call of the own method. The engine picks what `javac` picks.
+- `NPathComplexity` loses the paths out of a switch expression that tests another switch expression.
+
 ## Checkstyle checks (`engine/src/java/checkstyle/`)
 
 Rule `Checkstyle` answers the checks of the Google configuration that stay on for formatted code, and of `rules/checkstyle-*.xml`. Rules `CheckstyleLayout2`, `CheckstyleLayout4` and `CheckstyleLayout` answer the 13 layout checks that `java.formatter: none` adds: with `Indentation` at two or four spaces, and without it for files indented with tabs. `checkstyleShare` (`languages/java/builds/checkstyle/checkstyle-share.mts`) picks the rules by comparing the configuration with the ones nitpicker writes, and drops the rows of checks the configuration does not hold. Rule `CheckstyleAdded` (`added/`) answers eight checks that projects add in a configuration of their own, only as they run without properties: `RedundantImport`, `IllegalImport`, `EqualsHashCode`, `SimplifyBooleanExpression`, `SimplifyBooleanReturn`, `EmptyStatement`, `LocalFinalVariableName` and `RedundantModifier`. For such a project `checkstyleShare` takes the rules that leave Checkstyle the fewest modules, and Checkstyle does not start when none is left. `UnusedImports` and the Javadoc modules go to Checkstyle together when a Javadoc module, or a class of the project's own, is left. A file the engine cannot read the way Checkstyle does gets one row of rule `CheckstyleUnparsed` and goes to Checkstyle.

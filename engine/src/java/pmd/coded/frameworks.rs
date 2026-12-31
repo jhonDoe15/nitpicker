@@ -16,6 +16,21 @@ impl Ctx<'_, '_, '_> {
         super::message::EXPRESSIONS.contains(&self.name(id))
     }
 
+    /// Whether PMD's node is an `ASTStatement`.
+    pub fn is_statement(&self, id: u32) -> bool {
+        let name = self.name(id);
+        name.ends_with("Statement")
+            || matches!(
+                name,
+                "Block" | "LocalVariableDeclaration" | "ExplicitConstructorInvocation" | "StatementExpressionList"
+            )
+    }
+
+    /// Whether the node is an infix expression with one of these operators.
+    pub fn is_infix_with(&self, id: u32, operators: &[&str]) -> bool {
+        self.is(id, "InfixExpression") && operators.contains(&self.text(id, "Operator").as_str())
+    }
+
     /// PMD's `JavaAstUtils.getTopLevelExpr`.
     pub fn top_level_expression(&self, expression: u32) -> u32 {
         let mut top = expression;

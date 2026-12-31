@@ -89,7 +89,10 @@ async function run(
   const input: FixCliInput = {
     arguments_: [...extra, '--base', created.baseRef, '--output', outputRoot],
     currentProjectRoot: created.root,
-    environment: { NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-') },
+    environment: {
+      NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-'),
+      NITPICKER_ENGINE: 'off',
+    },
     analyzers,
     executeFixCommand: fakeJvmTools().executeFixCommand,
     fixRecipes: RECIPES,

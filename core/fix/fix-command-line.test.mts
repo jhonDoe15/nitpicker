@@ -71,7 +71,10 @@ async function run(repository: FixtureRepository, extra: readonly string[], tool
   const exitCode = await runCli({
     arguments_: [...extra, '--base', repository.baseRef, '--output', outputRoot],
     currentProjectRoot: repository.root,
-    environment: { NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-') },
+    environment: {
+      NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-'),
+      NITPICKER_ENGINE: 'off',
+    },
     analyzers: [{ ...fakeAnalyzer(), reportedTools: ['checkstyle'] }],
     executeFixCommand: tools?.executeFixCommand,
     stdout: output.stdout,

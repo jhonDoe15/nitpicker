@@ -37,7 +37,7 @@ pub fn has_supertypes(ctx: &Ctx, declaration: u32) -> bool {
 }
 
 /// PMD `PrettyPrintingUtil.getPrintableNodeKind` for a type declaration.
-fn printable_kind(ctx: &Ctx, declaration: u32) -> &'static str {
+pub fn printable_kind(ctx: &Ctx, declaration: u32) -> &'static str {
     match ctx.name(declaration) {
         "ClassDeclaration" if ctx.flag(declaration, "Interface") => "interface",
         "AnnotationTypeDeclaration" => "annotation",

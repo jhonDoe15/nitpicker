@@ -44,7 +44,10 @@ async function run(
   const input: FixCliInput = {
     arguments_: [...extra, '--base', repository.baseRef, '--output', outputRoot],
     currentProjectRoot: repository.root,
-    environment: { NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-') },
+    environment: {
+      NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-'),
+      ...(tools === undefined ? {} : { NITPICKER_ENGINE: 'off' }),
+    },
     analyzers: [{ ...fakeAnalyzer(), reportedTools: ['checkstyle'] }],
     executeFixCommand: tools?.executeFixCommand,
     fixRecipes,
@@ -196,7 +199,10 @@ Fix notes (from the dry run):
     await runCli({
       arguments_: ['--fix', '--base', repository.baseRef, '--output', dry.outputRoot],
       currentProjectRoot: repository.root,
-      environment: { NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-') },
+      environment: {
+        NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-'),
+        NITPICKER_ENGINE: 'off',
+      },
       analyzers: [fakeAnalyzer()],
       executeFixCommand: fakeJvmTools().executeFixCommand,
       stdout: output.stdout,

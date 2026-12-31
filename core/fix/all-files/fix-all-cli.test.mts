@@ -51,7 +51,10 @@ async function run(
   const input: FixCliInput = {
     arguments_: [...extra, '--output', outputRoot],
     currentProjectRoot: repository.root,
-    environment: { NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-') },
+    environment: {
+      NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-'),
+      NITPICKER_ENGINE: 'off',
+    },
     analyzers: [{ ...fakeAnalyzer(), reportedTools: ['checkstyle'] }],
     executeFixCommand: tools.executeFixCommand,
     fixRecipes: FIX_RECIPES,

@@ -1,0 +1,5 @@
+[
+["m/Unlisted.java", "CognitiveComplexity", 23, 8, "The method 'task(Callable<?>)' has a cognitive complexity of 1, current threshold is 1"],
+["m/Unlisted.java", "CognitiveComplexity", 27, 8, "The method 'task(Runnable)' has a cognitive complexity of 3, current threshold is 1"],
+["m/Unlisted.java", "NPathComplexity", 6, 7, "The method 'nested(int)' has an NPath complexity of 4, current threshold is 1"]
+]
