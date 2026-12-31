@@ -133,12 +133,9 @@ describe('runJdeps', () => {
       'reports/keep': '',
     });
     const module = {
-      ...moduleProject().module,
+      basedir: root,
       outputDirectory: path.join(root, 'classes'),
       testOutputDirectory: path.join(root, 'tests'),
-      testSourceRoots: [],
-      resourceRoots: [],
-      outsideSourceRoots: [],
     };
     const reportDir = path.join(root, 'reports');
     const edges = ['   A -> java.lang.Object java.base\n', '   ATest -> A classes\n'];

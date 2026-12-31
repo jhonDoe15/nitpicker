@@ -100,7 +100,9 @@ function runStructureWithJdk(options: MetricsOptions, roots: readonly string[]):
   });
 }
 
-function testClassFolders({ answered, testOutputDirectory }: MavenModule): readonly string[] {
+type ClassFolders = Pick<MavenModule, 'answered' | 'testOutputDirectory'>;
+
+function testClassFolders({ answered, testOutputDirectory }: ClassFolders): readonly string[] {
   return (
     answered?.sets.filter((set) => set.test).map((set) => set.classDirectory) ?? [
       testOutputDirectory,
@@ -112,7 +114,9 @@ export function runJdeps({
   module,
   reportDir,
   spawn,
-}: Pick<ModuleTools, 'module' | 'reportDir' | 'spawn'>): void {
+}: Pick<ModuleTools, 'reportDir' | 'spawn'> & {
+  readonly module: ClassFolders & Pick<MavenModule, 'basedir' | 'outputDirectory'>;
+}): void {
   writeJdepsReports({
     command: javaCommand('jdeps'),
     cwd: module.basedir,
