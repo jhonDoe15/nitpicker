@@ -1,5 +1,9 @@
-use oxc_ast::ast::{Class, Declaration, ExportDefaultDeclarationKind, Expression, Function};
-use oxc_ast::ast::{ImportDeclarationSpecifier, Program, Statement, VariableDeclarator};
+use super::value::key_name;
+use oxc_ast::ast::{
+    AssignmentOperator, AssignmentTarget, Class, Declaration, ExportAllDeclaration, ExportDefaultDeclarationKind,
+    ExportFromDeclaration, Expression, Function, ImportDeclarationSpecifier, ObjectPropertyKind, Program, Statement,
+    VariableDeclarator,
+};
 use oxc_semantic::Semantic;
 use oxc_span::{GetSpan, Span};
 use std::collections::HashMap;
@@ -141,6 +145,30 @@ impl<'a> Module<'a> {
         self.exports.insert("default".to_string(), Export::Local(local));
     }
 
+    fn export_from(&mut self, export: &'a ExportFromDeclaration<'a>) {
+        let Some(source) = export.source.value.as_str() else {
+            return;
+        };
+        for specifier in &export.specifiers {
+            let local = Some(specifier.local.name().to_string());
+            let found = Export::From(source.to_string(), local);
+            self.exports.insert(specifier.exported.name().to_string(), found);
+        }
+    }
+
+    fn export_all(&mut self, export: &'a ExportAllDeclaration<'a>) {
+        let Some(source) = export.source.value.as_str() else {
+            return;
+        };
+        match &export.exported {
+            Some(name) => {
+                let found = Export::From(source.to_string(), None);
+                self.exports.insert(name.name().to_string(), found);
+            }
+            None => self.stars.push(source.to_string()),
+        }
+    }
+
     pub(super) fn statement(&mut self, statement: &'a Statement<'a>) {
         match statement {
             Statement::ImportDeclaration(_) => self.import(statement),
@@ -153,28 +181,8 @@ impl<'a> Module<'a> {
                         .insert(specifier.exported.name().to_string(), Export::Local(local));
                 }
             }
-            Statement::ExportFromDeclaration(export) => {
-                let Some(source) = export.source.value.as_str() else {
-                    return;
-                };
-                for specifier in &export.specifiers {
-                    let local = Some(specifier.local.name().to_string());
-                    let found = Export::From(source.to_string(), local);
-                    self.exports.insert(specifier.exported.name().to_string(), found);
-                }
-            }
-            Statement::ExportAllDeclaration(export) => {
-                let Some(source) = export.source.value.as_str() else {
-                    return;
-                };
-                match &export.exported {
-                    Some(name) => {
-                        let found = Export::From(source.to_string(), None);
-                        self.exports.insert(name.name().to_string(), found);
-                    }
-                    None => self.stars.push(source.to_string()),
-                }
-            }
+            Statement::ExportFromDeclaration(export) => self.export_from(export),
+            Statement::ExportAllDeclaration(export) => self.export_all(export),
             Statement::ExpressionStatement(statement) => self.common_js(&statement.expression),
             other => {
                 if let Some(declaration) = other.as_declaration() {
@@ -184,22 +192,43 @@ impl<'a> Module<'a> {
         }
     }
 
+    fn export_expression(&mut self, name: &str, expression: &'a Expression<'a>) {
+        if let Expression::Identifier(identifier) = expression.get_inner_expression() {
+            self.exports
+                .insert(name.to_string(), Export::Local(identifier.name.to_string()));
+            return;
+        }
+        let local = format!("exports {name}");
+        self.tops.insert(local.clone(), Top::Expression(expression));
+        self.exports.insert(name.to_string(), Export::Local(local));
+    }
+
     fn common_js(&mut self, expression: &'a Expression<'a>) {
-        let Expression::AssignmentExpression(assigned) = expression else {
+        let Expression::AssignmentExpression(assigned) = expression.get_inner_expression() else {
             return;
         };
-        let target = assigned.left.span().source_text(self.text);
-        let name = match target
-            .strip_prefix("exports.")
-            .or_else(|| target.strip_prefix("module.exports."))
-        {
-            Some(name) => name,
-            None if target == "module.exports" => "default",
-            None => return,
+        if assigned.operator != AssignmentOperator::Assign {
+            return;
+        }
+        self.common_js(&assigned.right);
+        let Some((name, whole)) = common_js_target(&assigned.left) else {
+            return;
         };
-        let local = format!("exports {name}");
-        self.tops.insert(local.clone(), Top::Expression(&assigned.right));
-        self.exports.insert(name.to_string(), Export::Local(local));
+        let value = assigned_value(&assigned.right);
+        self.export_expression(name, value);
+        if !whole {
+            return;
+        }
+        let Expression::ObjectExpression(object) = value.get_inner_expression() else {
+            return;
+        };
+        for property in &object.properties {
+            if let ObjectPropertyKind::ObjectProperty(property) = property
+                && let Some(key) = key_name(&property.key)
+            {
+                self.export_expression(&key, &property.value);
+            }
+        }
     }
 
     pub fn exported_names(&self) -> impl Iterator<Item = (&str, &str)> {
@@ -207,5 +236,33 @@ impl<'a> Module<'a> {
             Export::Local(local) => Some((name.as_str(), local.as_str())),
             Export::From(..) => None,
         })
+    }
+}
+
+fn assigned_value<'a>(mut expression: &'a Expression<'a>) -> &'a Expression<'a> {
+    while let Expression::AssignmentExpression(assigned) = expression.get_inner_expression() {
+        if assigned.operator != AssignmentOperator::Assign {
+            break;
+        }
+        expression = &assigned.right;
+    }
+    expression
+}
+
+fn common_js_target<'a>(target: &'a AssignmentTarget<'a>) -> Option<(&'a str, bool)> {
+    let member = target.as_member_expression()?;
+    let property = member.static_property_name().and_then(oxc_str::JSStr::as_str)?;
+    match member.object().get_inner_expression() {
+        Expression::Identifier(id) if id.name == "exports" => Some((property, false)),
+        Expression::Identifier(id) if id.name == "module" && property == "exports" => Some(("default", true)),
+        object => {
+            let inner = object.as_member_expression()?;
+            let is_module = matches!(
+                inner.object().get_inner_expression(),
+                Expression::Identifier(id) if id.name == "module"
+            );
+            let is_exports = inner.static_property_name().and_then(oxc_str::JSStr::as_str) == Some("exports");
+            (is_module && is_exports).then_some((property, false))
+        }
     }
 }
