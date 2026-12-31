@@ -1,11 +1,13 @@
-//! `settled-files --files <list> --options <json> [--out <file>]`: the scripts, JSON and YAML files that are formatted, so
-//! that Prettier does not have to read them. A script is one when oxfmt's formatter prints it as it stands and it holds
-//! nothing the two are known to print in different ways. The options are Prettier's, all of them; with an option or a
-//! value that the formatter does not have, no file is settled. The output is one display path a line.
+//! `settled-files --files <list> --options <json> [--out <file>]`: the scripts, JSON and YAML files that are
+//! formatted, so that Prettier does not have to read them. A script is one when oxfmt's formatter prints it as it
+//! stands and it holds nothing the two are known to print in different ways. The options are Prettier's, all of them;
+//! with an option or a value that the formatter does not have, no file is settled. The output is one display path a
+//! line.
 mod apart;
 mod embedded;
 mod json;
 mod options;
+mod parses;
 mod unions;
 mod yaml;
 
@@ -14,7 +16,7 @@ use crate::cli::args::{self, Args};
 use crate::engine::guard;
 use formatter_allocator::Allocator;
 use options::{DataLayout, Options};
-use oxc_formatter::{JsFormatOptions, Source, SourceType, format_program, parse_for_format};
+use oxc_formatter::{JsFormatOptions, ObjectWrap, Source, SourceType, format_program, parse_for_format};
 use oxc_parser::ParseOptions;
 use rayon::prelude::*;
 
@@ -27,6 +29,9 @@ fn printed(file: &str, text: &str, options: JsFormatOptions) -> Option<String> {
     }
     let own_type = oxc_span::SourceType::from_path(file).ok()?;
     if text_too_deep(text, own_type, ParseOptions::default()) {
+        return None;
+    }
+    if !parses::surely_parses(text, own_type) {
         return None;
     }
     let allocator = Allocator::default();
@@ -47,7 +52,8 @@ fn is_settled(file: &str, text: &str, (options, layout): &(JsFormatOptions, Data
         return yaml::is_settled(text, layout);
     }
     let width = usize::from(options.line_width.value());
-    !apart::is_printed_apart(file, text, width)
+    !matches!(options.object_wrap, ObjectWrap::Collapse)
+        && !apart::is_printed_apart(file, text, width)
         && printed(file, text, options.clone())
             .is_some_and(|print| text == print || unions::differs_only_in_joined(text, &print, width))
 }

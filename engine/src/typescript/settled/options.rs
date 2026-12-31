@@ -92,6 +92,9 @@ impl Options {
     /// Nothing when an option or a value is not one that the formatter has.
     pub fn read(json: &str) -> Option<(JsFormatOptions, DataLayout)> {
         let options = serde_json::from_str::<Options>(json).ok()?;
+        if options.tab_width == 0 {
+            return None;
+        }
         Some((options.for_formatter()?, options.for_data()))
     }
 

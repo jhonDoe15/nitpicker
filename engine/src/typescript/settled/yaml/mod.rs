@@ -25,7 +25,7 @@ struct Document {
 impl Document {
     fn blank(&mut self) -> bool {
         let opened = self.block.is_some_and(|(_, has_lines)| !has_lines) || matches!(self.opens, Opens::Child(_));
-        let kept = !self.after_blank && !opened && !self.levels.is_empty();
+        let kept = !self.after_blank && !opened && (!self.levels.is_empty() || self.comments.is_some());
         self.after_blank = true;
         kept
     }

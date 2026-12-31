@@ -13,7 +13,9 @@ fn kept(text: &str) -> bool {
 fn a_block_style_file_is_kept() {
     for text in [
         "a: 1\n",
-        "on:\n  push:\n    branches: []\n\n# note\njobs:\n  - name: a b\n    run: |\n      echo  1\n\n      echo 2\n  - 'x'\n",
+        "# head\n\na: 1\n",
+        "on:\n  push:\n    branches: []\n\n# note\njobs:\n  - name: a b\n    run: |\n      echo  1\n\n      \
+         echo 2\n  - 'x'\n",
         "- a\n- b: ${{ c }}\n  d:\n    e: 1\n",
         "a:\n  # note\n  - b\nc: 2\n",
     ] {

@@ -3,7 +3,8 @@ import { check, type Options } from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
-import { settledFiles, unsettledFiles } from './unsettled-files.mts';
+import { settledFiles } from './settled-files.mts';
+import { unsettledFiles } from './unsettled-files.mts';
 
 const project = scratchTrees('nitpicker-prettier-prefilter-');
 const CONFIG = 'prettier.json';
