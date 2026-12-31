@@ -7,7 +7,10 @@ use crate::typescript::lost_updates::value::{Client, Library, Table, Value};
 use std::rc::Rc;
 
 pub fn named_table(name: &str) -> Rc<Table> {
-    Rc::new(Table { name: name.to_string(), ..Table::default() })
+    Rc::new(Table {
+        name: name.to_string(),
+        ..Table::default()
+    })
 }
 
 /// The name a number goes by: `post.likes` for a member of a plain name, else the column alone.
@@ -21,10 +24,14 @@ fn shown(object: &Node, name: &str) -> String {
 impl Machine<'_> {
     /// Arguments that stand for whatever a caller gives.
     pub fn inputs(&mut self, function: &Function, name: &str) -> Vec<Value> {
-        let inputs = function.params.iter().enumerate().map(|(index, param)| match &param.pattern {
-            Pattern::Name(param) => Value::Input(param.as_str().into()),
-            _ => Value::Input(format!("{name}{index}").into()),
-        });
+        let inputs = function
+            .params
+            .iter()
+            .enumerate()
+            .map(|(index, param)| match &param.pattern {
+                Pattern::Name(param) => Value::Input(param.as_str().into()),
+                _ => Value::Input(format!("{name}{index}").into()),
+            });
         inputs.collect()
     }
 
@@ -43,10 +50,11 @@ impl Machine<'_> {
     }
 
     fn child(&mut self, owner: usize, name: &str) -> usize {
-        let known = self
-            .rows
-            .iter()
-            .position(|row| row.parent.as_ref().is_some_and(|(parent, named)| *parent == owner && named == name));
+        let known = self.rows.iter().position(|row| {
+            row.parent
+                .as_ref()
+                .is_some_and(|(parent, named)| *parent == owner && named == name)
+        });
         if let Some(known) = known {
             return known;
         }
@@ -85,8 +93,11 @@ impl Machine<'_> {
                 Value::Input(format!("{path}.{name}").into())
             }
             Value::Package(source, path) => {
-                let path =
-                    if &*path == "*" || &*path == "default" { name.to_string() } else { format!("{path}.{name}") };
+                let path = if &*path == "*" || &*path == "default" {
+                    name.to_string()
+                } else {
+                    format!("{path}.{name}")
+                };
                 Value::Package(source, path.into())
             }
             Value::Client(client) => self.client_member(client, name),
@@ -117,7 +128,9 @@ impl Machine<'_> {
 
     /// The database of the Prisma schema that stands nearest to the current file.
     pub fn prisma_database(&self) -> Database {
-        self.project.settings.prisma_for(&self.project.sources[self.file].relative)
+        self.project
+            .settings
+            .prisma_for(&self.project.sources[self.file].relative)
     }
 
     /// The session that a call such as `auth()` loads before the handler.
@@ -162,7 +175,11 @@ impl Machine<'_> {
 
     /// The entry of a list at a position; the first one stands for the list.
     fn at_position(&mut self, list: usize, position: &str) -> usize {
-        if position == "0" { list } else { self.child(list, &format!("[{position}]")) }
+        if position == "0" {
+            list
+        } else {
+            self.child(list, &format!("[{position}]"))
+        }
     }
 
     /// One element of what a loop or an array method goes over.
@@ -188,7 +205,10 @@ impl Machine<'_> {
                     let found = match &value {
                         Value::Row(row) | Value::Rows(row) => self.field(*row, key, key.clone()),
                         other => {
-                            let none = Node { at: 0, kind: Kind::Unknown };
+                            let none = Node {
+                                at: 0,
+                                kind: Kind::Unknown,
+                            };
                             self.member(other.clone(), key, &none)
                         }
                     };

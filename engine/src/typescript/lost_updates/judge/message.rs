@@ -47,8 +47,10 @@ impl Machine<'_> {
         let owner = &write.owner;
         let what = match library {
             Library::Prisma => {
-                let each: Vec<String> =
-                    hits.iter().map(|(column, hit)| format!("`{column}: {{ {}: … }}`", step(hit.part.down))).collect();
+                let each: Vec<String> = hits
+                    .iter()
+                    .map(|(column, hit)| format!("`{column}: {{ {}: … }}`", step(hit.part.down)))
+                    .collect();
                 listed(&each)
             }
             Library::Drizzle => format!("``{column}: sql`${{{owner}.{column}}} {sign} …` ``"),
@@ -68,8 +70,9 @@ impl Machine<'_> {
             Library::Sql => format!("`SET {column} = {column} {sign} …`"),
         };
         let mut fix = format!("Let the database do the sum: {what}.");
-        let limited =
-            hits.iter().any(|(_, hit)| hit.part.down && self.rows[hit.part.row].limited.contains(&hit.part.column));
+        let limited = hits
+            .iter()
+            .any(|(_, hit)| hit.part.down && self.rows[hit.part.row].limited.contains(&hit.part.column));
         if library == Library::Prisma && limited && write.limits.is_empty() {
             fix.push_str(" Put the limit into the `where` of an `updateMany` too, and stop when its `count` is 0.");
         }
@@ -79,7 +82,11 @@ impl Machine<'_> {
     pub fn finding(&mut self, write: &Write, hits: Vec<(String, Hit)>) -> Finding {
         let mut shown: Vec<String> = hits.iter().map(|(_, hit)| format!("`{}`", hit.part.shown)).collect();
         shown.dedup();
-        let are = if shown.len() > 1 { "were read earlier and are" } else { "was read earlier and is" };
+        let are = if shown.len() > 1 {
+            "were read earlier and are"
+        } else {
+            "was read earlier and is"
+        };
         let mut text = format!(
             "{} {are} written back here, so when two requests do this at the same moment, one of the two changes is \
              lost.",

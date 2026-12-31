@@ -107,9 +107,17 @@ impl Machine<'_> {
             let value = self.eval(&entry.value);
             match &entry.key {
                 Some(key) => {
-                    let value = if key == "set" { value } else { self.placed(value, entry.at, false) };
+                    let value = if key == "set" {
+                        value
+                    } else {
+                        self.placed(value, entry.at, false)
+                    };
                     items.retain(|item| *item.key != **key);
-                    items.push(Item { key: key.as_str().into(), value, at: entry.at });
+                    items.push(Item {
+                        key: key.as_str().into(),
+                        value,
+                        at: entry.at,
+                    });
                 }
                 None => self.spread(value, &mut items),
             }
@@ -125,7 +133,11 @@ impl Machine<'_> {
                     items.push(item.clone());
                 }
             }
-            Value::Row(row) | Value::Rows(row) => items.push(Item { key: "...".into(), value: Value::Row(row), at: 0 }),
+            Value::Row(row) | Value::Rows(row) => items.push(Item {
+                key: "...".into(),
+                value: Value::Row(row),
+                at: 0,
+            }),
             _ => {}
         }
     }

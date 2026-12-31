@@ -1,0 +1,196 @@
+=== a_prisma_model_with_a_date
+--- prisma/schema.prisma
+model Post {
+  id        Int       @id @default(autoincrement())
+  title     String
+  createdAt DateTime  @default(now())
+  author    User      @relation(fields: [authorId], references: [id])
+  authorId  Int
+}
+model User {
+  id     Int       @id
+  name   String
+  seenAt DateTime?
+  posts  Post[]
+}
+--- load.ts
+import type { Post, User as Account } from '@prisma/client';
+export const posts = async (response: Response) => «(await response.json()) as Post[]; //~ createdAt:Date
+export const user = async (response: Response) => «(await response.json()) as Account; //~ seenAt:Date
+=== a_prisma_model_with_relations_added
+--- prisma/schema.prisma
+model Post {
+  id        Int      @id
+  createdAt DateTime
+  authorId  Int
+  author    User     @relation(fields: [authorId], references: [id])
+}
+model User {
+  id    Int    @id
+  name  String
+  posts Post[]
+}
+--- load.ts
+import type { Post, User } from '@prisma/client';
+type FullPost = Post & { author: User };
+export const load = async (response: Response) => «(await response.json()) as FullPost; //~ createdAt:Date
+=== other_prisma_columns_that_json_changes
+--- prisma/schema.prisma
+model Price {
+  id     Int     @id
+  amount Decimal
+  views  BigInt
+  photo  Bytes
+}
+--- load.ts
+import type { Price } from '@prisma/client';
+export const load = async (response: Response) => «(await response.json()) as Price; //~ amount:Decimal views:bigint photo:Uint8Array
+=== a_prisma_model_without_dates_and_one_without_a_schema_are_fine
+--- prisma/schema.prisma
+enum Role {
+  USER
+  ADMIN
+}
+model User {
+  id     Int      @id
+  role   Role
+  labels String[]
+  meta   Json
+  // createdAt DateTime
+}
+--- load.ts
+import type { Prisma, User } from '@prisma/client';
+import type { Post } from '@acme/database';
+export const user = async (response: Response) => (await response.json()) as User;
+export const post = async (response: Response) => (await response.json()) as Post;
+export const payload = async (response: Response) =>
+  (await response.json()) as Prisma.UserGetPayload<{ include: { posts: true } }>;
+=== a_drizzle_row_with_a_date
+--- schema.ts
+import { integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+export const events = pgTable('events', {
+  id: integer('id').primaryKey(),
+  title: text('title').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+export type EventRow = typeof events.$inferSelect;
+--- load.ts
+import type { InferSelectModel } from 'drizzle-orm';
+import type { EventRow, events } from './schema';
+export const one = async (response: Response) => «(await response.json()) as EventRow; //~ createdAt:Date
+export const all = async (response: Response) => «(await response.json()) as InferSelectModel<typeof events>[]; //~ createdAt:Date
+=== a_drizzle_row_that_keeps_dates_as_text_is_fine
+--- schema.ts
+import { date, integer, pgTable, timestamp } from 'drizzle-orm/pg-core';
+export const events = pgTable('events', {
+  id: integer('id').primaryKey(),
+  day: date('day').notNull(),
+  createdAt: timestamp('created_at', { mode: 'string' }).notNull(),
+});
+--- load.ts
+import type { events } from './schema';
+export const load = async (response: Response) => (await response.json()) as typeof events.$inferSelect;
+=== the_type_of_a_schema_that_was_never_run
+--- schema.ts
+import { z } from 'zod';
+export const eventSchema = z.object({ id: z.string(), at: z.coerce.date(), until: z.date().nullable() });
+export type EventInput = z.infer<typeof eventSchema>;
+--- load.ts
+import type { EventInput } from './schema';
+export const load = async (request: Request) => «(await request.json()) as EventInput; //~ at:Date until:Date
+=== the_type_of_a_schema_that_was_run_or_holds_text_is_fine
+--- schema.ts
+import { z } from 'zod';
+export const eventSchema = z.object({ id: z.string(), at: z.coerce.date() });
+export const wireSchema = z.object({ id: z.string(), at: z.string().datetime() });
+export type EventInput = z.infer<typeof eventSchema>;
+export type EventWire = z.infer<typeof wireSchema>;
+--- load.ts
+import { eventSchema, type EventInput, type EventWire } from './schema';
+export const load = async (request: Request): Promise<EventInput> => eventSchema.parse(await request.json());
+export const safe = async (request: Request): Promise<EventInput | undefined> => {
+  const result = eventSchema.safeParse(await request.json());
+  return result.success ? result.data : undefined;
+};
+export const wire = async (request: Request) => (await request.json()) as EventWire;
+=== the_fields_of_a_class_also_with_decorators
+--- event.entity.ts
+import { Column, CreateDateColumn, Entity } from 'typeorm';
+@Entity()
+export class EventEntity {
+  @Column() title!: string;
+  @CreateDateColumn() createdAt!: Date;
+}
+--- event.dto.ts
+import { Type } from 'class-transformer';
+export class EventDto {
+  title!: string;
+  @Type(() => Date) at!: Date;
+}
+--- load.ts
+import type { EventDto } from './event.dto';
+import type { EventEntity } from './event.entity';
+export const entity = async (response: Response) => «(await response.json()) as EventEntity; //~ createdAt:Date
+export const dto = async (response: Response) => «(await response.json()) as EventDto; //~ at:Date
+=== a_class_that_is_built_from_the_value_is_fine
+--- event.dto.ts
+import { Type } from 'class-transformer';
+export class EventDto {
+  title!: string;
+  @Type(() => Date) at!: Date;
+}
+--- load.ts
+import { plainToInstance } from 'class-transformer';
+import { EventDto } from './event.dto';
+export const load = async (response: Response) => plainToInstance(EventDto, (await response.json()) as EventDto);
+=== private_and_static_fields_and_getters_are_no_members_of_the_value
+--- user.ts
+export class User {
+  static loadedAt: Date;
+  #seen = new Date();
+  constructor(public name: string) {}
+  get age(): Date { return this.#seen; }
+}
+--- load.ts
+import type { User } from './user';
+export const load = (text: string) => JSON.parse(text) as User;
+=== a_method_of_a_class_is_called_on_the_value
+--- user.ts
+export class User {
+  constructor(public first: string, public last: string) {}
+  fullName() { return `${this.first} ${this.last}`; }
+}
+--- load.ts
+import type { User } from './user';
+export const greet = (text: string) => {
+  const user = «JSON.parse(text) as User; //~ fullName:method
+  return `Hello ${user.fullName()}`;
+};
+=== a_class_that_only_shapes_the_value_is_fine
+--- user.ts
+export class User {
+  constructor(public first: string, public last: string) {}
+  fullName() { return `${this.first} ${this.last}`; }
+}
+--- load.ts
+import { User } from './user';
+export const read = (text: string) => JSON.parse(text) as User;
+export const greet = (text: string) => {
+  const raw = JSON.parse(text) as User;
+  const user = new User(raw.first, raw.last);
+  return `Hello ${user.fullName()}`;
+};
+=== columns_and_schemas_that_only_look_like_lost_types_are_fine
+--- schema.ts
+import { bigint, numeric, pgTable } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
+export const prices = pgTable('prices', {
+  views: bigint('views', { mode: 'number' }).notNull(),
+  amount: numeric('amount').notNull(),
+});
+export const eventSchema = z.object({ at: z.string().transform((text) => new Date(text)) });
+--- load.ts
+import type { z } from 'zod';
+import type { eventSchema, prices } from './schema';
+export const price = (text: string) => JSON.parse(text) as typeof prices.$inferSelect;
+export const sent = (text: string) => JSON.parse(text) as z.input<typeof eventSchema>;

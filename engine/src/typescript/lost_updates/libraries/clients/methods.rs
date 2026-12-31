@@ -51,7 +51,10 @@ impl Machine<'_> {
                     Some(Value::Client(transaction)) => transaction.tx,
                     _ => self.tx_of(&client),
                 };
-                let client = Rc::new(Client { tx, ..(*client).clone() });
+                let client = Rc::new(Client {
+                    tx,
+                    ..(*client).clone()
+                });
                 self.raw_statement(&client, &values, at)
             }
             Library::Sequelize => self.sequelize_client(client, name, values),
@@ -142,8 +145,16 @@ impl Machine<'_> {
                 let element = self.element(&value);
                 let result = match &argument {
                     Value::Function(closure) => {
-                        let first = if name == "reduce" { Value::Unknown } else { element.clone() };
-                        let second = if name == "reduce" { element.clone() } else { Value::Unknown };
+                        let first = if name == "reduce" {
+                            Value::Unknown
+                        } else {
+                            element.clone()
+                        };
+                        let second = if name == "reduce" {
+                            element.clone()
+                        } else {
+                            Value::Unknown
+                        };
                         let found = self.invoke(closure, vec![first, second]);
                         self.settle(found)
                     }

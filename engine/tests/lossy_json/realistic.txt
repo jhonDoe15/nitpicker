@@ -1,0 +1,150 @@
+=== a_dashboard_with_a_client_a_store_and_a_page
+--- src/lib/http.ts
+import axios, { type AxiosError } from 'axios';
+export const http = axios.create({ baseURL: '/api', timeout: 10_000 });
+http.interceptors.request.use((config) => {
+  config.headers.set('x-sent-at', new Date().toISOString());
+  return config;
+});
+http.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError) => Promise.reject(new Error(error.message)),
+);
+--- src/types.ts
+export interface Audit { createdAt: Date; updatedAt: Date | null }
+export interface Order extends Audit { id: string; total: number; status: 'open' | 'paid' }
+export interface OrderPage { rows: Order[]; next: string | null }
+export type OrderWire = Omit<Order, 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt: string | null };
+--- src/lib/orders.ts
+import { http } from './http';
+import type { Order, OrderPage, OrderWire } from '../types';
+const toOrder = (row: OrderWire): Order => ({
+  ...row,
+  createdAt: new Date(row.createdAt),
+  updatedAt: row.updatedAt === null ? null : new Date(row.updatedAt),
+});
+export async function findOrder(id: string): Promise<Order> {
+  const { data } = await http.get<OrderWire>(`/orders/${id}`);
+  return toOrder(data);
+}
+export async function pageOfOrders(cursor: string): Promise<OrderPage> {
+  const { data } = await «http.get<OrderPage>('/orders', { params: { cursor } }); //~ rows.createdAt:Date rows.updatedAt:Date
+  return data;
+}
+export async function countOpen(): Promise<number> {
+  const response = await http.get<Order[]>('/orders');
+  return response.data.filter((order) => order.status === 'open').length;
+}
+--- src/lib/draft.ts
+import type { Order } from '../types';
+const KEY = 'draft';
+export const saveDraft = (order: Order) => localStorage.setItem(KEY, JSON.stringify(order));
+export function readDraft(): Order | null {
+  const text = localStorage.getItem(KEY);
+  if (text === null) return null;
+  try {
+    return «JSON.parse(text) as Order; //~ createdAt:Date updatedAt:Date
+  } catch {
+    return null;
+  }
+}
+--- src/pages/orders.tsx
+import { useEffect, useState } from 'react';
+import { pageOfOrders } from '../lib/orders';
+import type { Order } from '../types';
+export function Orders() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  useEffect(() => {
+    void pageOfOrders('').then((page) => setOrders(page.rows));
+  }, []);
+  const sorted = [...orders].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  return <ul>{sorted.map((order) => <li key={order.id}>{order.createdAt.toLocaleDateString()}</li>)}</ul>;
+}
+=== a_server_that_reads_requests_caches_and_settings
+--- prisma/schema.prisma
+model Event {
+  id       String    @id
+  title    String
+  startsAt DateTime
+  endsAt   DateTime?
+}
+--- src/schema.ts
+import { z } from 'zod';
+export const eventInput = z.object({ title: z.string(), startsAt: z.coerce.date() });
+export type EventInput = z.infer<typeof eventInput>;
+--- src/cache.ts
+import type { Event } from '@prisma/client';
+import { redis } from './redis';
+const DATES = new Set(['startsAt', 'endsAt']);
+const revive = (key: string, value: unknown) =>
+  DATES.has(key) && typeof value === 'string' ? new Date(value) : value;
+export async function cachedEvents(): Promise<Event[] | null> {
+  const text = await redis.get('events');
+  return text ? JSON.parse(text, revive) : null;
+}
+export async function cachedEvent(id: string): Promise<Event | null> {
+  const text = await redis.get(`event:${id}`);
+  «return text ? JSON.parse(text) : null; //~ startsAt:Date endsAt:Date
+}
+--- src/redis.ts
+export declare const redis: { get(key: string): Promise<string | null> };
+--- src/routes.ts
+import { NextResponse } from 'next/server';
+import { cachedEvent } from './cache';
+import { eventInput, type EventInput } from './schema';
+import { schedule } from './schedule';
+export async function POST(request: Request) {
+  const input = eventInput.parse(await request.json());
+  schedule(input);
+  return NextResponse.json({ ok: true });
+}
+export async function PUT(request: Request) {
+  const input = «(await request.json()) as EventInput; //~ startsAt:Date
+  schedule(input);
+  return NextResponse.json({ ok: true });
+}
+export async function PATCH(request: Request) {
+  const { title } = (await request.json()) as EventInput;
+  return NextResponse.json({ title });
+}
+export async function GET() {
+  return NextResponse.json(await cachedEvent('next'));
+}
+--- src/schedule.ts
+import type { EventInput } from './schema';
+export const schedule = (event: EventInput) => setTimeout(() => event.title, event.startsAt.getTime() - Date.now());
+=== a_settings_store_with_a_set_a_map_and_copies
+--- src/settings.ts
+export interface Settings { name: string; hidden: Set<string>; widths: Map<string, number>; savedAt: Date }
+interface Stored { name: string; hidden: string[]; widths: [string, number][]; savedAt: string }
+export class SettingsStore {
+  constructor(private readonly storage: Storage) {}
+  save(settings: Settings) {
+    const stored: Stored = {
+      name: settings.name,
+      hidden: [...settings.hidden],
+      widths: [...settings.widths],
+      savedAt: settings.savedAt.toISOString(),
+    };
+    this.storage.setItem('settings', JSON.stringify(stored));
+  }
+  load(): Settings {
+    const stored = JSON.parse(this.storage.getItem('settings') ?? '{}') as Stored;
+    return {
+      name: stored.name,
+      hidden: new Set(stored.hidden),
+      widths: new Map(stored.widths),
+      savedAt: new Date(stored.savedAt),
+    };
+  }
+  legacy(): Settings {
+    const raw = «JSON.parse(this.storage.getItem('legacy') ?? '{}') as Settings; //~ widths:Map
+    return { ...raw, hidden: new Set(raw.hidden), savedAt: new Date(raw.savedAt) };
+  }
+  name(): string {
+    return (JSON.parse(this.storage.getItem('settings') ?? '{}') as Settings).name;
+  }
+}
+export const duplicate = (settings: Settings): Settings =>
+  «JSON.parse(JSON.stringify(settings)); //~ hidden:Set widths:Map savedAt:Date
+export const clone = (settings: Settings): Settings => structuredClone(settings);

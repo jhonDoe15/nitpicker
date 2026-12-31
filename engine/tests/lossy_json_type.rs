@@ -116,7 +116,8 @@ fn a_value_that_is_converted_is_fine() {
         ),
         (
             "library",
-            "import superjson from 'superjson';\nexport const load = (t: string) => JSON.parse(t) as Event;".into(),
+            "import superjson from 'superjson';\nexport const load = (t: string) => superjson.parse(t) as Event;"
+                .into(),
         ),
     ];
     for (case, body) in bodies {

@@ -30,7 +30,11 @@ impl Machine<'_> {
             let same_key = held.table.is_none()
                 || share_key(&held.key, &write.key)
                 || share_key(&held.key, &read.key)
-                || other_table && held.key.iter().any(|(_, value)| write.key.iter().any(|(_, key)| key.same(value)));
+                || other_table
+                    && held
+                        .key
+                        .iter()
+                        .any(|(_, value)| write.key.iter().any(|(_, key)| key.same(value)));
             same_tx && same_key && (after_read || row >= held.after)
         })
     }
@@ -40,7 +44,11 @@ impl Machine<'_> {
             let table = claim.table.as_deref().zip(write.table.as_deref());
             let other_table = table.is_some_and(|(left, right)| !same_table(left, right));
             share_key(&claim.key, &write.key)
-                || other_table && claim.key.iter().any(|(_, value)| write.key.iter().any(|(_, key)| key.same(value)))
+                || other_table
+                    && claim
+                        .key
+                        .iter()
+                        .any(|(_, value)| write.key.iter().any(|(_, key)| key.same(value)))
         })
     }
 
@@ -50,10 +58,14 @@ impl Machine<'_> {
         let looked_up = &self.rows[row].key;
         write.key.iter().any(|(column, value)| {
             let is_key = plain(column) == "id" || looked_up.iter().any(|(known, _)| known == column);
-            let compares_old =
-                !is_key && self.parts(value).is_some_and(|old| old.parts.iter().any(|part| owners.contains(&part.row)));
+            let compares_old = !is_key
+                && self
+                    .parts(value)
+                    .is_some_and(|old| old.parts.iter().any(|part| owners.contains(&part.row)));
             let leaves_state = write.data.iter().any(|set| {
-                let summed = self.parts(&set.value).is_some_and(|new| new.parts.iter().any(|part| part.summed));
+                let summed = self
+                    .parts(&set.value)
+                    .is_some_and(|new| new.parts.iter().any(|part| part.summed));
                 moves_state(column, value, &set.name, &set.value, summed)
             });
             compares_old || leaves_state
@@ -114,9 +126,9 @@ impl Machine<'_> {
             });
         }
         match database {
-            Database::Postgres if !matches!(level, Level::Repeatable | Level::Serializable) => {
-                Some(told("At its default isolation level, a PostgreSQL transaction does not prevent this."))
-            }
+            Database::Postgres if !matches!(level, Level::Repeatable | Level::Serializable) => Some(told(
+                "At its default isolation level, a PostgreSQL transaction does not prevent this.",
+            )),
             Database::MySql if level != Level::Serializable => {
                 Some(told("On MySQL, `REPEATABLE READ` does not prevent this."))
             }

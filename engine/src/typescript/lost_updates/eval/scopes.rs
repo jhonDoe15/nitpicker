@@ -20,7 +20,8 @@ impl Machine<'_> {
             return found.clone();
         }
         let file = self.file;
-        self.top_level(file, name, 0).unwrap_or_else(|| Value::Package("".into(), name.into()))
+        self.top_level(file, name, 0)
+            .unwrap_or_else(|| Value::Package("".into(), name.into()))
     }
 
     pub fn assign_name(&mut self, name: &str, value: Value) {
@@ -118,7 +119,11 @@ impl Machine<'_> {
 
     fn namespace(&mut self, file: usize, hops: usize) -> Value {
         let project = self.project;
-        let names: Vec<&str> = project.modules[file].exports.iter().map(|(name, _)| name.as_str()).collect();
+        let names: Vec<&str> = project.modules[file]
+            .exports
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect();
         let items = names.into_iter().map(|name| (name, self.exported(file, name, hops)));
         let items: Vec<_> = items.collect();
         Value::object(items)

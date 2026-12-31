@@ -37,7 +37,9 @@ fn serves(relative: &str) -> bool {
     !is_test(relative)
         && !folders.split('/').any(offline)
         && ![".", "-", "_"].iter().any(|end| {
-            name.strip_prefix("seed").or_else(|| name.strip_prefix("fix")).is_some_and(|rest| rest.starts_with(end))
+            name.strip_prefix("seed")
+                .or_else(|| name.strip_prefix("fix"))
+                .is_some_and(|rest| rest.starts_with(end))
         })
 }
 
@@ -45,10 +47,22 @@ fn read(root: &Path, relative: &str) -> Option<(Source, Module)> {
     let path = root.join(relative);
     let text = crate::engine::source::read_text(&path)?;
     let name = path.to_string_lossy().into_owned();
-    let parsed = || with_side_parsed(&name, &text, |parsed| (ir::module(parsed.program), LineTable::of(parsed.text)));
-    let (module, lines) = crate::engine::guard::file(super::COMMAND, relative, parsed).ok().flatten()?;
+    let parsed = || {
+        with_side_parsed(&name, &text, |parsed| {
+            (ir::module(parsed.program), LineTable::of(parsed.text))
+        })
+    };
+    let (module, lines) = crate::engine::guard::file(super::COMMAND, relative, parsed)
+        .ok()
+        .flatten()?;
     let serves = serves(relative) && !is_generated(&text);
-    let source = Source { relative: relative.to_string(), path, text, lines, serves };
+    let source = Source {
+        relative: relative.to_string(),
+        path,
+        text,
+        lines,
+        serves,
+    };
     Some((source, module))
 }
 
@@ -66,10 +80,19 @@ impl Project {
                 None => lost.push(name.clone()),
             }
         }
-        let index = sources.iter().enumerate().map(|(at, source)| (source.path.clone(), at)).collect();
+        let index = sources
+            .iter()
+            .enumerate()
+            .map(|(at, source)| (source.path.clone(), at))
+            .collect();
         let mut settings = databases::settings(root);
         settings.compares_versions = sources.iter().any(|source| COMPARES.is_match(&source.text));
-        let project = Project { sources, modules, settings, index };
+        let project = Project {
+            sources,
+            modules,
+            settings,
+            index,
+        };
         (project, lost)
     }
 

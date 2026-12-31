@@ -42,7 +42,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Let the owning module change it through a function it exports, or work on a copy.',
   ],
   'lossy-json-type': [
-    'A value read with `.json()` or `JSON.parse` that is given a type with a `Date`, `Map` or `Set` in it.',
+    'A value read from JSON that is given a type with a `Date`, `Map`, `Set` or other thing JSON cannot hold in it, and is then used as one.',
     'JSON has no such values: the date arrives as a string and the map as a plain object, so the first `getTime()` or `has()` throws although the types are right.',
     'Convert the member where the value is read, such as `{ ...raw, at: new Date(raw.at) }`, or declare what JSON holds.',
   ],
