@@ -10,7 +10,7 @@ const MAIN = 'src/main/java/shop';
 const TEST = 'src/test/java/shop';
 const STATUS = 'target/maven-status/maven-compiler-plugin';
 const SOURCE_TIME = 1000;
-const BUILD_TIME = 2000;
+const BUILD_TIME = Math.floor(Date.now() / 1000) + 1000;
 
 const roots: string[] = [];
 
@@ -50,9 +50,9 @@ function mainCompile(live: string): CompileRecord {
     inputs: [
       path.join(live, MAIN, 'Shop.java'),
       path.join(live, MAIN, 'package-info.java'),
-      path.join(live, 'target/generated-sources/Made.java'),
+      path.join(live, 'target/generated-sources/annotations/shop/Made.java'),
     ],
-    classes: ['shop/Shop.class'],
+    classes: ['shop/Shop.class', 'shop/Made.class'],
   };
 }
 
@@ -77,13 +77,19 @@ function project() {
   });
   put(path.join(live, 'target/classes/META-INF/services.txt'), 'x', BUILD_TIME);
   put(path.join(live, 'target/classes/shop/Removed.class'), 'old', BUILD_TIME);
-  put(path.join(live, 'target/generated-sources/Made.java'), 'class Made {}', BUILD_TIME);
+  const annotations = path.join(live, 'target/generated-sources/annotations/shop');
+  put(path.join(annotations, 'Made.java'), 'class Made {}', BUILD_TIME);
+  put(path.join(annotations, 'Left.java'), 'class Left {}', BUILD_TIME);
+  for (const side of [checkout, live]) {
+    put(path.join(side, 'src/main/resources/app.properties'), 'a=1');
+  }
   const module = mavenModule({
     basedir: checkout,
     sourceRoots: [
       path.join(checkout, 'src/main/java'),
-      path.join(checkout, 'target/generated-sources'),
+      path.join(checkout, 'target/generated-sources/annotations'),
     ],
+    resourceRoots: [path.join(checkout, 'src/main/resources')],
     testSourceRoots: [path.join(checkout, 'src/test/java'), path.join(checkout, 'src/it/java')],
   });
   const parent = mavenModule({
@@ -123,9 +129,32 @@ const STALE: readonly (readonly [string, (made: Project) => void])[] = [
   ],
   ['a missing class', ({ live }) => rmSync(path.join(live, 'target/classes/shop/Shop.class'))],
   [
-    'a class written after the record',
-    ({ live }) => put(path.join(live, 'target/classes/shop/Shop.class'), 'other', BUILD_TIME + 1),
+    'a source replaced after the compile',
+    ({ live }) => {
+      record(live, mainCompile(live), SOURCE_TIME);
+    },
   ],
+  [
+    'a resource removed since the compile',
+    ({ live }) => utimesSync(path.join(live, 'src/main/resources'), BUILD_TIME + 1, BUILD_TIME + 1),
+  ],
+  [
+    'another compile execution',
+    ({ live }) => put(path.join(live, STATUS, 'compile/extra/createdFiles.lst'), ''),
+  ],
+  [
+    'sources from another generator',
+    ({ live }) => put(path.join(live, 'target/generated-sources/templates/V.java'), 'class V {}'),
+  ],
+  [
+    'a changed file outside the sources',
+    ({ checkout, live }) => {
+      for (const side of [checkout, live]) {
+        put(path.join(side, 'parent/pom.xml'), '<project/>', BUILD_TIME + 1);
+      }
+    },
+  ],
+  ['a file only in the checkout', ({ checkout }) => put(path.join(checkout, 'lombok.config'), '')],
   [
     'a source without a listed class',
     ({ live }) => put(path.join(live, STATUS, 'compile/default-compile/createdFiles.lst'), ''),
@@ -166,10 +195,11 @@ describe('placeBuiltOutputs', () => {
         'classes/shop/Shop.class',
         'test-classes/shop/ShopTest.class',
         'classes/META-INF/services.txt',
-        'generated-sources/Made.java',
+        'generated-sources/annotations/shop/Made.java',
         'classes/shop/Removed.class',
+        'generated-sources/annotations/shop/Left.java',
       ].map(present),
-    ).toEqual([true, true, true, true, false]);
+    ).toEqual([true, true, true, true, false, false]);
 
     placed?.discard();
 
@@ -199,13 +229,12 @@ describe('placeBuiltOutputs', () => {
     }
   });
 
-  it('copies nothing when a module it uses changed after its own compile', () => {
+  it('copies nothing when a module it uses was compiled after it', () => {
     const made = project();
     const [, module] = made.reactor;
     const used = path.join(made.checkout, 'used');
     for (const side of [made.checkout, made.live]) {
-      put(path.join(side, 'used/pom.xml'), '<project/>');
-      put(path.join(side, 'used', MAIN, 'Used.java'), 'class Used {}', BUILD_TIME + 1);
+      put(path.join(side, 'used', MAIN, 'Used.java'), 'class Used {}');
     }
     record(
       path.join(made.live, 'used'),
@@ -215,7 +244,7 @@ describe('placeBuiltOutputs', () => {
         inputs: [path.join(made.live, 'used', MAIN, 'Used.java')],
         classes: ['shop/Used.class'],
       },
-      BUILD_TIME + 2,
+      BUILD_TIME + 1,
     );
     const upstream = mavenModule({
       basedir: used,
@@ -234,11 +263,10 @@ describe('placeBuiltOutputs', () => {
     expect(placeBuiltOutputs({ ...made, reactor: [upstream, user] })).toBeDefined();
   });
 
-  it('passes on errors other than stale outputs', () => {
+  it('takes out a copy that could not be finished', () => {
     const made = project();
-    rmSync(path.join(made.live, STATUS, 'compile/default-compile/createdFiles.lst'));
-    mkdirSync(path.join(made.live, STATUS, 'compile/default-compile/createdFiles.lst'));
+    put(path.join(made.checkout, 'target'), '');
 
-    expect(() => placeBuiltOutputs(made)).toThrow('EISDIR');
+    expect(placeBuiltOutputs(made)).toBeUndefined();
   });
 });
