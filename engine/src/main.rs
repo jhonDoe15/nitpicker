@@ -1,5 +1,6 @@
 mod behaviours;
 mod branches;
+mod checkouts;
 mod cli;
 mod conditions;
 mod container_images;
@@ -9,6 +10,7 @@ mod engine;
 mod equal_forms;
 mod file_words;
 mod fitted_report;
+mod git_changes;
 mod git_commands;
 mod helpers;
 mod java;
@@ -26,6 +28,8 @@ mod repeated;
 mod round_trip_names;
 mod rust;
 mod solver;
+mod source_align;
+mod source_text;
 mod stated;
 mod time_zones;
 mod token_copies;
@@ -118,6 +122,8 @@ fn run(command: &str, rest: &[String]) {
         "typescript-renamed" => typescript::renamed::command::run(rest),
         "token-copies" => token_copies::run(rest),
         "files-with-words" => file_words::run(rest),
+        "git-changes" => git_changes::run(rest),
+        "git-checkout" => checkouts::run(rest),
         "typescript-convention-evidence" => typescript::rules::convention_evidence::run(rest),
         "typescript-imports" => cli::typescript::imports(rest),
         "typescript-import-graph" => typescript::import_graph::run(rest),
