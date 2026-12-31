@@ -1,5 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { analyzerDeadlineMs } from '../../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
+import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { engineCrashedOn } from '../../../../shared/engine/notices/crashes/crash-log.mts';
 import { isEngineReport } from '../../../../shared/engine/report/engine-report.mts';
@@ -168,14 +170,17 @@ function holdsTests(source: RustSource): boolean {
   return (source.test || source.testLines.length > 0) && TEST_RULE_SUBJECT.test(source.text);
 }
 
-/** How the engine is started: in the project, and for no longer than the run allows. */
+/**
+ * How the engine is started: in the project. One run answers every check, so without a deadline of
+ * its own it gets the ceiling of a tool run, not the time of one check.
+ */
 export function ruleHooks(context: RustContext, run: EngineRun = runEngineSync): EngineHooks {
   return {
     run: (argumentList, options) => {
       const ran = run(argumentList, {
         ...options,
         cwd: context.projectRoot,
-        timeoutMs: context.timeoutMs,
+        timeoutMs: analyzerDeadlineMs(context.environment) ?? TOOL_RUN_CEILING_MS,
       });
       return { stdout: '', ...ran };
     },

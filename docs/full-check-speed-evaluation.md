@@ -91,16 +91,17 @@ The biggest savings came from work nobody needed, not from faster code.
 
 ## What rounds five to seven showed
 
-| Change                                                                     | Effect                                                                                                                                                                                             |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Typed structure checks and call sites judged in the engine                 | that step 107 to 81 G instructions                                                                                                                                                                 |
-| Knip: exclude patterns tested on whole paths, exports collected once       | 51 to 24 G                                                                                                                                                                                         |
-| The lint answers the type check, one program instead of two                | about 14 G                                                                                                                                                                                         |
-| Lint policy as data in the engine                                          | the Node process that planned the lint is gone, about 10 G                                                                                                                                         |
-| Eleven smaller changes to lint rules and type lookups                      | about 12 G together, a fifth of what was expected                                                                                                                                                  |
-| oxfmt's formatter linked into the engine                                   | 18.4 to 20.4 G, so no gain. Over 90 % of it is printing, starting Node was a small part. Its git dependency also broke the Windows build, whose path limit it exceeds. Open: fix it or take it out |
-| Checks and type checkers follow the number of cores (both stopped at four) | helps larger machines, not measured there                                                                                                                                                          |
-| Structure checks of TypeScript read and parse each file once               | 113 to 98 G for eleven former engine calls, which are now one                                                                                                                                      |
+| Change                                                                                       | Effect                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typed structure checks and call sites judged in the engine                                   | that step 107 to 81 G instructions                                                                                                                                                                 |
+| Knip: exclude patterns tested on whole paths, exports collected once                         | 51 to 24 G                                                                                                                                                                                         |
+| The lint answers the type check, one program instead of two                                  | about 14 G                                                                                                                                                                                         |
+| Lint policy as data in the engine                                                            | the Node process that planned the lint is gone, about 10 G                                                                                                                                         |
+| Eleven smaller changes to lint rules and type lookups                                        | about 12 G together, a fifth of what was expected                                                                                                                                                  |
+| oxfmt's formatter linked into the engine                                                     | 18.4 to 20.4 G, so no gain. Over 90 % of it is printing, starting Node was a small part. Its git dependency also broke the Windows build, whose path limit it exceeds. Open: fix it or take it out |
+| Checks and type checkers follow the number of cores (both stopped at four)                   | helps larger machines, not measured there                                                                                                                                                          |
+| Structure checks of TypeScript read and parse each file once                                 | 113 to 98 G for eleven former engine calls, which are now one                                                                                                                                      |
+| Rust checks of one project asked in one engine run that parses each file once (#7153, #7155) | 70 to 71 s became 58 to 61 s on 1.4 million lines of Rust, CPU 151 to 119 s, same findings, about 0.25 GB more memory                                                                              |
 
 Two bugs came to light on the way: a hanging check crashed its host on Node 26 instead of stopping at its deadline
 (fixed), and the cache key of findings did not hold the engine, so a rebuilt engine of the same version could reuse old
@@ -133,20 +134,19 @@ proven. Its second commit, parsed files shared between config folders, was not m
 "Counted" was measured, "sampled" comes from a profile, "guess" has no evidence yet. Each has to help other projects
 and languages, not only this repository.
 
-| Area       | Idea                                                                            | Evidence                                                                                             |
-| ---------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Memory     | Estimates for Java, Kotlin, Rust, Go and Python checks                          | they reserve nothing today                                                                           |
-| Memory     | Less memory per type checker                                                    | 1.8 GB at its peak, counted; what fills it is unknown                                                |
-| Lint       | Ask questions about single reports in a smaller program                         | 4.5 to 5.3 CPU s, 2.7 s of them in sequence, counted                                                 |
-| Lint       | Profile the Node runner, the largest Node process left                          | 30.7 G, counted                                                                                      |
-| Start      | Load fewer modules: 975 of our own, about 250 for commands the run does not use | Measured again and not done, see the dropped attempts above                                          |
-| Start      | Cheaper convention checks, configuration hash in a worker                       | Measured again and not done, see the dropped attempts above                                          |
-| End of run | Start the search for loaded packages and Knip earlier                           | both run alone at the end                                                                            |
-| Rust       | `no-unused-public-item` reads every file once per root                          | read in the code                                                                                     |
-| Python     | The rule script stays at three worker processes on any machine                  | read in the code                                                                                     |
-| Structure  | One pass over the files for Rust, as TypeScript has now                         | about six calls parse the same files; the first three cost 31, 50 and 84 G on 864,000 lines, counted |
-| Structure  | One pass over the files for Java                                                | 21, 34 and 13 G on 10,093 test files, counted; about 10 G per saved parse, estimated                 |
-| Structure  | Judge near duplicates in the engine for all languages                           | guess                                                                                                |
+| Area       | Idea                                                                            | Evidence                                                                             |
+| ---------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Memory     | Estimates for Java, Kotlin, Rust, Go and Python checks                          | they reserve nothing today                                                           |
+| Memory     | Less memory per type checker                                                    | 1.8 GB at its peak, counted; what fills it is unknown                                |
+| Lint       | Ask questions about single reports in a smaller program                         | 4.5 to 5.3 CPU s, 2.7 s of them in sequence, counted                                 |
+| Lint       | Profile the Node runner, the largest Node process left                          | 30.7 G, counted                                                                      |
+| Start      | Load fewer modules: 975 of our own, about 250 for commands the run does not use | Measured again and not done, see the dropped attempts above                          |
+| Start      | Cheaper convention checks, configuration hash in a worker                       | Measured again and not done, see the dropped attempts above                          |
+| End of run | Start the search for loaded packages and Knip earlier                           | both run alone at the end                                                            |
+| Rust       | `no-unused-public-item` reads every file once per root                          | read in the code                                                                     |
+| Python     | The rule script stays at three worker processes on any machine                  | read in the code                                                                     |
+| Structure  | One pass over the files for Java                                                | 21, 34 and 13 G on 10,093 test files, counted; about 10 G per saved parse, estimated |
+| Structure  | Judge near duplicates in the engine for all languages                           | guess                                                                                |
 
 ## Repeated work in the unused code check
 
