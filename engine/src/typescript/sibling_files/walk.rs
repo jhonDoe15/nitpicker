@@ -10,7 +10,7 @@ const RUN_FILE_PREFIX: &str = ".nitpicker-diff-";
 const REPORT_FOLDER: &str = "/reports/quality";
 const MANIFEST: &str = "package.json";
 /// Installed packages: no exclude glob matches one beside the project root, whose path from there starts with `..`.
-const INSTALLED: &str = "node_modules";
+pub const INSTALLED: &str = "node_modules";
 const CODE_EXTENSIONS: &[&str] = &[".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
 
 /// Whether the compiler reads the file as code that is no declaration.
