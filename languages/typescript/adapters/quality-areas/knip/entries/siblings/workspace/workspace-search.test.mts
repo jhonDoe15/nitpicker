@@ -1,14 +1,16 @@
-import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../../../../../shared/processes/run-folder/run-folder.mts';
 import {
   SIBLING_IMPORTS_VARIABLE,
   siblingImportsEnvironment,
 } from '../../../../../../../../shared/processes/sibling-imports/sibling-imports-folder.mts';
-import { environmentWithoutGit } from '../../../../../../../../shared/test-support/environment/git-free-environment.mts';
+import {
+  git,
+  useTemplateRepository,
+} from '../../../../../../../../shared/test-support/environment/template-repository.mts';
 import { writeFileTree } from '../../../../../test-support/file-tree.mts';
 import { siblingImportEntries } from '../../sibling-entries.mts';
 import { fixedTermsFor, gitFixedSearch, topDirectories } from './fixed-grep.mts';
@@ -19,23 +21,7 @@ const LAYOUT = { excludedGlobs: [], sourceRoots: ['src'] };
 const ANY = '{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 const REPO = path.resolve(tmpdir(), 'virtual-repo');
 const repoPath = (...segments: readonly string[]): string => path.join(REPO, ...segments);
-const template = mkdtempSync(path.join(tmpdir(), 'workspace-search-template-'));
-
-function git(cwd: string, arguments_: string[]): void {
-  execFileSync('git', arguments_, {
-    cwd,
-    env: { ...environmentWithoutGit(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
-    timeout: 10_000,
-  });
-}
-
-beforeAll(() => {
-  git(template, ['init', '-q']);
-});
-
-afterAll(() => {
-  rmSync(template, { recursive: true, force: true });
-});
+const asRepository = useTemplateRepository('workspace-search-template-');
 
 function workspaceRepo(files: Readonly<Record<string, string>>): string {
   const root = mkdtempSync(path.join(tmpdir(), 'workspace-search-'));
@@ -43,8 +29,7 @@ function workspaceRepo(files: Readonly<Record<string, string>>): string {
     rmSync(root, { recursive: true, force: true });
   });
   writeFileTree(root, files);
-  cpSync(template, root, { recursive: true });
-  git(root, ['add', '.']);
+  asRepository(root);
   return root;
 }
 

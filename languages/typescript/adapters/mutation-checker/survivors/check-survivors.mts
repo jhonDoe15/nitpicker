@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { pathInside } from '../../../../../shared/filesystem.mts';
 import { typecheckEngine } from '../../../preset/head-policy.mts';
 import type { QualityAreaOptions } from '../../quality-areas/typed/area-types.mts';
@@ -74,11 +74,28 @@ export async function openMutationChecker({
   };
 }
 
+type CheckedFile = {
+  readonly absolutePath: string;
+  readonly source: ReturnType<typeof ts.createSourceFile>;
+  readonly checker: SurvivorChecker;
+};
+
+async function checkedMutant(
+  { absolutePath, source, checker }: CheckedFile,
+  mutant: Mutant,
+): Promise<Mutant> {
+  if (!isSurvivorStatus(mutant.status)) {
+    return mutant;
+  }
+  const mutated = mutatedSourceText(source, mutant);
+  const compileError =
+    mutated !== undefined && (await checker.hasCompileError(absolutePath, mutated));
+  return compileError ? { ...mutant, status: 'CompileError' } : mutant;
+}
+
 async function checkFileMutants(
-  filePath: string,
-  file: MutationFile,
-  projectRoot: string,
-  checker: SurvivorChecker,
+  [filePath, file]: readonly [string, MutationFile],
+  { projectRoot, checker }: { readonly projectRoot: string; readonly checker: SurvivorChecker },
 ): Promise<MutationFile> {
   const mutants = file.mutants ?? [];
   if (!mutants.some((mutant) => isSurvivorStatus(mutant.status))) {
@@ -88,22 +105,11 @@ async function checkFileMutants(
   if (absolutePath === undefined) {
     return file;
   }
-  const source = ts.createSourceFile(
-    absolutePath,
-    readFileSync(absolutePath, 'utf8'),
-    ts.ScriptTarget.Latest,
-    true,
-  );
+  const text = await readFile(absolutePath, 'utf8');
+  const source = ts.createSourceFile(absolutePath, text, ts.ScriptTarget.Latest, true);
   const checked: Mutant[] = [];
   for (const mutant of mutants) {
-    if (!isSurvivorStatus(mutant.status)) {
-      checked.push(mutant);
-      continue;
-    }
-    const mutated = mutatedSourceText(source, mutant);
-    const compileError =
-      mutated !== undefined && (await checker.hasCompileError(absolutePath, mutated));
-    checked.push(compileError ? { ...mutant, status: 'CompileError' } : mutant);
+    checked.push(await checkedMutant({ absolutePath, source, checker }, mutant));
   }
   return { ...file, mutants: checked };
 }
@@ -127,10 +133,8 @@ export async function checkSurvivingMutants(
   try {
     const entries: [string, MutationFile][] = [];
     for (const [filePath, file] of Object.entries(report.files)) {
-      entries.push([
-        filePath,
-        await checkFileMutants(filePath, file, options.projectRoot, checker),
-      ]);
+      const checking = { projectRoot: options.projectRoot, checker };
+      entries.push([filePath, await checkFileMutants([filePath, file], checking)]);
     }
     return { ...report, files: Object.fromEntries(entries) };
   } finally {

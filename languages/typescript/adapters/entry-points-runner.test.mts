@@ -12,9 +12,12 @@ import { textOf } from '../../../shared/values/readers.mts';
 import { hostedRun } from './entry-points-runner.mts';
 
 const RUNNER = fileURLToPath(new URL('./entry-points-runner.mts', import.meta.url));
-const FAILURE = `Entry-point differential adapter failed: --source-root is required. See ${textOf(
-  troubleshootingUrl(TROUBLESHOOTING_ANCHORS.typescriptToolFails),
-)}\n`;
+function failureOf(reason: string): string {
+  const url = textOf(troubleshootingUrl(TROUBLESHOOTING_ANCHORS.typescriptToolFails));
+  return `Entry-point differential adapter failed: ${reason}. See ${url}\n`;
+}
+
+const FAILURE = failureOf('--source-root is required');
 
 describe('the entry-point adapter run', () => {
   it('reports a missing source root on the error stream', async () => {
@@ -92,8 +95,10 @@ describe('the entry-point adapter run on a snapshot', () => {
       ]);
 
       expect(result.code).toBe(2);
-      expect(result.err.join('')).toContain(
-        '--project-root must be inside a generated quality-diff worktree or the trusted package',
+      expect(result.err.join('')).toBe(
+        failureOf(
+          '--project-root must be inside a generated quality-diff worktree or the trusted package',
+        ),
       );
     } finally {
       rmSync(untrusted, { recursive: true, force: true });

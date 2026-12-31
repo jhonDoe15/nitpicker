@@ -85,7 +85,7 @@ describe('useAgedFolder', () => {
     expect(statSync(path.join(root, USED)).mtime).toEqual(NOW);
   });
 
-  it('respects requireLock when folders.lock cannot be taken and handles blocked paths', () => {
+  it('respects a required lock when folders.lock cannot be taken and handles blocked paths', () => {
     const root = temporaryRoot();
     mkdirSync(path.join(root, 'folders.lock'));
 
@@ -93,7 +93,7 @@ describe('useAgedFolder', () => {
       useAgedFolder(path.join(root, USED), root, {
         now: NOW,
         describe: 'locked',
-        requireLock: true,
+        lock: 'required',
       }),
     ).toBe(false);
     expect(existsSync(path.join(root, USED))).toBe(false);
@@ -102,7 +102,7 @@ describe('useAgedFolder', () => {
       useAgedFolder(path.join(root, USED), root, {
         now: NOW,
         describe: 'unlocked fallback',
-        requireLock: false,
+        lock: 'preferred',
       }),
     ).toBe(true);
     expect(existsSync(path.join(root, USED))).toBe(true);
@@ -123,7 +123,7 @@ describe('useAgedFolder', () => {
       useAgedFolder(path.join(blockedFolderRoot, USED), root, {
         now: NOW,
         describe: 'blocked target',
-        requireLock: false,
+        lock: 'preferred',
       }),
     ).toBe(false);
   });

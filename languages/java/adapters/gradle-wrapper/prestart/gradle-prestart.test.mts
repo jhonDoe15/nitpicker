@@ -152,12 +152,13 @@ describe.skipIf(process.platform === 'win32')('the Gradle daemon pre-start', () 
     };
     const [quick] = realInvocations(root, environment, true);
     const [full] = realInvocations(root, environment);
-    expect(quick).toMatchObject({
-      options: { env: { JAVA_TOOL_OPTIONS: '-XX:TieredStopAtLevel=1 -XX:TieredStopAtLevel=4' } },
-    });
-    expect(full).toMatchObject({
-      options: { env: { JAVA_TOOL_OPTIONS: '-XX:TieredStopAtLevel=4' } },
-    });
+    const compilerOptions = [quick, full].map((invocation) =>
+      fieldOf(fieldOf(fieldOf(invocation, 'options'), 'env'), 'JAVA_TOOL_OPTIONS'),
+    );
+    expect(compilerOptions).toEqual([
+      '-XX:TieredStopAtLevel=1 -XX:TieredStopAtLevel=4',
+      '-XX:TieredStopAtLevel=4',
+    ]);
   });
 
   it('gives the stub build the daemon settings of the build root and nothing of nitpicker', () => {

@@ -147,6 +147,12 @@ export async function collectBaseline(
   return baselineErrors;
 }
 
+function mapFile(fileMap: Map<string, string>, fileName: string): void {
+  for (const key of pathKeys(fileName)) {
+    fileMap.set(key, fileName);
+  }
+}
+
 export async function indexProjects(projects: readonly NativeProject[]): Promise<ProjectIndex> {
   const fileMap = new Map<string, string>();
   const projectFiles = new Map<string, Set<string>>();
@@ -154,9 +160,7 @@ export async function indexProjects(projects: readonly NativeProject[]): Promise
     const names = new Set<string>();
     for (const fileName of await project.program.getSourceFileNames()) {
       names.add(fileName);
-      for (const key of pathKeys(fileName)) {
-        fileMap.set(key, fileName);
-      }
+      mapFile(fileMap, fileName);
     }
     projectFiles.set(project.configFileName, names);
   }

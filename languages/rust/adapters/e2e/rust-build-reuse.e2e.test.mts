@@ -169,8 +169,7 @@ describe.skipIf(!rustE2eEnabled)('repeated --all runs of a Rust workspace', () =
       const coreBuilt = memberFingerprints(cache, 'core-lib');
       const cliBuilt = memberFingerprints(cache, 'cli');
       expect(first.some((row) => row.includes('clippy/unwrap_used'))).toBe(true);
-      expect(coreBuilt.size).toBeGreaterThan(0);
-      expect(cliBuilt.size).toBeGreaterThan(0);
+      expect([coreBuilt.size, cliBuilt.size]).toEqual([2, 2]);
 
       const second = await allQuickFindings(repo, cache, path.join(workspace, 'reports-2'));
       expect(second).toEqual(first);
