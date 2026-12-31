@@ -209,6 +209,9 @@ impl Machine<'_> {
         let rows = self.held_rows(value, 0);
         let is_row = !rows.is_empty();
         match name {
+            "select" if is_row && matches!(arguments.first(), Some(Value::Unknown | Value::Union(_))) => {
+                Some(Value::Unknown)
+            }
             "select" if is_row => {
                 let mut options = arguments
                     .first()

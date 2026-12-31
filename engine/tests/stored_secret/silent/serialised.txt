@@ -261,3 +261,39 @@ export class UsersController {
     return this.users.find();
   }
 }
+=== the class that the row is turned into leaves the hash out
+--- src/user.entity.ts
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() password: string;
+}
+--- src/user.views.ts
+import { Exclude, Expose } from 'class-transformer';
+export class UserView {
+  id: number;
+  @Exclude() password: string;
+}
+@Exclude()
+export class UserName {
+  @Expose() id: number;
+}
+--- src/users.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { plainToClass, plainToInstance } from 'class-transformer';
+import { User } from './user.entity';
+import { UserName, UserView } from './user.views';
+@Controller('users')
+export class UsersController {
+  constructor(@InjectRepository(User) private readonly users) {}
+  @Get()
+  async list() {
+    return plainToInstance(UserView, await this.users.find());
+  }
+  @Get('one')
+  async one() {
+    return plainToClass(UserName, await this.users.findOneBy({ id: 1 }));
+  }
+}

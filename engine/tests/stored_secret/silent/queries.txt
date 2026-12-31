@@ -215,3 +215,21 @@ export class UsersController {
     return this.users.save(user);
   }
 }
+=== a schema with select 0 and a selection that the code builds up
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const schema = new Schema({ email: String, password: { type: String, select: 0 } });
+export const User = model('User', schema);
+const memberSchema = new Schema({ email: String, password: String });
+export const Member = model('Member', memberSchema);
+--- src/users.ts
+import { Member, User } from './models/user';
+export const show = async (req, res) => res.json(await User.findById(req.params.id));
+export const member = async (req, res) => {
+  let fields = '-__v -password';
+  if (req.query.short) {
+    fields += ' -email';
+  }
+  res.json(await Member.findById(req.params.id).select(fields));
+};
+export const chosen = async (req, res) => res.json(await Member.findById(req.params.id).select(req.fields));

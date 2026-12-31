@@ -1,5 +1,6 @@
 //! Zod schemas, the helpers that pick and omit, `class-transformer` and SQL.
 use crate::typescript::stored_secrets::eval::Machine;
+use crate::typescript::stored_secrets::models::classes;
 use crate::typescript::stored_secrets::names::may_be_secret;
 use crate::typescript::stored_secrets::value::{Flavour, Library, Object, Schema, Value};
 
@@ -183,6 +184,25 @@ impl Machine<'_> {
         self.keep(value, &schema)
     }
 
+    /// What the `@Exclude()` and `@Expose()` of the class that a row is turned into let through.
+    fn as_view(&mut self, view: Option<&Value>, row: Value) -> Value {
+        let Some(Value::Class(class, _)) = view else {
+            return row;
+        };
+        if classes::has(&class.decorators, "Exclude") {
+            let exposed = class.properties.iter();
+            let exposed = exposed.filter(|property| classes::has(&property.decorators, "Expose"));
+            let keys = exposed.map(|property| property.name.clone()).collect();
+            return self.keep(&row, &Schema::Object(keys, false));
+        }
+        for property in &class.properties {
+            if classes::has(&property.decorators, "Exclude") {
+                self.drop_column(&row, &property.name);
+            }
+        }
+        row
+    }
+
     /// `plainToInstance(View, row, options)` and `instanceToPlain(row)`.
     pub fn transformed(&mut self, name: &str, arguments: &[Value]) -> Value {
         match name {
@@ -192,7 +212,10 @@ impl Machine<'_> {
                     .and_then(|options| self.entry(options, "excludeExtraneousValues"));
                 match (strict, arguments.get(1)) {
                     (Some(Value::Flag(true)), _) | (_, None) => Value::Unknown,
-                    (_, Some(value)) => self.copy(value, false, 0),
+                    (_, Some(value)) => {
+                        let copy = self.copy(value, false, 0);
+                        self.as_view(arguments.first(), copy)
+                    }
                 }
             }
             _ => {

@@ -4,6 +4,14 @@ use crate::typescript::stored_secrets::names::may_be_secret;
 use crate::typescript::stored_secrets::value::{Flavour, Object, Value};
 use crate::typescript::syntax::{Kind, Node, Pattern};
 
+/// What `+=` and the like leave behind.
+fn compounded(old: Value, operator: &str, new: Value) -> Value {
+    match (operator, &old, &new) {
+        ("+=", Value::Text(start), Value::Text(end)) => Value::Text(format!("{start}{end}").into()),
+        _ => Value::union(old, new),
+    }
+}
+
 impl Machine<'_> {
     /// Takes a column off a row or a record, wherever it came from.
     pub fn drop_column(&mut self, value: &Value, column: &str) {
@@ -81,12 +89,15 @@ impl Machine<'_> {
             let found = self.eval(frame, value);
             let found = match operator {
                 "=" => found,
-                _ => Value::union(self.member(&object, name), found),
+                _ => compounded(self.member(&object, name), operator, found),
             };
             self.put(&object, name, found.clone());
             return found;
         }
-        let found = self.eval(frame, value);
+        let mut found = self.eval(frame, value);
+        if operator != "=" && matches!(target.kind, Kind::Name(_)) {
+            found = compounded(self.eval(frame, target), operator, found);
+        }
         match &target.kind {
             Kind::Name(name) => self.assign(frame, name, found.clone()),
             Kind::Index(object, index) => {

@@ -17,6 +17,10 @@ fn reference(entries: &[Entry]) -> Option<String> {
     }
 }
 
+fn off(node: &Node) -> bool {
+    matches!(node.kind, Kind::Bool(false)) || matches!(node.kind, Kind::Number(value) if value == 0.0)
+}
+
 fn field(model: &mut Model, name: &str, node: &Node) {
     let (entries, many) = match &node.kind {
         Kind::Object(entries) => (Some(entries), false),
@@ -34,8 +38,7 @@ fn field(model: &mut Model, name: &str, node: &Node) {
         });
         return;
     }
-    let hidden = entries
-        .is_some_and(|entries| entry(entries, "select").is_some_and(|node| matches!(node.kind, Kind::Bool(false))));
+    let hidden = entries.is_some_and(|entries| entry(entries, "select").is_some_and(|node| off(node)));
     model.columns.push(Column {
         name: name.to_string(),
         hidden,
