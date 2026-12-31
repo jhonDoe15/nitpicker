@@ -94,5 +94,3 @@ export type RulesetsOptions = {
   readonly springRules?: string | undefined;
   readonly reactor: boolean;
 };
-
-export type PropertyDirectories = { readonly directory: string; readonly checkstyleBase: string };

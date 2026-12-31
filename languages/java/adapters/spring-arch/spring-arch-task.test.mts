@@ -105,8 +105,8 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
     ]);
 
     const checkstyleConfig = taskBody('nitpickerCheckstyleConfig');
-    expect(linesWith(checkstyleConfig, 'onlyIf { exportedCheckstyleConfig')).toEqual([
-      'onlyIf { exportedCheckstyleConfig != null || !javaFiles().isEmpty() }',
+    expect(linesWith(checkstyleConfig, 'onlyIf { projectCheckstyleConfig')).toEqual([
+      'onlyIf { projectCheckstyleConfig != null || !javaFiles().isEmpty() }',
     ]);
 
     const structure = script.slice(
