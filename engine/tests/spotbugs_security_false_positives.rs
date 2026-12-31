@@ -419,3 +419,27 @@ class Lab {
 ",
     );
 }
+
+#[test]
+fn a_redirect_joined_to_numbers_alone_leads_nowhere_else() {
+    check(
+        "SPRING_UNVALIDATED_REDIRECT",
+        "package e;
+
+class Lab {
+  @org.springframework.web.bind.annotation.GetMapping
+  String page(int page) {
+    return \"redirect:\" + page; // exact
+  }
+
+  String letter(char host) {
+    return \"redirect:\" + host; // kept
+  }
+
+  String target(String url) {
+    return \"redirect:\" + url; // kept
+  }
+}
+",
+    );
+}
