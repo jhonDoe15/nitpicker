@@ -1,5 +1,6 @@
 mod declared;
 mod mentions;
+pub use mentions::is_test_or_story;
 mod objects;
 pub mod repository;
 

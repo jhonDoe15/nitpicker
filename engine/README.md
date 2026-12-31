@@ -43,7 +43,7 @@ the guard lets through a kind the entry does not list.
 ## Run
 
 ```
-cargo build --release
+npm --prefix .. run build:engine
 JAVA_HOME=<jdk 21> target/release/nitpicker-engine <source dir> --xpath-rules tests/rules/all.json \
   --rules _XPath --classpath <file with one jar or class folder per line, absolute paths> --out report.json
 ```
@@ -99,7 +99,9 @@ request, and parsed only when its text is new), with the group members `--rules`
 custom Java rules (`--custom-rules-root` is an argument of the call, not a setting). The command line fills them from the same flags; they travel in `Options::request` and the
 project keeps them, so one process can answer several Java requests, each with its own values. `settings` refuses
 to answer for them, and a test fails on any source that reads one from it. Caches kept across files on a thread are
-keyed by the request (`JavaProject::run`, the id of the compiled XPath and custom rules). The rest stays build-wide.
+keyed by the request (`JavaProject::run`, the id of the custom rules), while compiled XPath rules are cached per
+distinct rule definition and pooled per worker thread (`src/java/pmd/rules/prepared/copies.rs`). The rest stays
+build-wide.
 `--debug errorprone-profile` and `--audit-calls` keep process-wide counters: they are single-request debug modes.
 
 `--run <file.json>` gives flags as one JSON object, keys without their `--`: `true` turns a switch on, `false` and
@@ -974,10 +976,12 @@ x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating,
   threads. Asked inside the check of one file, it reads every file on one thread while the others wait. What SpotBugs
   asks about stores into fields is one such pass (`src/java/spotbugs/stored_anywhere.rs`); a question about one other
   file goes through `nulls::Elsewhere::within`, which keeps the files a thread parsed last.
-- XPath rules are prepared once for all requests of a process that ask for the same list and selection; the last two
-  such sets are kept (`src/java/pmd/rules/prepared.rs`). Threads do not share the parsed queries, since they would all count
-  references on the same memory: each borrows a copy, and the copy of a thread that ends goes to the next one. At
-  most one idle copy per core stays, since a copy of a full list takes megabytes.
+- XPath rules are prepared once per distinct rule definition (`name`, query, port, message, suppress, properties and
+  `vouch`), leaving each module's `include` and `exclude` path patterns in per-request `Scopes`
+  (`src/java/pmd/rules/prepared.rs`, capped at 2,048 rules). Threads do not share the parsed queries, since they would
+  all count references on the same memory: each thread keeps an unshared copy table indexed by rule slot, copying a
+  rule the first time it covers a file, and returns the table to a pool of at most one idle table per core when the
+  thread ends (`src/java/pmd/rules/prepared/copies.rs`).
 - What depends on the selected checks and not on the file is worked out once and kept for the process, such as the table
   of the Error Prone checks that read each kind of node (`src/java/errorprone/plan.rs`). The scans of a text that need
   to know which bytes are code share one answer (`src/java/grammar/code.rs`).

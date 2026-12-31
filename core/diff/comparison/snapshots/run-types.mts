@@ -25,6 +25,7 @@ export type RunSettings = {
   readonly runTasks?: unknown;
   readonly sharedBaseWorktree?: SharedWorktree | undefined;
   readonly sharedHeadWorktree?: SharedWorktree | undefined;
+  readonly environment?: NodeJS.ProcessEnv | undefined;
 };
 
 export type SnapshotRoots = {

@@ -1,10 +1,7 @@
 import { realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
-import {
-  PACKAGE_ROOT,
-  SNAPSHOT_DIRECTORY_NAMES,
-} from '../../../../core/tooling/tool-resolution.mts';
-import { realTemporaryDirectory } from '../../../../core/tooling/temporary-files.mts';
+import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
+import { snapshotWorktreeFolder } from '../../../../core/tooling/cache-folder/snapshot-worktree.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { DRIVE_ROOT } from '../../../../shared/patterns/file-patterns.mts';
@@ -74,7 +71,10 @@ function collectArguments(argumentList: readonly string[]): {
   return { values, patterns };
 }
 
-export function parseArguments(argumentList: readonly string[]): StaticCheckOptions {
+export function parseArguments(
+  argumentList: readonly string[],
+  environment: Environment = {},
+): StaticCheckOptions {
   const { values, patterns } = collectArguments(argumentList);
   const kind = requiredValue(values, '--kind');
   if (!SUPPORTED_KINDS.has(kind)) {
@@ -92,10 +92,12 @@ export function parseArguments(argumentList: readonly string[]): StaticCheckOpti
     projectRoot: validatedSnapshotRoot(
       requiredValue(values, PROJECT_ROOT_OPTION),
       PROJECT_ROOT_OPTION,
+      environment,
     ),
     policyRoot: validatedSnapshotRoot(
       requiredValue(values, POLICY_ROOT_OPTION),
       POLICY_ROOT_OPTION,
+      environment,
     ),
     toolRoot,
     liveProjectRoot:
@@ -121,25 +123,25 @@ function directoryRoot(value: string, name: string): string {
   return root;
 }
 
-export function validatedSnapshotRoot(value: string, name: string): string {
+export function validatedSnapshotRoot(
+  value: string,
+  name: string,
+  environment: Environment = {},
+): string {
   const root = directoryRoot(value, name);
-  return root === TRUSTED_TOOL_ROOT ? root : worktreeRoot(root, name);
+  return root === TRUSTED_TOOL_ROOT ? root : worktreeRoot(root, name, environment);
 }
 
-export function validatedWorktreeRoot(value: string, name: string): string {
-  return worktreeRoot(directoryRoot(value, name), name);
+export function validatedWorktreeRoot(
+  value: string,
+  name: string,
+  environment: Environment = {},
+): string {
+  return worktreeRoot(directoryRoot(value, name), name, environment);
 }
 
-function worktreeRoot(root: string, name: string): string {
-  const relativeToTemporaryRoot = path.relative(realTemporaryDirectory(), root);
-  const segments = relativeToTemporaryRoot.split(path.sep);
-  if (
-    relativeToTemporaryRoot.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relativeToTemporaryRoot) ||
-    segments.length < 2 ||
-    !textOf(segments[0]).startsWith('nitpicker-diff-') ||
-    !SNAPSHOT_DIRECTORY_NAMES.includes(textOf(segments[1]))
-  ) {
+function worktreeRoot(root: string, name: string, environment: Environment = {}): string {
+  if (snapshotWorktreeFolder(root, environment) === undefined) {
     throw new Error(`${name} must be inside a generated quality-diff worktree`);
   }
   return root;

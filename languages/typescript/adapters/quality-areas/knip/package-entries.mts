@@ -10,8 +10,14 @@ import { compareText } from '../../../../../shared/paths/path-order.mts';
 import { hasProjectFile } from '../../../preset/test-runner/detection/project-files.mts';
 import { parsedTsconfig } from '../../../preset/modules/tsconfig-files.mts';
 import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
+import type { Environment } from '../../../../../shared/processes/environment.mts';
 
 type Mapping = { readonly output: string; readonly source: string };
+type PackageEntriesTarget = {
+  readonly projectRoot: string;
+  readonly layout: Layout;
+  readonly environment?: Environment | undefined;
+};
 
 const OUTPUT_FOLDERS = new Set([
   'dist',
@@ -159,8 +165,7 @@ export function nestedPackageFolders(
 
 export function withPackageEntries(
   config: KnipConfig,
-  projectRoot: string,
-  layout: Layout,
+  { projectRoot, layout, environment }: PackageEntriesTarget,
 ): KnipConfig {
   const nested = nestedPackageFolders(
     projectRoot,
@@ -173,7 +178,7 @@ export function withPackageEntries(
       ...listOf(config['entry']),
       ...publishedSourceEntries(projectRoot, layout.sourceRoots),
       ...bundlerEntries(projectRoot),
-      ...siblingImportEntries(projectRoot, layout),
+      ...siblingImportEntries(projectRoot, layout, environment),
       ...conventionalEntries(layout.sourceRoots),
       ...testFileEntryGlobs(layout),
     ],

@@ -8,7 +8,7 @@ const PACKAGED = 'engine/bin/linux-x64/nitpicker-engine';
 const RELEASE = 'engine/target/release/nitpicker-engine';
 const DEBUG = 'engine/target/debug/nitpicker-engine';
 const RULE = 'engine/src/java/rule.rs';
-const BUILD = '(cd engine && CARGO_PROFILE_RELEASE_LTO=false cargo build --release)';
+const BUILD = 'npm run build:engine';
 const MISSING =
   'No engine binary in engine/bin/linux-x64/nitpicker-engine or engine/target/release/nitpicker-engine. ' +
   'Tests that pass their own environment look only there, not at NITPICKER_ENGINE or a debug build, ' +

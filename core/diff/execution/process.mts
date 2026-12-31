@@ -19,7 +19,8 @@ import {
 } from '../../../shared/report-output/fit-findings.mts';
 import { type AnalyzerTask, taskLimitEnvironment } from './tasks.mts';
 import { type AnalyzerReport, reportFromAnalyzerFile } from './report/analyzer-report.mts';
-import { type RunningTask, startHostedTask } from './processes/host-pool.mts';
+import { startPackageTask } from './processes/packages/package-host.mts';
+import type { RunningTask } from './processes/host-pool.mts';
 import { outputLimitError, stoppedError, timeoutError } from './report/task-errors.mts';
 
 type OutputFile = {
@@ -154,7 +155,7 @@ function startTask(
     env: analyzerEnvironment(task.invocation.env ?? environment, task, crashes),
   };
   return isHosted(task)
-    ? startHostedTask(invocation, stdoutFile.file)
+    ? startPackageTask(invocation, stdoutFile.file)
     : spawnAnalyzer(task, invocation.env, stdoutFile.descriptor);
 }
 

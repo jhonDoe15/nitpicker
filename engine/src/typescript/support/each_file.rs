@@ -3,8 +3,8 @@ use crate::cli::typescript::ListedProject;
 use crate::engine::report::{self, Reason};
 use crate::engine::source::read_text;
 use crate::stated::facts::{is_generated, is_test};
-use crate::typescript::ParsedFile;
 use crate::typescript::resolve::{take_unread, with_side_parsed};
+use crate::typescript::{EXTENSIONS, ParsedFile};
 use rayon::prelude::*;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -32,6 +32,28 @@ pub struct Check<M> {
     pub concerned: fn(&str) -> bool,
     /// The messages, by where they start, unless there are too many components to read.
     pub found: fn(&ParsedFile) -> Option<BTreeMap<u32, M>>,
+}
+
+const SUPPORT: &[&str] = &[
+    "e2e",
+    "e2e-tests",
+    "playwright",
+    "cypress",
+    "test-support",
+    "testing",
+    "__mocks__",
+    "mocks",
+    "fixtures",
+    "stories",
+    "examples",
+];
+
+pub fn is_own_code(name: &str) -> bool {
+    let is_support = [".d.ts", ".e2e-", ".e2e.", ".stories.", ".mock.", ".min."]
+        .iter()
+        .any(|sign| name.contains(sign))
+        || name.split('/').any(|folder| SUPPORT.contains(&folder));
+    has_extension(name, EXTENSIONS) && !is_test(name) && !is_support
 }
 
 pub fn has_extension(relative: &str, known: &[&str]) -> bool {

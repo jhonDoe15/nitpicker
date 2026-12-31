@@ -7314,11 +7314,96 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
     and matches($text, concat('(^|\W)in\s*\(?\s*:', $name, '(\W|$)'), 'i')
     and not(matches($text, '(^|\W)not(\W|$)', 'i'))
 },
+    $sizeLimited := function($declaration) {
+  exists($declaration/ModifierList/Annotation[@SimpleName = 'Size']
+    [pmd-java:typeIs('jakarta.validation.constraints.Size') or pmd-java:typeIs('javax.validation.constraints.Size')]
+    //MemberValuePair[@Name = 'max'][not(descendant::FieldAccess[@Name = 'MAX_VALUE'])])
+},
+    $spine := function($node) {
+  $node/descendant-or-self::*[empty(ancestor-or-self::*[ancestor::*[. is $node]][preceding-sibling::*])]
+},
+    $members := function($argument) {
+  let $name := $argument/self::VariableAccess/@Name,
+      $parameter := $scope($argument)/FormalParameters/FormalParameter[VariableId/@Name = $name],
+      $local := $scope($argument)//VariableDeclarator[VariableId/@Name = $name],
+      $own := if (empty($parameter) and empty($local))
+              then $argument/ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody][1]
+                     /FieldDeclaration[VariableDeclarator/VariableId/@Name = $name]
+              else (),
+      $accessor := $argument/self::MethodCall[not(ArgumentList/*)],
+      $owner := $accessor/*[1]/self::VariableAccess/@Name,
+      $type := ($scope($argument)//FormalParameter[VariableId/@Name = $owner]/ClassType,
+                $scope($argument)//LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $owner]/ClassType,
+                $argument/ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody][1]
+                  /FieldDeclaration[VariableDeclarator/VariableId/@Name = $owner]/ClassType)[1],
+      $member := $accessor/@MethodName,
+      $field := if (matches($member, '^get[A-Z]'))
+                then concat(lower-case(substring($member, 4, 1)), substring($member, 5))
+                else string($member),
+      $body := if (exists($type))
+               then $argument/ancestor::CompilationUnit
+                      //*[self::RecordDeclaration or self::ClassDeclaration][@SimpleName = $type/@SimpleName]
+               else ()
+  return ($parameter, $own,
+          if (count($body) = 1)
+          then ($body/RecordComponentList/RecordComponent[VariableId/@Name = $field],
+                $body/*/FieldDeclaration[VariableDeclarator/VariableId/@Name = $field])
+          else ())
+},
+    $declared := function($argument) {
+  ($members($argument), for $value in $initial($argument[self::VariableAccess]) return $members($value))
+},
+    $page := function($node) {
+  exists($node/self::MethodCall[@MethodName = 'findAll']
+           [*[1][pmd-java:typeIs('org.springframework.data.repository.Repository')]]
+           /ArgumentList/*
+           [some $value in (., $initial(self::VariableAccess)) satisfies
+              exists($value/self::MethodCall[@MethodName = ('of', 'ofSize')]
+                [*[1][self::TypeExpression/ClassType[@SimpleName = ('PageRequest', 'Pageable')]]]
+                [empty(ArgumentList/*/descendant-or-self::FieldAccess[@Name = 'MAX_VALUE'])])])
+},
+    $onePage := function($argument) {
+  let $name := $argument/self::VariableAccess/@Name,
+      $value := $initial($argument[self::VariableAccess]),
+      $source := ($value/self::ConstructorCall/ArgumentList[count(*) = 1]/*, $value)[1]
+  return (some $node in $spine($source) satisfies $page($node))
+    and empty($value/descendant-or-self::MethodCall[@MethodName = ('flatMap', 'concat')])
+    and empty($scope($argument)//MethodCall[@MethodName = ('add', 'addAll')]
+                [*[1][self::VariableAccess[@Name = $name]]])
+},
+    $part := function($value) {
+  let $name := $value/self::VariableAccess/@Name,
+      $loop := $value/ancestor::ForeachStatement[LocalVariableDeclaration/VariableDeclarator/VariableId/@Name = $name][1],
+      $lambda := $value/ancestor::LambdaExpression[LambdaParameterList/LambdaParameter/VariableId/@Name = $name][1]
+  return $fixed($value) or $fixed($initial($value/self::VariableAccess))
+    or (some $source in ($loop/*[2], $lambda/ancestor::MethodCall/*[1]) satisfies
+          exists(($source, $initial($source/self::VariableAccess))
+                   /descendant-or-self::MethodCall[@MethodName = 'partition']))
+},
+    $onlyParts := function($argument) {
+  let $name := $argument/self::VariableAccess/@Name,
+      $method := $argument/ancestor::MethodDeclaration[1][pmd-java:modifiers() = 'private'],
+      $parameter := $method/FormalParameters/FormalParameter[VariableId/@Name = $name],
+      $position := count($parameter/preceding-sibling::FormalParameter),
+      $body := $method/ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody][last()],
+      $references := $body//MethodReference[@MethodName = $method/@Name],
+      $calls := $body//MethodCall[@MethodName = $method/@Name][count(ArgumentList/*) = count($method/FormalParameters/FormalParameter)]
+  return exists($parameter) and exists(($calls, $references))
+    and (every $reference in $references satisfies
+           (count($method/FormalParameters/FormalParameter) = 1
+            and exists($reference/parent::ArgumentList/parent::MethodCall/*[1]
+                         /descendant-or-self::MethodCall[@MethodName = 'partition'])))
+    and (every $call in $calls satisfies $part($call/ArgumentList/*[$position + 1]))
+},
     $bounded := function($argument) {
   let $name := ($argument/self::VariableAccess/@Name, $argument/self::MethodCall[not(ArgumentList/*)]/@MethodName)[1],
       $body := $scope($argument)
   return empty($name)
+    or (some $declaration in $declared($argument) satisfies $sizeLimited($declaration))
+    or $onePage($argument)
+    or $onlyParts($argument)
     or exists($body//MethodCall[@MethodName = ('size', 'isEmpty')]
+                [not(parent::ArgumentList/parent::MethodCall[@MethodName = 'nCopies'])]
                 [*[1][self::VariableAccess[@Name = $name] or self::MethodCall[@MethodName = $name]]])
     or exists($body//ForeachStatement/LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $name])
     or exists($argument/ancestor::LambdaExpression/LambdaParameterList/LambdaParameter[VariableId/@Name = $name])
@@ -7328,6 +7413,37 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
   $bounded($argument)
   or ($open($argument)
       and $declaredEnumSet($argument))
+},
+    $placeholders := function($size) {
+  let $marks := $size/parent::ArgumentList[*[2]/self::StringLiteral[@ConstValue = '?']]
+                  /parent::MethodCall[@MethodName = 'nCopies'],
+      $join := $marks/parent::ArgumentList/parent::MethodCall[@MethodName = 'join'],
+      $name := $join/parent::VariableDeclarator/VariableId/@Name,
+      $sites := ($join, $scope($size)//VariableAccess[@Name = $name])
+  return exists($marks) and exists($join) and (some $site in $sites satisfies
+    (matches(string(($site/preceding-sibling::*[1]/descendant-or-self::StringLiteral)[last()]/@ConstValue),
+             '(^|\W)in\s*\(\s*$', 'i')
+     or (let $call := $site/parent::ArgumentList/parent::MethodCall
+         return matches(string($call[@MethodName = ('formatted', 'format')]
+                                 /descendant::StringLiteral[1]/@ConstValue), '(^|\W)in\s*\(\s*%s', 'i')
+           or exists($call[@MethodName = 'append']
+                [some $text in $scope($size)//StringLiteral satisfies
+                   ($text/parent::ArgumentList/parent::*[self::MethodCall or self::ConstructorCall]
+                    and matches(string($text/@ConstValue), '(^|\W)in\s*\(\s*$', 'i'))]))))
+},
+    $enumValues := function($argument) {
+  let $name := $argument/self::VariableAccess/@Name,
+      $local := $scope($argument)//LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $name],
+      $adds := $scope($argument)//MethodCall[@MethodName = ('add', 'addAll')][*[1][self::VariableAccess[@Name = $name]]]
+  return exists(($scope($argument)/FormalParameters/FormalParameter[VariableId/@Name = $name], $local)
+                  /ClassType/TypeArguments/ClassType[pmd-java:typeIs('java.lang.Enum')])
+    or (exists($adds) and empty($local/VariableDeclarator/ConstructorCall/ArgumentList/*)
+        and (every $add in $adds satisfies
+               (let $loop := $add/ancestor::ForeachStatement[1],
+                    $item := $loop/LocalVariableDeclaration[ClassType[pmd-java:typeIs('java.lang.Enum')]]
+                               /VariableDeclarator/VariableId/@Name
+                return exists($add[@MethodName = 'add']/ArgumentList/*[1]
+                                /(self::VariableAccess | self::MethodCall/*[1]/self::VariableAccess)[@Name = $item]))))
 },
     $writes := ('save', 'saveAll', 'saveAndFlush', 'saveAllAndFlush', 'delete', 'deleteAll', 'deleteAllById')
 return (
@@ -7341,6 +7457,15 @@ return (
       /ArgumentList/*[last()][$collection(.)]
   | //MethodCall[*[1][pmd-java:typeIs('org.springframework.data.repository.Repository')]][not(@MethodName = $writes)]
       /ArgumentList/*[$collection(.)]
+  | //MethodCall[@MethodName = 'in']
+      [*[1][pmd-java:typeIs('jakarta.persistence.criteria.Expression')
+            or pmd-java:typeIs('javax.persistence.criteria.Expression')]]
+      /ArgumentList[count(*) = 1]/*[1][$collection(.)][not($enumValues(.))]
+  | //MethodCall[*[1][pmd-java:typeIs('org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate')
+                     or pmd-java:typeIs('org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations')]]
+      /ArgumentList/MethodCall[@MethodName = 'of'][*[1][self::TypeExpression/ClassType[@SimpleName = 'Map']]]
+      /ArgumentList/*[position() mod 2 = 0][$collection(.)]
+  | //MethodCall[@MethodName = 'size'][*[1][self::VariableAccess]][$placeholders(.)]/*[1]
 )[not($guarded(.))]
 ]]></value>
       </property>
@@ -7866,7 +7991,7 @@ return
     </properties>
   </rule>
   <rule name="UnorderedQuery" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This query takes a page of rows (setMaxResults, setFirstResult, an unsorted PageRequest passed to findAll, or SQL LIMIT, OFFSET or FETCH) or builds an array_agg, json_agg or jsonb_agg list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key, or add a tie-breaker after a non-unique key: order by a.createdAt desc, a.id in the query text, criteria.orderBy(...), PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;, &quot;id&quot;)), or json_agg(t.name order by t.name). Offset paging without an order skips or repeats rows between pages. setMaxResults(1) or LIMIT 1 is fine when the query selects only a constant or a count; setMaxResults(1) or (2) is fine when the result is only tested with isEmpty(), size(), stream().count(), findAny().isPresent() or findFirst().isPresent(), setMaxResults is fine when the whole where clause matches the id of the one entity or table read and a JPQL query selects the entity itself, setMaxResults(2) is fine when the next statement throws on size() &gt; 1, and an SQL limit is fine when its rows are only counted in literal query text with a single select (no subquery). An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.">
+        message="This query takes a page of rows (setMaxResults, setFirstResult, an unsorted PageRequest passed to findAll, or SQL LIMIT, OFFSET or FETCH) or builds an array_agg, json_agg or jsonb_agg list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key, or add a tie-breaker after a non-unique key: order by a.createdAt desc, a.id in the query text, criteria.orderBy(...), PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;, &quot;id&quot;)), query.with(Sort.by(&quot;id&quot;)) on a MongoDB query, or json_agg(t.name order by t.name). Offset paging without an order skips or repeats rows between pages. setMaxResults(1) or LIMIT 1 is fine when the query selects only a constant or a count; setMaxResults(1) or (2) is fine when the result is only tested with isEmpty(), size(), stream().count(), findAny().isPresent() or findFirst().isPresent(), setMaxResults is fine when the whole where clause matches the id of the one entity or table read and a JPQL query selects the entity itself, setMaxResults(2) is fine when the next statement throws on size() &gt; 1, and an SQL limit is fine when its rows are only counted in literal query text with a single select (no subquery). An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
@@ -7899,6 +8024,44 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
               return if ($leaf/self::VariableAccess and exists($initial($leaf))) then $text1($initial($leaf))
                      else $literal($leaf), '')
 },
+    $receiver := function($call) { ($call/*[1]/descendant-or-self::*[self::VariableAccess or self::ConstructorCall])[1] },
+    $builder := function($node) {
+  exists($node/self::ConstructorCall[ClassType[@SimpleName = ('StringBuilder', 'StringBuffer')]])
+},
+    $chained := function($node) {
+  exists($node/parent::MethodCall[@MethodName = ('append', 'toString')][*[1] is $node])
+},
+    $spine := function($node) {
+  $node/descendant-or-self::*[empty(ancestor-or-self::*[ancestor::*[. is $node]][preceding-sibling::*])]
+},
+    $built := function($argument) {
+  let $name := $argument/self::MethodCall[@MethodName = 'toString']/*[1]/self::VariableAccess/@Name,
+      $scope := if (exists($name))
+                then $argument/ancestor::*[LocalVariableDeclaration/VariableDeclarator/VariableId/@Name = $name][1]
+                else $argument,
+      $held := if (exists($name))
+               then $scope/LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name]/*[2]
+               else $argument/self::MethodCall[@MethodName = 'toString']/*[1],
+      $creation := $spine($held)[$builder(.)],
+      $appends := ($spine($held)[self::MethodCall[@MethodName = 'append']],
+                   $scope//MethodCall[@MethodName = 'append'][$receiver(.)/self::VariableAccess[@Name = $name]]),
+      $parts := $scope/descendant-or-self::*/ArgumentList
+                  [some $owner in ($creation, $appends) satisfies $owner is parent::*]
+                  /*[not(self::NumericLiteral and parent::ArgumentList/parent::ConstructorCall)]
+  return if (exists($creation)
+             and (every $use in $scope//VariableAccess[@Name = $name] satisfies $chained($use))
+             and (every $append in $appends satisfies
+                    (count($append/ArgumentList/*) = 1
+                     and ($chained($append) or exists($append/parent::ExpressionStatement)
+                          or exists($append/parent::VariableDeclarator)))))
+         then string-join(for $part in $parts
+                          return if ($part/self::CharLiteral) then ' '
+                                 else string-join(for $leaf in $leaves($part) return $literal($leaf), ''), '')
+         else '&#xa4;'
+},
+    $queryText := function($argument) {
+  if (exists($argument/self::MethodCall[@MethodName = 'toString'])) then $built($argument) else $text($argument)
+},
     $dynamic := function($text) { contains($text, '&#xa4;') },
     $ordered := function($text) { matches($text, '(^|\W)order\s+by\s', 'i') },
     $countOrConstant := function($text) {
@@ -7906,9 +8069,9 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
 },
     $unorderedSql := function($text) {
   matches($text, '^\s*\(?\s*(select\s|with\s+(recursive\s+)?\w+(\s*\([^)]*\))?\s+as\s*\()', 'i')
-  and not($dynamic($text)) and not($ordered($text))
+  and not($dynamic($text)) and not($ordered($text)) and not(matches($text, '\$\{[^}]*(order|sort)', 'i'))
   and ((matches($text, '(^|\W)from\s', 'i')
-        and matches($text, '(^|[^\w:.])(limit|offset)\s+(\d|\?|:\w|\$\d|%s)|(^|\W)fetch\s+(first|next)\s', 'i')
+        and matches($text, '(^|[^\w:.])(limit|offset)\s+(\d|\?|:\w|#\{|\$\d|%s)|(^|\W)fetch\s+(first|next)\s', 'i')
         and not($countOrConstant($text)
                 and matches($text, '(^|\W)limit\s+1(\W|$)|(^|\W)fetch\s+first\s+(1\s+)?rows?\s+only', 'i')
                 and not(matches($text, '(^|\W)offset(\W|$)', 'i'))))
@@ -7989,7 +8152,7 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
     $unorderedPage := function($call) {
   let $query := $created($call),
       $argument := $query/ArgumentList/*[1],
-      $text := $text($argument),
+      $text := $queryText($argument),
       $criteria := $argument/self::VariableAccess[exists($initial(.)/self::MethodCall[@MethodName = 'createQuery'][ArgumentList/ClassLiteral])],
       $single := $call/@MethodName = 'setMaxResults' and $call/ArgumentList/NumericLiteral/@Image = '1'
   return exists($query) and not($probed($call))
@@ -8005,6 +8168,26 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
   exists($page/parent::ArgumentList/parent::MethodCall[@MethodName = 'findAll'])
   or (let $name := $page/parent::VariableDeclarator/VariableId/@Name
       return exists($page/ancestor::MethodDeclaration[1]//MethodCall[@MethodName = 'findAll']/ArgumentList/VariableAccess[@Name = $name]))
+},
+    $query := function($node) {
+  exists($node[self::ConstructorCall or self::MethodCall[@MethodName = 'query']]
+    [pmd-java:typeIs('org.springframework.data.mongodb.core.query.Query')])
+},
+    $mongo := function($call) {
+  let $chain := $spine($call/*[1]),
+      $name := $chain[self::VariableAccess]/@Name,
+      $scope := $call/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1],
+      $values := ($scope//VariableDeclarator[VariableId/@Name = $name]/*[2],
+                  $scope//AssignmentExpression[*[1][self::VariableAccess[@Name = $name]]]/*[2]),
+      $creations := ($chain, for $value in $values return $spine($value)),
+      $held := ($name, $call/ancestor::VariableDeclarator[1]/VariableId/@Name)
+  return exists($call/*[1][pmd-java:typeIs('org.springframework.data.mongodb.core.query.Query')])
+    and (some $node in $creations satisfies $query($node))
+    and not($call/ArgumentList/NumericLiteral/@Image = ('0', '0L'))
+    and empty($creations[self::MethodCall[@MethodName = 'with']])
+    and empty($call/ancestor::MethodCall[@MethodName = 'with'])
+    and empty($scope//MethodCall[@MethodName = 'with'][$receiver(.)/self::VariableAccess[@Name = $held]])
+    and empty($scope//MethodCall[matches(@MethodName, 'sort|order', 'i')]/ArgumentList/VariableAccess[@Name = $held])
 }
 return (
   //StringLiteral[not(parent::InfixExpression[@Operator = '+'])][$unorderedSql(string(@ConstValue))][not($countedSql(.))]
@@ -8015,6 +8198,15 @@ return (
       [*[1][self::TypeExpression/ClassType[@SimpleName = 'PageRequest']]][$toFindAll(.)]
   | //MethodCall[@MethodName = 'ofSize']
       [*[1][self::TypeExpression/ClassType[@SimpleName = ('PageRequest', 'Pageable')]]][$toFindAll(.)]
+  | //MethodCall[@MethodName = 'toString'][count(ArgumentList/*) = 0]
+      [$unorderedSql($built(.))][not(some $text in //StringLiteral satisfies
+         ($text/ancestor::MethodDeclaration is ancestor::MethodDeclaration and $unorderedSql(string($text/@ConstValue))))]
+  | //MethodCall[@MethodName = 'skip'][$mongo(.)]
+      /ancestor::*[self::ExpressionStatement or self::ReturnStatement or self::LocalVariableDeclaration][1]
+  | //Annotation[@SimpleName = 'Select']//ElementValueArrayInitializer[count(StringLiteral) > 1]
+      [every $part in * satisfies exists($part/self::StringLiteral)]
+      [$unorderedSql(string-join(StringLiteral/@ConstValue, ' '))]
+      [empty(StringLiteral[$unorderedSql(string(@ConstValue))])]
 )
 ]]></value>
       </property>

@@ -56,25 +56,31 @@ describe('a findings cache folder that cannot be written', () => {
     expect(warnings).toEqual([]);
   });
 
-  it('is warned about on a run of the whole project', () => {
-    const lines: string[] = [];
+  it.each([undefined, 'http://127.0.0.1:8080'])(
+    'warns and skips full snapshot recovery when the local folder is blocked (remote %s)',
+    (remote) => {
+      const lines: string[] = [];
 
-    snapshotResume({
-      options: { cache: true },
-      currentProjectRoot: root,
-      environment: { NITPICKER_CACHE_DIR: path.join(file, CACHE) },
-      repositoryRoot: process.cwd(),
-      relativeProjectPath: '',
-      capturedSha: 'HEAD',
-      headPolicy: {},
-      scope: {},
-      analyzers: [],
-      stderr: { write: (line) => lines.push(line) },
-    });
+      const resume = snapshotResume({
+        options: { cache: true },
+        currentProjectRoot: root,
+        environment: { NITPICKER_CACHE_DIR: path.join(file, CACHE), NITPICKER_CACHE_URL: remote },
+        repositoryRoot: process.cwd(),
+        relativeProjectPath: '',
+        capturedSha: 'HEAD',
+        quick: undefined,
+        configOverrides: [],
+        headPolicy: {},
+        scope: {},
+        analyzers: [],
+        stderr: { write: (line) => lines.push(line) },
+      });
 
-    const warning = unwritable(path.join(file, CACHE), `${file} is not a folder`);
-    expect(lines).toEqual([`nitpicker: ${warning}\n`]);
-  });
+      const warning = unwritable(path.join(file, CACHE), `${file} is not a folder`);
+      expect(resume).toBeUndefined();
+      expect(lines).toEqual([`nitpicker: ${warning}\n`]);
+    },
+  );
 
   it('never ends an analyzer that saves its report', () => {
     const cache = createFindingsCache({

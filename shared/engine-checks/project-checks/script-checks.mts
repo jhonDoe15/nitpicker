@@ -99,6 +99,18 @@ const CHECKS = [
     reads: SCRIPTS,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.requestWithoutRoute,
+    label: 'the check for requests that no route answers',
+    unchecked: 'Requests to a route that does not exist or refuses the method',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.skippedMonth,
+    label: 'the check for months added to a day that the next month does not have',
+    unchecked: 'Months added to a day that the next month does not have',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.lostStoredUpdate,
     label: 'the check for stored numbers that two requests overwrite',
     unchecked: 'Stored numbers that are read, changed and written back',

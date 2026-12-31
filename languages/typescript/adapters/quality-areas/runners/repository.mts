@@ -244,8 +244,11 @@ function deadCodeConfig(options: QualityAreaOptions, layout: Layout): KnipConfig
         options.projectRoot,
       ),
     ),
-    options.projectRoot,
-    layout,
+    {
+      projectRoot: options.projectRoot,
+      layout,
+      environment: options.environment,
+    },
   );
 }
 

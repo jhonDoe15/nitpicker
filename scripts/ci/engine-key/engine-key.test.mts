@@ -1,20 +1,10 @@
 import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
-import { fieldAt } from '../../json/fields.mts';
+import { engineInputPatterns } from './inputs.mts';
 import { matchesPaths } from '../affected-jobs.mts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
-const action: unknown = parse(
-  readFileSync(path.join(root, '.github/actions/engine/action.yml'), 'utf8'),
-);
-
-function hashedPatterns(key: string): string[] {
-  const expression = String(fieldAt(action, 'runs', 'steps', 0, 'env', key));
-  return [...expression.matchAll(/'([^']+)'/g)].map(([, pattern = '']) => pattern);
-}
-
 function embeddedFiles(): string[] {
   return globSync('engine/src/**/*.rs', { cwd: root }).flatMap((source) => {
     const text = readFileSync(path.join(root, source), 'utf8');
@@ -47,14 +37,14 @@ function copiedIntoEngineImage(): string[] {
 describe('the key the engine binary is stored under', () => {
   it('covers every file the engine embeds', () => {
     const embedded = embeddedFiles();
-    const patterns = hashedPatterns('SOURCES');
+    const patterns = engineInputPatterns(root);
 
     expect(embedded.includes('languages/java/gradle/errorprone/checks.json')).toBe(true);
     expect(embedded.filter((file) => !matchesPaths(file, patterns))).toEqual([]);
   });
 
   it('covers the sources, the crates, the toolchain and the build steps themselves', () => {
-    const patterns = hashedPatterns('SOURCES');
+    const patterns = engineInputPatterns(root);
     const built = [
       'engine/src/main.rs',
       'engine/Cargo.toml',

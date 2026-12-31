@@ -119,7 +119,7 @@ function ownStartError(cause: unknown): Error {
   );
 }
 
-async function startedApi({
+export async function startedApi({
   projectRoot,
   apiRoot = resolveTool('@typescript/native').root,
   entry,
@@ -274,7 +274,7 @@ function sourceFileReader(
   };
 }
 
-function typeScriptShaped(
+export function typeScriptShaped(
   diagnostic: NativeDiagnostic,
   sourceFileOf: SourceFileOf,
 ): TypeScript.Diagnostic {

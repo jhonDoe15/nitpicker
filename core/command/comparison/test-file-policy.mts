@@ -33,6 +33,7 @@ export function configuredWithTestFiles(
     environment,
   );
   const detectedPolicy = resolveProjectHeadPolicy(config, currentProjectRoot, {
+    quick: options.quick,
     maven: cli.environment['NITPICKER_MAVEN'],
   });
   const configured = configureAnalyzers(presetSet, config, {

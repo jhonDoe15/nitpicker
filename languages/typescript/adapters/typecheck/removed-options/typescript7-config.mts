@@ -75,6 +75,17 @@ export function needsOlderCompiler(
   return options !== undefined && refusedByTypescript7(options);
 }
 
+export function withTypescript7CompilerOptions(
+  compilerOptions: Readonly<Record<string, unknown>>,
+  overrides: Typescript7Overrides,
+): Record<string, unknown> {
+  return {
+    ...compilerOptions,
+    ...overrides.set,
+    ...Object.fromEntries(overrides.unset.map((option) => [option, null])),
+  };
+}
+
 export async function withTypescript7Options<T>(
   configPath: string,
   run: () => Promise<T>,
@@ -92,11 +103,10 @@ export async function withTypescript7Options<T>(
     configPath,
     JSON.stringify({
       ...config,
-      compilerOptions: {
-        ...fieldsOf(config['compilerOptions']),
-        ...overrides.set,
-        ...Object.fromEntries(overrides.unset.map((option) => [option, null])),
-      },
+      compilerOptions: withTypescript7CompilerOptions(
+        fieldsOf(config['compilerOptions']),
+        overrides,
+      ),
     }),
   );
   try {

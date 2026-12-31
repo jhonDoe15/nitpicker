@@ -58,6 +58,9 @@ node core/bin.mjs go-analyzer --part mutation --project-root <snapshot>   (head 
   -> go test -json -failfast -overlay=<mutant> <test packages>     once per mutant
 ```
 
+With `--quick`, nitpicker skips `go test` and the mutation analyzer. It still runs `go vet`, checks
+test imports and reports other static findings on both snapshots.
+
 The analyzer runs as a `nitpicker` subcommand, the way the repository-hygiene analyzer does,
 instead of a separate runner script (`languages/go/adapters/go-runner.mts`). The consumer project
 is not edited and nothing is added to its `go.mod`.

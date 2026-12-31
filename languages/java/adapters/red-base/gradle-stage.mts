@@ -8,6 +8,7 @@ import {
   gradleEnvironmentError,
   gradleSpawnFailure,
 } from '../gradle-wrapper/diagnostics/environment-failure.mts';
+import { shortRunEnvironment } from '../../maven/parallel/slots/tool-slots.mts';
 import { memoryAdvice } from '../gradle-wrapper/memory/gradle-memory.mts';
 import { type FailedToolRecord } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { usesConfigRetries } from '../../../../shared/conventions/tool-precedence.mts';
@@ -141,10 +142,19 @@ export function runGradleStage({
     environment,
   });
   const command = textOf(fieldOf(target, 'command'));
+  const buildEnvironment =
+    policy?.quick === true && environment !== undefined
+      ? shortRunEnvironment(environment, 'JAVA_TOOL_OPTIONS')
+      : environment;
   const result = runGradle(
     command,
     textsOf(fieldOf(target, 'args')),
-    gradleOptions(fieldOf(target, 'shell'), { projectRoot, budget, spawn, environment }),
+    gradleOptions(fieldOf(target, 'shell'), {
+      projectRoot,
+      budget,
+      spawn,
+      environment: buildEnvironment,
+    }),
   );
   assertGradleSucceeded(result, projectRoot, {
     reportBase,

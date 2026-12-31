@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import { entry } from '../../entry.mts';
@@ -44,6 +45,23 @@ describe('memory scales', () => {
   it('counts no program for a type check the shared typed server answers', () => {
     expect(estimate('typescript-typecheck', SERVED)).toBe(300);
     expect(estimate('typescript-typecheck', { NITPICKER_TYPED_SERVER: 'off' })).toBe(900);
+  });
+
+  it('reserves sibling files only when the type check builds the program itself', () => {
+    const root = tree({
+      'app/tsconfig.json': '{"references":[{"path":"../lib"}]}',
+      'lib/tsconfig.json': '{}',
+    });
+    const app = path.join(root, 'app');
+    function reservation(environment: Record<string, string>, compiler: 'tsrs' | 'other') {
+      const memoryScale = memoryScaleOf('typescript-typecheck', environment, compiler);
+      return memoryEstimate({ memoryScale }, app, (folder) => (folder === app ? 500 : 4000));
+    }
+
+    expect(reservation(SERVED, 'tsrs')).toEqual({ total: 400, ownProcess: 400 });
+    expect(reservation({}, 'tsrs')).toEqual({ total: 1800, ownProcess: 400 });
+    expect(reservation(SERVED, 'other')).toEqual({ total: 800, ownProcess: 800 });
+    expect(reservation({}, 'other')).toEqual({ total: 6650, ownProcess: 800 });
   });
 
   it('keeps the type check program when the config must be rewritten for TypeScript 7', () => {

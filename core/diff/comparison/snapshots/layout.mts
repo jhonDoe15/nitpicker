@@ -9,10 +9,8 @@ import {
 import { readChangedLines } from '../../git/patches/changed-lines.mts';
 import { readMovedPackages } from '../moved-names/packages/read-moved-packages.mts';
 import { readTestRemoval } from '../../git/patches/test-removal.mts';
-import {
-  withTemporaryWorktreeAsync,
-  withNamedTemporaryWorktreeAsync,
-} from '../../git/repository/worktree.mts';
+import { withTemporaryWorktreeAsync } from '../../git/repository/worktree.mts';
+import { withReusableHeadWorktreeAsync } from '../../git/head-checkout/reusable-checkout.mts';
 import type { ScopedMoves } from '../../git/patches/renames.mts';
 import type { TouchedCode } from '../model/finding-types.mts';
 import type { DeclaredMoves } from '../moved-names/declared/move-types.mts';
@@ -44,6 +42,7 @@ type Project = {
   readonly warn?: ((message: string) => void) | undefined;
   readonly sharedBaseWorktree?: SharedWorktree | undefined;
   readonly sharedHeadWorktree?: SharedWorktree | undefined;
+  readonly environment?: NodeJS.ProcessEnv | undefined;
 };
 
 export function readSnapshotLayout(
@@ -84,7 +83,7 @@ export function withSnapshotRoots<T>(
   },
   operation: (roots: SnapshotRoots) => Promise<T>,
 ): Promise<T> {
-  const { repositoryRoot, projectRelativePath, warn } = settings;
+  const { repositoryRoot, projectRelativePath, warn, environment } = settings;
   const shared =
     settings.sharedBaseWorktree?.commitSha === comparison.mergeBaseSha
       ? settings.sharedBaseWorktree
@@ -103,9 +102,9 @@ export function withSnapshotRoots<T>(
       });
     }
     return sharedHead === undefined
-      ? withNamedTemporaryWorktreeAsync(
+      ? withReusableHeadWorktreeAsync(
           repositoryRoot,
-          { commitSha: comparison.headSha, directoryName: 'head', warn },
+          { commitSha: comparison.headSha, directoryName: 'head', warn, environment },
           inHead,
         )
       : inHead(sharedHead.root);

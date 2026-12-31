@@ -137,6 +137,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   (`structure/no-imported-state-change`, report-only).
 - A price becomes whole cents with `Math.round(price * 100)`, never with `Math.floor`, `parseInt` or `| 0` and never
   unrounded in a payment request, a stored value or a comparison (`structure/unrounded-cents`, report-only).
+- A date is moved by months only from a day every month has: set the day first, `date.setDate(1)`, or go back to the
+  last day with `date.setDate(0)` when the day has changed (`structure/skipped-month`, report-only).
 - A stored number is changed by the database, `{ increment: 1 }`, `$inc` or `balance = balance - ?`, and not read,
   computed in the code and written back, unless the row is locked first or the write compares a version or the old
   number (`structure/lost-update`, report-only).

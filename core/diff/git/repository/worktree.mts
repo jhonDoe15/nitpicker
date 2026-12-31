@@ -17,7 +17,7 @@ export const TEMPORARY_WORKTREE_PREFIX = 'nitpicker-diff-';
 type Attempt<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
 
-type Worktree = {
+export type Worktree = {
   readonly added: Attempt<string>;
   readonly worktreeRoot: string;
   readonly temporaryRoot: string;
