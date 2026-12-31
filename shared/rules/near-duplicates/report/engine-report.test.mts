@@ -71,8 +71,8 @@ describe('near-duplicate without a working engine', () => {
   it('keeps two functions of one identity apart', () => {
     const twice = [...units, ...units];
 
-    expect(run({}).value.length).toBeGreaterThan(0);
-    expect(nearDuplicateFindings(twice, context).length).toBeGreaterThan(0);
+    expect(run({}).value).toHaveLength(3);
+    expect(nearDuplicateFindings(twice, context)).toHaveLength(3);
   });
 
   it('tells the extraction fixes why they have no pairs', () => {

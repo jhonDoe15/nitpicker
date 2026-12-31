@@ -1,6 +1,6 @@
 import { pureCallKind } from '../../logic/purity.mts';
 import { calleeTerm } from '../tree/callee-term.mts';
-import { appendAll, contains, isBound, isJump, isLoop, isSwitch, nodesOf } from '../tree/nodes.mts';
+import { appendAll, isBound, isLoop, isSwitch, nodesOf } from '../tree/nodes.mts';
 import type { BoundName, TreeNode } from '../tree/tree-types.mts';
 
 type Role = 'read' | 'write' | 'update';

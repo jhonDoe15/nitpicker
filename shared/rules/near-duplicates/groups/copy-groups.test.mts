@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { javascriptUnits } from '../../../near-duplicates/test-support/javascript.mts';
-import { make } from '../../../near-duplicates/tree/nodes.mts';
 import { firstOf } from '../../facts/test-support/fact-fixtures.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type { FactUnit } from '../../facts/typed/fact-types.mts';

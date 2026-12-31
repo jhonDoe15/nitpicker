@@ -43,13 +43,6 @@ export { appendAll };
 
 const COMPARED = ['kind', 'value', 'item', 'binding', 'literal', 'commutes'] as const;
 
-const TYPE_SLOTS: Readonly<Record<string, number>> = {
-  function: 0,
-  parameter: 0,
-  declare: 0,
-  foreach: 0,
-};
-
 export const NONE: TreeNode = Object.freeze({ kind: 'none', children: Object.freeze([]) });
 
 type Branch<Node> = { readonly children: readonly Node[] };
