@@ -30,6 +30,8 @@ export const INJECTIONS: readonly string[] = [
   'SPEL_INJECTION',
   'EL_INJECTION',
   'SCRIPT_ENGINE_INJECTION',
+  'OGNL_INJECTION',
+  'SEAM_LOG_INJECTION',
   'EXTERNAL_CONFIG_CONTROL',
   'SMTP_HEADER_INJECTION',
   'HTTP_PARAMETER_POLLUTION',
@@ -94,6 +96,8 @@ export const TAINT_PLACED: Readonly<Record<string, Placed>> = {
     text: 'Potential code injection when using Expression Language (EL)',
     levels: INJECTION_LEVELS,
   },
+  OGNL_INJECTION: { text: 'Potential code injection when using OGNL expression', levels: INJECTION_LEVELS },
+  SEAM_LOG_INJECTION: { text: 'Potential code injection in Seam logging call', levels: INJECTION_LEVELS },
   SCRIPT_ENGINE_INJECTION: {
     text: 'Potential code injection when using Script Engine',
     levels: INJECTION_LEVELS,

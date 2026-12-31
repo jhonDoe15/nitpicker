@@ -97,6 +97,8 @@
     "XXE_XSLT_TRANSFORM_FACTORY": "A TransformerFactory that loads external stylesheets.",
     "BEAN_PROPERTY_INJECTION": "Bean properties filled from a map or object the code does not control.",
     "CRLF_INJECTION_LOGS": "A log message written with a value the code does not control, whose line breaks can forge log lines.",
+    "OGNL_INJECTION": "An OGNL expression or property built from a value the code does not control.",
+    "SEAM_LOG_INJECTION": "A Seam log message built from a value the code does not control, which Seam evaluates as an expression.",
     "EL_INJECTION": "An Expression Language expression created from a value the code does not control.",
     "EXTERNAL_CONFIG_CONTROL": "A database catalog chosen by a value the code does not control.",
     "FORMAT_STRING_MANIPULATION": "A format string taken from request input.",

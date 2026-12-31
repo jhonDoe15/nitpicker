@@ -3378,9 +3378,9 @@ same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not 
 `EXTERNAL_CONFIG_CONTROL`, `SMTP_HEADER_INJECTION`, `HTTP_PARAMETER_POLLUTION`, `BEAN_PROPERTY_INJECTION`,
 `SPRING_FILE_DISCLOSURE`, `STRUTS_FILE_DISCLOSURE`, `FORMAT_STRING_MANIPULATION` and `TRUST_BOUNDARY_VIOLATION` use the
 same layer (fixtures `taint_log_forging`, `taint_more_sinks`, `taint_new_objects`, `taint_typed_values`,
-`taint_kept_objects`, `taint_static_fields` and `handled_pages`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
-each public method of the libraries a tainted value at every position. Two detectors stay in `spotbugs-left.json` for
-what the engine does not have yet: `ScriptInjectionDetector` (`SEAM_LOG_INJECTION`, `OGNL_INJECTION`) and
+`taint_kept_objects`, `taint_static_fields`, `handled_pages` and `expressions`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
+each public method of the libraries a tainted value at every position. `OGNL_INJECTION` and
+`SEAM_LOG_INJECTION` are among them. One detector stays in `spotbugs-left.json` for what the engine does not have yet:
 `SpelViewDetector`. What was measured:
 
 - `REQUESTDISPATCHER_FILE_DISCLOSURE` is an `include` or `forward` of a `javax.servlet.RequestDispatcher`, reported for a
