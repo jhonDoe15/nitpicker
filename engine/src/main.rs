@@ -145,6 +145,7 @@ fn run(command: &str, rest: &[String]) {
         "forbidden-apis" => java::forbidden_apis::run(rest),
         "java-format" => java::formatter::run(rest),
         "java-class-edges" => java::class_graph::run(rest),
+        "java-back-references" => java::back_references::run(rest),
         "java-class-usage" => java::class_usage::run(rest),
         "java-jar-annotations" => java::jar_annotations::run(rest),
         "typescript-knip-report" => typescript::knip::report::run(rest),
