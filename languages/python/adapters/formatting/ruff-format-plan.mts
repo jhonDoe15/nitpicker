@@ -94,7 +94,7 @@ export function ruffPlan(settings: RuffPlanInput): FormatPlan {
       'format',
       ...configuration(optedIn ? path.relative(policyRoot, project.file) : undefined),
       ...flags,
-      ...extendExcludeFlags(settings, []),
+      ...(optedIn ? [] : extendExcludeFlags(settings, [])),
       '.',
     ]),
   };
