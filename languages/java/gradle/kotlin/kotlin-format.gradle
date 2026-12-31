@@ -25,42 +25,77 @@ dependencies {
 // ktlint, and ktfmt when it reads .editorconfig files, run in a mirror of the Kotlin sources: the
 // .editorconfig files above the checkout and the ones the project did not list cannot reach them. The
 // mirror has the .editorconfig files of the style file at their repository relative paths and the
-// sources of this module below the folder of the build, so a section such as [src/**/*.kt] of any of
-// them matches the same files as in the repository. ktfmt without .editorconfig runs in the analysis root.
+// sources of one or more modules below the folder of the build, so a section such as [src/**/*.kt] of any
+// of them matches the same files as in the repository. ktfmt without .editorconfig runs in the analysis root.
 def styleMirrorNeeded = {
     kotlinFormatter() == 'ktlint' ||
         (kotlinFormatter() == 'ktfmt' && nitpickerArgument('nitpicker.kotlin.ktfmtEditorconfig') == 'true')
 }
+def mirrorStyle = { File directory ->
+    def workspace = new File(directory, 'workspace')
+    project.delete(workspace)
+    workspace.mkdirs()
+    def style = nitpickerStyle()
+    (style.editorconfigs ?: [[path: '.editorconfig', text: 'root = true\n']]).each { entry ->
+        def target = new File(workspace, entry.path.toString())
+        if (!target.canonicalPath.startsWith(workspace.canonicalPath + File.separator)) {
+            throw new GradleException("The style file names ${entry.path}, which is outside the mirror")
+        }
+        target.parentFile.mkdirs()
+        target.text = entry.text
+    }
+    def defaults = new File(directory, 'ktlint-defaults.editorconfig')
+    defaults.delete()
+    if (style.ktlintDefaults) {
+        defaults.text = style.ktlintDefaults
+    }
+    [
+        folder   : style.offset ? new File(workspace, style.offset) : workspace,
+        arguments: { File report ->
+            ['--relative', "--reporter=sarif,output=${report.absolutePath}".toString()] +
+                (defaults.exists() ? ["--editorconfig=${defaults.absolutePath}".toString()] : [])
+        },
+    ]
+}
+def mirrorSources = { File folder, Collection<File> files ->
+    files.each { file ->
+        def target = new File(folder, relative(file))
+        target.parentFile.mkdirs()
+        target.bytes = file.bytes
+    }
+}
+def ktlintSettings = {
+    def task = tasks.named('nitpickerKtlint').get()
+    [
+        executable : task.executable ?: task.javaLauncher.orNull?.executablePath?.asFile?.absolutePath ?:
+            new File(System.getProperty('java.home'), 'bin/java').absolutePath,
+        jvmArgs    : (task.allJvmArgs + (task.jvmArgs ?: []))*.toString(),
+        environment: task.environment.collectEntries { name, value -> [name, value.toString()] },
+        classpath  : configurations.nitpickerKtlint.asPath,
+    ]
+}
+def ownMirror = { File directory ->
+    def style = mirrorStyle(directory)
+    mirrorSources(style.folder, kotlinLintedFiles())
+    style
+}
+
+project.apply from: new File(tooling.initScriptDir, 'kotlin/ktlint-build.gradle')
+def ktlintBuild = project.ext.nitpickerKtlintBuild
 tasks.register('nitpickerKotlinStyleWorkspace') {
     group = 'nitpicker'
-    def workspace = new File(temporaryDir, 'workspace')
-    ext.workspace = workspace
-    ext.moduleWorkspace = workspace
-    ext.defaultsFile = new File(temporaryDir, 'ktlint-defaults.editorconfig')
+    ext.style = null
     onlyIf { styleMirrorNeeded() && !kotlinLintedFiles().isEmpty() }
     doLast {
-        project.delete(workspace)
-        workspace.mkdirs()
-        def style = nitpickerStyle()
-        ext.moduleWorkspace = style.offset ? new File(workspace, style.offset) : workspace
-        (style.editorconfigs ?: [[path: '.editorconfig', text: 'root = true\n']]).each { entry ->
-            def target = new File(workspace, entry.path.toString())
-            if (!target.canonicalPath.startsWith(workspace.canonicalPath + File.separator)) {
-                throw new GradleException("The style file names ${entry.path}, which is outside the mirror")
-            }
-            target.parentFile.mkdirs()
-            target.text = entry.text
-        }
-        kotlinLintedFiles().each { file ->
-            def target = new File(ext.moduleWorkspace, relative(file))
-            target.parentFile.mkdirs()
-            target.bytes = file.bytes
-        }
-        ext.defaultsFile.delete()
-        def defaults = style.ktlintDefaults
-        if (defaults) {
-            ext.defaultsFile.text = defaults
-        }
+        def files = kotlinLintedFiles() as List
+        def isInBuild = kotlinFormatter() == 'ktlint' && ktlintBuild.offer(
+            folders : kotlinLintedDirs().collect { relative(it) },
+            files   : files.collect { relative(it) } as Set,
+            settings: ktlintSettings(),
+            prepare : mirrorStyle,
+            copy    : { File folder -> mirrorSources(folder, files) },
+        )
+        ext.style = isInBuild ? null : ownMirror(temporaryDir)
     }
 }
 
@@ -72,18 +107,20 @@ tasks.register('nitpickerKtlint', JavaExec) {
     def log = new ByteArrayOutputStream()
     def report = reportDir.map { it.file('ktlint.sarif') }
     dependsOn 'nitpickerKotlinStyleWorkspace'
+    dependsOn { ktlintBuild.runner() }
     onlyIf { kotlinFormatter() == 'ktlint' && !kotlinLintedFiles().isEmpty() }
     doFirst {
         reportDir.get().asFile.mkdirs()
         standardOutput = log
         errorOutput = log
         report.get().asFile.delete()
-        def styleWorkspace = tasks.named('nitpickerKotlinStyleWorkspace').get()
-        workingDir = styleWorkspace.ext.moduleWorkspace
-        def defaultsArguments = styleWorkspace.ext.defaultsFile.exists()
-            ? ["--editorconfig=${styleWorkspace.ext.defaultsFile.absolutePath}".toString()] : []
-        args(['--relative', "--reporter=sarif,output=${report.get().asFile.absolutePath}".toString()] +
-            defaultsArguments + kotlinLintedDirs().collect { "${relative(it)}/**/*.kt".toString() })
+        if (ktlintBuild.take(report.get().asFile)) {
+            throw new StopExecutionException()
+        }
+        def workspace = tasks.named('nitpickerKotlinStyleWorkspace').get()
+        def style = workspace.ext.style ?: ownMirror(workspace.temporaryDir)
+        workingDir = style.folder
+        args(style.arguments(report.get().asFile) + kotlinLintedDirs().collect { "${relative(it)}/**/*.kt".toString() })
     }
     doLast {
         if (executionResult.get().exitValue > 1 || report.get().asFile.length() == 0) {
@@ -104,7 +141,8 @@ tasks.register('nitpickerKtfmt', JavaExec) {
     doFirst {
         standardOutput = changed
         errorOutput = errors
-        workingDir = styleMirrorNeeded() ? tasks.named('nitpickerKotlinStyleWorkspace').get().ext.moduleWorkspace : analysisRoot
+        def workspace = tasks.named('nitpickerKotlinStyleWorkspace').get()
+        workingDir = styleMirrorNeeded() ? workspace.ext.style.folder : analysisRoot
         def style = "--${nitpickerArgument('nitpicker.kotlin.ktfmtStyle') ?: 'meta'}-style".toString()
         def argumentFile = new File(temporaryDir, 'ktfmt.args')
         def maxWidth = nitpickerArgument('nitpicker.kotlin.ktfmtMaxWidth')
