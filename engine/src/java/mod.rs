@@ -22,6 +22,7 @@ pub mod jar_annotations;
 pub mod javac;
 mod live_jobs;
 mod magic_number;
+mod members;
 pub mod module;
 mod naming;
 pub(crate) mod pmd;

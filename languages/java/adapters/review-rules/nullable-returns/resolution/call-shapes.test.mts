@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { documentedNullable } from '../javadoc-tags.mts';
 import { MARK, flaggedReport, peers, reported, sample } from '../test-support/samples.mts';
 
 const FIND = `  String find(String key) {
@@ -92,20 +91,24 @@ ${peers('keep', 1)}`),
 });
 
 describe('documented null results', () => {
+  function documented(comment: string): string[] {
+    const body = `${comment}\n  String find(String key) { return key; }\n  int use() { return find("a").length(); }`;
+    return reported({ 'Sample.java': sample(body) });
+  }
+
+  it('reads the return tag of a comment', () => {
+    expect(documented('/** @return null if absent */')).toHaveLength(1);
+  });
+
   it('ignores a javadoc comment that is never closed', () => {
-    expect([...documentedNullable('/** @return null if absent\nString find() {}')]).toEqual([]);
+    expect(documented('/** @return null if absent')).toEqual([]);
   });
 
   it('ends the return tag at a following tag written with a doubled asterisk', () => {
-    const text = `/**
- * @return the name
- ** @param key null if absent
- */
-String find(String key) {}`;
-    expect([...documentedNullable(text)]).toEqual([]);
+    expect(documented('/**\n * @return the name\n ** @param key null if absent\n */')).toEqual([]);
   });
 
   it('finds nothing in a comment without a return tag', () => {
-    expect([...documentedNullable('/** Null if absent. */\nString find() {}')]).toEqual([]);
+    expect(documented('/** Null if absent. */')).toEqual([]);
   });
 });

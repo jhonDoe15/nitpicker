@@ -1,11 +1,13 @@
 //! One source file as the source rules read it: its tokens, which bracket closes which, and its methods.
 mod frames;
+mod member_calls;
 mod statements;
 #[cfg(test)]
 mod tests;
 mod walk;
 
 pub use frames::Frame;
+pub use member_calls::{MemberCall, is_dot};
 pub use statements::{Assignment, Branch, is_relation};
 pub use walk::{Step, angle_step};
 

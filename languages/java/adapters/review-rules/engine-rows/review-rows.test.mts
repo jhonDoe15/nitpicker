@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { chmodSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { engineFailureFindings } from '../../../../../shared/engine/notices/engine-notices.mts';
 import { collectEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { reviewRuleFindings } from '../../../builds/typed/source-rules.mts';
 import {
@@ -53,5 +56,31 @@ describe('the source rules with the engine off', () => {
     expect(notices.map(({ step, tool, failed }) => [step, tool, failed])).toEqual([
       ['java-review', 'pmd', false],
     ]);
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('the source rules on an engine that breaks', () => {
+  const row = '{"rule":"MaxValueOverflow","file":"src/main/java/A.java","line":1,"data":{}}';
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['stops with an error', 'exit 3'],
+    ['is killed after some rows', `echo '${row}' > "$5"; kill -9 $$`],
+    ['writes half a row', `echo '${row.slice(0, 40)}' > "$5"`],
+    ['writes nothing', 'exit 0'],
+  ])('report no findings but a tool error when it %s', (_, script) => {
+    const root = projectWith({ ...FILES, engine: `#!/bin/sh\n${script}\n` });
+    chmodSync(path.join(root, 'engine'), 0o755);
+    vi.stubEnv('NITPICKER_ENGINE', path.join(root, 'engine'));
+    const { value, notices } = collectEngineNotices(() =>
+      reviewRows(root, options, ENGINE_REVIEW_RULES),
+    );
+    expect(value).toEqual([]);
+    expect(
+      engineFailureFindings(notices).map(({ tool, classification }) => [tool, classification]),
+    ).toEqual([['pmd', 'tool-error']]);
   });
 });

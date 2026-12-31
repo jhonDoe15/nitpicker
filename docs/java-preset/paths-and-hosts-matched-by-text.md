@@ -1,7 +1,7 @@
 # Paths and hosts matched by text
 
 A `String` prefix, suffix or substring check on a path, route, package name or host is an enforceable
-`pmd/AffixWithoutBoundary` finding (`languages/java/adapters/review-rules/affix-boundaries/`), in the Java and
+`pmd/AffixWithoutBoundary` finding (`engine/src/java/review/call_texts/affixes/`), in the Java and
 Kotlin presets alike. A text prefix also accepts a sibling that only shares the text: `/foo` matches `/foobar`,
 `packages/app` matches `packages/app-legacy`, a cookie for `example.com` matches `evilexample.com`, a redirect to
 `http://localhost` matches `http://localhost.attacker.example`. Merged fixes in open-source projects

@@ -1,10 +1,8 @@
-import { textAt } from '../../reuse/source/jvm-members.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { SELF_RECURSION_RULE } from '../../../catalog/rules/review-rule-names.mts';
-import { findingsFromSources } from './parsed-sources.mts';
-import { withoutBounded } from './bounded/bounded-cycles.mts';
-import { callsOf } from './calls.mts';
-import { recursionsOf } from './cycles.mts';
+import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
+import { reviewRows } from '../engine-rows/review-rows.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
 
 function selfMessage(name: string, kotlin: boolean): string {
@@ -30,24 +28,23 @@ function mutualMessage(name: string, other: string): string {
 export function readSelfRecursionFindings(
   projectRoot: string,
   options: MainSourceOptions,
+  rows = reviewRows(projectRoot, options, [SELF_RECURSION_RULE]),
 ): ReviewFinding[] {
-  return findingsFromSources(projectRoot, options, ({ file, kotlin, source, finding }) => {
-    function named(open: number): string {
-      return textAt(source.tokens, open - 1);
-    }
-    return recursionsOf(source, withoutBounded(source, callsOf(source))).map(({ call, mutual }) => {
-      const name = named(call.source.open);
-      const other = named(call.target.open);
+  const finding = findingFactory();
+  return rows
+    .filter(({ rule }) => rule === SELF_RECURSION_RULE)
+    .map(({ rule, file, kotlin, line, data }) => {
+      const name = textOf(data['name']);
+      const other = textOf(data['other']);
       return finding({
-        rule: SELF_RECURSION_RULE,
+        rule,
         file,
-        line: call.line,
+        line,
         symbol: name,
         key: `${file}:${name}:${other}`,
-        message: mutual ? mutualMessage(name, other) : selfMessage(name, kotlin),
+        message: data['mutual'] === true ? mutualMessage(name, other) : selfMessage(name, kotlin),
       });
     });
-  });
 }
 
 export const SELF_RECURSION_ALLOWED = selfMessage('<function>', false);

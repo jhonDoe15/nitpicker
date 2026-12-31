@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { readCopiedConstantFindings } from './copied-constants.mts';
-import { tokenValue } from './jvm-values.mts';
 
 const { temporaryRoot } = useGitFixtures();
 const PROJECT = {
@@ -13,10 +12,6 @@ const PROJECT = {
   kotlinTestSourceRoots: ['src/test/kotlin'],
 };
 
-function value(text: string, { negated = false, kotlin = false } = {}) {
-  return tokenValue(text, { negated, kotlin })?.value;
-}
-
 function found(files: Readonly<Record<string, string>>) {
   const root = temporaryRoot('nitpicker-jvm-values-');
   writeFiles(root, files);
@@ -24,26 +19,6 @@ function found(files: Readonly<Record<string, string>>) {
     ({ location, symbol }) => `${String(location.line)} ${symbol}`,
   );
 }
-
-describe('the value of a literal', () => {
-  it('reads hexadecimal, binary, octal and suffixed numbers', () => {
-    expect(value('0x1F')).toBe(31);
-    expect(value('0b101L')).toBe(5);
-    expect(value('017L')).toBe(15);
-    expect(value('017', { kotlin: true })).toBe(17);
-    expect(value('1_000.5', { negated: true })).toBeCloseTo(-1000.5);
-  });
-
-  it('has none for a name, a malformed number or a negated or templated string', () => {
-    expect([
-      value('limit'),
-      value('0x'),
-      value('"eu"', { negated: true }),
-      value('"$region"', { kotlin: true }),
-      value('"$region"'),
-    ]).toStrictEqual([undefined, undefined, undefined, undefined, '$region']);
-  });
-});
 
 const LIMITS = 'package shop\nconst val MAX_ITEMS = 50\n';
 

@@ -1,14 +1,15 @@
 //! The rules as the command runs them. The TypeScript tests beside the messages of each rule hold the cases of the
 //! rule; these hold what only the engine side decides: the order of the rows, and which files a rule reads.
-use super::{Check, Listed, review};
+use super::{Check, Listed, Part, review};
+use std::sync::Arc;
 
-fn listed(display: &str, text: &str, test: bool) -> (Listed, String) {
+fn listed(display: &str, text: &str, part: Part) -> (Listed, Arc<str>) {
     let path = format!("/project/{display}");
     let display = display.to_string();
-    (Listed { path, display, test }, text.to_string())
+    (Listed { path, display, part }, Arc::from(text))
 }
 
-fn found(files: &[(Listed, String)], checks: &[Check]) -> Vec<String> {
+fn found(files: &[(Listed, Arc<str>)], checks: &[Check]) -> Vec<String> {
     review(files, checks)
         .into_iter()
         .map(|(check, row)| {
@@ -28,9 +29,9 @@ const BOUND: &str = "class A { int f(int start) { return Math.min(start + Intege
 #[test]
 fn reads_each_rule_from_its_own_files() {
     let files = [
-        listed("T.java", COPIES, true),
-        listed("A.java", BOUND, false),
-        listed("B.java", COPIES, false),
+        listed("T.java", COPIES, Part::Test),
+        listed("A.java", BOUND, Part::Main),
+        listed("B.java", COPIES, Part::Main),
     ];
     assert_eq!(
         found(&files, &[Check::CopyPastedTest, Check::MaxValueOverflow]),
@@ -41,7 +42,9 @@ fn reads_each_rule_from_its_own_files() {
 
 #[test]
 fn keeps_the_rows_of_a_rule_in_the_order_of_the_files() {
-    let files: Vec<_> = (0..40).map(|at| listed(&format!("F{at}.java"), BOUND, false)).collect();
+    let files: Vec<_> = (0..40)
+        .map(|at| listed(&format!("F{at}.java"), BOUND, Part::Main))
+        .collect();
     let expected: Vec<_> = (0..40)
         .map(|at| format!("MaxValueOverflow F{at}.java:1 MAX_VALUE"))
         .collect();
@@ -54,12 +57,12 @@ fn carries_the_largest_number_into_another_file() {
         listed(
             "A.java",
             "class A { void f() { new Page().take(Integer.MAX_VALUE); } }",
-            false,
+            Part::Main,
         ),
         listed(
             "Page.java",
             "class Page { int take(int size) { return Math.min(at + size, end); } }",
-            false,
+            Part::Main,
         ),
     ];
     assert_eq!(
@@ -73,7 +76,7 @@ fn reads_kotlin_by_the_name_of_the_file() {
     let files = [listed(
         "A.kt",
         "class A { fun f(s: Int) = minOf(s + Int.MAX_VALUE, 3) }",
-        false,
+        Part::Main,
     )];
     assert_eq!(found(&files, &[Check::MaxValueOverflow]).len(), 1);
 }
@@ -83,7 +86,7 @@ fn uses_a_variable_after_a_null_branch_in_a_block_left_open() {
     let files = [listed(
         "A.java",
         "class A { void f(String a) { if (a == null) { log(); } a.b();",
-        false,
+        Part::Main,
     )];
     assert_eq!(
         found(&files, &[Check::NullBranchFallThrough]),
@@ -94,5 +97,5 @@ fn uses_a_variable_after_a_null_branch_in_a_block_left_open() {
 #[test]
 fn reads_a_top_level_kotlin_expression_body_without_failing_on_it() {
     let text = "fun guard(i: Int) = if (i > items.size) throw Bad()\n";
-    assert!(found(&[listed("A.kt", text, false)], &[Check::IndexBoundOffByOne]).is_empty());
+    assert!(found(&[listed("A.kt", text, Part::Main)], &[Check::IndexBoundOffByOne]).is_empty());
 }

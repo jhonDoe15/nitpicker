@@ -1,7 +1,7 @@
 # Suffixes and prefixes removed by replace
 
 A `String.replace` that removes a suffix or a prefix is an enforceable `pmd/AffixRemovedByReplace` finding
-(`languages/java/adapters/review-rules/affix-replace/`), in the Java and Kotlin presets alike. `replace` removes
+(`engine/src/java/review/call_texts/affixes/replaces.rs`), in the Java and Kotlin presets alike. `replace` removes
 every occurrence of the text, wherever it is: `name.replace(".git", "")` turns `blog.git.io` into `blog.io`,
 `className.replace(localeSuffix, "")` also strips matches in the middle of the name, and a path that contains the
 root directory twice is rewritten in the wrong place. Merged fixes in open-source projects replaced the call with

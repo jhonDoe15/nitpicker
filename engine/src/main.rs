@@ -17,6 +17,7 @@ mod near;
 mod pass;
 mod persisted;
 mod project;
+mod query_text;
 mod repeated;
 mod rust;
 mod solver;
