@@ -3428,6 +3428,24 @@ patterns and the two of the next section give 8,862 rows that match SpotBugs. Th
   `ByteArrayOutputStream`, because none of them reaches a client by itself. One written to memory stays when the method
   uses a servlet response.
 
+#### Uploads, templates, permissions, redirects and entities (#2520)
+
+`handled/` holds eight FindSecBugs detectors (fixture `handled`); the module comments give what was measured:
+
+- `FILE_UPLOAD_FILENAME` (priority 2), `WEAK_FILENAMEUTILS` (3), `TEMPLATE_INJECTION_FREEMARKER` and
+  `TEMPLATE_INJECTION_VELOCITY` (2), each a call judged by its class, its name and at most one constant argument.
+- `OVERLY_PERMISSIVE_FILE_PERMISSION` (2): a permission or a `chmod` command that grants every user access.
+- `SPRING_UNVALIDATED_REDIRECT` (2): a `redirect:` target joined to a value, in a class with a request mapping.
+- `ENTITY_LEAK` and `ENTITY_MASS_ASSIGNMENT` (2): a persistence class returned or taken by a request mapping method.
+
+Known differences, also with `--spotbugs-exact`:
+
+- FindSecBugs misses a redirect written with `+` in a class compiled for Java 9 or later; the engine reports it.
+- FindSecBugs judges `PosixFilePermissions.fromString` by the last constant the method loaded; the engine judges the
+  argument, and reports nothing for one that is no constant.
+
+The hardened engine also leaves out a redirect whose `+` joins the prefix to numbers only.
+
 #### Assertions, resource lookups, unsafe settings and tags (#2520)
 
 `practice/` holds five detectors that judge one construct on its own (fixtures `practice_assertions`,

@@ -129,7 +129,7 @@ fn patterns_report_what_spotbugs_reports() {
     );
     assert_eq!(
         expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(),
-        333
+        341
     );
 }
 
