@@ -3,6 +3,9 @@ use crate::engine::source::children;
 use tree_sitter::Node;
 
 pub(super) fn unbounded_parameters(declaration: Node) -> Vec<bool> {
+    if declaration.has_error() {
+        return Vec::new();
+    }
     children(declaration)
         .into_iter()
         .filter(|child| child.kind() == "type_parameters")

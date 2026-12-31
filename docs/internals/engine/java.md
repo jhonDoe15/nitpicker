@@ -108,6 +108,8 @@ A module that another module of the build uses may have callers that are not see
 parameter without an explicit bound is cleared. The erased bound is insufficient: `Y extends X` can erase to
 `Object` while Error Prone still reports it. Explicit bounds, including `Object`, remain conservative, so an
 unresolved bound or a type variable named `Object` cannot be mistaken for an unbounded parameter.
+Declarations with parser errors provide no positive safety metadata, including escaped keywords that Java accepts
+but the parser recovers without a bound node. Their callers retain conservative fallback.
 
 Both the class-file signature gate and written-site gate use this source metadata. Safe source declarations do not
 add their fields, methods or classes to the names that propagate unsafe wildcards between files. A local class can
