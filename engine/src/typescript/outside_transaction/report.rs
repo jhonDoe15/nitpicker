@@ -41,7 +41,20 @@ fn around(handle: Option<&str>) -> String {
     )
 }
 
-pub fn query(name: &str, handle: Option<&str>, writes: bool, fix: Fix) -> String {
+pub struct Outside<'o> {
+    pub name: &'o str,
+    pub handle: Option<&'o str>,
+    pub writes: bool,
+    pub fix: Fix<'o>,
+}
+
+pub fn query(found: &Outside) -> String {
+    let Outside {
+        name,
+        handle,
+        writes,
+        fix,
+    } = *found;
     let head = format!("`{name}` does not run on {}, {}.", around(handle), harm(writes));
     let Some(handle) = handle else {
         let advice = match fix {

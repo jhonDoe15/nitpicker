@@ -7,6 +7,7 @@ mod statements;
 use std::sync::Arc;
 
 pub use declarations::module;
+pub use expressions::key_name;
 
 #[derive(Clone)]
 pub struct Node {

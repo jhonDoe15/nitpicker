@@ -44,16 +44,8 @@ pub struct Entries<'a> {
     pub mounts: Vec<Route<'a>>,
 }
 
-fn function_of<'a>(expression: &'a Expression<'a>) -> Option<Function<'a>> {
-    match expression.get_inner_expression() {
-        Expression::ArrowFunctionExpression(arrow) => Some(Function::Arrow(arrow)),
-        Expression::FunctionExpression(function) => Some(Function::Declared(function)),
-        _ => None,
-    }
-}
-
 pub fn wrapped<'a>(expression: &'a Expression<'a>, gates: &mut Vec<&'a Expression<'a>>) -> Option<Function<'a>> {
-    if let Some(found) = function_of(expression) {
+    if let Some(found) = Function::written(expression) {
         return Some(found);
     }
     let Expression::CallExpression(call) = expression.get_inner_expression() else {

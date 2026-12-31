@@ -1,5 +1,5 @@
 use super::finder::Finder;
-use super::{Kind, Route, function_of, wrapped};
+use super::{Kind, Route, wrapped};
 use crate::typescript::value_flow::{Function, segments};
 use oxc_ast::ast::{Argument, CallExpression, Expression};
 
@@ -13,7 +13,7 @@ impl<'a> Finder<'_, 'a> {
                 name.name.as_str(),
                 "defineEventHandler" | "eventHandler" | "defineCachedEventHandler"
             )
-            && let Some(function) = arguments.first().and_then(|first| function_of(first))
+            && let Some(function) = arguments.first().and_then(|first| Function::written(first))
         {
             self.add(function, Kind::Event, call.node_id.get());
             return;
@@ -30,7 +30,7 @@ impl<'a> Finder<'_, 'a> {
         if matches!(method, "mutation" | "query" | "subscription")
             && (!inputs.is_empty() || chain.iter().any(|one| one.ends_with("rocedure")))
         {
-            if let Some(function) = arguments.first().and_then(|first| function_of(first)) {
+            if let Some(function) = arguments.first().and_then(|first| Function::written(first)) {
                 let handler = self.add(function, Kind::Procedure, call.node_id.get());
                 handler.schemas.extend(inputs);
                 handler.gates.extend(std::iter::once(member.object()));

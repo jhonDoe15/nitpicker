@@ -1,6 +1,6 @@
 //! Express, Fastify, Hono and socket servers: routes, what is registered before them, and where routers are mounted.
 use super::{Chain, Runs, Sources, Step, Takes};
-use crate::typescript::value_flow::{Export, Function, Module, Project, Top, segments};
+use crate::typescript::value_flow::{Export, Module, Project, Top, segments};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression};
 
@@ -255,12 +255,4 @@ pub fn chains<'a>(project: &mut Project<'a>, sources: &Sources<'a>) -> Vec<Chain
         chains.push(chain);
     }
     chains
-}
-
-pub fn function_of<'a>(expression: &'a Expression<'a>) -> Option<Function<'a>> {
-    match expression.get_inner_expression() {
-        Expression::ArrowFunctionExpression(arrow) => Some(Function::Arrow(arrow)),
-        Expression::FunctionExpression(function) => Some(Function::Declared(function)),
-        _ => None,
-    }
 }

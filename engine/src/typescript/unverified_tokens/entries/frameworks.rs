@@ -1,5 +1,4 @@
 //! Frameworks that find their entries by file, by export or by property name.
-use super::servers::function_of;
 use super::{Answer, Chain, Runs, Sources, Step, Takes};
 use crate::typescript::value_flow::{Function, Module, Top, key_name};
 use oxc_ast::AstKind;
@@ -14,7 +13,7 @@ fn exported<'a>(source: &Module<'a>, module: usize, name: &str, takes: Takes) ->
         Top::Function(function) => Runs::Function(Function::Declared(function)),
         Top::Variable(declarator) => {
             let init = declarator.init.as_ref()?;
-            function_of(init).map_or(Runs::Value(init), Runs::Function)
+            Function::written(init).map_or(Runs::Value(init), Runs::Function)
         }
         Top::Expression(expression) => Runs::Value(expression),
         Top::Class(_) => return None,
@@ -40,7 +39,7 @@ fn wrapped<'a>(expression: &'a Expression<'a>) -> Option<(Function<'a>, &'a Expr
         .arguments
         .iter()
         .filter_map(|one| one.as_expression())
-        .find_map(function_of)?;
+        .find_map(Function::written)?;
     Some((function, &call.callee))
 }
 
@@ -216,7 +215,7 @@ fn by_property<'a>(module: usize, source: &Module<'a>, chains: &mut Vec<Chain<'a
         let AstKind::ObjectProperty(found) = node.kind() else {
             continue;
         };
-        let Some(function) = function_of(&found.value) else {
+        let Some(function) = Function::written(&found.value) else {
             continue;
         };
         let parent = source.semantic.nodes().parent_node(node.id());

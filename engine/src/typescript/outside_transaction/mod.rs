@@ -1,4 +1,6 @@
 //! `query-outside-transaction`: a query inside a transaction that runs on another connection.
+mod chain;
+mod handles;
 mod openers;
 mod query;
 mod report;
@@ -32,7 +34,7 @@ fn check(loaded: &mut Project, project: &Path, names: &[String]) -> (Vec<Value>,
             continue;
         }
         match world.project.load(&project.join(name)) {
-            Some(module) => openers::check(&mut world, module, name, &mut findings),
+            Some(module) => openers::check(&mut world, (module, name), &mut findings),
             None => hand_backs.push(engine_report::fact_hand_back(
                 name,
                 Reason::Unparsed,

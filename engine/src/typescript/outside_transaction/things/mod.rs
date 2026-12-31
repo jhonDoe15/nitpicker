@@ -1,15 +1,17 @@
 mod classes;
 mod eval;
+mod injected;
 mod members;
 pub mod packages;
 
-pub use eval::key_name;
+pub use crate::typescript::value_flow::Function as Callable;
+pub use classes::Members;
 
 use super::settings::Settings;
 use crate::typescript::lines::LineTable;
 use crate::typescript::value_flow::{Module, Project};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{ArrowFunctionExpression, BindingIdentifier, Class, FormalParameters, Function, ObjectExpression};
+use oxc_ast::ast::{BindingIdentifier, Class, ObjectExpression};
 use oxc_semantic::{ScopeId, SymbolId};
 use oxc_span::Span;
 use std::collections::HashMap;
@@ -55,12 +57,6 @@ impl Client {
     }
 }
 
-#[derive(Clone, Copy)]
-pub enum Callable<'a> {
-    Function(&'a Function<'a>),
-    Arrow(&'a ArrowFunctionExpression<'a>),
-}
-
 #[derive(Clone)]
 pub enum Thing<'a> {
     Client(Rc<Client>),
@@ -82,28 +78,38 @@ pub enum Thing<'a> {
     Missing,
 }
 
-impl<'a> Callable<'a> {
-    pub fn params(self) -> &'a FormalParameters<'a> {
-        match self {
-            Callable::Function(function) => &function.params,
-            Callable::Arrow(arrow) => &arrow.params,
-        }
-    }
-
-    pub fn span(self) -> Span {
-        match self {
-            Callable::Function(function) => function.span,
-            Callable::Arrow(arrow) => arrow.span,
-        }
-    }
-
-    pub fn first_binding(self) -> Option<&'a BindingIdentifier<'a>> {
-        let first = self.params().items.first();
-        first.and_then(|parameter| parameter.pattern.get_binding_identifier())
-    }
+pub fn first_binding<'a>(function: Callable<'a>) -> Option<&'a BindingIdentifier<'a>> {
+    let first = function.parameters().items.first();
+    first.and_then(|parameter| parameter.pattern.get_binding_identifier())
 }
 
 pub type Env<'a> = HashMap<(usize, SymbolId), Thing<'a>>;
+
+pub type Indexed<'a> = Rc<Vec<(u32, ScopeId, AstKind<'a>)>>;
+
+#[derive(Clone, Copy)]
+pub struct At<'e, 'a> {
+    pub module: usize,
+    pub env: &'e Env<'a>,
+    pub depth: usize,
+}
+
+impl<'e, 'a> At<'e, 'a> {
+    pub fn new(module: usize, env: &'e Env<'a>) -> At<'e, 'a> {
+        At { module, env, depth: 0 }
+    }
+
+    pub fn deeper(self) -> At<'e, 'a> {
+        At {
+            depth: self.depth + 1,
+            ..self
+        }
+    }
+
+    pub fn within(self, module: usize) -> At<'e, 'a> {
+        At { module, ..self }
+    }
+}
 
 pub struct World<'p, 'a> {
     pub project: &'p mut Project<'a>,
@@ -113,7 +119,7 @@ pub struct World<'p, 'a> {
     classes: HashMap<usize, Vec<&'a Class<'a>>>,
     lines: HashMap<usize, Rc<LineTable>>,
     looks_up: HashMap<usize, bool>,
-    pub nodes: HashMap<usize, Rc<Vec<(u32, ScopeId, AstKind<'a>)>>>,
+    pub nodes: HashMap<usize, Indexed<'a>>,
     pub model_owners: HashMap<String, String>,
 }
 

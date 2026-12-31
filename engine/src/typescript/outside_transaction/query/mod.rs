@@ -1,13 +1,12 @@
-mod chain;
 mod libraries;
 mod lists;
 pub mod options;
 pub mod tables;
 
-pub use chain::{Link, chain, root_of};
 pub use options::{Carried, carried, position};
 pub use tables::survives_rollback;
 
+use super::chain::Link;
 use super::things::{Library, Thing};
 use libraries::{drizzle, knex, kysely, prisma, sequelize, typeorm};
 
@@ -18,7 +17,14 @@ pub struct Query {
     pub link: usize,
 }
 
-pub fn classify(library: Library, text: &str, thing: &Thing, links: &[Link]) -> Option<Query> {
+pub struct Subject<'s, 'a> {
+    pub text: &'s str,
+    pub thing: &'s Thing<'a>,
+    pub links: &'s [Link<'a>],
+}
+
+pub fn classify(library: Library, subject: &Subject) -> Option<Query> {
+    let Subject { text, thing, links } = *subject;
     if matches!(thing, Thing::Part(_)) && links.first().is_some_and(|link| link.name == "prepare") {
         return None;
     }

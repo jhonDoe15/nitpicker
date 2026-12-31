@@ -1,10 +1,12 @@
+use super::super::chain::chain;
 use super::super::openers::{self, Callback, Opening};
-use super::super::query::chain;
 use super::super::report;
-use super::super::things::{Callable, Env, Library, Thing};
+use super::super::things::{At, Callable, Client, Env, Library, Thing, first_binding};
 use super::{Effect, Sink, Walk};
 use oxc_ast::ast::{Argument, CallExpression, Expression, IdentifierReference};
+use oxc_semantic::SymbolId;
 use oxc_span::GetSpan;
+use std::rc::Rc;
 
 pub(super) const OVER_ARRAYS: &[&str] = &[
     "map",
@@ -20,12 +22,9 @@ pub(super) const OVER_ARRAYS: &[&str] = &[
 ];
 const SETTLES: &[&str] = &["all", "allSettled", "race", "any"];
 
-fn callable<'a>(expression: &'a Expression<'a>) -> Option<Callable<'a>> {
-    match expression.get_inner_expression() {
-        Expression::ArrowFunctionExpression(arrow) => Some(Callable::Arrow(arrow)),
-        Expression::FunctionExpression(function) => Some(Callable::Function(function)),
-        _ => None,
-    }
+fn over_array(call: &CallExpression, name: &str) -> bool {
+    let mut given = call.arguments.iter().filter_map(Argument::as_expression);
+    OVER_ARRAYS.contains(&name) && given.any(|given| Callable::written(given).is_some())
 }
 
 impl<'a> Walk<'_, '_, 'a, '_> {
@@ -34,46 +33,53 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             self.active = true;
             return;
         }
-        if let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() {
-            let name = member.property.name.as_str();
-            if matches!(name, "then" | "catch" | "finally") {
-                self.expression(&member.object, true);
-                let in_catch = self.in_catch;
-                self.in_catch |= name == "catch";
-                self.callbacks(call, false);
-                self.in_catch = in_catch;
-                return;
-            }
-            let promise = matches!(&member.object, Expression::Identifier(id) if id.name == "Promise");
-            if promise && SETTLES.contains(&name) {
-                self.value(call.arguments.first().and_then(Argument::as_expression), true);
-                return;
-            }
-            let functions = call.arguments.iter().filter_map(Argument::as_expression);
-            if OVER_ARRAYS.contains(&name) && functions.filter_map(callable).next().is_some() {
-                self.expression(&member.object, false);
-                self.callbacks(call, runs);
-                return;
-            }
+        if self.combinator(call, runs) {
+            return;
         }
         if let Some(found) = openers::opening(call)
             && self.opener(call, &found, runs)
         {
             return;
         }
+        self.plain(whole, call, runs);
+    }
+
+    fn combinator(&mut self, call: &'a CallExpression<'a>, runs: bool) -> bool {
+        let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else {
+            return false;
+        };
+        let name = member.property.name.as_str();
+        if matches!(name, "then" | "catch" | "finally") {
+            self.expression(&member.object, true);
+            let in_catch = self.in_catch;
+            self.in_catch |= name == "catch";
+            self.callbacks(call, false);
+            self.in_catch = in_catch;
+            return true;
+        }
+        let promise = matches!(&member.object, Expression::Identifier(id) if id.name == "Promise");
+        if promise && SETTLES.contains(&name) {
+            self.value(call.arguments.first().and_then(Argument::as_expression), true);
+            return true;
+        }
+        if !over_array(call, name) {
+            return false;
+        }
+        self.expression(&member.object, false);
+        self.callbacks(call, runs);
+        true
+    }
+
+    fn plain(&mut self, whole: &'a Expression<'a>, call: &'a CallExpression<'a>, runs: bool) {
         if self.query(whole, runs, None) {
-            for link in chain(whole).1 {
-                if let Some(call) = link.call {
-                    self.arguments(&call.arguments);
-                }
-            }
+            let calls = chain(whole).1.into_iter().filter_map(|link| link.call);
+            calls.for_each(|call| self.arguments(&call.arguments));
             return;
         }
-        if self.inline_call(call, runs) || self.helper(call, runs) {
-            self.arguments(&call.arguments);
-            return;
-        }
-        if let Some(member) = call.callee.get_inner_expression().as_member_expression() {
+        if !self.inline_call(call, runs)
+            && !self.helper(call, runs)
+            && let Some(member) = call.callee.get_inner_expression().as_member_expression()
+        {
             self.expression(member.object(), false);
         }
         self.arguments(&call.arguments);
@@ -81,7 +87,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
 
     fn callbacks(&mut self, call: &'a CallExpression<'a>, returns_run: bool) {
         for given in call.arguments.iter().filter_map(Argument::as_expression) {
-            match (callable(given), given.get_inner_expression()) {
+            match (Callable::written(given), given.get_inner_expression()) {
                 (Some(function), _) => self.function(function, returns_run),
                 (None, Expression::Identifier(id)) if self.local(id, None, returns_run) => {}
                 _ => self.expression(given, false),
@@ -90,41 +96,42 @@ impl<'a> Walk<'_, '_, 'a, '_> {
     }
 
     fn opener(&mut self, call: &'a CallExpression<'a>, found: &Opening<'a>, runs: bool) -> bool {
-        let object = self.world.eval(self.module, found.object, &self.env, 0);
+        let object = self.world.eval(At::new(self.module, &self.env), found.object);
         let Some(client) = openers::outer_client(self.world, object.clone(), found.method) else {
             return false;
         };
         let callback = match found.callback {
-            Callback::Given(given) => callable(given),
+            Callback::Given(given) => Callable::written(given),
             Callback::ByHand => return false,
         };
-        let mut given = call.arguments.iter().filter_map(Argument::as_expression);
-        let joins = given.any(|given| callable(given).is_none() && self.taint.refers(given.span()));
-        if joins || client.library == Some(Library::Mikro) || self.taint.refers(found.object.span()) {
-            if let Some(function) = callback {
+        if self.joins(call, found, &client) {
+            callback.into_iter().for_each(|function| {
                 self.taint.parameter_of(function);
                 self.function(function, true);
-            }
-            return true;
-        }
-        if matches!(self.sink, Sink::Collect(_)) {
-            if let Some(function) = callback {
-                self.bind_first(function, Thing::Client(client));
+            });
+        } else if matches!(self.sink, Sink::Collect(_)) {
+            callback.into_iter().for_each(|function| {
+                self.bind_first(function, Thing::Client(client.clone()));
                 self.function(function, true);
-            }
-            return true;
-        }
-        let ours = self.belongs(&object) || client.id == self.client.id;
-        if ours && runs && self.active && !(self.in_catch || self.survives) {
-            let span = call.callee.span();
-            let text = self.world.module(self.module).text;
-            let name: String = text[span.start as usize..span.end as usize]
-                .split_whitespace()
-                .collect();
+            });
+        } else if self.nests((&object, &client), runs) {
+            let name = self.name_at(call.callee.span());
             let message = report::nested(&name, self.handle.as_deref());
             self.add(call.span.start, message);
         }
         true
+    }
+
+    fn joins(&self, call: &CallExpression, found: &Opening, client: &Client) -> bool {
+        let mut given = call.arguments.iter().filter_map(Argument::as_expression);
+        given.any(|given| Callable::written(given).is_none() && self.taint.refers(given.span()))
+            || client.library == Some(Library::Mikro)
+            || self.taint.refers(found.object.span())
+    }
+
+    fn nests(&mut self, (object, client): (&Thing<'a>, &Rc<Client>), runs: bool) -> bool {
+        let ours = self.belongs(object) || client.id == self.client.id;
+        ours && runs && self.active && !self.forgiven()
     }
 
     pub(super) fn add(&mut self, at: u32, message: String) {
@@ -135,31 +142,33 @@ impl<'a> Walk<'_, '_, 'a, '_> {
     }
 
     fn bind_first(&mut self, function: Callable<'a>, thing: Thing<'a>) {
-        if let Some(symbol) = function.first_binding().and_then(|id| id.symbol_id.get()) {
+        if let Some(symbol) = first_binding(function).and_then(|id| id.symbol_id.get()) {
             self.env.insert((self.module, symbol), thing);
         }
     }
 
-    fn local(&mut self, id: &IdentifierReference, call: Option<&'a CallExpression<'a>>, runs: bool) -> bool {
+    fn local_function(&mut self, id: &IdentifierReference) -> Option<(SymbolId, Callable<'a>)> {
         let current = self.world.module(self.module);
         let scoping = current.semantic.scoping();
-        let symbol = id
-            .reference_id
-            .get()
-            .and_then(|reference| scoping.get_reference(reference).symbol_id());
-        let Some(symbol) = symbol else { return false };
+        let symbol = scoping.get_reference(id.reference_id.get()?).symbol_id()?;
         let declared = scoping.symbol_declaration(symbol);
-        if !self
-            .body
-            .contains_inclusive(current.semantic.nodes().kind(declared).span())
-        {
-            return false;
+        let span = current.semantic.nodes().kind(declared).span();
+        if !self.body.contains_inclusive(span) {
+            return None;
         }
-        let Thing::Function(_, function, _) = self.world.declared(self.module, symbol, &Env::new(), 0) else {
+        let env = Env::new();
+        match self.world.declared(At::new(self.module, &env), symbol) {
+            Thing::Function(_, function, _) => Some((symbol, function)),
+            _ => None,
+        }
+    }
+
+    fn local(&mut self, id: &IdentifierReference, call: Option<&'a CallExpression<'a>>, runs: bool) -> bool {
+        let Some((symbol, function)) = self.local_function(id) else {
             return false;
         };
         let (env, arguments) = match call {
-            Some(call) => self.bind(self.module, function.params(), call),
+            Some(call) => self.bind(self.module, function.parameters(), call),
             None => (Env::new(), String::new()),
         };
         let state = [runs, self.active, self.in_catch, self.survives];

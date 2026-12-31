@@ -1,5 +1,6 @@
 use super::lists::*;
-use super::{Link, Query, tables};
+use super::{Query, tables};
+use crate::typescript::outside_transaction::chain::Link;
 use crate::typescript::outside_transaction::things::{self, Thing};
 use oxc_ast::ast::{Argument, CallExpression, Expression};
 
@@ -88,38 +89,36 @@ pub fn drizzle(text: &str, links: &[Link]) -> Option<Query> {
     }
 }
 
+fn entity_of(thing: &Thing, call: &CallExpression) -> String {
+    if let Thing::Repository(_, entity) | Thing::Record(entity) = thing {
+        return entity.clone();
+    }
+    let given = first_argument(call);
+    let class = matches!(given, Some(Expression::Identifier(id)) if id.name.starts_with(char::is_uppercase));
+    if class { named(given) } else { String::new() }
+}
+
+fn builder(links: &[Link], table: String, link: usize) -> Option<Query> {
+    let ends = links.iter().any(|one| BUILDER_ENDS.contains(&one.name));
+    let writes = links
+        .iter()
+        .any(|one| matches!(one.name, "update" | "delete" | "insert" | "softDelete"));
+    ends.then_some(Query { writes, table, link })
+}
+
 pub fn typeorm(text: &str, thing: &Thing, links: &[Link]) -> Option<Query> {
     let link = first_call(links)?;
     let method = links[link].name;
     let call = links[link].call?;
-    let entity = match thing {
-        Thing::Repository(_, entity) | Thing::Record(entity) => entity.clone(),
-        _ => {
-            let given = first_argument(call);
-            let class = matches!(given, Some(Expression::Identifier(id)) if id.name.starts_with(char::is_uppercase));
-            if class { named(given) } else { String::new() }
-        }
-    };
-    if method == "createQueryBuilder" {
-        let ends = links.iter().any(|one| BUILDER_ENDS.contains(&one.name));
-        let writes = links
-            .iter()
-            .any(|one| matches!(one.name, "update" | "delete" | "insert" | "softDelete"));
-        return ends.then_some(Query {
-            writes,
-            table: entity,
-            link,
-        });
-    }
     if method == "query" {
         return raw(text, link, call);
     }
+    let table = entity_of(thing, call);
+    if method == "createQueryBuilder" {
+        return builder(links, table, link);
+    }
     let writes = TYPEORM_WRITES.contains(&method);
-    (writes || TYPEORM_READS.contains(&method)).then_some(Query {
-        writes,
-        table: entity,
-        link,
-    })
+    (writes || TYPEORM_READS.contains(&method)).then_some(Query { writes, table, link })
 }
 
 pub fn sequelize(text: &str, thing: &Thing, links: &[Link]) -> Option<Query> {

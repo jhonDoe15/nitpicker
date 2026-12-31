@@ -21,16 +21,11 @@ fn embedded(kind: &str) -> bool {
 
 pub fn read<'t>(texts: impl Iterator<Item = &'t str>) -> Settings {
     let mut settings = Settings::default();
-    let (mut embedded_sources, mut server_sources) = (0, 0);
+    let mut sources = Vec::new();
     for text in texts {
         settings.sequelize_cls |= text.contains(".useCLS(");
-        for found in SOURCE_TYPE.captures_iter(text) {
-            match embedded(&found[1]) {
-                true => embedded_sources += 1,
-                false => server_sources += 1,
-            }
-        }
+        sources.extend(SOURCE_TYPE.captures_iter(text).map(|found| embedded(&found[1])));
     }
-    settings.typeorm_single_connection = embedded_sources > 0 && server_sources == 0;
+    settings.typeorm_single_connection = !sources.is_empty() && sources.iter().all(|embedded| *embedded);
     settings
 }

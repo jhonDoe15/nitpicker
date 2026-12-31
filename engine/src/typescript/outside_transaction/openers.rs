@@ -1,10 +1,10 @@
+use super::handles::{Site, by_hand, committed, with_library};
 use super::report::Findings;
-use super::things::{Callable, Client, Env, Library, Source, Thing, World};
+use super::things::{At, Client, Env, Library, Source, Thing, World, first_binding};
 use super::walk::{self, Transaction};
+use crate::typescript::value_flow::Module;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Argument, AssignmentTarget, CallExpression, Expression, IdentifierReference};
-use oxc_span::GetSpan;
-use regex::Regex;
+use oxc_ast::ast::{Argument, CallExpression, Expression};
 use std::rc::Rc;
 
 pub enum Callback<'a> {
@@ -53,7 +53,7 @@ pub fn opening<'a>(call: &'a CallExpression<'a>) -> Option<Opening<'a>> {
     let method = member.property.name.as_str();
     let mut arguments = call.arguments.iter().filter_map(Argument::as_expression);
     let callback = arguments.clone().find(|given| inline(given)).or_else(|| match method {
-        "transaction" => arguments.filter(|given| named(given)).last(),
+        "transaction" => arguments.filter(|given| named(given)).next_back(),
         _ => arguments.find(|given| named(given)),
     });
     let given = callback.map_or(Callback::ByHand, Callback::Given);
@@ -77,25 +77,6 @@ pub fn opening<'a>(call: &'a CallExpression<'a>) -> Option<Opening<'a>> {
             found(before(&member.object, "startTransaction")?, Callback::ByHand)
         }
         _ => None,
-    }
-}
-
-fn inferred(body: &str, handle: &str) -> Option<Library> {
-    let used = |methods: &str| {
-        let pattern = format!(r"\b{}\s*\.\s*(?:{methods})\b", regex::escape(handle));
-        Regex::new(&pattern).is_ok_and(|pattern| pattern.is_match(body))
-    };
-    let called = Regex::new(&format!(r"\b{}\s*\(", regex::escape(handle)));
-    if used("insert|update|delete|select|selectDistinct|query|execute") {
-        Some(Library::Drizzle)
-    } else if used("selectFrom|insertInto|updateTable|deleteFrom") {
-        Some(Library::Kysely)
-    } else if used("save|getRepository|findOne|findOneBy") {
-        Some(Library::TypeOrm)
-    } else {
-        called
-            .is_ok_and(|called| called.is_match(body))
-            .then_some(Library::Knex)
     }
 }
 
@@ -153,8 +134,7 @@ fn migration(text: &str, client: &Client) -> bool {
     client.library == Some(Library::Knex) && given && migrates
 }
 
-pub fn check<'a>(world: &mut World<'_, 'a>, module: usize, file: &str, findings: &mut Findings) {
-    let current = world.module(module);
+fn calls<'a>(current: &Module<'a>) -> Vec<&'a CallExpression<'a>> {
     let mut calls: Vec<&'a CallExpression<'a>> = current
         .semantic
         .nodes()
@@ -165,57 +145,65 @@ pub fn check<'a>(world: &mut World<'_, 'a>, module: usize, file: &str, findings:
         })
         .collect();
     calls.sort_by_key(|call| (call.span.start, std::cmp::Reverse(call.span.end)));
-    for call in calls {
-        let Some(found) = opening(call) else { continue };
-        world.steps = 0;
-        let object = world.eval(module, found.object, &Env::new(), 0);
-        let Some(client) = outer_client(world, object, found.method) else {
+    calls
+}
+
+pub fn check<'a>(world: &mut World<'_, 'a>, (module, file): (usize, &str), findings: &mut Findings) {
+    let current = world.module(module);
+    for call in calls(&current) {
+        let Some(transaction) = transaction(world, module, call) else {
             continue;
         };
-        let transaction = match found.callback {
-            Callback::Given(given) => callback(world, module, given, client.clone()).or_else(|| {
-                let unmanaged = found.method == "transaction" && named(given);
-                let opened = unmanaged.then(|| by_hand(world, module, call, &found, client))??;
-                committed(world.module(module).text, &opened).then_some(opened)
-            }),
-            Callback::ByHand => by_hand(world, module, call, &found, client),
-        };
-        let Some(transaction) = transaction else { continue };
         if !ignored(world, &transaction.client) && !migration(current.text, &transaction.client) {
-            walk::report(world, transaction, file, findings);
+            walk::report(world, transaction, (file, &mut *findings));
         }
     }
 }
 
-fn with_library(client: Rc<Client>, body: &str, handle: Option<&str>) -> Option<Rc<Client>> {
-    if client.library.is_some() {
-        return Some(client);
+fn transaction<'a>(world: &mut World<'_, 'a>, module: usize, call: &'a CallExpression<'a>) -> Option<Transaction<'a>> {
+    let found = opening(call)?;
+    world.steps = 0;
+    let env = Env::new();
+    let object = world.eval(At::new(module, &env), found.object);
+    let client = outer_client(world, object, found.method)?;
+    let site = Site {
+        module,
+        call,
+        found: &found,
+    };
+    match found.callback {
+        Callback::Given(given) => {
+            callback(world, (module, given), client.clone()).or_else(|| unmanaged(world, &site, (given, client)))
+        }
+        Callback::ByHand => by_hand(world, &site, client),
     }
-    let mut known = (*client).clone();
-    known.library = Some(inferred(body, handle?)?);
-    Some(Rc::new(known))
 }
 
-fn committed(text: &str, opened: &Transaction) -> bool {
-    let handle = opened.handle.as_deref().unwrap_or_default();
-    [".commit(", ".rollback("]
-        .iter()
-        .any(|end| text.contains(&format!("{handle}{end}")))
+fn unmanaged<'a>(
+    world: &mut World<'_, 'a>,
+    site: &Site<'_, 'a>,
+    (given, client): (&Expression, Rc<Client>),
+) -> Option<Transaction<'a>> {
+    if site.found.method != "transaction" || !named(given) {
+        return None;
+    }
+    let opened = by_hand(world, site, client)?;
+    committed(world.module(site.module).text, &opened).then_some(opened)
 }
 
 fn callback<'a>(
     world: &mut World<'_, 'a>,
-    module: usize,
-    given: &'a Expression<'a>,
+    (module, given): (usize, &'a Expression<'a>),
     client: Rc<Client>,
 ) -> Option<Transaction<'a>> {
-    let Thing::Function(at, function, _) = world.eval(module, given, &Env::new(), 0) else {
+    let env = Env::new();
+    let Thing::Function(at, function, _) = world.eval(At::new(module, &env), given) else {
         return None;
     };
-    let (first, span) = (function.first_binding(), function.span());
+    let (first, span) = (first_binding(function), function.span());
     let text = world.module(at).text;
     let handle = first.map(|id| id.name.to_string());
-    let body = &text[span.start as usize..span.end as usize];
+    let body = &text.get(span.start as usize..span.end as usize)?;
     let client = with_library(client, body, handle.as_deref())?;
     let handles = first.and_then(|id| id.symbol_id.get()).into_iter().collect();
     Some(Transaction {
@@ -225,54 +213,5 @@ fn callback<'a>(
         module: at,
         function,
         start: None,
-    })
-}
-
-fn by_hand<'a>(
-    world: &mut World<'_, 'a>,
-    module: usize,
-    call: &'a CallExpression<'a>,
-    found: &Opening<'a>,
-    client: Rc<Client>,
-) -> Option<Transaction<'a>> {
-    let current = world.module(module);
-    let nodes = current.semantic.nodes();
-    let node = call.node_id.get();
-    let function = nodes.ancestors(node).find_map(|above| match above.kind() {
-        AstKind::Function(function) => Some(Callable::Function(function)),
-        AstKind::ArrowFunctionExpression(arrow) => Some(Callable::Arrow(arrow)),
-        _ => None,
-    })?;
-    let scoping = current.semantic.scoping();
-    let declared = |id: &IdentifierReference| scoping.get_reference(id.reference_id.get()?).symbol_id();
-    let bound = nodes.ancestors(node).take(3).find_map(|above| match above.kind() {
-        AstKind::VariableDeclarator(declarator) => {
-            let id = declarator.id.get_binding_identifier()?;
-            Some((id.name.to_string(), id.symbol_id.get()?))
-        }
-        AstKind::AssignmentExpression(assigned) => match &assigned.left {
-            AssignmentTarget::AssignmentTargetIdentifier(id) => Some((id.name.to_string(), declared(id)?)),
-            _ => None,
-        },
-        _ => None,
-    });
-    let (handle, symbol) = match (found.method, bound) {
-        ("startTransaction", _) => {
-            let Expression::Identifier(runner) = found.object.get_inner_expression() else {
-                return None;
-            };
-            (runner.name.to_string(), declared(runner)?)
-        }
-        (_, bound) => bound?,
-    };
-    let span = function.span();
-    let body = &current.text[span.start as usize..span.end as usize];
-    Some(Transaction {
-        client: with_library(client, body, Some(&handle))?,
-        handle: Some(handle),
-        handles: vec![symbol],
-        module,
-        function,
-        start: Some(call.span().start),
     })
 }

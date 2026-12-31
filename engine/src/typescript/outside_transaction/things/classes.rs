@@ -1,27 +1,59 @@
-use super::eval::key_name;
-use super::packages::text_of;
-use super::{Client, Env, Library, Source, Thing, World};
-use oxc_ast::ast::{Class, ClassElement, Decorator, Expression, FormalParameter, Statement, TSType, TSTypeName};
+use super::{At, Client, Env, Library, Source, Thing, World};
+use crate::typescript::syntax::key_name;
+use oxc_ast::ast::{Class, ClassElement, Expression, Statement, TSType, TSTypeName};
 use std::rc::Rc;
 
 const MAX_PARENTS: usize = 6;
-
-fn decorated<'a>(list: &'a [Decorator<'a>], name: &str) -> Option<&'a oxc_ast::ast::CallExpression<'a>> {
-    list.iter()
-        .find_map(|decorator| match decorator.expression.get_inner_expression() {
-            Expression::CallExpression(call) => {
-                matches!(call.callee.get_inner_expression(), Expression::Identifier(id) if id.name == name)
-                    .then_some(&**call)
-            }
-            _ => None,
-        })
-}
 
 pub struct Members<'a> {
     pub client: Option<Rc<Client>>,
     pub record: bool,
     pub model: bool,
     pub chain: Vec<(usize, &'a Class<'a>)>,
+}
+
+impl<'a> Members<'a> {
+    fn extends(&mut self, (module, class): (usize, &'a Class<'a>), source: &str, name: &str) {
+        if name == "PrismaClient" {
+            let id = format!("class:{module}:{}", class.span.start);
+            self.client = Some(Client::new(Some(Library::Prisma), id));
+        }
+        self.record = source == "typeorm" && name == "BaseEntity";
+        self.model = name == "Model" && source.contains("sequelize");
+    }
+}
+
+fn declares<'a>(element: &'a ClassElement<'a>, name: &str) -> bool {
+    let key = match element {
+        ClassElement::MethodDefinition(found) => &found.key,
+        ClassElement::PropertyDefinition(found) => &found.key,
+        _ => return false,
+    };
+    key_name(key).as_deref() == Some(name)
+}
+
+fn assigned_to<'a>(statement: &'a Statement<'a>, name: &str) -> Option<(&'a Expression<'a>, &'a Expression<'a>)> {
+    let Statement::ExpressionStatement(statement) = statement else {
+        return None;
+    };
+    let Expression::AssignmentExpression(assigned) = &statement.expression else {
+        return None;
+    };
+    let target = assigned.left.as_member_expression()?;
+    let named = target.static_property_name().and_then(|found| found.as_str()) == Some(name);
+    named.then_some((target.object(), &assigned.right))
+}
+
+fn entity_argument(class: &Class) -> String {
+    let heritage = class.heritage.as_ref();
+    let list = heritage.and_then(|heritage| heritage.type_arguments.as_ref());
+    let Some(TSType::TSTypeReference(found)) = list.and_then(|list| list.params.first()) else {
+        return String::new();
+    };
+    match &found.type_name {
+        TSTypeName::IdentifierReference(id) => id.name.to_string(),
+        _ => String::new(),
+    }
 }
 
 impl<'a> World<'_, 'a> {
@@ -34,19 +66,13 @@ impl<'a> World<'_, 'a> {
         };
         let (mut module, mut class) = (module, class);
         for _ in 0..MAX_PARENTS {
-            let Some(heritage) = &class.heritage else { break };
-            match self.eval(module, &heritage.expression, &Env::new(), 1) {
+            match self.parent(module, class) {
                 Thing::Class(at, parent) => {
                     found.chain.push((at, parent));
                     (module, class) = (at, parent);
                 }
                 Thing::Package(source, name) => {
-                    if name == "PrismaClient" {
-                        let id = format!("class:{module}:{}", class.span.start);
-                        found.client = Some(Client::new(Some(Library::Prisma), id));
-                    }
-                    found.record = source == "typeorm" && name == "BaseEntity";
-                    found.model = name == "Model" && source.contains("sequelize");
+                    found.extends((module, class), &source, &name);
                     break;
                 }
                 _ => break,
@@ -55,16 +81,23 @@ impl<'a> World<'_, 'a> {
         found
     }
 
+    fn parent(&mut self, module: usize, class: &'a Class<'a>) -> Thing<'a> {
+        let Some(heritage) = &class.heritage else {
+            return Thing::Missing;
+        };
+        let env = Env::new();
+        let at = At {
+            module,
+            env: &env,
+            depth: 1,
+        };
+        self.eval(at, &heritage.expression)
+    }
+
     pub fn inherited_repository(&mut self, module: usize, class: &'a Class<'a>, method: &str) -> Option<Thing<'a>> {
         let chain = self.lineage(module, class).chain;
-        let declared = chain.iter().any(|(_, class)| {
-            class.body.body.iter().any(|element| match element {
-                ClassElement::MethodDefinition(found) => key_name(&found.key) == Some(method),
-                ClassElement::PropertyDefinition(found) => key_name(&found.key) == Some(method),
-                _ => false,
-            })
-        });
-        if declared {
+        let mut elements = chain.iter().flat_map(|(_, class)| &class.body.body);
+        if elements.any(|element| declares(element, method)) {
             return None;
         }
         chain.iter().find_map(|&(at, class)| self.repository_base(at, class))
@@ -80,162 +113,42 @@ impl<'a> World<'_, 'a> {
     }
 
     pub fn repository_base(&mut self, module: usize, class: &'a Class<'a>) -> Option<Thing<'a>> {
-        let heritage = class.heritage.as_ref()?;
-        let entity = heritage.type_arguments.as_ref().and_then(|list| list.params.first());
-        let entity = match entity {
-            Some(TSType::TSTypeReference(found)) => match &found.type_name {
-                TSTypeName::IdentifierReference(id) => id.name.to_string(),
-                _ => String::new(),
-            },
-            _ => String::new(),
+        let Thing::Package(source, name) = self.parent(module, class) else {
+            return None;
         };
-        match self.eval(module, &heritage.expression, &Env::new(), 1) {
-            Thing::Package(source, name) if source == "typeorm" && name == "Repository" => {
-                let text = self.module(module).text;
-                let body = &text[class.span.start as usize..class.span.end as usize];
-                let shown = body.contains("createEntityManager(") || body.contains(".manager)");
-                shown.then_some(Thing::Repository(Source::Default, entity))
-            }
-            _ => None,
+        if source != "typeorm" || name != "Repository" {
+            return None;
         }
+        let text = self.module(module).text;
+        let body = text.get(class.span.start as usize..class.span.end as usize)?;
+        let shown = body.contains("createEntityManager(") || body.contains(".manager)");
+        shown.then(|| Thing::Repository(Source::Default, entity_argument(class)))
     }
 
     pub fn assigned(
         &mut self,
-        module: usize,
+        at: At<'_, 'a>,
         constructor: &'a oxc_ast::ast::Function<'a>,
         name: &str,
-        env: &Env<'a>,
-        depth: usize,
     ) -> Option<Thing<'a>> {
         let body = constructor.body.as_ref()?;
         let value = body.statements.iter().find_map(|statement| {
-            let Statement::ExpressionStatement(statement) = statement else {
-                return None;
-            };
-            let Expression::AssignmentExpression(assigned) = &statement.expression else {
-                return None;
-            };
-            let target = assigned.left.as_member_expression()?;
-            let own = matches!(target.object(), Expression::ThisExpression(_));
-            (own && target.static_property_name().and_then(|found| found.as_str()) == Some(name))
-                .then_some(&assigned.right)
+            let (object, value) = assigned_to(statement, name)?;
+            matches!(object, Expression::ThisExpression(_)).then_some(value)
         })?;
-        Some(self.eval(module, value, env, depth + 1))
+        Some(self.eval(at.deeper(), value))
     }
 
-    pub fn injected(&mut self, module: usize, parameter: &'a FormalParameter<'a>, depth: usize) -> Option<Thing<'a>> {
-        let annotation = parameter.type_annotation.as_deref().map(|found| &found.type_annotation);
-        self.annotated(module, &parameter.decorators, annotation, depth)
-    }
-
-    pub fn annotated(
-        &mut self,
-        module: usize,
-        decorators: &'a [Decorator<'a>],
-        annotation: Option<&'a TSType<'a>>,
-        depth: usize,
-    ) -> Option<Thing<'a>> {
-        let source_at = |call: &oxc_ast::ast::CallExpression, index: usize| {
-            let named = call
-                .arguments
-                .get(index)
-                .and_then(|given| given.as_expression())
-                .and_then(text_of);
-            named.map_or(Source::Default, |name| match name {
-                "default" => Source::Default,
-                name => Source::Named(name.to_string()),
-            })
-        };
-        let first = |call: &'a oxc_ast::ast::CallExpression<'a>| {
-            call.arguments
-                .first()
-                .and_then(|given| given.as_expression())
-                .and_then(text_of)
-                .unwrap_or_default()
-        };
-        if let Some(call) = decorated(decorators, "InjectRepository") {
-            return Some(Thing::Repository(source_at(call, 1), first(call).to_string()));
-        }
-        if let Some(call) = decorated(decorators, "InjectEntityManager") {
-            return Some(Thing::Manager(source_at(call, 0)));
-        }
-        if let Some(call) = decorated(decorators, "InjectDataSource") {
-            let source = source_at(call, 0);
-            let mut client = (*Client::new(Some(Library::TypeOrm), "typeorm".to_string())).clone();
-            client.source = source;
-            return Some(Thing::Client(Rc::new(client)));
-        }
-        let mongoose = |world: &Self| {
-            let import = world.module(module).imports.get("InjectModel").cloned();
-            import.is_some_and(|import| import.source.contains("mongoose"))
-        };
-        if let Some(call) = decorated(decorators, "InjectModel").filter(|_| !mongoose(self)) {
-            return Some(Thing::Model(first(call).to_string()));
-        }
-        let TSType::TSTypeReference(reference) = annotation? else {
-            return None;
-        };
-        let TSTypeName::IdentifierReference(id) = &reference.type_name else {
-            return None;
-        };
-        let name = id.name.as_str();
-        let by_type = |library: Library| Some(Thing::Client(Client::new(Some(library), format!("type:{name}"))));
-        let current = self.module(module);
-        let from = current
-            .imports
-            .get(name)
-            .map(|import| import.source.clone())
-            .unwrap_or_default();
-        match name {
-            "PrismaClient" => by_type(Library::Prisma),
-            "Knex" => by_type(Library::Knex),
-            "Kysely" => by_type(Library::Kysely),
-            "Sequelize" if from.contains("sequelize") => by_type(Library::Sequelize),
-            "DataSource" if from == "typeorm" => by_type(Library::TypeOrm),
-            "EntityManager" if from == "typeorm" => Some(Thing::Manager(Source::Default)),
-            "EntityManager" | "SqlEntityManager" if from.starts_with("@mikro-orm") => by_type(Library::Mikro),
-            _ => {
-                if !current.imports.contains_key(name) && !current.tops.contains_key(name) {
-                    return None;
-                }
-                let found = match current.imports.contains_key(name) {
-                    true => self.imported(module, name, depth + 1),
-                    false => self.top(module, name, depth + 1),
-                };
-                match found {
-                    Thing::Class(at, class) => Some(Thing::Instance(at, class)),
-                    _ => None,
-                }
-            }
-        }
-    }
-
-    pub fn registry(
-        &mut self,
-        module: usize,
-        name: &str,
-        init: &'a Expression<'a>,
-        env: &Env<'a>,
-        depth: usize,
-    ) -> Option<Thing<'a>> {
+    pub fn registry(&mut self, at: At<'_, 'a>, name: &str, init: &'a Expression<'a>) -> Option<Thing<'a>> {
         if !matches!(init.get_inner_expression(), Expression::ObjectExpression(_)) {
             return None;
         }
-        let current = self.module(module);
+        let current = self.module(at.module);
         let value = current.program.body.iter().find_map(|statement| {
-            let Statement::ExpressionStatement(statement) = statement else {
-                return None;
-            };
-            let Expression::AssignmentExpression(assigned) = &statement.expression else {
-                return None;
-            };
-            let target = assigned.left.as_member_expression()?;
-            let own = matches!(target.object(), Expression::Identifier(id) if id.name == name);
-            (own && target.static_property_name().and_then(|found| found.as_str()) == Some("sequelize"))
-                .then_some(&assigned.right)
+            let (object, value) = assigned_to(statement, "sequelize")?;
+            matches!(object, Expression::Identifier(id) if id.name == name).then_some(value)
         })?;
-        match self.eval(module, value, env, depth + 1) {
+        match self.eval(at.deeper(), value) {
             Thing::Client(client) => Some(Thing::Registry(client)),
             _ => None,
         }
