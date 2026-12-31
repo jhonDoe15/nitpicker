@@ -56,9 +56,8 @@ function compare(
   config: NitpickerConfig,
   { projectRoot = repositoryRoot, stdout }: { projectRoot?: string; stdout?: Output } = {},
 ) {
-  return comparisonPolicy(
-    { ...runOf(config, projectRoot, stdout), repositoryRoot, base: { baseRef: 'main' } },
-    resolveComparison,
+  return comparisonPolicy({ ...runOf(config, projectRoot, stdout), repositoryRoot }, () =>
+    resolveComparison(repositoryRoot, 'main'),
   );
 }
 
