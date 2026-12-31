@@ -45,7 +45,7 @@ fn joins(context: &Context, node: Node) -> bool {
         || (signed_byte(context, left, 0) && low_clear(context, right, 0))
 }
 
-fn file_line(context: &Context, line: usize) -> String {
+pub fn file_line(context: &Context, line: usize) -> String {
     let file = context.file.path.rsplit(['/', '\\']).next().unwrap_or_default();
     format!("{file}:[line {line}]")
 }

@@ -1,4 +1,4 @@
-use crate::java::formatter::doc::{Fill, ZERO};
+use crate::java::formatter::doc::{AsLast, Fill, Manner, Opening, ZERO};
 use crate::java::formatter::syntax::{Node, NodeKind};
 use crate::java::formatter::visit::Visitor;
 use std::collections::VecDeque;
@@ -71,7 +71,8 @@ impl<'t> Visitor<'_, 't> {
 
     pub fn array_type(&mut self, node: &Node<'t>) {
         let (base, mut dimensions) = extracted(node, true);
-        self.builder.open(self.plus(4));
+        self.builder
+            .open(Opening::new(self.plus(4), Manner::Break, AsLast::Inner));
         self.scan(base);
         self.dimensions(&[], &mut dimensions);
         self.builder.close();
@@ -119,7 +120,7 @@ impl<'t> Visitor<'_, 't> {
         }
         let is_short = self.has_only_short(values);
         let is_filled = is_short || !is_in_annotation;
-        self.builder.open(self.plus(2));
+        self.open_values();
         self.opening_brace();
         let next = self.input.token_at(last.end);
         let has_comma = next.is_some_and(|token| self.input.of(token.tok) == ",");
@@ -137,7 +138,7 @@ impl<'t> Visitor<'_, 't> {
     }
 
     fn table(&mut self, values: &[Node<'t>], columns: usize) {
-        self.builder.open(self.plus(2));
+        self.open_values();
         self.token("{");
         self.builder.forced();
         for (at, row) in values.chunks(columns).enumerate() {
@@ -153,7 +154,22 @@ impl<'t> Visitor<'_, 't> {
         self.end_of_values();
     }
 
+    fn open_values(&mut self) {
+        if self.is_palantir {
+            self.builder.open(Opening::new(ZERO, Manner::Break, AsLast::Always));
+        }
+        self.builder
+            .open(Opening::new(self.plus(2), Manner::Break, AsLast::Always));
+    }
+
     fn end_of_values(&mut self) {
+        if self.is_palantir {
+            self.builder.close();
+            self.builder.unified("");
+            self.closing_brace();
+            self.builder.close();
+            return;
+        }
         let indent = self.plus(-2);
         self.builder.break_op(Fill::Unified, "", indent);
         self.builder.close();

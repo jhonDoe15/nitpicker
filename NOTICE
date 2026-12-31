@@ -48,6 +48,15 @@ Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apa
   in place of javac's. The files in engine/tests/fixtures/java-format/ were written for the engine, and those in
   engine/tests/expected/java-format/ are the tool's own output for them.
 
+palantir-java-format (https://github.com/palantir/palantir-java-format)
+(c) Copyright 2019 Palantir Technologies Inc. All rights reserved.
+Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt.
+
+  The java-format command in engine/src/java/formatter/ also ports what palantir-java-format 2.90.0 does in another way
+  than google-java-format, which it was derived from: the search for the best line breaks in engine/src/java/formatter/doc/
+  explore/, and the levels, comments and string wrapping it changed. It was rewritten in Rust. The files in
+  engine/tests/expected/java-format/palantir/ are the tool's own output for nitpicker's own fixtures.
+
 PMD (https://pmd.github.io)
 Copyright (c) 2003-2009, InfoEther, LLC. All rights reserved.
 Licensed under PMD's BSD-style license (a copy is in engine/licenses/PMD-BSD.txt); PMD's license file also carries

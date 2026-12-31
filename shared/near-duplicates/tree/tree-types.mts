@@ -1,5 +1,3 @@
-import type { ModelName, NamedTest } from '../../logic/typed/term-types.mts';
-
 export type TreeNode = {
   readonly kind: string;
   readonly children: readonly TreeNode[];
@@ -13,11 +11,6 @@ export type TreeNode = {
   readonly commutes?: true | undefined;
   readonly unstable?: true;
   readonly addressTaken?: true;
-  readonly bits?: number;
-  readonly signed?: true;
-  readonly model?: ModelName;
-  readonly helper?: NamedTest;
-  readonly operation?: string;
 };
 
 export type TreeFields = Omit<TreeNode, 'kind' | 'children'>;

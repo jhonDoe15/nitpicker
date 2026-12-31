@@ -1,8 +1,6 @@
-export type Range = readonly [number, number];
+type Range = readonly [number, number];
 
 export type ModelName = 'size' | 'index' | 'absolute' | 'random' | 'stable';
-
-export type NamedTest = { readonly name: string; readonly text: string };
 
 export type Term = {
   readonly kind: string;
@@ -16,18 +14,4 @@ export type Term = {
   readonly signed?: true;
   readonly bits?: number;
   readonly model?: ModelName;
-  readonly helper?: NamedTest;
 };
-
-export type Model = {
-  readonly integer?: true;
-  readonly bounded?: true;
-  readonly stable: boolean;
-  readonly reason: string;
-};
-
-export type WidthTag = { readonly bits: number; readonly signed: boolean };
-
-export type WidthLabel = 'byte' | 'short' | 'char' | 'int' | 'long';
-
-export type Verdict = 'true' | 'false' | 'open' | 'unreachable';

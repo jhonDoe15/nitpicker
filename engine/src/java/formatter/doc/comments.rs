@@ -4,7 +4,7 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 /// `/*name=*/` for a comment that names a parameter and has white space inside.
-pub fn parameter(input: &Input, tok: usize) -> Option<String> {
+fn parameter(input: &Input, tok: usize) -> Option<String> {
     static SHAPE: LazyLock<Regex> = LazyLock::new(|| {
         let space = r"[ \t\n\x0B\x0C\r]*";
         let start = r"\p{L}\p{Nl}\p{Sc}\p{Pc}";
@@ -18,12 +18,17 @@ pub fn parameter(input: &Input, tok: usize) -> Option<String> {
     Some(format!("/* {}= */", &found["name"]))
 }
 
+/// The comment of a parameter as google-java-format writes it; palantir-java-format leaves it.
+fn named(input: &Input, tok: usize, options: &Options) -> Option<String> {
+    (!options.is_palantir).then(|| parameter(input, tok)).flatten()
+}
+
 /// The comment as it stands in a line with other code.
-pub fn flat(input: &Input, tok: usize) -> String {
+pub fn flat(input: &Input, tok: usize, options: &Options) -> String {
     let text = input.of(tok);
     match input.toks[tok].kind {
         Kind::LineComment if !text.starts_with("// ") => format!("// {}", &text[2..]),
-        _ => parameter(input, tok).unwrap_or_else(|| text.to_string()),
+        _ => named(input, tok, options).unwrap_or_else(|| text.to_string()),
     }
 }
 
@@ -39,7 +44,7 @@ pub fn rewritten(input: &Input, tok: usize, column: usize, options: &Options) ->
                 .into_iter()
                 .map(|line| line.trim_end_matches(newlines::is_space));
             let lines: Vec<&str> = trimmed.collect();
-            parameter(input, tok).unwrap_or_else(|| match is_shaped_like_javadoc(&lines) {
+            named(input, tok, options).unwrap_or_else(|| match is_shaped_like_javadoc(&lines) {
                 true => indented_javadoc(&lines, column),
                 false => shifted(&lines, column),
             })

@@ -4,6 +4,7 @@
 //! `counterexample`: numbers that are real or whole, sums,
 //! products, comparisons, equalities, choices and yes/no unknowns. Every answer is exact: "true" and "false" are
 //! proofs, and "open" means a counterexample exists or the step budget ran out.
+pub mod asked;
 mod bits;
 pub mod cli;
 pub mod facts;

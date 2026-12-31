@@ -37,6 +37,10 @@ impl<'t> Visitor<'_, 't> {
             self.token("<");
             let indent = self.plus(4);
             self.type_parameters(&method.type_parameters, indent);
+            if self.is_palantir && !on_return.is_empty() {
+                self.builder.fill(" ");
+                self.annotations(std::mem::take(&mut on_return), false);
+            }
             is_after_first = true;
         }
         if let Some((base, dimensions)) = &mut returns {
@@ -45,14 +49,18 @@ impl<'t> Visitor<'_, 't> {
             }
             is_after_first = true;
             self.builder.open(self.plus_if(before_type));
-            self.builder.open(ZERO);
+            if !self.is_palantir {
+                self.builder.open(ZERO);
+            }
             if !on_return.is_empty() {
                 self.annotations(on_return, false);
                 self.builder.unified(" ");
             }
             self.scan(base);
             self.dimensions(&[], dimensions);
-            self.builder.close();
+            if !self.is_palantir {
+                self.builder.close();
+            }
         }
         if is_after_first {
             self.builder.tagged_break(Fill::Independent, " ", before_name);
@@ -91,7 +99,7 @@ impl<'t> Visitor<'_, 't> {
         if !method.is_compact {
             if !method.parameters.is_empty() || method.receiver.is_some() {
                 self.builder.fill("");
-                self.formals(method.receiver.as_ref(), &method.parameters);
+                self.formals(method.receiver.as_ref(), &method.parameters, false);
             }
             self.token(")");
         }
@@ -103,7 +111,12 @@ impl<'t> Visitor<'_, 't> {
             self.builder.open(self.plus(4));
             self.token("throws");
             self.builder.fill(" ");
-            self.list(&method.throws, ",", Fill::Unified);
+            let fill = if self.is_palantir {
+                Fill::Independent
+            } else {
+                Fill::Unified
+            };
+            self.list(&method.throws, ",", fill);
             self.builder.close();
         }
         let Some(default) = &method.default else {
@@ -137,7 +150,7 @@ impl<'t> Visitor<'_, 't> {
         self.closing_brace();
     }
 
-    pub fn formals(&mut self, receiver: Option<&Child<'t>>, parameters: &[Node<'t>]) {
+    pub fn formals(&mut self, receiver: Option<&Child<'t>>, parameters: &[Node<'t>], is_record: bool) {
         if receiver.is_none() && parameters.is_empty() {
             return;
         }
@@ -155,7 +168,19 @@ impl<'t> Visitor<'_, 't> {
                 self.builder.unified(" ");
             }
             let trailing = (at + 1 < parameters.len()).then_some(",");
-            self.declared_with(parameter, None, true, "=", trailing);
+            if !(is_record && self.is_palantir) {
+                self.declared_with(parameter, None, true, "=", trailing);
+                continue;
+            }
+            let annotation_break = self.builder.tag();
+            let apart = || Blank::If(vec![annotation_break]);
+            if at > 0 {
+                self.builder.blank(apart());
+            }
+            self.component(parameter, annotation_break, trailing);
+            if trailing.is_some() {
+                self.builder.blank(apart());
+            }
         }
         self.builder.close();
     }

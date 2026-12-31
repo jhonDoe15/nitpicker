@@ -2,16 +2,17 @@
 //! form and the reason for every dropped or merged operand, and fixed when the condition holds no comment or type
 //! syntax.
 mod candidates;
-mod guards;
-mod render;
-mod search;
-mod skeleton;
+pub mod guards;
+pub mod render;
+pub mod search;
+pub mod skeleton;
 
 use self::guards::GuardOptions;
-use self::render::render;
+use self::render::{C_STYLE, render};
 use self::search::find_shorter;
 use self::skeleton::{Leaf, skeleton_of};
 use crate::near::units::flat;
+use crate::solver::asked::Asked;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::decided::built::Built;
 use crate::typescript::rules::decided::scan::{Scan, inside};
@@ -152,12 +153,12 @@ fn check_top(top: Node, scan: &Scan, types: Option<&RefCell<Types>>, comments: &
         is_pinned: &is_narrowing_leaf,
         is_boolean: &is_boolean,
     };
-    let found = find_shorter(&skeleton, &options)?;
+    let found = find_shorter(&skeleton, &options, (&mut Asked::default(), C_STYLE))?;
     let (start, end) = (top.start(), top.end());
     let holds_type_syntax = top.descendants().iter().any(|node| TYPE_SYNTAX.contains(&node.kind()));
     let holds_comment = comments.iter().any(|(from, to)| *from >= start && *to <= end);
     let fix = (!holds_type_syntax && !holds_comment).then(|| {
-        render(&found.skeleton, &|leaf| {
+        render(&found.skeleton, C_STYLE, &|leaf| {
             let (from, to) = leaf.term.range.unwrap_or((0, 0));
             source[from as usize..to as usize].to_string()
         })

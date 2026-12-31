@@ -157,8 +157,6 @@ export function programOf(unit: Pick<NearUnit, 'file'>, tree: TreeNode): Program
     parameters,
     locals: new Map(),
     strictEquality: STRICT_EQUALITY_FILE.test(unit.file),
-    looseBooleans: false,
-    exactIntegers: false,
   };
   const state: State = { declared: [] };
   const statements = present(tree.children[2]).children;

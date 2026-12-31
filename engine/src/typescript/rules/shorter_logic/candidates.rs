@@ -1,5 +1,5 @@
-//! `shared/logic/shorter/candidates.mts`: every skeleton one step shorter, by dropping an operand of a chain or by
-//! merging two operands of a chain into one, smallest first.
+//! Every skeleton one step shorter, by dropping an operand of a chain or by merging
+//! two operands of a chain into one, smallest first.
 use super::skeleton::{Op, Skeleton, chain, leaves_of, skeleton_key};
 use std::collections::HashSet;
 

@@ -43,6 +43,8 @@ mod injection;
 pub(crate) mod jdk;
 mod kinds;
 pub mod lines;
+mod markup;
+mod origins;
 mod pattern;
 mod redos;
 mod servlet;
@@ -81,6 +83,8 @@ pub struct Value {
     /// An object that `new` made and no call has added to since: FindSecBugs knows its exact class, and makes it unknown
     /// when some JDK methods take it that leave other arguments alone (`jdk::Row::spoils_new`).
     pub made: bool,
+    /// Text that held a tag such as `<a>` in a constant, for POTENTIAL_XML_INJECTION (`markup`).
+    pub markup: bool,
 }
 
 /// The tag of values encoded for HTML, JavaScript, XML or URLs: no XSS finding.
@@ -104,18 +108,21 @@ impl Value {
         params: 0,
         tags: 0,
         made: false,
+        markup: false,
     };
     pub const UNKNOWN: Value = Value {
         level: Level::Unknown,
         params: 0,
         tags: 0,
         made: false,
+        markup: false,
     };
     pub const TAINTED: Value = Value {
         level: Level::Tainted,
         params: 0,
         tags: 0,
         made: false,
+        markup: false,
     };
 
     /// A value from no parameter that is safe anyway: it keeps no tags, and merging it changes no tags.
@@ -126,7 +133,10 @@ impl Value {
     /// The value with tags added; a plain safe value stays `SAFE`.
     pub fn tagged(self, tags: u8) -> Value {
         if self.plain() {
-            Value::SAFE
+            Value {
+                markup: self.markup,
+                ..Value::SAFE
+            }
         } else {
             Value {
                 tags: self.tags | tags,
@@ -149,6 +159,10 @@ impl Value {
             params: self.params | other.params,
             tags,
             made: self.made && other.made,
+            markup: match self.plain() && other.plain() {
+                true => self.markup || other.markup,
+                false => self.markup && other.markup,
+            },
         }
     }
 
@@ -159,6 +173,7 @@ impl Value {
             params: 0,
             tags: 0,
             made: false,
+            markup: false,
         };
         if self.params & THIS != 0 {
             found = found.merge(this);
@@ -168,6 +183,9 @@ impl Value {
                 found = found.merge(*argument);
             }
         }
-        found.tagged(self.tags)
+        Value {
+            markup: self.markup,
+            ..found.tagged(self.tags)
+        }
     }
 }

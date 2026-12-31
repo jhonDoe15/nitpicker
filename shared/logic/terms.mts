@@ -1,5 +1,5 @@
 import { foldTree } from '../traversal.mts';
-import type { Range, Term } from './typed/term-types.mts';
+import type { Term } from './typed/term-types.mts';
 
 const EQUALITY_FLIPS = new Map([
   ['==', '!='],
@@ -26,30 +26,6 @@ export function term(kind: string, value?: string, children: Term[] = []): Term 
   return { kind, value, children, range: undefined };
 }
 
-function withRange(node: Term, range: Range | undefined): Term {
-  return { ...node, range };
-}
-
-export function literal(value: string, range: Range | undefined): Term {
-  return withRange(term('literal', value), range);
-}
-
-export function not(operand: Term, range: Range | undefined = operand.range): Term {
-  return withRange(term('unary', '!', [operand]), range);
-}
-
-export function logical(
-  operator: string | undefined,
-  operands: Term[],
-  range: Range | undefined = operands[0]?.range,
-): Term {
-  return withRange(term('logical', operator, operands), range);
-}
-
-export function sameAnswer(first: Term, second: Term): Term {
-  return logical('||', [logical('&&', [first, second]), logical('&&', [not(first), not(second)])]);
-}
-
 export function foldTerm<Result>(
   root: Term,
   combine: (node: Term, results: Result[]) => Result,
@@ -72,26 +48,23 @@ export function isStatement(node: Term): boolean {
   return STATEMENT_KINDS.has(node.kind);
 }
 
-export function isComparison(node: Term | undefined): boolean {
+function isComparison(node: Term | undefined): boolean {
   return node?.kind === 'binary' && COMPARISONS.has(node.value);
 }
 
-export function isEquality(node: Term | undefined): boolean {
+function isEquality(node: Term | undefined): boolean {
   return node?.kind === 'binary' && node.value !== undefined && EQUALITY_FLIPS.has(node.value);
 }
 
-export function isBooleanLiteral(node: Term | undefined, value?: string): boolean {
-  return (
-    node?.kind === 'literal' &&
-    (value === undefined ? node.value === 'true' || node.value === 'false' : node.value === value)
-  );
+function isBooleanLiteral(node: Term): boolean {
+  return node.kind === 'literal' && (node.value === 'true' || node.value === 'false');
 }
 
-export function isNot(node: Term | undefined): boolean {
+function isNot(node: Term | undefined): boolean {
   return node?.kind === 'unary' && node.value === '!';
 }
 
-export function isLogical(node: Term | undefined, operator: string | undefined): boolean {
+function isLogical(node: Term | undefined, operator: string | undefined): boolean {
   return node?.kind === 'logical' && node.value === operator;
 }
 

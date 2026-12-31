@@ -1,4 +1,4 @@
-use crate::java::formatter::doc::{Blank, ZERO};
+use crate::java::formatter::doc::{AsLast, Blank, Manner, Opening, ZERO};
 use crate::java::formatter::syntax::{Node, NodeKind};
 use crate::java::formatter::visit::Visitor;
 
@@ -14,7 +14,7 @@ impl<'t> Visitor<'_, 't> {
         if has_braces {
             self.builder.space();
             self.opening_brace();
-            self.builder.open(ZERO);
+            self.builder.open(Opening::new(ZERO, Manner::Break, AsLast::Always));
         }
         self.builder.open(self.plus(2));
         let mut is_first = is_first;
@@ -35,7 +35,7 @@ impl<'t> Visitor<'_, 't> {
             }
             match variable {
                 Some(variable) => {
-                    let is_vertical = Self::has_arguments(&variable.modifiers.annotations);
+                    let is_vertical = self.is_palantir || Self::has_arguments(&variable.modifiers.annotations);
                     self.variables(&fragments, true, is_vertical);
                 }
                 None => self.scan(member),
@@ -60,6 +60,7 @@ impl<'t> Visitor<'_, 't> {
         self.builder.blank(Blank::No);
         self.builder.open(ZERO);
         if self.builder.peek() == ";" {
+            self.builder.has_failed |= self.is_palantir;
             self.builder.open(self.plus(2));
             self.drop_semicolons();
             self.builder.close();

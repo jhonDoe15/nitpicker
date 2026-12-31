@@ -1,5 +1,4 @@
-//! `effects.mts` and `effect-merge.mts`: what running some syntax may change (names it assigns, any member
-//! write, any call that is not pure), and which facts survive it.
+//! What running some syntax may change (names it assigns, any member write, any call that is not pure), and which facts survive it.
 use super::facts::Fact;
 use super::scan::{Scan, inside, pattern_names};
 use crate::typescript::rules::logic_terms::estree::is_pure_node;

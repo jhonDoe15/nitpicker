@@ -2,7 +2,6 @@
 //! test of `trivial`), UnencryptedSocketDetector, UnencryptedServerSocketDetector and WeakTLSDetector's
 //! DEFAULT_HTTP_CLIENT (`sockets`), InsecureSmtpSslDetector (`smtp`), and WeakTLSDetector's SSL_CONTEXT and
 //! LdapEntryPoisoningDetector (`values`, run with the crypto calls since they judge the same kind of value).
-//! AnonymousLdapDetector only reports at priority 3.
 mod smtp;
 mod sockets;
 mod trivial;

@@ -18,6 +18,8 @@ rules of a module to the engine and leaves PMD the rules it implements in Java (
   for engine code").
 - `src/project/`: what a runner needs in every language: nitpicker's globs, exceptions, identities and the report rows.
   `src/typescript/runner/` adds the policy, layout and files of a TypeScript project.
+- `src/conditions/`: the conditions that the code before them decides or that have a shorter form, the whole-number
+  operations that go wrong and the results that are misread (`condition-rules`)
 - `src/near/`: the near-duplicate search, and the units every language hands it (`src/near/units/`, see
   "Near-duplicate units").
 - `src/java/`: Java checks on the syntax tree (a set of Checkstyle checks, facts, metrics).
@@ -592,6 +594,7 @@ engine is found.
 | jdeps (class dependency graph)                                               | `java-class-edges`: the edges of `jdeps -verbose:class -filter:none`, read from the class files                                                                                     | the engine is off, has no binary, hands a class file or a missing folder back (exit status 3) or fails; the reason goes to stderr                                                                                                                                           | none left                                                                           |
 | nitpicker's source rules for Java and Kotlin                                 | `java-review`: the ten rules listed in `ENGINE_REVIEW_RULES` (`languages/java/adapters/review-rules/engine-rows/review-rows.mts`)                                                   | never: no other tool has them; with the engine off they leave a notice                                                                                                                                                                                                      |
 | the annotations that silence PMD, SpotBugs or Error Prone                    | `java-suppressions`: reported as `InlineSuppression`                                                                                                                                | never: with the engine off they leave a notice                                                                                                                                                                                                                              |
+| `decided-condition` and `shorter-condition` for Java, Kotlin, Python, Go and Rust, `integer-slip` for Java, Kotlin and Go, `result-slip` for every language but Rust | `condition-rules`: conditions that are decided or have a shorter form, and numbers that are misread                                                                                                                 | never: no other tool has it; with the engine off it leaves a notice                                                                                                                                                                                                         |
 | annotation facts of class path jars (test-only classes, unbound Spring keys) | `java-jar-annotations`: meta-annotations and the Spring property keys, read from the class files                                                                                    | the engine is off, has no binary, leaves a jar out (it cannot read the archive or a class) or fails                                                                                                                                                                         | none left                                                                           |
 | the formatter, detekt, Kotlin PSI                                            | nothing                                                                                                                                                                             | always                                                                                                                                                                                                                                                                      | not moved                                                                           |
 
@@ -1371,6 +1374,10 @@ name;` (or one with `#[path]`) declares in a listed file, also inside an inline 
   `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
   children; a block's last expression is a `return` in a function body.
   A node's `item` is the declared item its names stand for, and `converts` holds the types of a conversion.
+- `condition-rules --in <jsonl> --out <jsonl>`: finds the conditions that the code before them decides or
+  that have a shorter form, the whole-number operations that go wrong and the results that are misread, for the rules
+  each unit names, in the units `nearDuplicateUnits` lists. Each unit is a line with its fields and a line with
+  its tree; each output line is a finding, or the reason why the rule crashed on a unit.
 - `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` questions (`conditions`, `query`, `options`
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
   settle it. With `"explain": true` the result is a counterexample, the values of the named unknowns that break
@@ -1623,11 +1630,10 @@ Known differences:
 
 `decided-condition` asks whether the conditions before a test already decide it, and `shorter-condition`,
 `integer-slip` and the near-duplicate proofs ask questions of the same kind. The engine answers them with its own
-solver, so no foreign solver has to be built for, or shipped with, the engine targets. The checks written in
-TypeScript ask through `logic-decide`.
+solver, so no foreign solver has to be built for, or shipped with, the engine targets. The proofs, which
+are written in TypeScript, ask through `logic-decide`; `condition-rules` asks it directly.
 
-`solver::facts::solve_facts(conditions, query)` is `solveFacts`: the truth table of
-`shared/logic/propositional.mts` first (`table.rs`), then `solver::decide` when values matter. `decide` gives
+`solver::facts::solve_facts(conditions, query)` tries a truth table first (`table.rs`), then `solver::decide` when values matter. `decide` gives
 "true", "false", "open" or "unreachable", and works in four steps:
 
 1. `formula/encode.rs` gives every node of a term a number, a not-a-number flag and a truth value:
@@ -1699,7 +1705,7 @@ square of their size over 16 unknowns, from a budget of 20,000 steps. A countere
 The checks asked Z3 before the engine had a solver. Its answers were recorded, so the comparison still runs without it.
 `cargo test solver::` replays `tests/fixtures/solver/*.jsonl`: the 58 questions the rule's own tests put to Z3
 and 960 random ones (seed 2026, a quarter of the open answers kept). Each line also checks the truth
-table, `needsValues` and `solveFacts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` adds more files to the replay.
+table, `needs_values` and `solve_facts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` adds more files to the replay.
 `explain.jsonl` holds 79 questions that want a counterexample: the replay checks that the engine finds one where Z3
 does, proves there is none where Z3 finds none, and names the same unknowns.
 
@@ -3407,6 +3413,46 @@ patterns and the two of the next section give 8,862 rows that match SpotBugs. Th
   `ByteArrayOutputStream`, because none of them reaches a client by itself. One written to memory stays when the method
   uses a servlet response.
 
+#### Assertions, resource lookups, unsafe settings and tags (#2520)
+
+`practice/` holds five detectors that judge one construct on its own (fixtures `practice_assertions`,
+`practice_classes` and `practice_resources`), `misused/settings.rs` and `misused/typing.rs` two kinds of unsafe setting
+(fixture `misused_settings`), and `taint/markup.rs` the check of text appended to tags (fixtures `taint_markup` and
+`taint_markup_release8`). The module comments give what was measured for each. The patterns:
+
+- `AA_ASSERTION_OF_ARGUMENTS` (priority 3), `ASE_ASSERTION_WITH_SIDE_EFFECT` and `ASE_ASSERTION_WITH_SIDE_EFFECT_METHOD`
+  (3), `CI_CONFUSED_INHERITANCE` (3), `DM_NUMBER_CTOR` (2) and `UI_INHERITANCE_UNSAFE_GETRESOURCE` (1 to 3).
+  `DM_FP_NUMBER_CTOR` is always priority 3 and hidden.
+- `LDAP_ANONYMOUS` (3), `PERMISSIVE_CORS` (1, and 2 for a value of unknown origin), `JACKSON_UNSAFE_DESERIALIZATION`
+  (1), `TDES_USAGE` (3) and `POTENTIAL_XML_INJECTION` (2).
+
+Known differences, also with `--spotbugs-exact`:
+
+- A static method called in an `assert` is not reported. SpotBugs reports it for some classes and not for others.
+- SpotBugs takes a loop step after an `assert` that ends the loop body as part of the assertion; the engine does not.
+- SpotBugs sometimes takes the stores of a constructor for part of an assertion of another method; the engine does not.
+- A local that holds `DESede` and is not `final` counts for TDES_USAGE also where it is joined with a mode, as for
+  DES_USAGE.
+- `new Integer(x)` after `x++` or `x += 500` is reported although SpotBugs knows the value is not cached.
+- A tag written with unicode escapes, and a tag held only by a constant of another file whose name has a lower-case
+  letter, are not seen.
+- An anonymous bind whose setting name and `none` both come from the file's own names for constants of another file is
+  not seen.
+- An origin read from a static field that is not final is not followed to its initializer.
+
+The hardened engine also leaves out `assert on = true`, a method in an assertion whose first word only starts like a
+verb (`address()`), `this` as an argument in an assertion, a lookup of a constant name that starts with `/`, an appended
+value that was escaped in the same method and an origin that was looked up before it is sent back
+(`tests/spotbugs_practice_false_positives.rs`).
+
+Real code, the release jars of 42 open-source Java libraries with their sources, SpotBugs on the class files and the
+engine with `--spotbugs-exact` on the sources, same / missed / extra: `CI_CONFUSED_INHERITANCE` 259 / 0 / 0,
+`AA_ASSERTION_OF_ARGUMENTS` 283 / 15 / 1, `POTENTIAL_XML_INJECTION` 68 / 8 / 2, `DM_NUMBER_CTOR` 23 / 0 / 0,
+`UI_INHERITANCE_UNSAFE_GETRESOURCE` 8 / 0 / 1, `PERMISSIVE_CORS` 3 / 0 / 0, both `ASE_*` 5 / 8 / 0 and `LDAP_ANONYMOUS`
+1 / 0 / 0; `JACKSON_UNSAFE_DESERIALIZATION` and `TDES_USAGE` find nothing there. Not counted are the assertions that the
+build of hibernate-core adds to its class files (853 and 1,168 findings), which its sources do not hold. The hardened
+engine reports 629 of the 650.
+
 ### Untrusted input patterns (FindSecBugs)
 
 `OBJECT_DESERIALIZATION` (#2990, `src/java/spotbugs/serial/deserialization.rs`), `REDOS` (#2991,
@@ -3446,7 +3492,7 @@ DigestUtils(…)`.
   `/GCM/`, `/CCM/`, `/EAX/`, `/OCB/`, `/CWC/` or `/GCM-SIV/`; ECB_MODE for `AES`, `DES` or `DESede` alone or
   followed by `/ECB/`; PADDING_ORACLE when the name holds `/CBC/PKCS5Padding` (all priority 1, case kept).
 - DES_USAGE (`DES` or `DES/…` in any case) and RSA_NO_PADDING (`RSA/…/NoPadding`) for `Cipher.getInstance` and
-  `KeyGenerator.getInstance`, priority 2. TDES_USAGE is priority 3 and never shown.
+  `KeyGenerator.getInstance`, priority 2. TDES_USAGE does the same for `DESede`, priority 3.
 - The name is what SpotBugs' operand stack knows: constants, `+` of known parts, `toString()` and `intern()` of
   one, a `?:` with the same string on both sides, a local whose reaching stores all give one string, and a field
   whose stores in the whole run all give one string (an instance field also needs every constructor not starting
@@ -3515,7 +3561,7 @@ Eight FindSecBugs patterns of TLS, sockets, mail and LDAP settings (#2534, `src/
   six-argument `SearchControls` constructor, written against `SearchControls` itself (a direct subclass's
   `super(..)` counts).
 - SSL_CONTEXT and LDAP_ENTRY_POISONING judge the value as the crypto names are judged: `boolean` constants, locals
-  and fields are followed as strings are. LDAP_ANONYMOUS is priority 3 and never shown.
+  and fields are followed as strings are. LDAP_ANONYMOUS is judged in `misused/settings.rs`.
 
 Labs: all findings and places the same. Nacos (the comparison code base with such findings): WEAK_TRUST_MANAGER 3
 and UNENCRYPTED_SERVER_SOCKET 1, same / missed / extra 4 / 0 / 0.

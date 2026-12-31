@@ -1,5 +1,5 @@
 use super::Visitor;
-use crate::java::formatter::doc::ZERO;
+use crate::java::formatter::doc::{AsLast, Manner, Opening, ZERO};
 use crate::java::formatter::syntax::{Child, Node, NodeKind};
 
 impl<'t> Visitor<'_, 't> {
@@ -8,7 +8,7 @@ impl<'t> Visitor<'_, 't> {
             && !matches!(value.kind, NodeKind::Assign("=", ..))
         {
             let is_array = matches!(value.kind, NodeKind::NewArray { .. });
-            self.builder.open(if is_array { ZERO } else { self.plus(4) });
+            self.open_value(is_array, AsLast::Inner);
             self.token("@");
             self.scan(name);
             self.token("(");
@@ -24,8 +24,10 @@ impl<'t> Visitor<'_, 't> {
         self.token("@");
         self.scan(name);
         if arguments.is_empty() {
-            self.builder.guess("(");
-            self.builder.guess(")");
+            if self.builder.peek() == "(" {
+                self.token("(");
+                self.token(")");
+            }
             self.builder.close();
             return;
         }
@@ -52,12 +54,18 @@ impl<'t> Visitor<'_, 't> {
         self.builder.close();
     }
 
+    fn open_value(&mut self, is_array: bool, as_last: AsLast) {
+        let indent = if is_array { ZERO } else { self.plus(4) };
+        let manner = Manner::BreakLast { keeps_indent: true };
+        self.builder.open(Opening::new(indent, manner, as_last));
+    }
+
     fn annotation_argument(&mut self, argument: &Node<'t>) {
         let NodeKind::Assign(_, name, value) = &argument.kind else {
             return self.annotation_value(argument);
         };
         let is_array = matches!(value.kind, NodeKind::NewArray { .. });
-        self.builder.open(if is_array { ZERO } else { self.plus(4) });
+        self.open_value(is_array, AsLast::Simple);
         self.scan(name);
         self.builder.space();
         self.token("=");

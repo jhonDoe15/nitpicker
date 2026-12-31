@@ -75,7 +75,7 @@ impl<'t> Visitor<'_, 't> {
         if !declared.components.is_empty() {
             self.builder.fill("");
         }
-        self.formals(None, &declared.components);
+        self.formals(None, &declared.components, true);
         self.token(")");
         self.header_types("implements", &declared.interfaces);
         self.builder.close();
