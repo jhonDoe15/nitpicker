@@ -4,14 +4,15 @@ mod expressions;
 mod statements;
 mod values;
 
-use super::answers::{Answering, Entry, Facts, Found};
 use super::load::Project;
 use super::models::Models;
+use super::state::answering::{Answering, Entry, Facts, Found};
 use super::value::{Closure, Heap, Scope, Value};
+use crate::typescript::syntax::Function;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-pub use calls::root;
+pub use calls::{Given, Method, MethodCall};
 pub use values::copies::Exposed;
 
 /// How deep calls are followed, and how much one entry may run.
@@ -35,6 +36,31 @@ pub struct Frame {
     pub stopped: bool,
     /// The variable that the `if` without an `else` around this code tests for being there.
     pub tested: Option<String>,
+}
+
+impl Frame {
+    pub fn new(module: usize, scope: Scope) -> Frame {
+        Frame {
+            module,
+            scope,
+            this: None,
+            answers: false,
+            returned: Vec::new(),
+            branches: 0,
+            stopped: false,
+            tested: None,
+        }
+    }
+
+    /// A function of the code, as a value that remembers where it is written.
+    pub fn closure(&self, function: Arc<Function>) -> Value {
+        Value::Function(Arc::new(Closure {
+            function,
+            module: self.module,
+            scope: self.scope,
+            this: self.this.clone().map(Box::new),
+        }))
+    }
 }
 
 pub struct Machine<'p> {
@@ -168,36 +194,37 @@ impl<'p> Machine<'p> {
     fn resolved_export(&mut self, module: usize, name: &str, depth: usize) -> Option<Value> {
         let project = self.project;
         let source = &project.modules[module];
-        if let Some((_, local)) = source.exports.iter().find(|(exported, _)| exported == name) {
-            let scope = self.module(module);
-            if let Some(holder) = self.holding(scope, local) {
-                return Some(self.scopes[holder].values[local].clone());
-            }
-            return self.imported(module, local);
+        match source.exports.iter().find(|(exported, _)| exported == name) {
+            Some((_, local)) => self.local_export(module, local),
+            None if depth > 6 => None,
+            None => self.re_export(module, name, depth),
         }
-        for (exported, imported, from) in &source.re_exports {
-            if depth > 6 || exported.as_deref().is_some_and(|exported| exported != name) {
+    }
+
+    fn local_export(&mut self, module: usize, local: &str) -> Option<Value> {
+        let scope = self.module(module);
+        if let Some(holder) = self.holding(scope, local) {
+            return Some(self.scopes[holder].values[local].clone());
+        }
+        self.imported(module, local)
+    }
+
+    fn re_export(&mut self, module: usize, name: &str, depth: usize) -> Option<Value> {
+        let project = self.project;
+        for (exported, imported, from) in &project.modules[module].re_exports {
+            if exported.as_deref().is_some_and(|exported| exported != name) {
                 continue;
             }
             let Some(target) = project.imported(module, from) else {
                 continue;
             };
             let wanted = imported.as_deref().unwrap_or(name);
-            if let Some(found) = self.exported(target, wanted, depth + 1) {
-                return Some(found);
+            let found = self.exported(target, wanted, depth + 1);
+            if found.is_some() {
+                return found;
             }
         }
         None
-    }
-
-    pub fn closure(&mut self, function: Arc<crate::typescript::syntax::Function>, frame: &Frame) -> Value {
-        let this = frame.this.clone().map(Box::new);
-        Value::Function(Arc::new(Closure {
-            function,
-            module: frame.module,
-            scope: frame.scope,
-            this,
-        }))
     }
 
     /// Runs a function and gives what it returns.
@@ -209,25 +236,23 @@ impl<'p> Machine<'p> {
         }
         self.running.push(key);
         self.depth += 1;
+        let returned = self.body(closure, arguments, answers);
+        self.depth -= 1;
+        self.running.pop();
+        returned.into_iter().fold(Value::Unknown, Value::union)
+    }
+
+    fn body(&mut self, closure: &Closure, arguments: &[Value], answers: bool) -> Vec<Value> {
         let scope = self.scope(Some(closure.scope));
-        let mut frame = Frame {
-            module: closure.module,
-            scope,
-            this: closure.this.as_deref().cloned(),
-            answers,
-            returned: Vec::new(),
-            branches: 0,
-            stopped: false,
-            tested: None,
-        };
+        let mut frame = Frame::new(closure.module, scope);
+        frame.this = closure.this.as_deref().cloned();
+        frame.answers = answers;
         let function = closure.function.clone();
         for (at, parameter) in function.params.iter().enumerate() {
             let value = arguments.get(at).cloned().unwrap_or(Value::Unknown);
             self.bind(&mut frame, &parameter.pattern, value);
         }
         self.run(&mut frame, &function.body);
-        self.depth -= 1;
-        self.running.pop();
-        frame.returned.into_iter().fold(Value::Unknown, Value::union)
+        frame.returned
     }
 }

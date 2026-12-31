@@ -2,6 +2,7 @@ import ast
 import copy
 import gc
 import importlib
+import importlib.util
 import json
 import os
 import tempfile
@@ -17,6 +18,14 @@ nitpicker_rules = importlib.import_module("rules.nitpicker_rules")
 forked = importlib.import_module("workers.forked")
 kept = importlib.import_module("walking.kept")
 source_lines = importlib.import_module("source_lines")
+_spec = importlib.util.spec_from_file_location(
+    "definition-facts",
+    Path(__file__).resolve().parents[2] / "adapters" / "definition-facts.py",
+)
+assert _spec is not None
+assert _spec.loader is not None
+definition_facts = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(definition_facts)
 
 LIMIT = "NITPICKER_MAX_PARALLEL"
 Checked = tuple[list[object], list[object]]
@@ -116,6 +125,23 @@ def unparsed(item: str | int) -> Checked:
 
 
 class ScanTest(unittest.TestCase):
+    def test_facts_cover_what_parses_and_name_what_does_not(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            written(root)
+            entries = [[relative, []] for relative in [*FILES, "../outside.py"]]
+            request = Path(root) / "request.jsonl"
+            lines = [{"root": root}, *entries]
+            request.write_text(
+                "".join(f"{json.dumps(line)}\n" for line in lines), encoding="utf-8"
+            )
+            with mock.patch("sys.stdout") as out, mock.patch("sys.stderr") as err:
+                definition_facts.main(str(request))
+        scanned = json.loads("".join(call.args[0] for call in out.write.call_args_list))
+        unread = [line.split(":")[0] for line in err.writelines.call_args.args[0]]
+        read = ["shop/__init__.py", "shop/price.py", "shop/tax.py"]
+        self.assertEqual(sorted(scanned), read)
+        self.assertEqual(sorted(unread), ["../outside.py", "shop/broken.py"])
+
     def test_a_segment_is_the_one_the_standard_library_cuts(self) -> None:
         nodes = [
             (source, node)

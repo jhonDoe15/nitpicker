@@ -2,6 +2,7 @@ use super::address::{Address, address};
 use super::elsewhere::{Config, Middleware, Source};
 use super::requests::{Alt, Method, Request, agree};
 use super::routes::{Accepted, Endpoint, Kind, Node, Segment, lookup};
+use crate::wording::quoted_list;
 use std::collections::BTreeSet;
 
 const ASSETS: [&str; 24] = [
@@ -144,14 +145,6 @@ fn missing(app: &App, others: &Others, address: &Address, segments: &[Segment]) 
     Some(Wrong { subject, message })
 }
 
-fn listed(methods: &[String]) -> String {
-    let quoted: Vec<String> = methods.iter().map(|method| format!("`{method}`")).collect();
-    match quoted.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-        _ => quoted.concat(),
-    }
-}
-
 fn refusing<'a>(app: &'a App, segments: &[Segment], method: &str) -> Option<(&'a str, &'a [String])> {
     let hits = lookup(&app.endpoints, segments);
     let all = hits.iter().all(|hit| match &hit.endpoint.kind {
@@ -183,7 +176,7 @@ fn refused(app: &App, address: &Address, segments: &[Segment], method: &str, is_
         };
         format!(
             "`{file}` accepts only {}. {send}, or handle `{method}` in that file.",
-            listed(accepted)
+            quoted_list(accepted)
         )
     };
     Some(Wrong {

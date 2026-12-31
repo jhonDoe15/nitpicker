@@ -32,7 +32,7 @@ pub struct Node {
 
 impl Node {
     /// A node of another language's tree, which names no fields.
-    pub fn unfielded(kind: &'static str, start: usize, end: usize, parent: u32) -> Node {
+    pub fn unfielded(kind: &'static str, (start, end): (usize, usize), parent: u32) -> Node {
         let (children, marks) = (Vec::new(), String::new());
         Node {
             kind,

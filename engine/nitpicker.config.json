@@ -5,8 +5,20 @@
   "exceptions": [
     {
       "rule": "file-lines-limit",
-      "paths": ["src/java/errorprone/mod.rs", "src/typescript/rules/mod.rs"],
-      "reason": "Each holds a table of checks, Error Prone's and the TypeScript rules', so a new check adds a line to it."
+      "paths": ["src/java/errorprone/mod.rs", "src/typescript/rules/mod.rs", "src/cli/help.rs"],
+      "reason": "Each holds a table, of Error Prone's checks, the TypeScript rules or the help text of each command, so a new one adds a line to it."
+    },
+    {
+      "rule": "function-complexity-limit",
+      "paths": ["src/main.rs"],
+      "function": "run",
+      "reason": "It is the table of commands, so a new command adds a branch to it."
+    },
+    {
+      "rule": "function-lines-limit",
+      "paths": ["src/main.rs"],
+      "function": "run",
+      "reason": "It is the table of commands, so a new command adds a line to it."
     }
   ]
 }

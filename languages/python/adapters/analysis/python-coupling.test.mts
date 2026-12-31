@@ -478,9 +478,9 @@ describe('scanning imports on the engine', () => {
 
   it('identifies an unavailable engine as a coupling failure', () => {
     const context = scanContext(['src/app/a.py']);
-    expect(() => scanImports({ ...context, env: { NITPICKER_ENGINE: 'off' } })).toThrow(
-      expect.objectContaining({ rule: 'coupling-failed' }),
-    );
+    expect(() => {
+      scanImports({ ...context, env: { NITPICKER_ENGINE: 'off' } });
+    }).toThrow(expect.objectContaining({ rule: 'coupling-failed' }));
   });
 
   it('does not start the engine when there is nothing to scan', () => {

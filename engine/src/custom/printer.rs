@@ -177,10 +177,10 @@ fn rust(path: &str, text: &str) -> Result<String, String> {
         above: Default::default(),
         patterns: Default::default(),
     };
-    syntax_tree(text, RustTree::of(&file))
+    Ok(syntax_tree(text, &RustTree::of(&file)))
 }
 
-fn syntax_tree(text: &str, built: crate::rust::tree::RustTree) -> Result<String, String> {
+fn syntax_tree(text: &str, built: &crate::rust::tree::RustTree) -> String {
     use crate::rust::tree::ROOT;
     let mut out = String::new();
     let mut stack: Vec<(u32, usize)> = built
@@ -205,7 +205,20 @@ fn syntax_tree(text: &str, built: crate::rust::tree::RustTree) -> Result<String,
         out.push('\n');
         stack.extend(node.children.iter().rev().map(|kid| (*kid, depth + 1)));
     }
-    Ok(out)
+    out
+}
+
+fn named_by(path: &str) -> Language {
+    let lower = path.to_ascii_lowercase();
+    if lower.ends_with(".py") || lower.ends_with(".pyi") {
+        Language::Python
+    } else if lower.ends_with(".java") {
+        Language::Java
+    } else if lower.ends_with(".rs") {
+        Language::Rust
+    } else {
+        Language::TypeScript
+    }
 }
 
 pub fn print_tree(args: &[String]) {
@@ -226,17 +239,7 @@ pub fn print_tree(args: &[String]) {
         }
     }
     let path = &arguments.required(path, "<file>");
-    let lower = path.to_ascii_lowercase();
-    let by_name = if lower.ends_with(".py") || lower.ends_with(".pyi") {
-        Language::Python
-    } else if lower.ends_with(".java") {
-        Language::Java
-    } else if lower.ends_with(".rs") {
-        Language::Rust
-    } else {
-        Language::TypeScript
-    };
-    let language = language.unwrap_or(by_name);
+    let language = language.unwrap_or_else(|| named_by(path));
     let Some(text) = crate::engine::source::read_text(std::path::Path::new(path)) else {
         crate::cli::fail(&format!("cannot read {path}"))
     };
@@ -246,7 +249,7 @@ pub fn print_tree(args: &[String]) {
         }
         (true, language) => super::plugin::rules::view::plugin_view(path, &text, language == Language::Java),
         (false, Language::Java) => java(path, &text),
-        (false, Language::Python) => crate::python::tree::parse(&text).and_then(|tree| syntax_tree(&text, tree)),
+        (false, Language::Python) => crate::python::tree::parse(&text).map(|tree| syntax_tree(&text, &tree)),
         (false, Language::Rust) => rust(path, &text),
         (false, _) => Ok(estree(path, &text)),
     };

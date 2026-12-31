@@ -175,6 +175,25 @@ fn chained(element: &ChainElement) -> Kind {
     }
 }
 
+/// A value written out in the code; anything else is not followed.
+fn literal(expression: &Expression) -> Kind {
+    match expression {
+        Expression::NumericLiteral(number) => Kind::Number(number.value),
+        Expression::BooleanLiteral(boolean) => Kind::Bool(boolean.value),
+        Expression::NullLiteral(_) => Kind::Null,
+        Expression::StringLiteral(text) => Kind::Text(text.value.as_str().unwrap_or_default().to_string()),
+        Expression::TemplateLiteral(template) => {
+            let (texts, holes) = quasis(template);
+            Kind::Template(texts, holes)
+        }
+        Expression::TaggedTemplateExpression(tagged) => {
+            let (texts, holes) = quasis(&tagged.quasi);
+            Kind::Tagged(boxed(&tagged.tag), texts, holes)
+        }
+        _ => Kind::Unknown,
+    }
+}
+
 pub fn node(expression: &Expression) -> Node {
     let expression = expression.get_inner_expression();
     let at = expression.span().start;
@@ -195,18 +214,6 @@ pub fn node(expression: &Expression) -> Node {
         ),
         Expression::NewExpression(new) => Kind::New(boxed(&new.callee), new.arguments.iter().map(argument).collect()),
         Expression::ChainExpression(chain) => chained(&chain.expression),
-        Expression::NumericLiteral(number) => Kind::Number(number.value),
-        Expression::BooleanLiteral(boolean) => Kind::Bool(boolean.value),
-        Expression::NullLiteral(_) => Kind::Null,
-        Expression::StringLiteral(text) => Kind::Text(text.value.as_str().unwrap_or_default().to_string()),
-        Expression::TemplateLiteral(template) => {
-            let (texts, holes) = quasis(template);
-            Kind::Template(texts, holes)
-        }
-        Expression::TaggedTemplateExpression(tagged) => {
-            let (texts, holes) = quasis(&tagged.quasi);
-            Kind::Tagged(boxed(&tagged.tag), texts, holes)
-        }
         Expression::ObjectExpression(object) => Kind::Object(object.properties.iter().map(entry).collect()),
         Expression::ArrayExpression(array) => Kind::Array(array.elements.iter().map(element).collect()),
         Expression::BinaryExpression(binary) => {
@@ -236,7 +243,7 @@ pub fn node(expression: &Expression) -> Node {
         Expression::SequenceExpression(sequence) => Kind::Many(sequence.expressions.iter().map(node).collect()),
         Expression::JSXElement(element) => Kind::Element(Box::new(super::markup::element(element))),
         Expression::JSXFragment(fragment) => Kind::Many(super::markup::children(&fragment.children)),
-        _ => Kind::Unknown,
+        other => literal(other),
     };
     Node { at, kind }
 }

@@ -1,6 +1,7 @@
-use crate::typescript::stored_secrets::eval::Machine;
+use crate::typescript::stored_secrets::eval::{Frame, Machine};
 use crate::typescript::stored_secrets::names::may_be_secret;
 use crate::typescript::stored_secrets::value::{Id, Object, Row, Value};
+use crate::typescript::syntax::Class;
 
 impl Machine<'_> {
     pub fn member(&mut self, value: &Value, name: &str) -> Value {
@@ -19,22 +20,7 @@ impl Machine<'_> {
                 };
                 Value::Package(source.clone(), path)
             }
-            Value::Class(class, module) => {
-                let property = class.properties.iter().find(|property| property.name == name);
-                let value = property.and_then(|property| property.value.clone());
-                let (module, class) = (*module, class.clone());
-                match value {
-                    Some(node) => {
-                        let mut frame = self.frame_of(module);
-                        self.eval(&mut frame, &node)
-                    }
-                    None => {
-                        let method = class.methods.iter().find(|method| method.name == name).cloned();
-                        let frame = self.frame_of(module);
-                        method.map_or(Value::Unknown, |method| self.closure(method, &frame))
-                    }
-                }
-            }
+            Value::Class(class, module) => self.of_class(&class.clone(), *module, name),
             Value::Request(id) => match name {
                 "user" => self.user(*id),
                 _ => Value::Unknown,
@@ -43,19 +29,21 @@ impl Machine<'_> {
         }
     }
 
-    pub fn frame_of(&mut self, module: usize) -> crate::typescript::stored_secrets::eval::Frame {
+    fn of_class(&mut self, class: &Class, module: usize, name: &str) -> Value {
+        let property = class.properties.iter().find(|property| property.name == name);
+        if let Some(node) = property.and_then(|property| property.value.clone()) {
+            let mut frame = self.frame_of(module);
+            return self.eval(&mut frame, &node);
+        }
+        let method = class.methods.iter().find(|method| method.name == name).cloned();
+        let frame = self.frame_of(module);
+        method.map_or(Value::Unknown, |method| frame.closure(method))
+    }
+
+    pub fn frame_of(&mut self, module: usize) -> Frame {
         let scope = self.module(module);
         let scope = self.scope(Some(scope));
-        crate::typescript::stored_secrets::eval::Frame {
-            module,
-            scope,
-            this: None,
-            answers: false,
-            returned: Vec::new(),
-            branches: 0,
-            stopped: false,
-            tested: None,
-        }
+        Frame::new(module, scope)
     }
 
     /// What `req.user` holds: what the middleware of the route put there, or else what the sign-in of the app loads.
@@ -84,9 +72,10 @@ impl Machine<'_> {
         if row.open && !row.removed.iter().any(|gone| gone == name) {
             row.add(name);
         }
-        match row.secrets.iter().any(|column| column == name) {
-            true => Value::Secret(name.to_string(), id),
-            false => Value::Copied(id),
+        if row.secrets.iter().any(|column| column == name) {
+            Value::Secret(name.to_string(), id)
+        } else {
+            Value::Copied(id)
         }
     }
 
@@ -108,24 +97,27 @@ impl Machine<'_> {
                 Ok(_) => items,
                 Err(_) => Value::Unknown,
             },
-            Object::Instance { class, module, fields } => {
-                if let Some((_, value)) = fields.iter().find(|(field, _)| field == name) {
-                    return value.clone();
-                }
-                let method = class.methods.iter().find(|method| method.name == name).cloned();
-                if let Some(method) = method {
-                    let mut frame = self.frame_of(module);
-                    frame.this = Some(Value::Ref(id));
-                    return self.closure(method, &frame);
-                }
-                let property = class.properties.iter().find(|property| property.name == name);
-                let Some(node) = property.and_then(|property| property.value.clone()) else {
-                    return Value::Unknown;
-                };
-                let mut frame = self.frame_of(module);
-                frame.this = Some(Value::Ref(id));
-                self.eval(&mut frame, &node)
-            }
+            Object::Instance { class, module, fields } => match fields.iter().find(|(field, _)| field == name) {
+                Some((_, value)) => value.clone(),
+                None => self.declared_member((&class, module), id, name),
+            },
+        }
+    }
+
+    /// A method or property of the class of an instance.
+    fn declared_member(&mut self, (class, module): (&Class, usize), id: Id, name: &str) -> Value {
+        let method = class.methods.iter().find(|method| method.name == name).cloned();
+        let property = class.properties.iter().find(|property| property.name == name);
+        let node = property.and_then(|property| property.value.clone());
+        if method.is_none() && node.is_none() {
+            return Value::Unknown;
+        }
+        let mut frame = self.frame_of(module);
+        frame.this = Some(Value::Ref(id));
+        match (method, node) {
+            (Some(method), _) => frame.closure(method),
+            (None, Some(node)) => self.eval(&mut frame, &node),
+            (None, None) => Value::Unknown,
         }
     }
 

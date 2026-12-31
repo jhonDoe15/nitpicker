@@ -1,5 +1,4 @@
 import type { FakeCall } from '../typed/fake-call.mts';
-import { parseFacts } from '../typed/json-views.mts';
 import { exists, lines, out, read, readOr, valueOf, write } from './call.mts';
 
 const DESIGN_FACTS = 'design-facts.json';

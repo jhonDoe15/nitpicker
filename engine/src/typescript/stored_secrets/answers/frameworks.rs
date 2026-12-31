@@ -1,8 +1,9 @@
 //! Route registrations, procedures and the writes that send something.
-use super::{Answering, Entry};
-use crate::typescript::stored_secrets::eval::{Frame, Machine, root};
-use crate::typescript::stored_secrets::value::{Object, Responder, Schema, Value};
-use crate::typescript::syntax::{Kind, Node};
+use crate::typescript::stored_secrets::eval::{Frame, Machine};
+use crate::typescript::stored_secrets::state::answering::{Answering, Entry};
+use crate::typescript::stored_secrets::value::{Closure, Object, Responder, Schema, Value};
+use crate::typescript::syntax::{Kind, Node, Pattern};
+use std::sync::Arc;
 
 const VERBS: &[&str] = &["get", "post", "put", "patch", "delete", "all", "options", "head"];
 
@@ -35,6 +36,30 @@ fn is_function(node: &Node) -> bool {
     )
 }
 
+/// Whether the call registers a route: on an app or a router, or on what `route()` gives.
+fn is_route(object: &Node, nodes: &[Node]) -> bool {
+    let routed = matches!(&object.kind, Kind::Call(inner, _)
+        if matches!(&inner.kind, Kind::Member(_, route) if route == "route"));
+    routed || nodes.len() >= 2 && nodes.first().is_some_and(|first| is_router(object, first))
+}
+
+/// What stands between the path and the handler of a route.
+fn middle_of(nodes: &[Node]) -> &[Node] {
+    let start = usize::from(matches!(
+        nodes.first(),
+        Some(Node {
+            kind: Kind::Text(_),
+            ..
+        })
+    ));
+    nodes.get(start..nodes.len().saturating_sub(1)).unwrap_or_default()
+}
+
+/// Whether the call is `procedure.query(handler)` of tRPC.
+fn is_procedure(object: &Node, name: &str, nodes: &[Node]) -> bool {
+    matches!(name, "query" | "mutation" | "subscription") && object.root().ends_with("rocedure") && nodes.len() == 1
+}
+
 impl Machine<'_> {
     /// The call, if it hands a handler to a framework.
     pub fn framework(&mut self, frame: &mut Frame, callee: &Node, nodes: &[Node]) -> Option<Value> {
@@ -42,41 +67,39 @@ impl Machine<'_> {
             Kind::Name(name) if matches!(name.as_str(), "defineEventHandler" | "eventHandler") => {
                 Some(self.handled(frame, nodes.first()?, Answering::default()))
             }
-            Kind::Member(object, name) if name == "handler" && root(object) == "createServerFn" => {
-                Some(self.handled(frame, nodes.last()?, Answering::default()))
-            }
-            Kind::Member(object, name)
-                if matches!(name.as_str(), "query" | "mutation" | "subscription")
-                    && root(object).ends_with("rocedure")
-                    && nodes.len() == 1 =>
-            {
-                let answering = self.output(frame, object);
-                Some(self.handled(frame, &nodes[0], answering))
-            }
-            Kind::Member(object, name) if name == "deserializeUser" && root(object) == "passport" => {
-                if let Value::Function(closure) = self.eval(frame, nodes.first()?) {
-                    self.facts.deserialized = true;
-                    self.invoke(&closure, &[Value::Unknown, Value::Done], false);
-                }
-                Some(Value::Unknown)
-            }
-            Kind::Member(object, name) if VERBS.contains(&name.as_str()) => {
-                let handler = nodes.last().filter(|node| is_function(node))?;
-                let first = nodes.first()?;
-                let routed = matches!(&object.kind, Kind::Call(inner, _)
-                    if matches!(&inner.kind, Kind::Member(_, route) if route == "route"));
-                if !(routed || nodes.len() >= 2 && is_router(object, first)) {
-                    return None;
-                }
-                let middle: &[Node] = match first.kind {
-                    Kind::Text(_) => &nodes[1..nodes.len() - 1],
-                    _ => &nodes[..nodes.len() - 1],
-                };
-                self.route(frame, middle, handler);
-                Some(Value::Unknown)
-            }
+            Kind::Member(object, name) => self.member_framework(frame, (object, name), nodes),
             _ => None,
         }
+    }
+
+    fn member_framework(&mut self, frame: &mut Frame, (object, name): (&Node, &str), nodes: &[Node]) -> Option<Value> {
+        if name == "handler" && object.root() == "createServerFn" {
+            return Some(self.handled(frame, nodes.last()?, Answering::default()));
+        }
+        if is_procedure(object, name, nodes) {
+            let answering = self.output(frame, object);
+            return Some(self.handled(frame, &nodes[0], answering));
+        }
+        if name == "deserializeUser" && object.root() == "passport" {
+            return self.deserializer(frame, nodes);
+        }
+        if !VERBS.contains(&name) {
+            return None;
+        }
+        let handler = nodes.last().filter(|node| is_function(node))?;
+        if !is_route(object, nodes) {
+            return None;
+        }
+        self.route(frame, middle_of(nodes), handler);
+        Some(Value::Unknown)
+    }
+
+    fn deserializer(&mut self, frame: &mut Frame, nodes: &[Node]) -> Option<Value> {
+        if let Value::Function(closure) = self.eval(frame, nodes.first()?) {
+            self.facts.deserialized = true;
+            self.invoke(&closure, &[Value::Unknown, Value::Done], false);
+        }
+        Some(Value::Unknown)
     }
 
     fn output(&mut self, frame: &mut Frame, chain: &Node) -> Answering {
@@ -136,41 +159,46 @@ impl Machine<'_> {
             return;
         };
         let request = Value::Request(id);
-        let response = Value::Responder(Responder::Express);
         let mut answering = Answering::default();
         for node in middle {
-            match self.eval(frame, node) {
-                Value::Function(closure) => {
-                    let next = Value::Unknown;
-                    self.invoke(&closure, &[request.clone(), response.clone(), next], false);
-                }
-                options @ Value::Ref(_) if self.entry(&options, "schema").is_some() => {
-                    answering.keep = self.response_schema(&options);
-                    answering.silent = answering.keep.is_none();
-                }
-                _ => {
-                    self.put(&request, "user", Value::Unknown);
-                }
-            }
+            self.middleware(frame, node, (&request, &mut answering));
         }
-        let Value::Function(closure) = self.eval(frame, handler) else {
-            return;
-        };
-        let names: Vec<String> = closure
+        if let Value::Function(closure) = self.eval(frame, handler) {
+            self.enqueue_handler(closure, request, answering);
+        }
+    }
+
+    /// What one middleware of a route does to its request and its answer.
+    fn middleware(&mut self, frame: &mut Frame, node: &Node, (request, answering): (&Value, &mut Answering)) {
+        match self.eval(frame, node) {
+            Value::Function(closure) => {
+                let response = Value::Responder(Responder::Express);
+                self.invoke(&closure, &[request.clone(), response, Value::Unknown], false);
+            }
+            options @ Value::Ref(_) if self.entry(&options, "schema").is_some() => {
+                answering.keep = self.response_schema(&options);
+                answering.silent = answering.keep.is_none();
+            }
+            _ => self.put(request, "user", &Value::Unknown),
+        }
+    }
+
+    fn enqueue_handler(&mut self, closure: Arc<Closure>, request: Value, answering: Answering) {
+        let names: Vec<&str> = closure
             .function
             .params
             .iter()
             .map(|param| match &param.pattern {
-                crate::typescript::syntax::Pattern::Name(name) => name.clone(),
-                _ => String::new(),
+                Pattern::Name(name) => name.as_str(),
+                _ => "",
             })
             .collect();
-        let first = match names.first().map(String::as_str) {
+        let first = match names.first().copied() {
             Some("ctx" | "c") => Value::Responder(Responder::Context),
             _ => request,
         };
         let answers = names.len() <= 1 || names[1] == "reply";
-        let arguments = vec![first, response];
+        let arguments = vec![first, Value::Responder(Responder::Express)];
         self.enqueue(Entry {
             closure,
             arguments,
@@ -186,7 +214,7 @@ impl Machine<'_> {
     }
 
     /// `res.json(x)`, `socket.emit(name, x)`, `cookies().set(name, x)` and the rest of what a response offers.
-    pub fn respond(&mut self, frame: &mut Frame, kind: Responder, name: &str, nodes: &[Node]) -> Value {
+    pub fn respond(&mut self, frame: &mut Frame, (kind, name): (Responder, &str), nodes: &[Node]) -> Value {
         let sent: &[Node] = match (kind, name) {
             (Responder::Express | Responder::Context, "json" | "send" | "end" | "jsonp" | "write") => {
                 nodes.get(..nodes.len().min(1)).unwrap_or_default()
@@ -222,9 +250,10 @@ impl Machine<'_> {
             return;
         };
         if let Value::Function(closure) = self.eval(frame, node) {
-            let arguments = match connection {
-                true => vec![Value::Responder(Responder::Socket)],
-                false => Vec::new(),
+            let arguments = if connection {
+                vec![Value::Responder(Responder::Socket)]
+            } else {
+                Vec::new()
             };
             let answering = Answering::default();
             self.enqueue(Entry {
@@ -237,7 +266,7 @@ impl Machine<'_> {
     }
 
     /// A write that sends: `ctx.body = row`, `session.user = row`, or one that defines a `toJSON`.
-    pub fn written(&mut self, frame: &mut Frame, object: &Value, name: &str, value: &Node) -> Option<Value> {
+    pub fn written(&mut self, frame: &mut Frame, (object, name): (&Value, &str), value: &Node) -> Option<Value> {
         match object {
             Value::Responder(Responder::Context) if name == "body" => Some(self.answer(frame, value)),
             Value::Session => Some(self.answer(frame, value)),

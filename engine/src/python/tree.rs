@@ -44,6 +44,24 @@ struct Builder<'a> {
     text: &'a str,
 }
 
+impl Builder<'_> {
+    fn marks(&self, index: usize) -> String {
+        let node = &self.tree.nodes[index];
+        let mut at = node.start;
+        let mut marks = String::new();
+        for &child in &node.children {
+            let child = &self.tree.nodes[child as usize];
+            punctuation(&mut marks, self.text.get(at..child.start).unwrap_or_default());
+            at = child.end;
+        }
+        punctuation(&mut marks, self.text.get(at..node.end).unwrap_or_default());
+        for closer in [")", "]", "}"] {
+            marks = marks.replace(&format!(",{closer}"), closer);
+        }
+        marks
+    }
+}
+
 impl<'a> SourceOrderVisitor<'a> for Builder<'_> {
     fn enter_node(&mut self, n: AnyNodeRef<'a>) -> TraversalSignal {
         let id = self.tree.nodes.len() as u32;
@@ -53,7 +71,7 @@ impl<'a> SourceOrderVisitor<'a> for Builder<'_> {
         let (start, end) = (n.start().to_usize(), n.end().to_usize());
         self.tree
             .nodes
-            .push(Node::unfielded(name(n.kind()), start, end, self.parent));
+            .push(Node::unfielded(name(n.kind()), (start, end), self.parent));
         self.tree.last.push(id);
         self.parent = id;
         TraversalSignal::Traverse
@@ -67,17 +85,7 @@ impl<'a> SourceOrderVisitor<'a> for Builder<'_> {
         if node.children.is_empty() {
             return;
         }
-        let mut at = node.start;
-        let mut marks = String::new();
-        for &child in &node.children {
-            let child = &self.tree.nodes[child as usize];
-            punctuation(&mut marks, self.text.get(at..child.start).unwrap_or_default());
-            at = child.end;
-        }
-        punctuation(&mut marks, self.text.get(at..node.end).unwrap_or_default());
-        for closer in [")", "]", "}"] {
-            marks = marks.replace(&format!(",{closer}"), closer);
-        }
+        let marks = self.marks(index);
         self.tree.nodes[index].marks = marks;
     }
 }

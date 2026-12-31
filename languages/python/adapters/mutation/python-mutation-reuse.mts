@@ -6,7 +6,6 @@ import { diffFromBase } from '../../../../core/tooling/git/base-diff.mts';
 import { collectImports, importEdges } from '../analysis/python-coupling.mts';
 import { testFileMatcher } from '../analysis/python-sources.mts';
 import { META_SUFFIX, MUTANTS_DIRECTORY, metaFiles } from './python-mutation-data.mts';
-import { run } from '../execution/processes/python-process.mts';
 import type { ImportsByFile, PythonModule } from '../analysis/typed/python-graph-types.mts';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
