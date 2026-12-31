@@ -3333,9 +3333,7 @@ What was measured:
 - Every `URL` constructor carries its string and URL arguments into the receiver (`jdk-taint.tsv`), so
   `new URL(tainted).openStream()` is priority 1; `URI.create`, `new URI(String)` and `toURL()` carry it too. A
   concatenation with a tainted part is unknown, priority 2.
-- `SSRFDetector` keeps running in SpotBugs for `SCALA_PLAY_SSRF`, which is not on the engine (#3913); its
-  `URLCONNECTION_SSRF_FD` rows are excluded there, as for the other injection patterns. `UnvalidatedRedirectDetector`
-  is left out (#3917).
+- `SSRFDetector` is left out (see "Detectors for Scala"). `UnvalidatedRedirectDetector` is left out (#3917).
 
 Measured on the labs (2,149 findings, one lab difference below) and six code bases, same / missed / extra:
 commons-lang 11 / 0 / 0, mybatis 27 / 0 / 0, jackson-databind 4 / 0 / 0, javaparser-core 5 / 0 / 0, Guava
@@ -3596,8 +3594,19 @@ Crypto patterns of FindSecBugs detectors that look at one call, constructor or c
 configuration were not read. The twelve detectors of the crypto patterns are left out of SpotBugs
 (`-omitVisitors` names plugin detectors when `-pluginList` comes first) and their patterns come from the engine
 (#2959); `EsapiEncryptorDetector` and `PredictableRandomDetector` are left out too (#3917, #3913).
-`SSRFDetector` still runs: its `SCALA_PLAY_SSRF` gave no row on any lab (stubs, Play WS 2.5 and 2.8, the standalone
-client, Scala class attributes), so the engine has nothing measured to match.
+`SSRFDetector` is left out: see "Detectors for Scala".
+
+### Detectors for Scala
+
+The engine reads Java sources only, so a detector that is left out no longer reports on Scala or Kotlin classes,
+whatever it reported there.
+
+- `XssMvcApiDetector` also fires on Java code that calls Play, and is ported: `SCALA_XSS_MVC_API` is an
+  `as(contentType)` on a `play.api.mvc.Result` whose content is not known to be safe, unless the type is a constant
+  other than `text/html` (fixture `play_results`). Known difference: two such calls on one line are one finding.
+- `SSRFDetector`'s `SCALA_PLAY_SSRF` gave no row on any lab (stubs, Play WS 2.5 and 2.8, the standalone client, Scala
+  class attributes), and `SslDisablerDetector` gave none on Java code, where its two patterns come from the engine's
+  other checks. Both are left out.
 
 - WEAK_MESSAGE_DIGEST_MD5 (priority 1) and WEAK_MESSAGE_DIGEST_SHA1 (priority 2): `MessageDigest.getInstance` and
   Commons Codec `DigestUtils.getDigest(String)` of a name that is `MD2`, `MD4`, `MD5` or `SHA`, `SHA1`, `SHA-1` in

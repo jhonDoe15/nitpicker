@@ -32,6 +32,7 @@ export const INJECTIONS: readonly string[] = [
   'SCRIPT_ENGINE_INJECTION',
   'OGNL_INJECTION',
   'SEAM_LOG_INJECTION',
+  'SCALA_XSS_MVC_API',
   'EXTERNAL_CONFIG_CONTROL',
   'SMTP_HEADER_INJECTION',
   'HTTP_PARAMETER_POLLUTION',
@@ -98,6 +99,7 @@ export const TAINT_PLACED: Readonly<Record<string, Placed>> = {
   },
   OGNL_INJECTION: { text: 'Potential code injection when using OGNL expression', levels: INJECTION_LEVELS },
   SEAM_LOG_INJECTION: { text: 'Potential code injection in Seam logging call', levels: INJECTION_LEVELS },
+  SCALA_XSS_MVC_API: { text: 'Potential XSS in Scala MVC API engine', levels: INJECTION_LEVELS },
   SCRIPT_ENGINE_INJECTION: {
     text: 'Potential code injection when using Script Engine',
     levels: INJECTION_LEVELS,

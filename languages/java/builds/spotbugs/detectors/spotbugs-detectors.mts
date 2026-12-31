@@ -191,7 +191,9 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'SCALA_SQL_INJECTION_ANORM',
   ],
   SpelViewDetector: ['SPEL_INJECTION'],
-  SSRFDetector: ['SCALA_PLAY_SSRF', 'URLCONNECTION_SSRF_FD'],
+  SSRFDetector: ['URLCONNECTION_SSRF_FD'],
+  SslDisablerDetector: ['WEAK_TRUST_MANAGER', 'WEAK_HOSTNAME_VERIFIER'],
+  XssMvcApiDetector: ['SCALA_XSS_MVC_API'],
   ScriptInjectionDetector: [
     'SCRIPT_ENGINE_INJECTION',
     'SPEL_INJECTION',

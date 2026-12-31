@@ -56,6 +56,14 @@ fn asks(context: &Context, condition: Node, name: &str) -> bool {
     }
 }
 
+/// Whether a result may be served as HTML: its content type is `text/html` in any case, or not a constant.
+pub fn renders(context: &Context, call: Node) -> bool {
+    let given = arguments(call).first().copied();
+    given
+        .and_then(|kind| context.resolver.constant_string(unwrap(kind)))
+        .is_none_or(|kind| kind.eq_ignore_ascii_case("text/html"))
+}
+
 pub fn allowed(context: &Context, header: Node) -> bool {
     let value = arguments(header).get(1).copied().map(unwrap);
     let Some(value) = value.filter(|value| hardened() && value.kind() == "identifier") else {

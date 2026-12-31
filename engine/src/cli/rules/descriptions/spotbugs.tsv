@@ -89,6 +89,7 @@ OGNL_INJECTION	own	An OGNL expression or property built from a value the code do
 SEAM_LOG_INJECTION	own	A Seam log message built from a value the code does not control, which Seam evaluates as an expression.
 DESERIALIZATION_GADGET	own	A readObject or invocation handler that does enough to serve as a gadget when a crafted stream is read.
 MODIFICATION_AFTER_VALIDATION	own	A value changed after it was validated, so the checked text is not the text used.
+SCALA_XSS_MVC_API	own	A Play result served as HTML with content the code does not control.
 EL_INJECTION	own	An Expression Language expression created from a value the code does not control.
 ENTITY_LEAK	own	A persistence class returned by a request handler, which can show fields meant to stay inside.
 ENTITY_MASS_ASSIGNMENT	own	A persistence class bound from a request, which lets a client set any of its fields.

@@ -757,3 +757,4 @@ SEAM_LOG_INJECTION	org.jboss.seam.log.Log	error	java.lang.Object,java.lang.Objec
 SEAM_LOG_INJECTION	org.jboss.seam.log.Log	fatal	java.lang.Object,java.lang.Object[]	0
 SEAM_LOG_INJECTION	org.jboss.seam.log.Log	info	java.lang.Object,java.lang.Throwable,java.lang.Object[]	0
 SEAM_LOG_INJECTION	org.jboss.seam.log.Log	error	java.lang.Object,java.lang.Throwable,java.lang.Object[]	0
+SCALA_XSS_MVC_API	play.api.mvc.Result	as	java.lang.String	this
