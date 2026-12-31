@@ -20,6 +20,7 @@ const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label?:
     'the check for conditions and conversions written again',
   ],
   ['pmd', "nitpicker's Java and Kotlin source rules that run on the engine"],
+  ['pmd', "nitpicker's check for annotations that silence PMD, SpotBugs or Error Prone"],
   [STRUCTURE, 'The shallow-module rule', 'another check'],
   [
     STRUCTURE,

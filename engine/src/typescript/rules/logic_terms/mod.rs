@@ -10,9 +10,10 @@ pub mod rewrites;
 
 use std::cmp::Ordering;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// A term of `shared/logic`. Two terms are equal when they read the same; where in the source they came from
-/// (`range`, as byte offsets) does not count.
+/// (`range`, as byte offsets, and `helper`) does not count.
 #[derive(Clone, Debug)]
 pub struct Term {
     pub kind: &'static str,
@@ -26,6 +27,15 @@ pub struct Term {
     pub model: Option<ValueModel>,
     pub bits: Option<u32>,
     pub signed: bool,
+    /// The helper whose test the term is, when a call to it stands here.
+    pub helper: Option<Arc<NamedTest>>,
+}
+
+/// A helper that only tests something, and the source of its test.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct NamedTest {
+    pub name: String,
+    pub text: String,
 }
 
 impl PartialEq for Term {
@@ -86,6 +96,7 @@ impl Term {
             model: None,
             bits: None,
             signed: false,
+            helper: None,
         }
     }
 
@@ -158,6 +169,13 @@ pub fn not(operand: Term) -> Term {
 pub fn logical(operator: Option<&str>, operands: Vec<Term>) -> Term {
     let range = operands.first().and_then(|first| first.range);
     Term::new("logical", operator, operands).placed(range)
+}
+
+/// Whether both hold or both fail.
+pub fn same_answer(first: Term, second: Term) -> Term {
+    let both = logical(Some("&&"), vec![first.clone(), second.clone()]);
+    let neither = logical(Some("&&"), vec![not(first), not(second)]);
+    logical(Some("||"), vec![both, neither])
 }
 
 fn push_escaped(character: char, quoted: &mut String) {

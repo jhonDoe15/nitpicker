@@ -27,6 +27,7 @@ on:
       - 'shared/limits/**/*.json'
       - 'shared/unused-api/*.json'
       - 'languages/python/rules/environment/roots.py'
+      - 'languages/python/rules/honesty/round_trips/pairs.py'
       - 'shared/rules/design/fixtures/design-cases.json'
       - 'shared/rules/facts/fixtures/reuse-cases.json'
       - 'languages/typescript/preset/layout/test-support/layout-cases.json'

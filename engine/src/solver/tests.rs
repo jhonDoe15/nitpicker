@@ -1,4 +1,5 @@
 //! Hand-written questions, one for each thing the solver has to know.
+use super::asked::Asked;
 use super::facts::solve_facts;
 use super::theory::Outcome;
 use super::work::{WORK_LIMIT, Work};
@@ -202,6 +203,16 @@ fn the_truth_table_answers_before_any_number_is_read() {
     let known = [binary(">", name("n"), number("5"))];
     assert_eq!(solve_facts(&known, &binary(">", name("n"), number("3"))), Verdict::True);
     assert_eq!(solve_facts(&known, &binary(">", name("m"), number("3"))), Verdict::Open);
+}
+
+#[test]
+fn spent_questions_are_open_and_a_repeated_one_costs_nothing() {
+    let above = |bound: &str| binary(">", name("n"), number(bound));
+    let mut asked = Asked::allowing(1);
+    assert_eq!(asked.solve(&[above("5")], &above("3")), Verdict::True);
+    assert_eq!(asked.solve(&[above("5")], &above("4")), Verdict::Open);
+    assert_eq!(asked.solve(&[above("5")], &above("3")), Verdict::True);
+    assert_eq!(asked.solve(&[name("a")], &name("a")), Verdict::True);
 }
 
 fn counted(tests: impl Iterator<Item = Term>) -> Term {

@@ -1,4 +1,4 @@
-//! `shared/logic/shorter/guards.mts`: whether a condition may be shortened at all, and which leaves must stay.
+//! Whether a condition may be shortened at all, and which leaves must stay.
 use super::candidates::Guard;
 use super::skeleton::{Leaf, Skeleton, leaves_of};
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;

@@ -1,4 +1,5 @@
 //! Whether two functions decide the same results for every input, which the solver proves.
+pub(crate) mod literals;
 mod program;
 mod terms;
 
