@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { isStrictRule, mustMeetOnEditedLines } from './strict-rules.mts';
-import { readRepositoryChanges } from '../../git/patches/changes.mts';
+import { readRepositoryChanges, touchesFolder } from '../../git/patches/changes.mts';
 import {
   resolveBaseProjectPath,
   readProjectMoves,
@@ -8,7 +8,8 @@ import {
 } from '../../git/patches/project-moves.mts';
 import { readChangedLines } from '../../git/patches/changed-lines.mts';
 import { readMovedPackages } from '../moved-names/packages/read-moved-packages.mts';
-import { readTestRemoval } from '../../git/patches/test-removal.mts';
+import { repositoryPath } from '../../git/paths.mts';
+import { readTestRemoval, type TestRemoval } from '../../git/patches/test-removal.mts';
 import { withTemporaryWorktreeAsync } from '../../git/repository/worktree.mts';
 import { withReusableHeadWorktreeAsync } from '../../git/head-checkout/reusable-checkout.mts';
 import type { ScopedMoves } from '../../git/patches/renames.mts';
@@ -45,6 +46,8 @@ type Project = {
   readonly environment?: NodeJS.ProcessEnv | undefined;
 };
 
+const NO_TEST_REMOVAL: TestRemoval = { testsRemoved: false, removedTestTargets: undefined };
+
 export function readSnapshotLayout(
   { repositoryRoot, projectRelativePath }: Project,
   { mergeBaseSha, headSha }: Comparison,
@@ -54,13 +57,18 @@ export function readSnapshotLayout(
   const baseProjectRelativePath = resolveBaseProjectPath({ ...range, changes });
   const projectRange = { ...range, baseProjectRelativePath };
   const moves = readProjectMoves({ ...projectRange, changes });
-  const { testsRemoved, removedTestTargets } = readTestRemoval(projectRange);
+  const isTouched = touchesFolder(changes, repositoryPath(projectRelativePath));
+  const { testsRemoved, removedTestTargets } = isTouched
+    ? readTestRemoval(projectRange)
+    : NO_TEST_REMOVAL;
   return {
     baseProjectRelativePath,
     moves: { ...moves, ...readMovedPackages(moves, projectRange) },
     touchedPaths: readTouchedPaths({ ...projectRange, changes }),
     touchedCode: {
-      changedLines: readChangedLines({ ...projectRange, inferredMoves: moves.inferred }),
+      changedLines: isTouched
+        ? readChangedLines({ ...projectRange, inferredMoves: moves.inferred })
+        : new Map(),
       isStrictRule,
       mustMeetOnEditedLines,
       testsRemoved,
