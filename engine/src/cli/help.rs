@@ -79,6 +79,9 @@ nitpicker-engine rust-structure <folder>... | --files <list> [--test-files] [--o
   --test-files    only {testFiles}: the files that another of the files declares as a test module
   {summary, functions: [{source, function, start, end, lines, parameters, statements, maxControlNesting,
   cyclomatic, cognitive, test}], unparsed: [{file, reason}]}"),
+    public("oxlint", "oxlint's own command line, without JavaScript plugins", "\
+nitpicker-engine oxlint [oxlint flags] <file or folder>...
+  takes the flags of oxlint itself; `nitpicker-engine oxlint --help` lists them"),
     public("rust-reuse", "near-duplicate units of each Rust file, as JSON lines", "\
 nitpicker-engine rust-reuse <folder>... | --files <list> [--out <file>]"),
     public("list-rules", "the rules --rules can name: id, language, group, what they need, description", "\
@@ -127,6 +130,9 @@ nitpicker-engine java-reuse --files <list> [--out <file>]"),
     public("java-review", "the source rules of Java and Kotlin that need no build, as JSON lines", "\
 nitpicker-engine java-review --in <file> [--out <file>]
   {checks: [<rule>, ...]} on the first line of the input, then one line per file: {path, display, part}"),
+    public("java-suppressions", "the annotations that silence PMD, SpotBugs or Error Prone, as JSON lines", "\
+nitpicker-engine java-suppressions --in <file> [--out <file>]
+  {suppressible: [<check>, ...], accepted: [<marker>, ...]} on the first line of the input, then one line per file: {path, display}"),
     public("java-module", "every rule family of one Java source set in one process", "\
 nitpicker-engine [settings] java-module [--session <inbox>] <request.json>
   {handBack: <file>, families: [{name, command: java|cpd|java-structure|java-reuse|java-design-facts|spring-arch,
@@ -228,7 +234,7 @@ nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--
     internal("java-design-facts", "the modules, types and callables of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
     internal("typescript-functions", "the functions that may be copies or repeat a branch, as JSON lines", "\
-nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>"),
+nitpicker-engine typescript-functions --project <folder> --in <file> --out <file> [--excepted <file>]"),
     internal("typescript-renamed", "copies of files with their names and values blanked, for the copy detector", "\
 nitpicker-engine typescript-renamed --files <list> --tree <folder> [--drop-rows] [--out <file>]"),
     internal("settled-files", "the files that Prettier does not have to judge", "\

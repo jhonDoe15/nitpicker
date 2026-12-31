@@ -3,13 +3,14 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
-const INPUTS: [&str; 6] = [
+const INPUTS: [&str; 7] = [
     "build.rs",
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
     "src",
     "stubs",
+    "vendor",
 ];
 const EMBEDDED_FOLDERS: [&str; 5] = [
     "engine/",

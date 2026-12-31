@@ -18,6 +18,12 @@ fn a_block_style_file_is_kept() {
          echo 2\n  - 'x'\n",
         "- a\n- b: ${{ c }}\n  d:\n    e: 1\n",
         "a:\n  # note\n  - b\nc: 2\n",
+        "'200':\n  'a b': 1\n  e:\n    - 'c': d\n",
+        "a: >\n  b\n    c\n\n  d\ne: >-\n  f\n",
+        "a: word word word word word word word word\n",
+        "- wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww: word\n",
+        "/a/{id}; b=c, d:\n  a: 1\n",
+        "a: '\\w \"x\"'\nb: \"\\n\"\nc: \"it's\"\nd: 'say \"a\" ''b'' c'\n",
     ] {
         assert!(kept(text), "{text}");
     }
@@ -45,12 +51,33 @@ fn another_form_is_left_to_prettier() {
         "a: 1 # note\n",
         "a: 1\n  # note\n",
         "a: 1\n# note\n",
-        "a: word word word word word word word word\n",
-        "a: >\n  b\n",
+        "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww: []\n",
+        "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww: |\n  x\n",
+        "\"a\": 1\n",
+        "'a':1\n",
+        "'a' : 1\n",
+        "'it''s': 1\n",
+        "a: >+\n  b\n",
+        "a: 'it''s'\n",
+        "a漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢: []\n",
+        "a: \"say \\\"a\\\"\"\n",
+        "a: 'b' 'c'\n",
+        "a: \"b\" # \"c\"\n",
         "a: |\n    b\n",
         "a: one\n  two\n",
         "a: 1\na: 2\n",
     ] {
         assert!(!kept(text), "{text:?}");
     }
+}
+
+#[test]
+fn an_empty_collection_on_a_long_line_is_left_to_prettier() {
+    let layout = DataLayout {
+        width: 3,
+        is_plain: true,
+        single_quote: true,
+    };
+    assert!(!is_settled("- []\n", &layout));
+    assert!(!is_settled("- {}\n", &layout));
 }

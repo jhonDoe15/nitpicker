@@ -73,7 +73,7 @@ describe('recordingCalls', () => {
       `${java} --rules _XPath --xpath-rules engine/tests/rules/all.json`,
       `${java} --rules _SpotBugs`,
       `${java} --rules _JavacLint`,
-      `${java} --rules Checkstyle`,
+      `${java} --rules Checkstyle,CheckstyleLayout4`,
       'java-reuse --files java-from-root.txt',
       'context --language java --project engine/tests/fixtures --files java-from-folder.txt',
       'call-sites --language java --project engine/tests/fixtures --files java-from-folder.txt',

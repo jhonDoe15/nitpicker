@@ -16,10 +16,14 @@ export const PROJECT_CHECKS_OFF: readonly string[] = [
   '-Ddetekt.skip=true',
 ];
 
+export function dependencyFolder(work: string): string {
+  return path.join(work, 'dependencies');
+}
+
 export function dependencyListArguments(work: string): string[] {
   return [
     `${MAVEN_PLUGINS.dependency}:list`,
-    `-DoutputFile=${path.join(work, 'dependencies', `\${project.groupId}`, `\${project.artifactId}.txt`)}`,
+    `-DoutputFile=${path.join(dependencyFolder(work), `\${project.groupId}`, `\${project.artifactId}.txt`)}`,
     '-DoutputAbsoluteArtifactFilename=true',
     '-DappendOutput=false',
   ];
@@ -27,7 +31,7 @@ export function dependencyListArguments(work: string): string[] {
 
 export function dependencyFile(work: string, module: { readonly coordinates: string }): string {
   const [groupId = '', artifactId] = module.coordinates.split(':');
-  return path.join(work, 'dependencies', groupId, `${String(artifactId)}.txt`);
+  return path.join(dependencyFolder(work), groupId, `${String(artifactId)}.txt`);
 }
 
 function namesArchunit(root: string): boolean {

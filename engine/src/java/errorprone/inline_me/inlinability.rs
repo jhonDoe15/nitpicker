@@ -162,8 +162,8 @@ fn statement_count(method: Node, body: Node) -> usize {
         method.kind(),
         "constructor_declaration" | "compact_constructor_declaration"
     ) && listed
-        .first()
-        .is_none_or(|first| first.kind() != "explicit_constructor_invocation");
+        .iter()
+        .all(|part| part.kind() != "explicit_constructor_invocation");
     listed.len() + usize::from(implicit)
 }
 

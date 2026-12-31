@@ -82,6 +82,7 @@ function byPosition(left: CheckstyleRow, right: CheckstyleRow): number {
 }
 
 type EngineCall = {
+  readonly report: string;
   readonly binary: string;
   readonly environment: EngineEnvironment;
 };
@@ -89,18 +90,24 @@ type EngineCall = {
 const BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf];
 const LINE_BREAK = /\r\n|\r|\n/u;
 
-function hasByteOrderMark(file: string): boolean {
-  const bytes = readFileSync(file);
-  return BYTE_ORDER_MARK.every((byte, index) => bytes[index] === byte);
+type MarkedFile = { readonly file: string; readonly hasTabs: boolean };
+
+function markedFiles(files: readonly string[]): MarkedFile[] {
+  return files.flatMap((file) => {
+    const bytes = readFileSync(file);
+    const isMarked = BYTE_ORDER_MARK.every((byte, index) => bytes[index] === byte);
+    return isMarked ? [{ file, hasTabs: bytes.includes('\t') }] : [];
+  });
 }
 
 function isFileNameFilteredByCheckstyle(file: string): boolean {
   return file.endsWith('module-info.java');
 }
 
-function* engineReport(list: string, out: string, call: EngineCall): EngineSteps<unknown> {
+function* engineReport(rules: string, list: string, call: EngineCall): EngineSteps<unknown> {
+  const out = `${call.report}.json`;
   const { status, stderr } = yield {
-    argumentList: ['--rules', 'Checkstyle', '--files', list, '--out', out],
+    argumentList: ['--rules', rules, '--files', list, '--out', out],
     binary: call.binary,
     environment: call.environment,
   };
@@ -165,11 +172,15 @@ function* engineFindings(
   call: EngineCall,
 ): EngineSteps<EngineRun> {
   const files = listedFiles(plan);
-  const unparsed = new Set<string>();
-  const sent = files.filter((file) => !hasByteOrderMark(file));
+  const marked = markedFiles(files);
+  const isCheckingTabs = configKeys(share.engine).has('FileTabCharacter');
+  const unparsed = new Set(
+    marked.filter(({ hasTabs }) => hasTabs && isCheckingTabs).map(({ file }) => file),
+  );
+  const sent = files.filter((file) => marked.every((unread) => unread.file !== file));
   const list = `${plan.engineReport}.files.txt`;
   writeFileSync(list, sent.join('\n'));
-  const report = yield* engineReport(list, `${plan.engineReport}.json`, call);
+  const report = yield* engineReport(share.rules, list, call);
   const rows = listOf(fieldOf(report, 'findings')).map(rowOf);
   for (const file of engineUnparsed(report, rows, new Set(sent))) {
     unparsed.add(file);
@@ -216,7 +227,7 @@ const CHECKSTYLE_STEP = {
 
 function notChecked(
   plan: CheckstyleEnginePlan,
-  { checkstyle, isSuppressed }: CheckstyleShare,
+  { isSuppressed }: CheckstyleShare,
   { reason, failed }: { readonly reason: string; readonly failed: boolean },
 ): string[] | undefined {
   removeOutputs(plan);
@@ -224,13 +235,9 @@ function notChecked(
     return undefined;
   }
   writeFileSync(plan.engineReport, checkstyleXml(plan.version, fileElements([], [])));
-  const left = checkstyle === undefined ? [] : listedFiles(plan);
-  if (checkstyle !== undefined) {
-    writeFileSync(plan.leftConfig, checkstyle);
-  }
-  writeFileSync(plan.left, left.join('\n'));
+  writeFileSync(plan.left, '');
   writeEngineNotice(path.dirname(plan.engineReport), noticeFor(CHECKSTYLE_STEP, reason, failed));
-  return left;
+  return [];
 }
 
 function* runOnShare(
@@ -251,8 +258,8 @@ function* runOnShare(
  * The engine's part of a Checkstyle report as steps (see `runSteps`): ends with the files left to Checkstyle
  * (none when the engine answered every check), or undefined when Checkstyle runs on every file: a project
  * configuration the engine cannot answer or apply the filters of, or files the engine could not parse next to checks
- * it does not have. With the engine off or failing, nitpicker's checks are not run, with a notice, and Checkstyle runs
- * only the checks the engine does not have; with a project configuration it runs every check.
+ * it does not have. With the engine off or failing, nitpicker's checks are not run, with a notice; with a project
+ * configuration Checkstyle runs every check.
  */
 export function* checkstyleSteps(
   plan: CheckstyleEnginePlan,
@@ -275,7 +282,7 @@ export function* checkstyleSteps(
     return notChecked(plan, share, { reason: NO_ENGINE_REASON, failed: false });
   }
   try {
-    return yield* runOnShare(plan, share, { binary, environment });
+    return yield* runOnShare(plan, share, { report: plan.engineReport, binary, environment });
   } catch (error) {
     const instead = share.isSuppressed === undefined ? 'does not run them' : 'runs them all';
     log?.write(`${NOT_RUN} ${instead}: ${messageOf(error)}\n`);

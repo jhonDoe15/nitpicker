@@ -3,6 +3,12 @@ Copyright (c) 2026 Noam G.O.Y
 
 This product includes software derived from the following works.
 
+tree-sitter-java (https://github.com/tree-sitter/tree-sitter-java)
+Copyright (c) 2017 Ayman Nadeem
+Licensed under the MIT License; a copy is in engine/licenses/tree-sitter-java-MIT.txt.
+
+  engine/vendor/tree-sitter-java/ is version 0.23.5 with two grammar rules changed for Java 25, as its README says.
+
 TypeScript (https://github.com/microsoft/TypeScript)
 Copyright (c) Microsoft Corporation.
 Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt.
@@ -199,6 +205,10 @@ Licensed under the MIT License; a copy is in engine/licenses/oxlint-MIT.txt.
 
   engine/src/typescript/rules/esquery/ follows oxlint 1.88.0's JavaScript plugin host: which selectors it treats
   as plain node types, its child keys (keys.rs is generated from them) and its node classes.
+
+  The engine links oxlint 1.100.0 (the crates oxlint and oxc_linter and the oxc crates they use) unmodified, and
+  runs its command line as `nitpicker-engine oxlint`. The notices of the projects whose rules oxlint ports are in
+  engine/licenses/oxlint-THIRD-PARTY.txt, a copy of oxlint's THIRD-PARTY-LICENSE.
 
 eslint-plugin-testing-library (https://github.com/testing-library/eslint-plugin-testing-library)
 Copyright (c) 2019 Mario Beltrán Alarcón

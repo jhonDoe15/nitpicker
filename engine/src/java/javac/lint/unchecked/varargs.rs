@@ -6,6 +6,7 @@ use super::{Unchecked, reifiable, safe_varargs};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::errorprone::nodes::class_position;
 pub(super) use crate::java::helpers::arguments;
+use crate::java::helpers::constructor_call;
 use crate::java::types::expr::Call;
 use crate::java::types::model::{Method, Type};
 use std::collections::HashSet;
@@ -339,12 +340,8 @@ fn implicit_super(unchecked: &Unchecked, class: Node) -> Option<&'static str> {
     let writes_call = |constructor: &Node| {
         constructor
             .child_by_field_name("body")
-            .and_then(|block| {
-                named_children(block)
-                    .into_iter()
-                    .find(|part| !part.kind().ends_with("comment"))
-            })
-            .is_some_and(|first| first.kind() == "explicit_constructor_invocation")
+            .and_then(constructor_call)
+            .is_some()
     };
     (constructors.is_empty() || !constructors.iter().all(writes_call))
         .then_some("an implicit super() of a class with a varargs constructor")

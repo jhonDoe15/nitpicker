@@ -1,6 +1,7 @@
 //! Where a value whose type holds a raw type is used. javac converts it without a warning to `Object`, to a raw or
 //! reifiable type, and in comparisons, string concatenation, tests and statements; it warns `unchecked conversion`
-//! where a raw class type meets a parameterized type it is a subtype of. The engine reports that in a declaration, an
+//! where a raw class type meets a parameterized type it is a subtype of, and takes it as it is where that type has the
+//! raw type in the same places (`Class<List>` into `Class<?>`). The engine reports a conversion in a declaration, an
 //! assignment, a `return` and an argument (`passed`), and leaves every other use it cannot place to javac.
 pub mod passed;
 
@@ -155,7 +156,9 @@ fn converted<'t>(unchecked: &Unchecked, value: Node<'t>, kind: &Type, target: Op
     let Some(target) = target.filter(|target| unchecked.known(target)) else {
         return Use::Unsure("a conversion to a type the engine does not know");
     };
-    if reifiable(&target) && !target.mentions_variable() {
+    if reifiable(&target) && !target.mentions_variable()
+        || value.kind() != "cast_expression" && !passed::needs_conversion(unchecked, &target, kind, &[])
+    {
         return Use::Fine;
     }
     if raw_conversion(unchecked, kind, &target) {
