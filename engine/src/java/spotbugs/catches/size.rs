@@ -7,7 +7,8 @@ use super::super::Context;
 use super::slots::Slots;
 use crate::engine::source::named_children;
 use crate::java::javac::locals::{Found, Scopes, declaration};
-use crate::java::types::model::Type;
+use crate::java::types::expr::Binding;
+use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
 
 pub(super) const COMPARISONS: &[&str] = &["==", "!=", "<", ">", "<=", ">="];
@@ -95,6 +96,24 @@ pub(super) fn floating(text: &str, hex: bool, negative: bool) -> usize {
     }
 }
 
+impl<'c, 'a, 't> Size<'c, 'a, 't> {
+    /// Nothing measured yet, for code inside the method that holds `tried`.
+    pub(super) fn at(context: &'c Context<'a>, tried: Node<'t>) -> Self {
+        let root = crate::engine::source::ancestor(tried, &["class_body"]).unwrap_or(tried);
+        Size {
+            context,
+            slots: Slots::of(context, tried),
+            scopes: Scopes::of(context.file, root),
+            tried,
+            finally: false,
+            closes: 0,
+            total: 0,
+            pc: 0,
+            entries: Vec::new(),
+        }
+    }
+}
+
 impl<'t> Size<'_, '_, 't> {
     pub(super) fn kind(&self, node: Node) -> Option<Type> {
         self.context.resolver.type_of(node)
@@ -142,6 +161,17 @@ impl<'t> Size<'_, '_, 't> {
             .map_or(0, |list| self.all(named_children(list)))
     }
 
+    /// The bytes that load the instance around the class of `node` which has the members of `declaring`: one
+    /// `getfield` for each class on the way out.
+    fn outward(&self, node: Node, declaring: &str) -> usize {
+        let index = self.context.resolver.index;
+        let around = crate::java::types::scope::enclosing_types(self.context.resolver.scope, node);
+        3 * around
+            .iter()
+            .position(|class| class == declaring || index.lineage(class).iter().any(|above| above == declaring))
+            .unwrap_or(0)
+    }
+
     pub(super) fn call(&self, node: Node<'t>) -> usize {
         let resolved = self.context.resolver.resolve_call(node);
         let object = node.child_by_field_name("object");
@@ -150,7 +180,8 @@ impl<'t> Size<'_, '_, 't> {
             Some(object) if matches!(object.kind(), "super" | "this") => 1,
             Some(_) if is_static => 0,
             Some(object) => self.value(object),
-            None => usize::from(!is_static),
+            None if is_static => 0,
+            None => 1 + resolved.as_ref().map_or(0, |call| self.outward(node, &call.declaring)),
         };
         let owner = match object {
             Some(object) if !matches!(object.kind(), "super" | "this") => {
@@ -220,12 +251,11 @@ impl<'t> Size<'_, '_, 't> {
         if let Some(slot) = self.local(node) {
             Self::slot_bytes(slot)
         } else {
-            let is_static = matches!(
-                self.context.resolver.binding(node, self.context.text(node)),
-                Some(crate::java::types::expr::Binding::Field(_, _, field))
-                    if field.flags & crate::java::types::model::flag::STATIC != 0
-            );
-            if is_static { 3 } else { 4 }
+            match self.context.resolver.binding(node, self.context.text(node)) {
+                Some(Binding::Field(_, _, field)) if field.flags & flag::STATIC != 0 => 3,
+                Some(Binding::Field(owner, _, _)) => 4 + self.outward(node, &owner.erased().name()),
+                _ => 4,
+            }
         }
     }
 
@@ -375,18 +405,7 @@ impl<'t> Size<'_, '_, 't> {
 /// local the first one's value goes to, the statements between (a statement, or a value with the bytes written
 /// after it) and the second store (its object, its value and the store).
 pub fn store_gap(context: &Context, local: Option<Node>, between: &[(Node, Option<usize>)], second: Node) -> usize {
-    let root = crate::engine::source::ancestor(second, &["class_body"]).unwrap_or(second);
-    let mut size = Size {
-        context,
-        slots: Slots::of(context, second),
-        scopes: Scopes::of(context.file, root),
-        tried: second,
-        finally: false,
-        closes: 0,
-        total: 0,
-        pc: 0,
-        entries: Vec::new(),
-    };
+    let mut size = Size::at(context, second);
     size.total += local.map_or(0, |local| Size::slot_bytes(size.slots.slot(local).unwrap_or(4)));
     for (part, after) in between {
         match after {

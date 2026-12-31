@@ -1,6 +1,7 @@
 //! What each step of a body does to the values it works with: dereferences, stores, tests, and calls that can
 //! change the fields of the object the method runs on.
 use super::super::Context;
+use super::consumed::consumed;
 use super::forget::{self, Forget};
 use super::paths::{Finder, strip};
 use super::{jdk, marks};
@@ -156,18 +157,6 @@ pub struct Shared<'c, 'a> {
 /// little are no longer worked out again.
 const DEEPEST: usize = 48;
 const MOST: u32 = 4000;
-const BOXES: &[&str] = &[
-    "java.lang.Integer",
-    "java.lang.Long",
-    "java.lang.Short",
-    "java.lang.Byte",
-    "java.lang.Character",
-    "java.lang.Double",
-    "java.lang.Float",
-    "java.lang.Boolean",
-];
-const PRIMITIVES: &[&str] = &["integral_type", "floating_point_type", "boolean_type"];
-
 /// Whether a block holds no statements (javac omits the catch-Throwable/addSuppressed wrapper for the last
 /// resource of an empty try-with-resources, leaving a plain `if (r != null) r.close();`).
 fn empty_block(body: Node) -> bool {
@@ -1298,7 +1287,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                     .map(|path| Effect::Checked(path, Check::Locked)),
             );
         }
-        if self.consumed(step) {
+        if consumed(self.finder.context, step, self.locks) {
             found.push(self.deref(step, step, How::Other));
             if parent(step).is_some_and(|above| above.kind() == "synchronized_statement") {
                 found.push(Effect::Invalidate(Forget::Everything));
@@ -1357,95 +1346,6 @@ impl<'c, 'a> Unit<'c, 'a> {
             "!=" if strip(right).kind() == "null_literal" => out.push(left.id()),
             "!=" if strip(left).kind() == "null_literal" => out.push(right.id()),
             _ => {}
-        }
-    }
-
-    fn boxed(&self, node: Node<'a>) -> bool {
-        matches!(strip(node).kind(), "identifier" | "field_access" | "method_invocation")
-            && matches!(
-                self.finder.context.resolver.type_of(node),
-                Some(Type::Class(name, _)) if BOXES.contains(&name.as_str())
-            )
-    }
-
-    fn primitive(&self, node: Node<'a>) -> bool {
-        !matches!(
-            self.finder.context.resolver.type_of(node),
-            Some(Type::Class(..) | Type::Array(_))
-        )
-    }
-
-    /// Whether the value of the node is dereferenced by where it stands: iterated, locked on, switched on or unboxed.
-    fn consumed(&self, node: Node<'a>) -> bool {
-        let Some(above) = parent(node) else {
-            return false;
-        };
-        let field = |name: &str| above.child_by_field_name(name) == Some(node);
-        match above.kind() {
-            "enhanced_for_statement" => field("value"),
-            "synchronized_statement" => self.locks && node.kind() == "parenthesized_expression",
-            "switch_expression" => field("condition") && !self.primitive(node),
-            "binary_expression" => {
-                let operator = above
-                    .child_by_field_name("operator")
-                    .map_or("", |operator| operator.kind());
-                let other = if field("left") {
-                    above.child_by_field_name("right")
-                } else {
-                    above.child_by_field_name("left")
-                };
-                match operator {
-                    "==" | "!=" => {
-                        other.is_some_and(|other| strip(other).kind() != "null_literal" && self.primitive(other))
-                            && self.boxed(node)
-                    }
-                    "+" => {
-                        self.boxed(node)
-                            && !matches!(
-                                self.finder.context.resolver.type_of(above),
-                                Some(Type::Class(name, _)) if name == "java.lang.String"
-                            )
-                    }
-                    _ => self.boxed(node),
-                }
-            }
-            "unary_expression" | "update_expression" => self.boxed(node),
-            "parenthesized_expression" => {
-                let around = parent(above).map_or("", |around| around.kind());
-                matches!(around, "if_statement" | "while_statement" | "do_statement") && self.boxed(node)
-            }
-            "ternary_expression" => field("condition") && self.boxed(node),
-            "variable_declarator" => {
-                let declared = parent(above).and_then(|declaration| declaration.child_by_field_name("type"));
-                field("value")
-                    && declared.is_some_and(|declared| PRIMITIVES.contains(&declared.kind()))
-                    && self.boxed(node)
-            }
-            "assignment_expression" => {
-                let plain = above
-                    .child_by_field_name("operator")
-                    .is_some_and(|operator| operator.kind() == "=");
-                let target = above.child_by_field_name("left");
-                field("right") && (!plain || target.is_some_and(|target| self.primitive(target))) && self.boxed(node)
-            }
-            "return_statement" => {
-                let mut current = parent(above);
-                while let Some(at) = current {
-                    match at.kind() {
-                        "method_declaration" => {
-                            return at
-                                .child_by_field_name("type")
-                                .is_some_and(|declared| PRIMITIVES.contains(&declared.kind()))
-                                && self.boxed(node);
-                        }
-                        "lambda_expression" | "class_body" => return false,
-                        _ => current = parent(at),
-                    }
-                }
-                false
-            }
-            "array_access" => field("index") && self.boxed(node),
-            _ => false,
         }
     }
 }

@@ -129,6 +129,11 @@
       "reason": "Git names the files of a SHA-1 repository by this hash; it only tells whether a checked-out file still is the committed one."
     },
     {
+      "rule": "nitpicker/no-whole-list-json-text",
+      "paths": ["languages/typescript/preset/unused-api/test-only/engine/engine-scan.mts"],
+      "reason": "The engine reads its request as one JSON object, and the lists name the files of one package."
+    },
+    {
       "rule": "nitpicker/no-unsafe-path-join",
       "paths": ["languages/typescript/preset/structure/limits/forms/test-support/limit-cases.mts"],
       "reason": "Test support: the joined name is one of the case file names written in the tests beside it."

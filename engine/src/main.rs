@@ -160,6 +160,7 @@ fn run(command: &str, rest: &[String]) {
         "java-jar-annotations" => java::jar_annotations::run(rest),
         "typescript-knip-report" => typescript::knip::report::run(rest),
         "typescript-loaded-folders" => typescript::knip::loaded_folders::run(rest),
+        "typescript-module-links" => typescript::module_links::run(rest),
         "typescript-loaded-packages" => typescript::knip::loaded_folders::packages::run(rest),
         "near-duplicate-search" => near::near_duplicate_search(rest),
         "near-duplicate-report" => near::report::near_duplicate_report(rest),

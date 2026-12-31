@@ -52,6 +52,8 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("inferred/v/RawBounds.java", "unchecked"),
     ("inferred/v/RawSpread.java", "unchecked"),
     ("inferred/v/RawSupertype.java", "unchecked"),
+    ("inferred/v/Redeclared.java", "unchecked"),
+    ("inferred/v/Shadowed.java", "unchecked"),
     ("members/m/Patterns.java", "deprecation"),
     ("members/m/Patterns.java", "removal"),
     ("members/m/Patterns.java", "unchecked"),

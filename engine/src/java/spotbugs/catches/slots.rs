@@ -3,6 +3,8 @@
 //! hidden locals of a for-each loop and a `synchronized` block take theirs before the loop variable.
 use crate::engine::source::{children, parent};
 use crate::java::helpers::{declarators, has_modifier};
+use crate::java::types::expr::Binding;
+use crate::java::types::model::flag;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
@@ -123,6 +125,25 @@ impl Count<'_, '_> {
     }
 }
 
+/// Whether a lambda's hidden method takes `this`.
+fn uses_instance(context: &super::super::Context, lambda: Node) -> bool {
+    let mut found = false;
+    crate::engine::source::walk(lambda, |node| {
+        found |= match node.kind() {
+            "this" | "super" => true,
+            "identifier" => context.resolver.binding(node, context.text(node)).is_some_and(
+                |binding| matches!(binding, Binding::Field(_, _, field) if field.flags & flag::STATIC == 0),
+            ),
+            "method_invocation" if node.child_by_field_name("object").is_none() => context
+                .resolver
+                .resolve_call(node)
+                .is_some_and(|call| !call.method.is_static),
+            _ => false,
+        };
+    });
+    found
+}
+
 impl Slots {
     /// The slots of the method, constructor or lambda around a node.
     pub fn of(context: &super::super::Context, at: Node) -> Slots {
@@ -152,6 +173,13 @@ impl Slots {
                 .is_some_and(|class| class.kind() == "enum_declaration");
         count.next =
             usize::from(!is_static && member.kind() != "lambda_expression") + 2 * usize::from(enum_constructor);
+        if member.kind() == "lambda_expression" {
+            count.next += usize::from(uses_instance(context, member));
+            for (declared, wide) in context.compiled().lambda_captured(context.resolver, member) {
+                count.by_declaration.insert(declared, count.next);
+                count.next += 1 + usize::from(wide);
+            }
+        }
         if let Some(list) = member.child_by_field_name("parameters") {
             if list.kind() == "identifier" {
                 count.take(list, None);

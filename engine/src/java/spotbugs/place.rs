@@ -106,19 +106,29 @@ pub fn methods(context: &Context, node: Node) -> Vec<String> {
         return vec![format!("{binary}.<static initializer for {simple}>()")];
     }
     let creates = ["constructor_declaration", "compact_constructor_declaration"];
-    let constructors: Vec<Node> = members
-        .into_iter()
-        .filter(|member| creates.contains(&member.kind()))
-        .collect();
-    if constructors.is_empty() {
+    if !members.iter().any(|member| creates.contains(&member.kind())) {
         return super::statements::member_label(context, &own, class, class)
             .into_iter()
             .collect();
     }
-    constructors
+    constructors(node)
         .into_iter()
-        .filter(|constructor| !calls_this(*constructor))
         .filter_map(|constructor| super::statements::member_label(context, &own, class, constructor))
+        .collect()
+}
+
+/// The constructors of the class around `node` that run its initializers: those that do not start with `this(...)`.
+pub fn constructors(node: Node) -> Vec<Node> {
+    ancestor(node, &["class_body", "enum_body"])
+        .map(members)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|member| {
+            matches!(
+                member.kind(),
+                "constructor_declaration" | "compact_constructor_declaration"
+            ) && !calls_this(*member)
+        })
         .collect()
 }
 
