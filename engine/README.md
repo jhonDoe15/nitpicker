@@ -3377,10 +3377,16 @@ same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not 
 `EXTERNAL_CONFIG_CONTROL`, `SMTP_HEADER_INJECTION`, `HTTP_PARAMETER_POLLUTION`, `BEAN_PROPERTY_INJECTION`,
 `SPRING_FILE_DISCLOSURE`, `STRUTS_FILE_DISCLOSURE`, `FORMAT_STRING_MANIPULATION` and `TRUST_BOUNDARY_VIOLATION` use the
 same layer (fixtures `taint_log_forging`, `taint_more_sinks`, `taint_new_objects`, `taint_typed_values`,
-`taint_kept_objects` and `taint_static_fields`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
-each public method of the libraries a tainted value at every position. Three detectors stay in `spotbugs-left.json` for
-what the engine does not have yet: `ScriptInjectionDetector` (`SEAM_LOG_INJECTION`, `OGNL_INJECTION`),
-`FileDisclosureDetector` (`REQUESTDISPATCHER_FILE_DISCLOSURE`) and `SpelViewDetector`. What was measured:
+`taint_kept_objects`, `taint_static_fields` and `handled_pages`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
+each public method of the libraries a tainted value at every position. Two detectors stay in `spotbugs-left.json` for
+what the engine does not have yet: `ScriptInjectionDetector` (`SEAM_LOG_INJECTION`, `OGNL_INJECTION`) and
+`SpelViewDetector`. What was measured:
+
+- `REQUESTDISPATCHER_FILE_DISCLOSURE` is an `include` or `forward` of a `javax.servlet.RequestDispatcher`, reported for a
+  dispatcher of a path that is no constant. The `jakarta` one is not reported, as by FindSecBugs.
+- `JSP_INCLUDE` is the path handed to `JspRuntimeLibrary.include`, at priority 1 whether the value is tainted or unknown.
+- `XSS_JSP_PRINT` is a `print`, `println` or `write` on a `JspWriter` in a class that extends `HttpJspBase`, which is
+  what a JSP compiles to.
 
 - `CRLF_INJECTION_LOGS` is reported at priority 2 for a tainted value and 3 for an unknown one. A value counts as clean
   only with both line breaks taken out. A parameter whose callers in the run hand it only safe values stays a priority 3
