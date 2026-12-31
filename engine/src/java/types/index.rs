@@ -24,9 +24,9 @@ use entries::{Archived, Kind, Looked, Stored};
 /// Where the bytes of a class not read yet are.
 enum Origin {
     Archive(Arc<Jar>, usize),
-    File(PathBuf),
+    File(Box<Path>),
     /// In a JDK's `lib/modules`: the offset and size of the class file.
-    Image(Arc<super::jimage::Image>, u64, u64),
+    Image(Arc<super::jimage::Image>, u64, u32),
 }
 
 /// Classes of jars and class folders are read and parsed when first asked for: a run touches a small part of its
@@ -142,7 +142,11 @@ fn image_classes(path: &Path) -> Archived {
         .map(|entry| {
             (
                 classfile::dotted(&entry.name).into(),
-                Stored::new(Origin::Image(opened.image.clone(), entry.offset, entry.size)),
+                Stored::new(Origin::Image(
+                    opened.image.clone(),
+                    entry.offset,
+                    u32::try_from(entry.size).unwrap_or(u32::MAX),
+                )),
             )
         })
         .collect();
@@ -151,7 +155,7 @@ fn image_classes(path: &Path) -> Archived {
 
 /// The classes `ct.sym` keeps for one release: `<releases>/<module>/<package path>/<Class>.sig`, where the
 /// first folder is named by one character per release it holds for (`8`, `9`, `A` for 10, `B` for 11 and on).
-fn release_classes(path: &Path, release: u32) -> Vec<(Arc<str>, Arc<Stored>)> {
+fn release_classes(path: &Path, release: u32) -> Vec<(Arc<str>, Stored)> {
     let Some(letter) = char::from_digit(release, 36).map(|letter| letter.to_ascii_uppercase()) else {
         return Vec::new();
     };
@@ -240,7 +244,7 @@ fn module_declaration(path: &Path, release: u32) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn folder_classes(path: &Path) -> Vec<(Arc<str>, Arc<Stored>)> {
+fn folder_classes(path: &Path) -> Vec<(Arc<str>, Stored)> {
     walkdir::WalkDir::new(path)
         .into_iter()
         .filter_map(Result::ok)
@@ -249,7 +253,7 @@ fn folder_classes(path: &Path) -> Vec<(Arc<str>, Arc<Stored>)> {
         .filter_map(|file| {
             let inner = file.strip_prefix(path).ok()?.with_extension("");
             let name = classfile::dotted(&inner.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/"));
-            (!name.ends_with("module-info")).then(|| (name.into(), Stored::new(Origin::File(file))))
+            (!name.ends_with("module-info")).then(|| (name.into(), Stored::new(Origin::File(file.into()))))
         })
         .collect()
 }
@@ -257,7 +261,7 @@ fn folder_classes(path: &Path) -> Vec<(Arc<str>, Arc<Stored>)> {
 fn read_bytes(origin: &Origin) -> Option<Vec<u8>> {
     let bytes = match origin {
         Origin::File(path) => std::fs::read(path).ok()?,
-        Origin::Image(image, offset, size) => image.read(*offset, *size)?,
+        Origin::Image(image, offset, size) => image.read(*offset, u64::from(*size))?,
         Origin::Archive(jar, position) => jar.read_at(*position)?,
     };
     Some(bytes)
@@ -1175,7 +1179,7 @@ impl TypeIndex {
 
     /// The class files under `META-INF/versions` of the class path's multi-release jars.
     #[cfg(test)]
-    fn versioned(&self) -> impl Iterator<Item = &Arc<Stored>> {
+    fn versioned(&self) -> impl Iterator<Item = &Stored> {
         let path = self.classes.parts().filter(|(_, jdk)| !jdk);
         path.flat_map(|(part, _)| &part.versioned)
     }

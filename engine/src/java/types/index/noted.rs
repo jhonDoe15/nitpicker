@@ -70,7 +70,7 @@ pub(super) fn mentions_guard(bytes: &[u8]) -> bool {
 
 impl Archived {
     /// The class file at a position, with its name unless it is a versioned one.
-    pub(super) fn at(&self, position: usize) -> (Option<&Arc<str>>, &Arc<Stored>) {
+    pub(super) fn at(&self, position: usize) -> (Option<&Arc<str>>, &Stored) {
         match self.classes.get(position) {
             Some((name, stored)) => (Some(name), stored),
             None => (None, &self.versioned[position - self.classes.len()]),

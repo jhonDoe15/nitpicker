@@ -16,7 +16,7 @@ pub(super) struct ClassNames {
 
 pub(super) enum Known<'a> {
     Ready(&'a ClassInfo),
-    Later(&'a Arc<Stored>),
+    Later(&'a Stored),
 }
 
 impl ClassNames {
@@ -31,7 +31,7 @@ impl ClassNames {
         self.layer.get_or_init(|| Layer::of(&self.entries))
     }
 
-    fn stored(&self, name: &str) -> Option<&Arc<Stored>> {
+    fn stored(&self, name: &str) -> Option<&Stored> {
         Some(self.layer().get(name)?.0)
     }
 
@@ -59,8 +59,8 @@ impl ClassNames {
     }
 
     /// Whether the class file is the one its name stands for.
-    pub(super) fn wins(&self, name: &str, stored: &Arc<Stored>) -> bool {
-        matches!(self.get(name), Some(Known::Later(found)) if Arc::ptr_eq(found, stored))
+    pub(super) fn wins(&self, name: &str, stored: &Stored) -> bool {
+        matches!(self.get(name), Some(Known::Later(found)) if std::ptr::eq(found, stored))
     }
 
     /// The entries of the class path, then those of the JDK, each with whether it is the JDK's.

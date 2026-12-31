@@ -107,7 +107,7 @@ impl Layer {
     }
 
     /// The class file a name stands for, and whether it is one of a hidden entry.
-    pub(super) fn get(&self, name: &str) -> Option<(&Arc<Stored>, bool)> {
+    pub(super) fn get(&self, name: &str) -> Option<(&Stored, bool)> {
         let parts = self.within(outer(name)).iter();
         let mut found = parts.filter_map(|part| Some((self.parts[*part].get(name)?, *part >= self.hidden)));
         found.next()
@@ -143,13 +143,13 @@ mod tests {
     use std::path::PathBuf;
 
     fn entry(names: &[&str]) -> Arc<Archived> {
-        let stored = |name: &&str| ((*name).into(), Stored::new(Origin::File(PathBuf::from(name))));
+        let stored = |name: &&str| ((*name).into(), Stored::new(Origin::File(PathBuf::from(name).into())));
         Arc::new(Archived::of(names.iter().map(stored).collect()))
     }
 
     fn holds(names: &ClassNames, name: &str, entry: &Arc<Archived>) -> bool {
         let known = entry.get(name).expect("a class of the entry");
-        matches!(names.get(name), Some(Known::Later(found)) if Arc::ptr_eq(found, known)) && names.wins(name, known)
+        matches!(names.get(name), Some(Known::Later(found)) if std::ptr::eq(found, known)) && names.wins(name, known)
     }
 
     #[test]

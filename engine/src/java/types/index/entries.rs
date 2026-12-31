@@ -27,8 +27,8 @@ pub use stored::parsed;
 /// and whether its manifest names more entries with `Class-Path`. No name stands for one of the last two.
 #[derive(Default)]
 pub(super) struct Archived {
-    pub(super) classes: Vec<(Arc<str>, Arc<Stored>)>,
-    pub(super) versioned: Vec<Arc<Stored>>,
+    pub(super) classes: Vec<(Arc<str>, Stored)>,
+    pub(super) versioned: Vec<Stored>,
     pub(super) manifest_path: bool,
     names: OnceLock<Names>,
     /// What the class scan learned from the bytes, for an entry of the class path and for one of the JDK.
@@ -44,7 +44,7 @@ pub(super) struct Names {
 }
 
 impl Archived {
-    pub(super) fn of(classes: Vec<(Arc<str>, Arc<Stored>)>) -> Archived {
+    pub(super) fn of(classes: Vec<(Arc<str>, Stored)>) -> Archived {
         Archived {
             classes,
             ..Archived::default()
@@ -72,7 +72,7 @@ impl Archived {
         })
     }
 
-    pub(super) fn get(&self, name: &str) -> Option<&Arc<Stored>> {
+    pub(super) fn get(&self, name: &str) -> Option<&Stored> {
         Some(&self.classes[*self.names().by_name.get(name)?].1)
     }
 }
