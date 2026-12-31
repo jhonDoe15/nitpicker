@@ -5,7 +5,8 @@ import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import { NO_VAR_CONFIG, ruleIdsOf } from './test-support/lint-fixture.mts';
 import { answerOf, commandLinePass, lintThroughWorker } from './client.mts';
-import { isAlive, replyPath, workerPid, writeAtomically } from '../worker-files.mts';
+import { replyPath, workerPid, writeAtomically } from '../worker-files.mts';
+import { isAlive } from '../../../../../shared/processes/alive/process-alive.mts';
 
 const scratchTree = scratchTrees('nitpicker-lint-worker-');
 
