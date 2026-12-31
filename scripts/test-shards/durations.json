@@ -483,7 +483,6 @@
   "languages/java/builds/change-scope/multi-module-mutation.test.mts": 2,
   "languages/java/builds/change-scope/mutation-plan.test.mts": 3,
   "languages/java/builds/classes/class-summary.test.mts": 6,
-  "languages/java/builds/design-facts/lombok-config-encoding.test.mts": 6,
   "languages/java/builds/effects/effects-engine.test.mts": 2,
   "languages/java/builds/errorprone/engine-checks.test.mts": 2,
   "languages/java/builds/errorprone/errorprone-engine-pool.test.mts": 2,

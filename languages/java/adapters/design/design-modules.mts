@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { moduleProject } from '../../builds/java-modules.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
@@ -24,7 +24,6 @@ export function gradleDesignModules(report: unknown): DesignModule[] {
       sourceRoots: textsOf(fieldOf(manifest, 'sourceRoots')),
       testSourceRoots: textsOf(fieldOf(manifest, 'testSourceRoots')),
       published: fieldOf(manifest, 'published') === true,
-      sourceJava: fieldOf(manifest, 'sourceJava'),
     };
   });
 }
@@ -41,13 +40,11 @@ export function mavenDesignModules(
       throw new Error(`The design rules found no manifest.json for the Maven module ${name}`);
     }
     const project = moduleProject(projectRoot, moduleDir, { reportDirectory });
-    const parsed: unknown = JSON.parse(readFileSync(manifest, 'utf8'));
     return {
       dir: project.qualifier,
       sourceRoots: project.sourceRoots,
       testSourceRoots: project.testSourceRoots,
       published: project.published,
-      sourceJava: fieldOf(parsed, 'sourceJava'),
     };
   });
 }
@@ -65,14 +62,13 @@ export function gradleDesignFindings({
     analyzerName: options.policy?.preset ?? 'java',
     output: path.join(reportBase, DESIGN_FACTS_FILE),
     environment: options.environment,
-    spawn: options.spawn,
   });
 }
 
 export function mavenDesignFindings(
   projectRoot: string,
   moduleDirs: readonly string[],
-  { policy, environment, spawn }: JavaRunOptions,
+  { policy, environment }: JavaRunOptions,
 ): JavaFinding[] {
   return designFindings({
     projectRoot,
@@ -81,6 +77,5 @@ export function mavenDesignFindings(
     analyzerName: policy?.preset ?? 'java',
     output: path.join(projectRoot, MAVEN_REPORT_DIRECTORY, DESIGN_FACTS_FILE),
     environment,
-    spawn,
   });
 }

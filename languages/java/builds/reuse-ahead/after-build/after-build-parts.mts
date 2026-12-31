@@ -9,6 +9,7 @@ import { readSpringConfigFindings } from '../../../adapters/spring/java-spring.m
 import type { SpringConfigOptions } from '../../../adapters/spring/typed/spring-types.mts';
 import type { JavaRunOptions } from '../../../adapters/typed/java-run-options.mts';
 import { type JavaPolicy } from '../../../adapters/typed/java-values.mts';
+import { type ErrorProneInputs, errorProneByReport } from './error-prone-part.mts';
 import { classUseFindings, type ReportProject } from '../../typed/project-wide-views.mts';
 
 export type Surroundings = Pick<JavaRunOptions, 'environment' | 'spawn'>;
@@ -21,6 +22,7 @@ export type AfterBuildInputs = {
     readonly reportBase: string;
   };
   readonly 'maven-design': Policed & { readonly moduleDirs: readonly string[] };
+  readonly 'error-prone': ErrorProneInputs;
   readonly spring: Located & { readonly options: SpringConfigOptions };
   readonly 'class-uses': Located & {
     readonly projects: readonly ReportProject[];
@@ -63,6 +65,7 @@ export const AFTER_BUILD_PARTS: {
     }),
   'maven-design': ({ projectRoot, policy, moduleDirs }, surroundings) =>
     mavenDesignFindings(projectRoot, moduleDirs, { ...surroundings, policy }),
+  'error-prone': errorProneByReport,
   spring: ({ projectRoot, options }) => readSpringConfigFindings(projectRoot, options),
   'class-uses': ({ projectRoot, ...options }) => classUseFindings(projectRoot, options),
 };

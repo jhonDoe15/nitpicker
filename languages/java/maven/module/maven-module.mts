@@ -6,7 +6,6 @@ import { withDeclaredSpring, withFeatureFolders } from '../spring/arch-rules-gat
 import { moduleManifest, usesReactor, writeManifest } from '../manifest/maven-manifest.mts';
 import { ownSourceRoots } from '../../adapters/red-base/tests-failed.mts';
 import { runErrorProne } from '../errorprone/maven-errorprone.mts';
-import { parserJava, sourceLevel } from '../jdk/maven-jdk.mts';
 import { type KotlinAnalysis, analyzeKotlinModule } from '../kotlin/kotlin-module.mts';
 import { KOTLIN_REASON } from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
 import { type ToolTask, runToolsConcurrently } from '../parallel/concurrent-tools.mts';
@@ -195,7 +194,7 @@ export function staleOutputs(module: MavenModule): string[] {
 }
 
 export function analyzeModule(request: ModuleRequest): ModuleFailure | undefined {
-  const { module, classpaths, pinned, quick, testsSkipped, environment } = request;
+  const { module, classpaths, pinned, quick, testsSkipped } = request;
   const reportDir = path.join(module.basedir, MAVEN_REPORT_DIRECTORY);
   const isArchunit = archunitMatcher(module.archunitIncludes);
   const manifest = withFeatureFolders(
@@ -219,8 +218,7 @@ export function analyzeModule(request: ModuleRequest): ModuleFailure | undefined
     },
     kotlin,
   );
-  const sourceJava = parserJava({ level: sourceLevel(module.compiler), environment });
-  const written = { ...manifest, ...kotlin.manifest, sourceJava };
+  const written = { ...manifest, ...kotlin.manifest };
   writeManifest({
     reportDir,
     manifest: written,
