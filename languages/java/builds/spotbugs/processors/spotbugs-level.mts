@@ -6,7 +6,8 @@ type Level = { readonly release?: string; readonly source?: string };
 export function levelOf(plan: unknown): Level {
   const given = textsOf(fieldOf(plan, 'projectArguments'));
   const release = optionalText(fieldOf(plan, 'release')) ?? optionValue(given, ['--release']);
-  const source = optionValue(given, ['-source', '--source']) ?? optionalText(fieldOf(plan, 'source'));
+  const source =
+    optionValue(given, ['-source', '--source']) ?? optionalText(fieldOf(plan, 'source'));
   return {
     ...(release === undefined ? {} : { release }),
     ...(source === undefined ? {} : { source }),

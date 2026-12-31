@@ -50,6 +50,7 @@ import { DECLARED_DETECTORS } from '../declared/spotbugs-declared-placed.mts';
 import {
   DROPPED_DETECTORS,
   DROPPED_PATTERNS,
+  FILTERED_DETECTORS,
   FILTERED_PATTERNS,
   HIDDEN_AT_MEDIUM,
 } from './spotbugs-dropped.mts';
@@ -57,25 +58,6 @@ import {
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
 const DROPPED_EXCLUDE_FILE = 'spotbugs-dropped-exclude.xml';
 const HARD_CODE_PASSWORD = 'HARD_CODE_PASSWORD';
-export const FILTERED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
-  CookieReadDetector: ['COOKIE_USAGE'],
-  JaxRsEndpointDetector: ['JAXRS_ENDPOINT'],
-  JaxWsEndpointDetector: ['JAXWS_ENDPOINT'],
-  ServletEndpointDetector: [
-    'SERVLET_CONTENT_TYPE',
-    'SERVLET_HEADER',
-    'SERVLET_HEADER_REFERER',
-    'SERVLET_HEADER_USER_AGENT',
-    'SERVLET_PARAMETER',
-    'SERVLET_QUERY_STRING',
-    'SERVLET_SERVER_NAME',
-    'SERVLET_SESSION_ID',
-  ],
-  SpringCsrfProtectionDisabledDetector: ['SPRING_CSRF_PROTECTION_DISABLED'],
-  SpringCsrfUnrestrictedRequestMappingDetector: ['SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING'],
-  SpringMvcEndpointDetector: ['SPRING_ENDPOINT'],
-  Struts2EndpointDetector: ['STRUTS2_ENDPOINT'],
-};
 const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   MultipleInstantiationsOfSingletons: [
     'SING_SINGLETON_GETTER_NOT_SYNCHRONIZED',

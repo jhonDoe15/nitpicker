@@ -24,11 +24,11 @@ import {
 } from './spotbugs-engine.mts';
 import {
   EXCLUDE_FILE,
-  FILTERED_DETECTORS,
   spotbugsArgumentsFor,
   spotbugsDroppedArguments,
 } from './detectors/spotbugs-detectors.mts';
-import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './detectors/spotbugs-dropped.mts';
+import { DROPPED_PATTERNS } from './detectors/spotbugs-dropped.mts';
+import { ALWAYS_OMITTED } from './test-support/always-omitted.mts';
 import { lombokPlanOf, processorPlanOf } from './test-support/processor-plans.mts';
 import { finishedSpotbugsRun } from './test-support/finished-run.mts';
 
@@ -41,9 +41,6 @@ function noticeIn({ reportDir }: { readonly reportDir: string }): unknown {
   return existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : undefined;
 }
 const skipped = (reason: string) => ({ ...SPOTBUGS_NOTICE, reason, failed: false });
-const ALWAYS_OMITTED = [...Object.keys(DROPPED_DETECTORS), ...Object.keys(FILTERED_DETECTORS)].join(
-  ',',
-);
 const UNRESOLVED_RELEASE = `\${java.version}`;
 const RETURNED = 'p.A.get() may expose internal representation by returning A.date';
 const THROWN =
