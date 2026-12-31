@@ -30052,5 +30052,19 @@
 ["values_uc_kinds/uc/U9.java", "ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD", 33, "Write to static field uc.U9.q from instance method uc.U9.b8(int, int)"],
 ["values_uc_kinds/uc/U9.java", "ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD", 34, "Write to static field uc.U9.q from instance method uc.U9.b9(int, int)"],
 ["values_uc_kinds/uc/U9.java", "ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD", 36, "Write to static field uc.U9.q from instance method uc.U9.b11(int)"],
-["values_uninit1/p/A.java", "ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD", 37, "Write to static field p.A.st from instance method new p.A(long)"]
+["values_uninit1/p/A.java", "ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD", 37, "Write to static field p.A.st from instance method new p.A(long)"],
+["static_lazy/packed/P.java", "LI_LAZY_INIT_STATIC", 17, "Incorrect lazy initialization of static field packed.P$R.o in packed.P$R.j()"],
+["static_lazy/packed/P.java", "LI_LAZY_INIT_UPDATE_STATIC", 6, "Incorrect lazy initialization and update of static field packed.P.m in packed.P.b()"],
+["static_lazy/packed/P.java", "LI_LAZY_INIT_UPDATE_STATIC", 7, "Incorrect lazy initialization and update of static field packed.P.m in packed.P.c()"],
+["static_lazy/packed/P.java", "LI_LAZY_INIT_UPDATE_STATIC", 10, "Incorrect lazy initialization and update of static field packed.P$Q.l in packed.P$Q.e()"],
+["static_lazy/packed/P.java", "LI_LAZY_INIT_UPDATE_STATIC", 11, "Incorrect lazy initialization and update of static field packed.P$Q.l in packed.P$Q.f()"],
+["static_lazy/packed/P.java", "LI_LAZY_INIT_UPDATE_STATIC", 12, "Incorrect lazy initialization and update of static field packed.P$Q.l in packed.P$Q.g()"],
+["static_lazy/packed/P.java", "LI_LAZY_INIT_UPDATE_STATIC", 13, "Incorrect lazy initialization and update of static field packed.P$Q.l in packed.P$Q.lambda$static$0()"],
+["static_lazy/packed/P.java", "LI_LAZY_INIT_UPDATE_STATIC", 16, "Incorrect lazy initialization and update of static field packed.P$R.l in packed.P$R.i()"],
+["static_lazy/packed/P.java", "LI_LAZY_INIT_UPDATE_STATIC", 18, "Incorrect lazy initialization and update of static field packed.P$R.o in packed.P$R.k()"],
+["static_lazy/packed/P.java", "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", 8, "Return value of Object.toString() ignored, but method has no side effect"],
+["static_lazy/packed/P.java", "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", 18, "Return value of Object.toString() ignored, but method has no side effect"],
+["static_lazy/packed/P.java", "THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION", 5, "Method lists Exception in its throws clause, but it could be more specific."],
+["static_lazy/packed/P.java", "THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION", 6, "Method lists Exception in its throws clause, but it could be more specific."],
+["static_lazy/packed/P.java", "THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION", 7, "Method lists Exception in its throws clause, but it could be more specific."]
 ]

@@ -3466,21 +3466,23 @@ Eighteen patterns, measured on lab code; the module comments give the rules.
   and `DLS_OVERWRITTEN_INCREMENT` (1). FindPuzzlers and MethodReturnCheck have more patterns, so they stay in
   `spotbugs-left.json`. So does `UnreadFields`, which reports `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD`.
 - `static_fields/` (fixtures `static_*`): `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` (1 or 2),
-  `SSD_DO_NOT_USE_INSTANCE_LOCK_ON_SHARED_STATIC_DATA` (2), `LI_LAZY_INIT_STATIC` (2) and `LI_LAZY_INIT_UPDATE_STATIC` (1
-  or 2). `events.rs` lists what a method does in the order of its instructions, `held.rs` what a field is known to hold and
-  `always.rs` whether every way to a write passes a test.
-- `equality/unusual.rs` and `equality/asked.rs` (fixture `equality_unusual`): `EQ_OVERRIDING_EQUALS_NOT_SYMMETRIC`, `EQ_UNUSUAL`,
-  `EQ_COMPARING_CLASS_NAMES` and `EQ_GETCLASS_AND_CLASS_CONSTANT` (2), `EQ_ALWAYS_TRUE` and `EQ_ALWAYS_FALSE` (1).
-  `testing.txt` lists the JDK classes whose `equals` tests `instanceof` the class, found by subclassing each one.
+  `SSD_DO_NOT_USE_INSTANCE_LOCK_ON_SHARED_STATIC_DATA` (2), `LI_LAZY_INIT_STATIC` (2) and `LI_LAZY_INIT_UPDATE_STATIC`
+  (1 or 2). `events.rs` lists what a method does in the order of its instructions, `held.rs` what a field is known to
+  hold and `always.rs` whether every way to a write passes a test.
+- `equality/unusual.rs` and `equality/asked.rs` (fixture `equality_unusual`): `EQ_OVERRIDING_EQUALS_NOT_SYMMETRIC`,
+  `EQ_UNUSUAL`, `EQ_COMPARING_CLASS_NAMES` and `EQ_GETCLASS_AND_CLASS_CONSTANT` (2), `EQ_ALWAYS_TRUE` and
+  `EQ_ALWAYS_FALSE` (1). `testing.txt` lists the JDK classes whose `equals` tests `instanceof` the class, found by
+  subclassing each one.
 
 Known differences, also with `--spotbugs-exact`:
 
 - A counter SpotBugs folds to a constant (`int c = 0; c++; c % 2 == 1`), `"abc".length() % 2` and a loop on a local
   copied from a parameter (`int i = n; while (i > 0)`) count as odd checks of an unknown value.
-- A test for `null` of a value that cannot be `null` (`if (x.self() == null)` where `self` returns `this`) makes SpotBugs
-  forget what a static field holds, so the write after it gets another priority; the engine keeps it. The same goes for
-  a `finally` whose `try` cannot throw.
-- A lazy start in the handler of a `try` that returns (`try { return load(); } catch (E e) { X = other(); }`) is reported.
+- A test for `null` of a value that cannot be `null` (`if (x.self() == null)` where `self` returns `this`) makes
+  SpotBugs forget what a static field holds, so the write after it gets another priority; the engine keeps it. The same
+  goes for a `finally` whose `try` cannot throw.
+- A lazy start in the handler of a `try` that returns (`try { return load(); } catch (E e) { X = other(); }`) is
+  reported.
 - A superclass read only from a class file outside the JDK is not known to test `instanceof` itself.
 - SpotBugs keeps quiet about an `equals` whose code takes 9 or 11 bytes, as the one of `Object` does. The engine knows
   the shapes that make sense (`return this == o`, `return field.test(o)`) and calls the others unusual, such as
@@ -3497,20 +3499,24 @@ Known differences, also with `--spotbugs-exact`:
 
 `tests/expected/spotbugs-differences.json` lists the few lab lines where the engine differs, also from other patterns.
 
-The hardened engine also leaves out an odd check of a value the code shows is never negative, a shift of a value that was
-never a `byte` or `short`, a shift by a sum in parentheses, an average of two `char`, `short` or `byte` values, a minus
-before the `compareTo` of a JDK class, the end of an object (`if (X != null) { X.close(); X = null; }`), an `equals` beside a `canEqual`, a constant `equals` that also returns something
-else (`try { ... } catch (ClassCastException e) { return false; }`), and an unusual `equals` that asks `Class.isInstance` or hands its argument
+The hardened engine also leaves out an odd check of a value the code shows is never negative, a shift of a value that
+was never a `byte` or `short`, a shift by a sum in parentheses, an average of two `char`, `short` or `byte` values, a
+minus before the `compareTo` of a JDK class, the end of an object (`if (X != null) { X.close(); X = null; }`), an
+`equals` beside a `canEqual`, a constant `equals` that also returns something else (`try { ... } catch
+(ClassCastException e) { return false; }`), and an unusual `equals` that asks `Class.isInstance` or hands its argument
 to a method of the project or to one that cannot be resolved (`tests/spotbugs_puzzlers_false_positives.rs`).
 
 The same 42 libraries, findings that are shown (priority 1 and 2), same / missed / extra: 85 / 1 / 1. That is
 `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` 23, `EQ_UNUSUAL` 15, `RV_CHECK_COMPARETO_FOR_SPECIFIC_RETURN_VALUE` 9,
-`EQ_OVERRIDING_EQUALS_NOT_SYMMETRIC` 8, `SSD_DO_NOT_USE_INSTANCE_LOCK_ON_SHARED_STATIC_DATA` 7,
-`IM_BAD_CHECK_FOR_ODD` and `RV_NEGATING_RESULT_OF_COMPARETO` 6 each, `LI_LAZY_INIT_STATIC` 3,
-`LI_LAZY_INIT_UPDATE_STATIC` and `EQ_GETCLASS_AND_CLASS_CONSTANT` 2 each, and `EQ_ALWAYS_TRUE`, `EQ_ALWAYS_FALSE`,
-`ICAST_QUESTIONABLE_UNSIGNED_RIGHT_SHIFT` and `BSHIFT_WRONG_ADD_PRIORITY` 1 each. The missed one is a `private` field read
-before Java 11 and the extra one a local with a constant on one way, both listed above. The other four patterns find
-nothing there. Class files whose sources are not in the source jar are not counted.
+`EQ_OVERRIDING_EQUALS_NOT_SYMMETRIC` 8, `SSD_DO_NOT_USE_INSTANCE_LOCK_ON_SHARED_STATIC_DATA` 7, `IM_BAD_CHECK_FOR_ODD`
+and `RV_NEGATING_RESULT_OF_COMPARETO` 6 each, `LI_LAZY_INIT_STATIC` 3, `LI_LAZY_INIT_UPDATE_STATIC` and
+`EQ_GETCLASS_AND_CLASS_CONSTANT` 2 each, and `EQ_ALWAYS_TRUE`, `EQ_ALWAYS_FALSE`,
+`ICAST_QUESTIONABLE_UNSIGNED_RIGHT_SHIFT` and `BSHIFT_WRONG_ADD_PRIORITY` 1 each. The missed one is a `private` field
+read before Java 11 and the extra one a local with a constant on one way, both listed above. The other four patterns
+find nothing there. Class files whose sources are not in the source jar are not counted.
+
+The eighteen patterns cost 1.2 of 49.9 CPU seconds on solr-core (349,000 lines) and 0.5 of 26.1 on hadoop-common
+(309,000 lines), SpotBugs rules alone on the quicker engine build.
 
 ### Untrusted input patterns (FindSecBugs)
 

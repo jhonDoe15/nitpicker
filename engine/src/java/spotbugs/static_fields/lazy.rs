@@ -9,8 +9,9 @@
 //! It is the second pattern when the field is read again after the write, other than to return it or to test it for
 //! `null`: others may see the object before it is filled. The first one is not for a `volatile` field. Priority 2 for
 //! the first and 1 for the second, one lower when nothing in the class hints at threads: `synchronized`, a `volatile`
-//! field, or a type of `java.util.concurrent` it makes, calls or keeps. The second one is one lower when nothing was
-//! made with `new` or as an array, and one higher for an array and a type of `java.util`.
+//! field, or a type of `java.util.concurrent` it makes, calls or keeps. The second one is one lower in a private
+//! method or a lambda, one lower when nothing was made with `new` or as an array, and one higher for an array and a
+//! type of `java.util`.
 use super::super::{Context, hardened, names};
 use super::always::Ways;
 use super::events::{Event, Field, Part};
@@ -212,7 +213,8 @@ pub fn check<'a>(codes: &[Code<'_, 'a>], class: Node<'a>) {
             }
             let single = !*threads.get_or_insert_with(|| threaded(code.context, class));
             if one.updated {
-                let base = 1 + u8::from(single) + u8::from(!one.calls.made);
+                let hidden = code.method.lambda || code.declares("private");
+                let base = 1 + u8::from(single) + u8::from(hidden) + u8::from(!one.calls.made);
                 updated.add(&one.field, (base - u8::from(collects(&one.field))).max(1), at);
             } else if !one.field.volatile {
                 plain.add(&one.field, 2 + u8::from(single), at);
