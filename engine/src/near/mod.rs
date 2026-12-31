@@ -9,6 +9,7 @@ pub(crate) mod search;
 pub mod text;
 pub(crate) mod tree;
 pub mod units;
+pub(crate) mod walk;
 
 use rayon::prelude::*;
 use serde::Deserialize;

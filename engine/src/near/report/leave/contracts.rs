@@ -4,6 +4,7 @@ mod compared;
 use super::{Match, is_jvm_file};
 use crate::near::findings::Hole;
 use crate::near::tree::{Node, Tree};
+use crate::near::walk::nodes;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -48,7 +49,7 @@ fn is_argument_as(owner: &str, holder: &Tree, method: &Tree) -> bool {
         return is_cast(Some(holder), owner);
     }
     holder.is_bound()
-        && super::super::nodes(method).into_iter().any(|node| {
+        && nodes(method).into_iter().any(|node| {
             node.children
                 .iter()
                 .any(|child| child.is("name") && child.value == holder.value)

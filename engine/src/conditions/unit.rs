@@ -46,6 +46,7 @@ pub struct Imports {
 #[serde(rename_all = "kebab-case")]
 pub enum Rule {
     DecidedCondition,
+    DuplicateBranch,
     IntegerSlip,
     ResultSlip,
     ShorterCondition,
@@ -60,6 +61,7 @@ impl Rule {
     pub fn id(self) -> &'static str {
         match self {
             Rule::DecidedCondition => "decided-condition",
+            Rule::DuplicateBranch => "duplicate-branch",
             Rule::IntegerSlip => "integer-slip",
             Rule::ResultSlip => "result-slip",
             Rule::ShorterCondition => "shorter-condition",

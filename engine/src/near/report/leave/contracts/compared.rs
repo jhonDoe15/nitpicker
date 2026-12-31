@@ -1,5 +1,6 @@
 //! Whether a contract method only treats the fields of its own class, and the same ones on both sides.
 use crate::near::tree::{Node, Tree};
+use crate::near::walk::nodes;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -74,7 +75,7 @@ fn is_same_member(comparison: &Node) -> bool {
     let mut own = HashSet::new();
     let mut other = Vec::new();
     for operand in operands(comparison) {
-        let parts: Vec<&Tree> = super::super::super::nodes(operand)
+        let parts: Vec<&Tree> = nodes(operand)
             .into_iter()
             .filter(|node| node.is("member") || node.is("name"))
             .collect();
@@ -137,13 +138,13 @@ pub(super) fn only_treats_fields(method: &str, tree: &Tree) -> bool {
         "hashCode" => true,
         _ => return false,
     };
-    let nodes = super::super::super::nodes(tree);
+    let nodes = nodes(tree);
     nodes.iter().all(|node| is_plain_part(node, hashing)) && nodes.iter().all(|node| is_same_member(node))
 }
 
 pub(super) fn only_combines_fields(method: &str, tree: &Tree, (start, end): (i64, i64)) -> bool {
     method != "toString"
-        && !super::super::super::nodes(tree).into_iter().any(|node| {
+        && !nodes(tree).into_iter().any(|node| {
             matches!(&*node.kind, "for" | "while" | "do" | "foreach")
                 && node.start.is_some_and(|first| first <= end)
                 && node.end.is_some_and(|last| last >= start)

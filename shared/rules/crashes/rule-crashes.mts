@@ -11,7 +11,6 @@ export type RuleCrash = {
 };
 
 type CrashingRule = { readonly rule: string; readonly analyzerName: string };
-type CheckedUnit = { readonly file: string; readonly name: string };
 
 const RULE_CRASHED = 'rule-crashed';
 const MAX_NAMED = 3;
@@ -49,23 +48,6 @@ export function crashFindings(crashes: readonly RuleCrash[], analyzerName: strin
     message: withTroubleshooting(crashMessage(group), TROUBLESHOOTING_ANCHORS.ruleCrashes),
     classification: 'tool-error',
   }));
-}
-
-export function perFunction<Unit extends CheckedUnit>(
-  units: readonly Unit[],
-  { rule, analyzerName }: CrashingRule,
-  findingsOf: (unit: Unit) => Finding[],
-): Finding[] {
-  const crashes: RuleCrash[] = [];
-  const findings = units.flatMap((unit) => {
-    try {
-      return findingsOf(unit);
-    } catch (error) {
-      crashes.push({ rule, file: unit.file, subject: `\`${unit.name}\``, error });
-      return [];
-    }
-  });
-  return [...findings, ...crashFindings(crashes, analyzerName)];
 }
 
 export function wholeRule({ rule, analyzerName }: CrashingRule, run: () => Finding[]): Finding[] {

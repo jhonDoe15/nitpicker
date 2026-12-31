@@ -172,3 +172,11 @@ pub fn from_utf16(cut: &[u16]) -> String {
         .map(|unit| unit.unwrap_or_else(|half| lone_character(u32::from(half.unpaired_surrogate()))))
         .collect()
 }
+
+/// `a, b and c`.
+pub fn list_names(names: &[String]) -> String {
+    match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => names.concat(),
+    }
+}
