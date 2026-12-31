@@ -6,7 +6,7 @@
 use super::classfile::{self, Member};
 use super::index::TypeIndex;
 use super::model::Type;
-use super::scope::{FileScope, Resolver};
+use super::scope::{FileScope, Resolver, TYPE_DECLARATIONS};
 use super::wildcard_names::ClassFileNames;
 use crate::engine::source::Up;
 use crate::engine::source::{SourceFile, named_children, walk};
@@ -308,6 +308,8 @@ pub(super) trait Classes {
     fn type_parameters(&self, name: &str) -> Option<Arc<Vec<TypeParameter>>>;
     /// Whether `name` has `of` among its ancestors, itself included.
     fn inherits(&self, name: &str, of: &str) -> bool;
+    /// Whether a source class's type parameter at `position` has no bound but `Object`.
+    fn source_unbounded(&self, name: &str, position: usize) -> bool;
 }
 
 const OBJECT_BOUND: &str = "Ljava/lang/Object;";
@@ -379,7 +381,7 @@ fn lower_keeps_bound(site: &Site, bound: &str, classes: &impl Classes) -> bool {
 
 /// A site is safe when Error Prone cannot report it, whatever the code around it does:
 /// 1. G is unknown to the run: javac cannot load it either.
-/// 2. G is a source class: unsafe.
+/// 2. G is a source class: safe when its parameter at the position has no bound but `Object`, unsafe otherwise.
 /// 3. G's parameter at the position is bounded by `Object` only: safe.
 /// 4. Otherwise the parameter needs exactly one bound B, a class type.
 /// 5. L a type variable: safe when its one class bound is B or inherits B (a variable of the method, the class or a
@@ -400,7 +402,7 @@ pub(super) fn site_is_safe(site: &Site, classes: &impl Classes) -> bool {
     let generic = classfile::dotted(&site.generic);
     match classes.declared(&generic) {
         Declared::Missing => return true,
-        Declared::Source => return false,
+        Declared::Source => return classes.source_unbounded(&generic, site.position),
         Declared::ClassFile => {}
     }
     let Some(parameters) = classes.type_parameters(&generic) else {
@@ -476,10 +478,13 @@ fn lower_keeps_generic_bound(site: &Site, bound: &str, classes: &impl Classes) -
 /// Whether a `? super` argument written in a source file at `position` of the class `generic` is safe: G is a class file
 /// whose parameter there is bounded by `Object` only.
 fn written_is_safe(generic: &str, position: usize, classes: &impl Classes) -> bool {
-    classes.declared(generic) == Declared::ClassFile
-        && classes
+    match classes.declared(generic) {
+        Declared::Missing => false,
+        Declared::Source => classes.source_unbounded(generic, position),
+        Declared::ClassFile => classes
             .type_parameters(generic)
-            .is_some_and(|parameters| parameters.get(position).is_some_and(unbounded))
+            .is_some_and(|parameters| parameters.get(position).is_some_and(unbounded)),
+    }
 }
 
 /// The classes of a type index, with the type parameters of each class file read once.
@@ -528,6 +533,12 @@ impl Classes for Indexed<'_> {
 
     fn inherits(&self, name: &str, of: &str) -> bool {
         self.index.lineage(name).iter().any(|ancestor| ancestor == of)
+    }
+
+    fn source_unbounded(&self, name: &str, position: usize) -> bool {
+        self.index
+            .get(name)
+            .is_some_and(|info| info.unbounded_parameters.get(position) == Some(&true))
     }
 }
 
@@ -589,8 +600,27 @@ fn argument_position(list: tree_sitter::Node, argument: tree_sitter::Node) -> Op
         .position(|part| part.id() == argument.id())
 }
 
-/// Whether the `? super` wildcard is an argument of a generic type whose class is a class file with an unbounded
-/// parameter there, or whose lower bound is a class its parameter's bound cannot be a subtype of.
+/// Whether the file declares a local class of that simple name, which the name may stand for where the resolver
+/// gives the class outside.
+fn declared_locally(node: tree_sitter::Node, file: &SourceFile, name: &str) -> bool {
+    let simple = name.rsplit('.').next().unwrap_or(name);
+    let mut root = node;
+    while let Some(parent) = root.up() {
+        root = parent;
+    }
+    let mut found = false;
+    walk(root, |part| {
+        found |= TYPE_DECLARATIONS.contains(&part.kind())
+            && crate::engine::source::ancestor(part, &["block", "constructor_body"]).is_some()
+            && part
+                .child_by_field_name("name")
+                .is_some_and(|own| file.text_of(own) == simple);
+    });
+    found
+}
+
+/// Whether the `? super` wildcard is an argument of a generic type whose class has an unbounded parameter there, or
+/// whose lower bound is a class its parameter's bound cannot be a subtype of.
 fn wildcard_is_safe(resolver: &Resolver, classes: &Indexed, wildcard: tree_sitter::Node) -> bool {
     let Some(list) = wildcard.up().filter(|parent| parent.kind() == "type_arguments") else {
         return false;
@@ -602,6 +632,9 @@ fn wildcard_is_safe(resolver: &Resolver, classes: &Indexed, wildcard: tree_sitte
     let (Some(Type::Class(name, _)), Some(position)) = (named, argument_position(list, wildcard)) else {
         return false;
     };
+    if declared_locally(wildcard, resolver.file, &name) {
+        return false;
+    }
     written_is_safe(&name, position, classes) || written_lower_is_safe(resolver, classes, &name, position, wildcard)
 }
 
@@ -799,6 +832,12 @@ mod tests {
         fn type_parameters(&self, name: &str) -> Option<Arc<Vec<TypeParameter>>> {
             self.classes.get(name).map(|class| Arc::new(class.1.clone()))
         }
+        fn source_unbounded(&self, name: &str, position: usize) -> bool {
+            self.classes
+                .get(name)
+                .is_some_and(|(_, parameters, _)| parameters.get(position).is_some_and(unbounded))
+        }
+
         fn inherits(&self, name: &str, of: &str) -> bool {
             self.classes
                 .get(name)
@@ -967,6 +1006,7 @@ mod tests {
                 &[],
             )
             .with("p.Src", Declared::Source, vec![parameter("T", &[NUMBER])], &[])
+            .with("p.Open", Declared::Source, vec![parameter("T", &[OBJECT_BOUND])], &[])
             .with(
                 "java.lang.Integer",
                 Declared::ClassFile,
@@ -1000,6 +1040,7 @@ mod tests {
             !site_is_safe(&site("p/Src", 0, "Ljava/lang/Integer;"), &world),
             "2: source G"
         );
+        assert!(site_is_safe(&site("p/Open", 0, "TU;"), &world), "2: source G, Object bound");
         assert!(site_is_safe(&site("p/Free", 0, "TU;"), &world), "3: Object bound");
         assert!(
             !site_is_safe(&site("p/Two", 0, "Ljava/lang/Integer;"), &world),
@@ -1244,6 +1285,7 @@ mod tests {
         assert!(!written_is_safe("p.Free", 1, &world));
         assert!(!written_is_safe("p.Box", 0, &world));
         assert!(!written_is_safe("p.Src", 0, &world));
+        assert!(written_is_safe("p.Open", 0, &world));
         assert!(!written_is_safe("q.Gone", 0, &world));
     }
 
