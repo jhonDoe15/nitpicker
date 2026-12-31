@@ -1,5 +1,4 @@
 import { listTreeForRun } from '../../../../shared/project-files/project-files.mts';
-import { captureWorkingTree } from '../../../diff/git/repository/git.mts';
 import {
   canonicalPath,
   prepareLeasedWorktree,
@@ -17,7 +16,7 @@ const settleStamp = stamping.begin(
   { projectRoot, outputRoot: textOf(fieldOf(request, 'outputRoot')) },
   GIT_TIMEOUT_MS,
 );
-const captured = captureSnapshot(projectRoot, captureWorkingTree);
+const captured = captureSnapshot(projectRoot, {});
 const worktreeRoot = prepareLeasedWorktree(
   canonicalPath(captured.repositoryRoot),
   {

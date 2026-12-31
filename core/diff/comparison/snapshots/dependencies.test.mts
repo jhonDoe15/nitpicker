@@ -24,7 +24,7 @@ describe('prepareShared', () => {
 
     const prepared = prepareShared(
       { projectRoot: snapshot, liveProjectRoot: live, toolRoot: PACKAGE_ROOT },
-      { lockPath, commitSha: 'head', root: snapshot },
+      { lockPath, commitSha: 'head', root: snapshot, repositoryRoot: live },
       'base',
     );
 
@@ -62,11 +62,13 @@ describe('withSnapshotRoots', () => {
     const repository = createGitRepository({ 'app/index.ts': 'export const a = 1;\n' });
     const sharedBase = {
       root: temporaryRoot(),
+      repositoryRoot: repository.root,
       commitSha: repository.baseSha,
       lockPath: '/tmp/b.lock',
     };
     const sharedHead = {
       root: temporaryRoot(),
+      repositoryRoot: repository.root,
       commitSha: repository.baseSha,
       lockPath: '/tmp/h.lock',
     };

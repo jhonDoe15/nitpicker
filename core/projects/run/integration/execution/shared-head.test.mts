@@ -7,11 +7,15 @@ import {
   useMonorepoFixtures,
   violation,
 } from '../../test-support/monorepo-harness.mts';
+import { policy } from '../../../../diff/execution/test-support/analyzer-findings.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { tracedGit } from '../../test-support/git-trace.mts';
 
 const { repository, run, temporaryRoot } = useMonorepoFixtures();
 const DIGEST = /built-in: git diff HEAD --no-ext-diff /u;
+const SEARCH_AHEAD = /built-in: git ls-files -z --cached$/u;
+const PROJECT_QUESTIONS =
+  /built-in: git rev-parse (?:--show-toplevel|(?:--verify --quiet )?'?HEAD\^\{commit\}'?)$/u;
 const HEAD_WORKTREE = /built-in: git worktree add --detach \S+\/head [0-9a-f]{40}$/u;
 
 function emptyCache(): Record<string, string> {
@@ -97,6 +101,50 @@ describe('one head worktree for the projects of a monorepo run', () => {
       expect(digests()).toHaveLength(1);
     },
   );
+
+  it('asks git no more questions about the repository for one project more', async () => {
+    const root = services();
+    writeFiles(root, { 'web/src/new.ts': 'export const b = 1;\n' });
+    const questions = tracedGit(temporaryRoot, PROJECT_QUESTIONS);
+
+    const shared = await run(root, ['--all', '--jobs', '1'], {
+      withoutBase: true,
+      environment: emptyCache(),
+    });
+    const forTwo = questions().length;
+    writeFiles(root, {
+      'nitpicker.config.json': JSON.stringify({ projects: ['web', 'admin', 'shop'] }),
+      ...projectFiles('shop', { 'package.json': '{"name":"shop","version":"1.0.0"}\n' }),
+    });
+    await run(root, ['--all', '--jobs', '1'], {
+      withoutBase: true,
+      environment: emptyCache(),
+    });
+
+    expect(questions()).toHaveLength(2 * forTwo);
+    expect(fieldOf(shared.json('web/summary.json'), 'projectPath')).toBe('web');
+    expect(fieldOf(shared.json('admin/summary.json'), 'projectPath')).toBe('admin');
+  });
+
+  it('searches ahead of the listing for a run of one project only', async () => {
+    const root = services();
+    const alone = repository({
+      'package.json': '{"name":"alone","version":"1.0.0"}\n',
+      'src/a.ts': 'export const a = 1;\n',
+      'quality-policy.json': policy(),
+    });
+    const searches = tracedGit(temporaryRoot, SEARCH_AHEAD);
+    const options = { withoutBase: true, environment: emptyCache() } as const;
+
+    await run(root, ['--all', '--jobs', '1'], options);
+    expect(searches()).toHaveLength(0);
+
+    await run(alone, ['--all'], options);
+    expect(searches()).toHaveLength(1);
+
+    await run(path.join(root, 'web'), ['--all'], { ...options, command: ['--all'] });
+    expect(searches()).toHaveLength(2);
+  });
 
   it('leaves the digest to projects that each capture their own head', async () => {
     const root = services();
