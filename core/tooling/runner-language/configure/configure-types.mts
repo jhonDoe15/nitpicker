@@ -11,6 +11,7 @@ export type InvocationContext = {
   readonly baselineRoot?: string | undefined;
   readonly logRoot?: string | undefined;
   readonly logLabel?: string | undefined;
+  readonly liveProjectRoot?: string;
   readonly baselineMovesFile?: string | undefined;
 };
 

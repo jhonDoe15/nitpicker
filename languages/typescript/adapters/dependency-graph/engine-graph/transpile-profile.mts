@@ -17,8 +17,6 @@ const UNSUPPORTED_OPTIONS = [
   'reactNamespace',
   'preserveValueImports',
   'importsNotUsedAsValues',
-  'experimentalDecorators',
-  'emitDecoratorMetadata',
 ];
 
 function formatParts(module: unknown): string[] | undefined {
@@ -73,6 +71,12 @@ function isSet(value: unknown): boolean {
   return value !== undefined && value !== false;
 }
 
+function decoratorParts(options: Readonly<Record<string, unknown>>): string[] {
+  return isSet(options['experimentalDecorators']) || isSet(options['emitDecoratorMetadata'])
+    ? ['legacy-decorators']
+    : [];
+}
+
 export function transpileProfile(transpileOptions: unknown): string | undefined {
   const babel = fieldOf(transpileOptions, 'babelConfig');
   const options = fieldsOf(fieldOf(fieldOf(transpileOptions, 'tsConfig'), 'options'));
@@ -89,6 +93,7 @@ export function transpileProfile(transpileOptions: unknown): string | undefined 
     verbatimParts(options['verbatimModuleSyntax']),
     jsxParts(options['jsx'], options['jsxImportSource']),
     fieldParts(options['target']),
+    decoratorParts(options),
   ];
   return parts.every((part) => part !== undefined) ? parts.flat().join(',') : undefined;
 }

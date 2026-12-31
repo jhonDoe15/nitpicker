@@ -184,7 +184,7 @@ describe('runEngineFamilies with Error Prone, PMD and custom rules', () => {
       engineFamilyCalls(log)
         .map((families) => families.join(','))
         .toSorted(),
-    ).toStrictEqual(['java-structure,cpd,java,java,java']);
+    ).toStrictEqual(['java-structure,cpd,java,java,java,java']);
     expect(existsSync(path.join(reportDir, 'custom-rules-run.json'))).toBe(true);
     expect(existsSync(path.join(reportDir, 'errorprone-engine.json'))).toBe(true);
     expect(existsSync(path.join(reportDir, 'errorprone-plan.json'))).toBe(true);

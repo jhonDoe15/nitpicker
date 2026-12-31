@@ -174,6 +174,12 @@ java.util.ArrayDeque	<init>		safe
 java.util.LinkedList	<init>		safe	
 java.util.Map	keySet		this	
 java.lang.Object	<init>		unknown	
+javax.servlet.ServletRequest	getRequestDispatcher	java.lang.String	arg0	
+javax.servlet.ServletContext	getRequestDispatcher	java.lang.String	arg0	
+javax.servlet.ServletContext	getNamedDispatcher	java.lang.String	arg0	
+jakarta.servlet.ServletRequest	getRequestDispatcher	java.lang.String	arg0	
+jakarta.servlet.ServletContext	getRequestDispatcher	java.lang.String	arg0	
+jakarta.servlet.ServletContext	getNamedDispatcher	java.lang.String	arg0	
 javax.servlet.ServletRequest	getParameter	java.lang.String	tainted	
 javax.servlet.ServletRequest	getParameterValues	java.lang.String	tainted	
 javax.servlet.ServletRequest	getParameterMap		tainted	

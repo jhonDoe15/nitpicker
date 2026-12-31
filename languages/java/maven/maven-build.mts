@@ -17,6 +17,7 @@ import { runPrepared } from './module/prepared-run.mts';
 import { mavenScope } from './reactor/maven-scope.mts';
 import { reactorRootFor } from './reactor/reactor-root.mts';
 import { buildOrSkipTests, testReruns } from './quick/maven-test-phase.mts';
+import { type BuiltOutputs, placeBuiltOutputs } from './quick/reuse/built-outputs.mts';
 import { type FailedModule, failedModules } from './reactor/failed-modules.mts';
 import { type JavaEnvironment, type JavaPolicy } from '../adapters/typed/java-values.mts';
 import {
@@ -113,6 +114,20 @@ function buildReactor(
   }
 }
 
+function builtOutputsOf(
+  { projectRoot, mavenRoot, quick }: MavenRun,
+  {
+    live,
+    reactor,
+  }: { readonly live: string | undefined; readonly reactor: ReadModules['reactor'] },
+): BuiltOutputs | undefined {
+  if (!quick || live === undefined || live === projectRoot) {
+    return undefined;
+  }
+  const liveMavenRoot = path.resolve(live, path.relative(projectRoot, mavenRoot));
+  return placeBuiltOutputs({ checkout: mavenRoot, live: liveMavenRoot, reactor });
+}
+
 function prepare(
   run: MavenRun,
   { policy, environment, configs, work, onModules }: PrepareRequest,
@@ -125,9 +140,10 @@ function prepare(
   const setup = { ...run, policy, modules: built, effectivePom, work, environment };
   const kotlin = kotlinSetup(setup);
   const since = Date.now() - REPORT_CLOCK_SKEW_MS;
+  const reused = builtOutputsOf(run, { live: policy.liveRoot, reactor });
   const build = { ...run, projectRoot: run.mavenRoot, selection: scope.selection, work };
   const { timedOut, failed } = buildReactor(
-    { ...build, modules: built, reactor, environment, reruns: testReruns(configs) },
+    { ...build, modules: built, reactor, environment, reruns: testReruns(configs), built: reused },
     { policy, reported: modules },
   );
   const failedModules = new Set(failed.map((entry) => entry.module));

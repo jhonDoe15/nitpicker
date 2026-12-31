@@ -637,8 +637,8 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   on the parameters of a bean that is not `@Validated`.
   `ValidationProviderMissing` (`pmd/ValidationProviderMissing`) reports a Spring Boot application whose
   class path (`--main-classpath`, the module's compile and runtime class path, which the plan gives as
-  `mainClasspath`) has no Bean Validation provider. When the engine does not run,
-  none of them runs: PMD has no
+  `mainClasspath`) has no Bean Validation provider. When a project ruleset sends every rule to PMD, these rules and
+  the four above run in an engine call of their own. When the engine does not run, none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
@@ -2305,8 +2305,8 @@ rejects (`DontUseEnum`), a sink config nitpicker never passes (`CustomInjectionD
 forms and components (`StrutsValidatorFormDetector`, `WicketXssComponentDetector`), and the Struts 1, Tapestry and
 Wicket endpoint markers, whose documented patterns `exclude.xml` already hides (`Struts1EndpointDetector`,
 `TapestryEndpointDetector`, `WicketEndpointDetector`; no single-detector run has confirmed they report nothing
-else). `XssJspDetector` keeps running until the 11 `XSS_SERVLET` rows #3041 names are traced to it or to
-`XssServletDetector`.
+else). `XssJspDetector` is omitted with both its patterns on the engine; on lab code it reports no `XSS_SERVLET` of
+its own, which leaves the rows #3041 names to `XssServletDetector`.
 `DROPPED_PATTERNS` are filtered out of every run and count as covered: `UUF_UNUSED_FIELD` and
 `UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD` belong to `UnreadFields`, which stays, and the five
 `US_USELESS_SUPPRESSION_ON_*` patterns are what SpotBugs reports for a `@SuppressFBWarnings` that matched no row,
@@ -3386,10 +3386,15 @@ same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not 
 `EXTERNAL_CONFIG_CONTROL`, `SMTP_HEADER_INJECTION`, `HTTP_PARAMETER_POLLUTION`, `BEAN_PROPERTY_INJECTION`,
 `SPRING_FILE_DISCLOSURE`, `STRUTS_FILE_DISCLOSURE`, `FORMAT_STRING_MANIPULATION` and `TRUST_BOUNDARY_VIOLATION` use the
 same layer (fixtures `taint_log_forging`, `taint_more_sinks`, `taint_new_objects`, `taint_typed_values`,
-`taint_kept_objects` and `taint_static_fields`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
-each public method of the libraries a tainted value at every position. Three detectors stay in `spotbugs-left.json` for
-what the engine does not have yet: `ScriptInjectionDetector` (`SEAM_LOG_INJECTION`, `OGNL_INJECTION`),
-`FileDisclosureDetector` (`REQUESTDISPATCHER_FILE_DISCLOSURE`) and `SpelViewDetector`. What was measured:
+`taint_kept_objects`, `taint_static_fields` and `handled_pages`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
+each public method of the libraries a tainted value at every position. Two detectors stay in `spotbugs-left.json` for
+what the engine does not have yet: `ScriptInjectionDetector` (`SEAM_LOG_INJECTION`, `OGNL_INJECTION`) and
+`SpelViewDetector`. What was measured:
+
+- `REQUESTDISPATCHER_FILE_DISCLOSURE` is an `include` or `forward` of a `javax.servlet.RequestDispatcher`, reported for a
+  dispatcher of a path that is no constant. The `jakarta` one is not reported, as by FindSecBugs.
+- `XSS_JSP_PRINT` is a `print`, `println` or `write` on a `JspWriter` in a class that extends `HttpJspBase`, which is
+  what a JSP compiles to. `XSS_SERVLET` is not reported in such a class, as in FindSecBugs.
 
 - `CRLF_INJECTION_LOGS` is reported at priority 2 for a tainted value and 3 for an unknown one. A value counts as clean
   only with both line breaks taken out. A parameter whose callers in the run hand it only safe values stays a priority 3
@@ -3439,10 +3444,11 @@ patterns and the two of the next section give 8,862 rows that match SpotBugs. Th
 
 #### Uploads, templates, permissions, redirects and entities (#2520)
 
-`handled/` holds eight FindSecBugs detectors (fixture `handled`); the module comments give what was measured:
+`handled/` holds nine FindSecBugs detectors (fixtures `handled` and `handled_pages`); the module comments give what was measured:
 
 - `FILE_UPLOAD_FILENAME` (priority 2), `WEAK_FILENAMEUTILS` (3), `TEMPLATE_INJECTION_FREEMARKER` and
   `TEMPLATE_INJECTION_VELOCITY` (2), each a call judged by its class, its name and at most one constant argument.
+- `JSP_INCLUDE` (1): a `JspRuntimeLibrary.include` of a path that is not a known text, even one joined from a text and a number.
 - `OVERLY_PERMISSIVE_FILE_PERMISSION` (2): a permission or a `chmod` command that grants every user access.
 - `SPRING_UNVALIDATED_REDIRECT` (2): a `redirect:` target joined to a value, in a class with a request mapping.
 - `ENTITY_LEAK` and `ENTITY_MASS_ASSIGNMENT` (2): a persistence class returned or taken by a request mapping method.
@@ -3603,7 +3609,10 @@ Compared with SpotBugs on 42 libraries, counting the findings that are shown: 93
 `UC_USELESS_VOID_METHOD`, #7437) and 9 are extra. Of the misses, 3 are in classes older versions of javac compiled.
 
 The patterns cost 4 to 9 of 65 CPU seconds on solr-core (349,000 lines) and about 1 of 31 on hadoop-common (309,000
-lines), SpotBugs rules alone on the quicker engine build, with a few seconds between two runs of the same rules.
+lines), SpotBugs rules alone on the quicker engine build, with a few seconds between two runs of the same rules. On
+Spring Boot (784,000 lines of Java with its tests) that is about 9 to 20 CPU seconds and 3 to 5 s of wall time on 4
+cores, 1 to 2 % of a quick run on a project that is already compiled (an estimate, scaled by lines from solr-core).
+Backstage: none, it has no Java.
 
 ### Untrusted input patterns (FindSecBugs)
 

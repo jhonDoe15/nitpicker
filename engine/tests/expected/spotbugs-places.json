@@ -21512,5 +21512,12 @@
 ["useless_methods/two/A.java", "UC_USELESS_VOID_METHOD", 46, "function:two.A.e7(String[])"],
 ["useless_methods/two/A.java", "UC_USELESS_VOID_METHOD", 51, "function:two.A.f2()"],
 ["useless_methods/two/A.java", "UC_USELESS_VOID_METHOD", 52, "function:two.A.f3()"],
-["useless_methods/two/A.java", "UC_USELESS_VOID_METHOD", 55, "function:two.A.f6()"]
+["useless_methods/two/A.java", "UC_USELESS_VOID_METHOD", 55, "function:two.A.f6()"],
+["masked_fields/m8/Q.java", "UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD", 5, "member:m8.Q.items"],
+["masked_fields/m8/Q.java", "MF_CLASS_MASKS_FIELD", 0, "member:m8.Q$1.items"],
+["masked_fields/m8/Q.java", "MF_CLASS_MASKS_FIELD", 0, "member:m8.Q$In.items"],
+["masked_fields/m8/Q.java", "MF_CLASS_MASKS_FIELD", 0, "member:m8.Q2.items"],
+["masked_fields/m8/Q.java", "UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD", 7, "member:m8.Q3.its"],
+["masked_fields/m8/Q.java", "MF_CLASS_MASKS_FIELD", 0, "member:m8.Q4.its"],
+["masked_fields/m8/Q.java", "MF_CLASS_MASKS_FIELD", 0, "member:m8.Q6.itx"]
 ]

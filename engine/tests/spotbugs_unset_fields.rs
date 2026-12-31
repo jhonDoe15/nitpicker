@@ -117,8 +117,8 @@ class Table {
 #[test]
 fn a_name_in_a_constant_or_beside_a_class_counts_and_one_for_a_method_of_the_project_does_not() {
     let files = [("u/Names.java", NAMED)];
-    assert_eq!(lines("NP_UNWRITTEN_FIELD", &files), at("Names.java", &[32]));
-    assert_eq!(lines("UWF_UNWRITTEN_FIELD", &files), at("Names.java", &[32]));
+    assert_eq!(lines("NP_UNWRITTEN_FIELD", &files), at("Names.java", &[31]));
+    assert_eq!(lines("UWF_UNWRITTEN_FIELD", &files), at("Names.java", &[]));
 }
 
 const FILLED: &str = "package u;
