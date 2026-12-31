@@ -1,6 +1,5 @@
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
-import type { AnsweredDependency } from '../answered/answered-dependencies.mts';
-import type { AnsweredSet, SourceFolders } from '../answered/answered-sets.mts';
+import type { AnsweredSet, SourceFolders } from '../compile-sets/answered-sets.mts';
 import type { CompilerSettings } from '../compile-sets/compiler-types.mts';
 import type { JacocoSettings, ModuleLayout } from '../configuration/module-layout.mts';
 import type { MavenDependency, ModuleClasspaths } from '../configuration/maven-classpaths.mts';
@@ -23,6 +22,12 @@ export type ToolSetRequest = {
 export type ModuleLinks = {
   readonly artifacts: readonly string[];
   readonly paths: readonly string[];
+};
+export type AnsweredDependency = {
+  readonly configuration: string;
+  readonly group: string;
+  readonly name: string;
+  readonly archives: readonly string[];
 };
 export type MavenModule = ModuleLayout &
   JacocoSettings & {

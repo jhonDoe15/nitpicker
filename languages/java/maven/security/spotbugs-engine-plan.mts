@@ -16,7 +16,7 @@ import { declaredProcessorKind } from '../../builds/spotbugs/spotbugs-lombok.mts
 import { declaredLombokVersion } from '../../builds/spotbugs/spotbugs-lombok-version.mts';
 import { levelOf } from '../../builds/spotbugs/processors/spotbugs-level.mts';
 import { entriesRunProcessors } from '../../builds/spotbugs/processors/processor-entries.mts';
-import { type AnsweredSet, mainSet } from '../answered/answered-sets.mts';
+import { type AnsweredSet, mainSet } from '../compile-sets/answered-sets.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import { sourceFileOf } from '../kotlin/java-classes.mts';
 import {

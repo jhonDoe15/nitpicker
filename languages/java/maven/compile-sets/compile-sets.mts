@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { Classpaths } from '../typed/maven-values.mts';
 import type { CompilerSettings, SourceModule } from './compiler-types.mts';
-import { type AnsweredSet, answeredCompileSet, mainSet } from '../answered/answered-sets.mts';
+import { type AnsweredSet, answeredCompileSet, mainSet } from './answered-sets.mts';
 import { selectedSources } from './source-patterns.mts';
 
 export type Modular = boolean | 'all';

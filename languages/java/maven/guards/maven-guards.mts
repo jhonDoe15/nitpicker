@@ -19,7 +19,7 @@ import {
 import { jdkHome } from '../programs/jdk-home.mts';
 import { type CompilerSettings, compilerOf } from '../compile-sets/compiler-types.mts';
 import type { GuardRun } from '../typed/module-run.mts';
-import { answeredLint } from '../answered/answered-lint.mts';
+import { answeredLint } from './answered-lint.mts';
 import { walkedRoots } from '../generated/walked-roots.mts';
 
 type LintRun = Pick<GuardRun, 'module' | 'classpaths' | 'tools' | 'project' | 'spawn'>;

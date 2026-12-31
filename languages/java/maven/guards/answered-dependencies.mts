@@ -1,12 +1,7 @@
 import path from 'node:path';
 import { classFiles } from '../../builds/class-file/class-file.mts';
+import type { AnsweredDependency } from '../typed/maven-values.mts';
 
-export type AnsweredDependency = {
-  readonly configuration: string;
-  readonly group: string;
-  readonly name: string;
-  readonly archives: readonly string[];
-};
 type DependencyModule = {
   readonly basedir: string;
   readonly pomFile: string;

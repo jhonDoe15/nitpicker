@@ -8,7 +8,7 @@ import {
   parseXml,
 } from '../../../../shared/ingest/report-records.mts';
 import type { MavenDependency } from '../configuration/maven-classpaths.mts';
-import { answeredDependencies } from '../answered/answered-dependencies.mts';
+import { answeredDependencies } from './answered-dependencies.mts';
 import type { MavenModule } from '../typed/maven-values.mts';
 
 type Declared = {

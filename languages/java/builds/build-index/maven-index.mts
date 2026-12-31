@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs
 import path from 'node:path';
 import { childrenAt, parseXml } from '../../../../shared/ingest/report-records.mts';
 import type { EngineEnvironment, EngineLaunch } from '../../../../shared/engine/engine-run.mts';
-import type { AnsweredSet } from '../../maven/answered/answered-sets.mts';
+import type { AnsweredSet } from '../../maven/compile-sets/answered-sets.mts';
 import { generatedRoots } from '../../maven/generated/generated-roots.mts';
 import { MAVEN_REPORT_DIRECTORY, type MavenModule } from '../../maven/typed/maven-values.mts';
 import {

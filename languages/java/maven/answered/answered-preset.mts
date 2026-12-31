@@ -3,10 +3,7 @@ import path from 'node:path';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { withBuildSessions } from '../../../../shared/engine/module/session/build-sessions.mts';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
-import {
-  isOneProjectBuild,
-  isPartOfLargerBuild,
-} from '../../adapters/collect/settings-scripts.mts';
+import { isOneProjectBuild, isPartOfLargerBuild } from '../../catalog/settings-scripts.mts';
 import type { GradleAnswer } from '../../builds/gradle-answer/read-answer.mts';
 import { readPinnedTools } from '../../catalog/java-build.mts';
 import { staleOutputs } from '../module/maven-module.mts';

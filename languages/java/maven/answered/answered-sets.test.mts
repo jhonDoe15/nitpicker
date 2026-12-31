@@ -7,8 +7,8 @@ import { fieldOf } from '../../../../shared/values/readers.mts';
 import { compileSets } from '../compile-sets/compile-sets.mts';
 import { compilerOf } from '../compile-sets/compiler-types.mts';
 import type { MavenModule } from '../typed/maven-values.mts';
-import { answeredDependencies } from './answered-dependencies.mts';
-import { answeredLint } from './answered-lint.mts';
+import { answeredDependencies } from '../guards/answered-dependencies.mts';
+import { answeredLint } from '../guards/answered-lint.mts';
 import { answeredModules } from './answered-modules.mts';
 
 const projectWith = useTempProjects('nitpicker-answered-sets-');

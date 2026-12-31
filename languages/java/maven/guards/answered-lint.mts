@@ -2,7 +2,7 @@ import { guardCompiler } from '../errorprone/maven-compiler.mts';
 import { walkedRoots } from '../generated/walked-roots.mts';
 import { javaFiles } from '../lint/java-files.mts';
 import type { MavenModule } from '../typed/maven-values.mts';
-import { type AnsweredSet, mainSet } from './answered-sets.mts';
+import { type AnsweredSet, mainSet } from '../compile-sets/answered-sets.mts';
 
 type LintedModule = Pick<MavenModule, 'basedir' | 'sets' | 'sourceRoots' | 'testSourceRoots'>;
 

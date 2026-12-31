@@ -6,7 +6,7 @@ type SetNames = { readonly name: string; readonly classpath?: readonly string[] 
 export const JDK = '/jdks/21';
 
 /** One source set of the module folder `at`, as `project-answer.gradle` writes it. */
-export function answeredSetFields(
+function answeredSetFields(
   at: string,
   { name, classpath = [] }: SetNames,
 ): Record<string, unknown> {

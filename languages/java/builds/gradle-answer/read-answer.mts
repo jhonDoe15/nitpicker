@@ -9,8 +9,8 @@ import {
   textOf,
   textsOf,
 } from '../../../../shared/values/readers.mts';
-import type { AnsweredDependency } from '../../maven/answered/answered-dependencies.mts';
-import type { AnsweredSet, SourceFolders } from '../../maven/answered/answered-sets.mts';
+import type { AnsweredDependency } from '../../maven/typed/maven-values.mts';
+import type { AnsweredSet, SourceFolders } from '../../maven/compile-sets/answered-sets.mts';
 
 export type AnsweredModule = {
   readonly path: string;
@@ -35,10 +35,6 @@ export type GradleAnswer = {
 };
 
 const VERSION = 1;
-
-function jsonIn(file: string): unknown {
-  return parseJson(readFileSync(file, 'utf8'));
-}
 
 function foldersOf(value: unknown): {
   readonly sourceRoots: string[];
@@ -113,11 +109,11 @@ export function readAnswer(folder: string): GradleAnswer {
   if (!existsSync(modules)) {
     throw new Error('Gradle answered for no Java module: no project applies the java plugin');
   }
-  const tools = fieldsOf(jsonIn(path.join(folder, 'tools.json')));
+  const tools = fieldsOf(parseJson(readFileSync(path.join(folder, 'tools.json'), 'utf8')));
   return {
     modules: readdirSync(modules)
       .toSorted()
-      .map((file) => moduleOf(jsonIn(path.join(modules, file)))),
+      .map((file) => moduleOf(parseJson(readFileSync(path.join(modules, file), 'utf8')))),
     tools: Object.fromEntries(Object.entries(tools).map(([name, jars]) => [name, textsOf(jars)])),
   };
 }

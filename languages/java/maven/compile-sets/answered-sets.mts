@@ -1,5 +1,5 @@
-import type { CompileSet, Modular } from '../compile-sets/compile-sets.mts';
-import type { CompilerSettings } from '../compile-sets/compiler-types.mts';
+import type { CompileSet, Modular } from './compile-sets.mts';
+import type { CompilerSettings } from './compiler-types.mts';
 
 export type AnsweredSet = {
   readonly name: string;
