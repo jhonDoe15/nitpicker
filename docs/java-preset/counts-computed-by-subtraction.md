@@ -1,7 +1,7 @@
 # Counts computed by subtraction
 
 A count that is the difference of two values and goes straight to a method that rejects negative counts is an enforceable
-`pmd/NegativeCountArgument` finding (`languages/java/adapters/review-rules/value-checks/negative-count/`), in the Java
+`pmd/NegativeCountArgument` finding (`engine/src/java/review/value_checks/negative_counts.rs`), in the Java
 and Kotlin presets alike. When the right side is the larger one, `String.repeat` and `new ArrayList<>(n)` throw
 `IllegalArgumentException`, `Arrays.copyOf` throws `NegativeArraySizeException`, and Kotlin `take`, `takeLast`, `drop`,
 `dropLast`, `String.repeat` and `List(n)` throw `IllegalArgumentException`: duckduckgo's `takeLast(a.size - b.size)` threw

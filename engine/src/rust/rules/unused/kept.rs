@@ -2,7 +2,9 @@
 //! the `[lints]` of the package or its workspace.
 use super::items::is_plain;
 use crate::rust::crates::Package;
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use toml::Table;
 
 /// Lints whose `allow` keeps an unused item.
@@ -51,8 +53,23 @@ fn table_of(folder: &Path) -> Option<Table> {
     std::fs::read_to_string(folder.join("Cargo.toml")).ok()?.parse().ok()
 }
 
+/// What the manifests of each package say, read once for all of its files.
+#[derive(Default)]
+pub struct Manifests(Mutex<HashMap<PathBuf, bool>>);
+
+impl Manifests {
+    pub fn allow_dead_code(&self, package: &Package) -> bool {
+        let known = self.0.lock().expect("lock").get(&package.directory).copied();
+        known.unwrap_or_else(|| {
+            let found = in_manifest(package);
+            self.0.lock().expect("lock").insert(package.directory.clone(), found);
+            found
+        })
+    }
+}
+
 /// Whether the manifest sets a lint that finds dead code to `allow`.
-pub fn in_manifest(package: &Package) -> bool {
+fn in_manifest(package: &Package) -> bool {
     let own = table_of(&package.directory).unwrap_or_default();
     let Some(lints) = own.get("lints") else { return false };
     let shared = package

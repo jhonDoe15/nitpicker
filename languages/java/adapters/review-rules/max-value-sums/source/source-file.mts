@@ -51,7 +51,7 @@ const CONTINUING = new Set([
   '|',
 ]);
 
-export { angleStep, backward, between, forward, splitTopLevel } from './walk.mts';
+export { angleStep, between, forward, splitTopLevel } from './walk.mts';
 
 function innermost(stack: readonly number[]): number {
   return stack.at(-1) ?? -1;

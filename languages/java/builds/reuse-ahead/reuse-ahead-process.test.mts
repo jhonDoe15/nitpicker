@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eagerFiles } from '../../../../core/languages/test-support/language-closure.mts';
 import { temporaryRootMaker } from '../../../../core/test-support/temporary-roots.mts';
 import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { HEARTBEAT_FILE, HEARTBEAT_MS, STATUS_FILE } from './reuse-files.mts';
@@ -141,5 +142,17 @@ describe('the supervisor of a reuse facts run', () => {
       vi.advanceTimersByTime(HEARTBEAT_MS);
     }).toThrow('The folder of the reuse facts run is gone');
     expect(spawned.kill).toHaveBeenCalledWith('SIGKILL');
+  });
+});
+
+describe('the supervisor of a helper', () => {
+  it('loads none of the compute code', () => {
+    const root = path.resolve(import.meta.dirname, '../../../..');
+    const files = eagerFiles(root, 'languages/java/builds/reuse-ahead/reuse-ahead-process.mts');
+    const computing =
+      /\/(?:reuse-ahead|reuse-ahead-compute|reuse-request|planned-request|notice-scope|frozen-checks)\.mts$/u;
+
+    expect(files).toContain('languages/java/builds/reuse-ahead/reuse-files.mts');
+    expect(files.filter((file) => computing.test(file))).toEqual([]);
   });
 });

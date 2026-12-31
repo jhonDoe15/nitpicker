@@ -92,11 +92,6 @@ that are on, and drops what a function that serves several rules still reports f
 turns on (`typed::PROBES`) and rows that start with `!` or `_` are not touched. A file without the setting gets every
 rule of the call. Settings are shared strings (`Setting`), because thousands of files have the same lines.
 
-`--files`, `--settings`, `--rules` and `--out` after `--beside` belong to a second lint of the same call
-(`rules/beside.rs`), which takes no compiler and no custom rules and whose rules need no types. Its report is the one a
-call of its own would give, but a file of both lints is read and parsed once. A file that the first lint does not get
-through, or does not list, is linted at the end. A process answers one such question at most.
-
 ## What a rule is told about a file (`engine/src/typescript/lint_facts/`)
 
 Some rules need more than the text of a file: its place in the layout, the manifests and libraries around it, or the
