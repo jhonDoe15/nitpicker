@@ -1,6 +1,6 @@
 //! The typed rules of one call on several compilers at once. A compiler answers one question at a time, so on a large
-//! project one session leaves every other core idle. The first session loads the project, and the others ask the same
-//! program with checkers of their own. Each lints the next run of neighbouring files until none is left, those it has
+//! project one session leaves every other core idle. With the linked compiler the first session loads the project and the
+//! others ask the same program with checkers of their own. Each lints the next run of neighbouring files until none is left, those it has
 //! type checked before any others; a file's findings do not depend on the session that linted it.
 mod program;
 

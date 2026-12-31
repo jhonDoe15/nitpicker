@@ -21,6 +21,7 @@ export function collect(rows: Map<string, number[]>, names: string[], sets: Set<
   const shown = names.map((name) => name.toUpperCase()).filter((name) => name.length > 0);
   shown.forEach((name) => sets[0]?.add(name));
   rows.forEach((values, key) => values.sort((left, right) => left - right).map((value) => `${key}:${value}`));
+  rows.forEach((values) => values.sort());
   return Array.from(rows.keys()).map((key) => key).join(names.values().next().value);
 }
 
@@ -77,12 +78,25 @@ fn several_sessions_on_one_program_find_what_one_session_finds() {
     let mut listed = String::new();
     for index in 0..FILES {
         let name = format!("src/file{index:03}.ts");
-        write(&root, &name, SOURCE);
+        let source = format!(
+            "{SOURCE}{}",
+            "export const own = [1].map((value) => value);\n".repeat(index % 3)
+        );
+        let renamed = source.replace("collect", &format!("collect{index}"));
+        write(&root, &name, &renamed.replace("rows", &format!("rows{index}")));
         listed.push_str(&format!("{}\t{name}\t#1\n", root.join(&name).display()));
     }
     write(&root, "files.tsv", &listed);
     let alone = lint(&root, &compiler, 1);
-    assert!(!alone.is_empty());
+    let told = serde_json::to_string(&alone).expect("rows");
+    assert!(!told.contains("!types") && !told.contains("!parse"), "{told}");
+    for rule in [
+        "no-floating-promises",
+        "require-array-sort-compare",
+        "no-parameter-mutation",
+    ] {
+        assert!(told.contains(rule), "{rule}: {told}");
+    }
     for _ in 0..3 {
         assert_eq!(lint(&root, &compiler, 4), alone);
     }

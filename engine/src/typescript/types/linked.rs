@@ -23,7 +23,7 @@ impl Drop for Shared {
 }
 
 /// Every opened session by its folder and the folder of its library files. Two that are open at once share the files
-/// they parsed; each still loads the program for itself, because a program answers one question at a time.
+/// they parsed. The lint sessions of one call also share a program (`held.rs`); any other session loads its own.
 static OPEN: Mutex<Option<HashMap<(String, String), Weak<Shared>>>> = Mutex::new(None);
 
 #[derive(Clone)]

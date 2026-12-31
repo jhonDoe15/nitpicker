@@ -139,18 +139,16 @@ findings (fixed: the key holds a build id the engine reports).
 
 ## Unfinished work
 
-Three branches hold work that is not in this one. None is proven.
+Work of `experiment/open-one-typescript-program` that is not merged: a formatter change that must be checked on real
+templates, because it could hide findings, and parsed files shared between config folders, which was not measured.
 
-| Branch                                   | What it holds                                                                                                              | What is missing                                                                                                                                         |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `experiment/open-one-typescript-program` | the lint's type checkers share one program; design, cost split and memory plan for one process that loads the project once | never built into the whole engine, no findings compared. Also a formatter change that must be checked on real templates, because it could hide findings |
+## One program for the lint sessions
 
-The program sharing of `experiment/open-one-typescript-program` is now in this branch
+The lint's type checkers share one TypeScript program
 ([#7147](https://github.com/jhonDoe15/nitpicker/issues/7147)). It crashed at first because one path still asked another
 session's checker. With that fixed, five runs of this repository before and after gave the same findings, and the peak
 memory of the lint call went from 2.75 to 2.42 GB. On the 2,499 files of Documenso's web app, four sessions went from
-2.16 to 1.86 GB with the same 39,906 finding rows. Time and CPU did not change beyond the noise. Its other two commits,
-the formatter change and parsed files shared between config folders, are not merged.
+2.16 to 1.86 GB with the same 39,906 finding rows. Time and CPU did not change beyond the noise.
 
 ## Ideas not started
 
