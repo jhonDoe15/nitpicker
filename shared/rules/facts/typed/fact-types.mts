@@ -65,7 +65,7 @@ export type FactDocComment = {
   readonly kind?: 'type' | 'member' | undefined;
 };
 
-export type UnitConversion = {
+type UnitConversion = {
   readonly from: Pick<TreeNode, 'value' | 'item'>;
   readonly to: Pick<TreeNode, 'value' | 'item'>;
   readonly foreign: boolean;

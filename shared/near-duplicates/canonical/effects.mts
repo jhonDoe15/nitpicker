@@ -1,6 +1,6 @@
 import { pureCallKind } from '../../logic/purity.mts';
 import { calleeTerm } from '../tree/callee-term.mts';
-import { appendAll, contains, isBound, isJump, isLoop, isSwitch, nodesOf } from '../tree/nodes.mts';
+import { appendAll, isBound, isLoop, isSwitch, nodesOf } from '../tree/nodes.mts';
 import type { BoundName, TreeNode } from '../tree/tree-types.mts';
 
 type Role = 'read' | 'write' | 'update';
@@ -180,8 +180,4 @@ export function continuesLoop(body: TreeNode): boolean {
     [{ node: body, loops: 0, switches: 0 }],
     ({ node, loops }) => node.kind === 'continue' && (node.value !== undefined || loops === 0),
   );
-}
-
-export function holdsJump(node: TreeNode): boolean {
-  return contains(node, isJump, (current) => current.kind === 'lambda');
 }

@@ -116,16 +116,19 @@ describe.skipIf(process.platform === 'win32')('engine files', () => {
   it.each([
     [MISSING, 0, ['engine-unavailable']],
     ['off', 1, []],
-  ])('with NITPICKER_ENGINE=%s gives %i run notes and the errors %j', async (engine, notes, rules) => {
-    const { runNotes, failures } = await withEngineNotices(() =>
-      Promise.resolve(
-        engineStepOutput(
-          'echo',
-          { files: FILES, environment: { NITPICKER_ENGINE: engine }, step: STEP },
-          readLength,
+  ])(
+    'with NITPICKER_ENGINE=%s gives %i run notes and the errors %j',
+    async (engine, notes, rules) => {
+      const { runNotes, failures } = await withEngineNotices(() =>
+        Promise.resolve(
+          engineStepOutput(
+            'echo',
+            { files: FILES, environment: { NITPICKER_ENGINE: engine }, step: STEP },
+            readLength,
+          ),
         ),
-      ),
-    );
-    expect([runNotes.length, failures.map(({ rule }) => rule)]).toStrictEqual([notes, rules]);
-  });
+      );
+      expect([runNotes.length, failures.map(({ rule }) => rule)]).toStrictEqual([notes, rules]);
+    },
+  );
 });

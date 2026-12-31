@@ -43,13 +43,6 @@ export { appendAll };
 
 const COMPARED = ['kind', 'value', 'item', 'binding', 'literal', 'commutes'] as const;
 
-const TYPE_SLOTS: Readonly<Record<string, number>> = {
-  function: 0,
-  parameter: 0,
-  declare: 0,
-  foreach: 0,
-};
-
 export const NONE: TreeNode = Object.freeze({ kind: 'none', children: Object.freeze([]) });
 
 type Branch<Node> = { readonly children: readonly Node[] };
@@ -79,10 +72,6 @@ export function negationOf(node: TreeNode): TreeNode | undefined {
   return node.kind === 'unary' && node.value === '!' ? node.children[0] : undefined;
 }
 
-export function onlyStatement(block: TreeNode | undefined): TreeNode | undefined {
-  return block?.kind === 'block' && block.children.length === 1 ? block.children[0] : undefined;
-}
-
 export function present<Value>(value: Value | undefined): Value {
   if (value === undefined) {
     throw new TypeError('near-duplicate tree: a node the tree shape guarantees is missing');
@@ -110,10 +99,6 @@ export function isLoop(node: TreeNode): boolean {
 
 export function isBound<Node extends TreeNode>(node: Node | undefined): node is Node & BoundName {
   return node?.kind === 'name' && node.binding === 'bound';
-}
-
-export function isTypeSlot(node: TreeNode, index: number): boolean {
-  return TYPE_SLOTS[node.kind] === index;
 }
 
 export function isSwitch(node: TreeNode): boolean {
@@ -213,12 +198,4 @@ export function sameTree(left: TreeNode, right: TreeNode): boolean {
     );
   }
   return true;
-}
-
-export function sizeOf(root: TreeNode): number {
-  return levelOrder(root).filter((node) => node.kind !== 'none').length;
-}
-
-export function blocksOf(root: TreeNode): TreeNode[] {
-  return nodesOf(root).filter((node) => node.kind === 'block');
 }

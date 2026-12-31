@@ -114,7 +114,7 @@ function functionsCheck(request: ProjectCheckRequest): ProjectCheck {
       request.files.filter((file) => isExcepted(RULE_IDS.nearDuplicate, file)),
     ),
     findingsIn: (answer) => {
-      const { units, nearDuplicates, reported } = functionsIn(answer, environment);
+      const { units, reported } = functionsIn(answer);
       return sharedFactFindings(
         { nearDuplicateUnits: units },
         {
@@ -122,9 +122,7 @@ function functionsCheck(request: ProjectCheckRequest): ProjectCheck {
           analyzerName,
           policy: { exceptions },
           rules: FUNCTION_RULES,
-          nearDuplicates,
           reportedNearDuplicates: reported,
-          withoutEngine: 'notice',
         },
       );
     },
