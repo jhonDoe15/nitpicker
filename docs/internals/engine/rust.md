@@ -187,3 +187,9 @@ the commands of that run parse each file once. The project outlines of the `rust
 The search for test modules (`rust-structure --test-files`) is a run of its own before it. A command that stops fails
 only its own check; when the process dies or runs out of time, every check of the run reports a failure. The run gets
 the analyzer's deadline, or else the ceiling of a tool run.
+
+With a file of the run unread (a syntax error or too deep), the `rust` command drops the findings rules made in
+`finish`, from all files together: the unread file may hold the fact that keeps such a rule quiet. The findings made
+while checking one file stay. So do the marks (`_CertainResult`, `_QuietErrorDrop`), which only hide another tool's
+findings, and `no-unused-public-item`, which looks for uses in the text of every file. The preset also drops the
+findings located in the unread files and reports a tool error that names them. Java runs do not withhold anything.

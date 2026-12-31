@@ -533,7 +533,9 @@ rule reports, or where it sees that nothing is lost, the lint's finding is left 
 | `no-http-client-per-call`               | Report-only: listed, never fails the run. A `reqwest` or `ureq` client, or `reqwest::get` and the `ureq` shortcuts, built and used on every pass of a loop, in an iterator or stream closure, in an axum or actix handler, in a `&self` method, or in a project function one of these calls. Left alone: a client that is stored, returned to code that keeps it or kept in a `LazyLock` or `OnceLock`, constructors, `main`, command types, methods that take `self`, settings from a parameter or the item, cookie stores, a few fixed items, loops that stop at the first success or wait for one answer, methods whose only callers are start-up, sign-in or download code, a struct that is given a client (`no-bypassed-collaborator`) and tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Build the client once and use that one                                                          |
 
 The rules run on the engine. With `NITPICKER_ENGINE=off` they are skipped without a notice. A file
-the engine cannot read fails the step. Findings of `no-unused-public-item`,
+the engine cannot read fails the step. The other files are still checked, but a rule that judges all
+files together reports nothing it concluded from them, since the unread file may hold what keeps it
+quiet. Findings of `no-unused-public-item`,
 `no-ignored-failure-in-transaction`, `failed-read-as-empty`, `no-silent-error-drop`, `no-unbuffered-file-io` and `no-http-client-per-call` are
 report-only; those of the other rules fail the run.
 

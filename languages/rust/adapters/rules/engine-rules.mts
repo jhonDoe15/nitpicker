@@ -221,7 +221,8 @@ export function rustRuleCheck(
       const unread = new Map(reports.flatMap((report) => [...unreadFiles(report)]));
       if (unread.size > 0) {
         const named = [...unread].map(([file, reason]) => `${file} (${reason})`).join(', ');
-        onUnchecked(failure(`the Rust rules and function limits could not check ${named}`));
+        const missed = `could not check ${named}, so rules that judge all files together stayed quiet`;
+        onUnchecked(failure(`the Rust rules and function limits ${missed}`));
       }
       const read = (report: unknown): EngineFinding[] =>
         engineFindings(report).filter(({ file }) => !unread.has(file));

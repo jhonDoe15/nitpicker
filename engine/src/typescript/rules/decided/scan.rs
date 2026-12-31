@@ -12,10 +12,10 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::{symbol_flags, type_flags};
 use oxc_semantic::Semantic;
-use std::borrow::Cow;
-use std::cell::RefCell;
-use std::cell::OnceCell;
 use rustc_hash::{FxHashMap, FxHashSet};
+use std::borrow::Cow;
+use std::cell::OnceCell;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 pub struct Scan<'s, 'a> {
