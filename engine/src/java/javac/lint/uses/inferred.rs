@@ -1,6 +1,7 @@
 //! The types javac works out for the parameters of a lambda and for the variable of an enhanced `for` with `var`: it
 //! writes them into its tree at the name of the parameter, or at the `var`, and checks the classes in them there. The
 //! warnings of javac before 22 for them have no file or line, so nitpicker does not see them.
+use super::super::cast::generic_outer;
 use super::super::{Lint, outward, status};
 use super::{BOTH, class_use};
 use crate::engine::source::{children, walk};
@@ -199,18 +200,7 @@ fn deprecated(lint: &Lint, kind: &Type) -> bool {
 /// Whether a class of a type is an inner class of a generic one, as `Entry` in `Table<Row>.Entry`.
 fn inside_generic(lint: &Lint, kind: &Type) -> bool {
     let mut found = false;
-    named(kind, &mut |class| {
-        let inner = lint
-            .index
-            .get(class)
-            .is_some_and(|info| !info.is_interface && info.outer_instance != Some(false));
-        found |= inner
-            && outward(class).skip(1).any(|outer| {
-                lint.index
-                    .get(outer)
-                    .is_some_and(|info| !info.type_parameters.is_empty())
-            });
-    });
+    named(kind, &mut |class| found |= generic_outer(lint, &Type::class(class)));
     found
 }
 

@@ -37,7 +37,7 @@ async function snapshotOf(
     stdout: {
       write(text: string) {
         written(text);
-        return output.stdout.write(text);
+        output.stdout.write(text);
       },
     },
     stderr: output.stderr,

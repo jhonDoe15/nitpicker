@@ -232,8 +232,8 @@ impl Server {
     /// Loads the project of one tsconfig. The program is built here; types are computed when first asked. Each project
     /// gets a new snapshot, so the compiler reads the file system again: one made from the last would keep its folder
     /// listings and file lists. The last one is released only then, so the files both programs hold stay parsed.
-    /// A project whose configs extend each other in a circle loads in a session of its own: the compiler locks a config
-    /// while it reads the one above, so two such loads in one session can wait for each other forever.
+    /// A project whose configs extend each other in a circle loads in a session of its own: tsrs 7.1.0-rc.3 locked a config
+    /// while it read the one above, so two such loads in one session could wait for each other forever.
     pub fn open(&mut self, tsconfig: &str) -> Result<Project, String> {
         let opened = self.load(tsconfig);
         if opened.is_err() {
