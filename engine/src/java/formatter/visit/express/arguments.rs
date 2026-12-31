@@ -1,4 +1,4 @@
-use crate::java::formatter::doc::{Fill, Indent, ZERO};
+use crate::java::formatter::doc::{AsLast, Fill, Indent, Manner, Opening, ZERO};
 use crate::java::formatter::syntax::{Node, NodeKind};
 use crate::java::formatter::visit::Visitor;
 use std::collections::HashMap;
@@ -25,7 +25,7 @@ fn literal_shape(text: &str) -> &'static str {
 impl<'t> Visitor<'_, 't> {
     fn shape(&self, node: &Node<'t>) -> Shape<'t> {
         let node = match &node.kind {
-            NodeKind::Unary(_, operand) | NodeKind::Postfix(_, operand) => operand,
+            NodeKind::Unary(_, operand) | NodeKind::Postfix(_, operand) if !self.is_palantir => operand,
             _ => node,
         };
         let detail = match &node.kind {
@@ -95,7 +95,7 @@ impl<'t> Visitor<'_, 't> {
     }
 
     pub fn arguments(&mut self, arguments: &[Node<'t>], indent: Indent) {
-        self.builder.open(indent);
+        self.open_arguments(arguments, indent, false);
         self.token("(");
         if arguments.len().is_multiple_of(2) && self.tabular(arguments) == Some(2) {
             self.pairs(arguments);
@@ -117,6 +117,13 @@ impl<'t> Visitor<'_, 't> {
         self.builder.close();
     }
 
+    fn open_arguments(&mut self, arguments: &[Node<'t>], indent: Indent, keeps_indent: bool) {
+        self.builder.open(Opening {
+            is_complex: arguments.len() > 1,
+            ..Opening::new(indent, Manner::BreakLast { keeps_indent }, AsLast::Inner)
+        });
+    }
+
     fn pairs(&mut self, arguments: &[Node<'t>]) {
         self.builder.forced();
         self.builder.open(ZERO);
@@ -133,7 +140,7 @@ impl<'t> Visitor<'_, 't> {
     }
 
     fn argument_list(&mut self, arguments: &[Node<'t>]) {
-        self.builder.open(ZERO);
+        self.open_arguments(arguments, ZERO, true);
         let fill = if self.has_only_short(arguments) {
             Fill::Independent
         } else {

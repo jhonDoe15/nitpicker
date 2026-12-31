@@ -174,6 +174,8 @@ pub struct Resolver<'a> {
     pub(super) steps: Cell<u64>,
     /// Calls whose method is being picked right now: asking again from inside would repeat all of that work.
     pub(super) resolving: RefCell<HashMap<usize, u8>>,
+    /// Where the call being picked is written, which decides the private members it sees.
+    pub(super) site: Cell<Option<usize>>,
     /// Type parameters whose bound is being read, so bounds that go round in a circle end.
     bounding: RefCell<HashSet<usize>>,
     /// Type variables in scope stay themselves instead of standing for their bounds.
@@ -291,6 +293,7 @@ impl<'a> Resolver<'a> {
             #[cfg(test)]
             steps: Cell::new(0),
             resolving: RefCell::new(HashMap::default()),
+            site: Cell::new(None),
             bounding: RefCell::default(),
             symbolic: false,
             exact: false,
@@ -1269,7 +1272,7 @@ impl<'a> Resolver<'a> {
             generic_supers: parent.into_iter().chain(above).collect(),
             package: self.scope.package.clone(),
             type_parameters: self.declared_parameters(declaration),
-            unbounded_parameters: self.unbounded_parameters(declaration),
+            source_bounds: self.source_bounds(declaration),
             is_interface: matches!(kind, "interface_declaration" | "annotation_type_declaration"),
             enum_constants: (kind == "enum_declaration").then(|| constant_count(declaration)),
             permitted: self.permitted(declaration, &own_name, &self.listed(declaration, "permits")),
@@ -1359,13 +1362,28 @@ impl<'a> Resolver<'a> {
             .collect()
     }
 
-    fn unbounded_parameters(&self, declaration: Node) -> Vec<bool> {
+    fn source_bounds(&self, declaration: Node) -> Vec<Option<String>> {
         children(declaration)
             .into_iter()
             .filter(|child| child.kind() == "type_parameters")
             .flat_map(children)
             .filter(|child| child.kind() == "type_parameter")
-            .map(|parameter| children(parameter).iter().all(|part| part.kind() != "type_bound"))
+            .map(|parameter| {
+                let Some(bound) = children(parameter).into_iter().find(|part| part.kind() == "type_bound") else {
+                    return Some(OBJECT.to_string());
+                };
+                let variable = crate::engine::source::named_children(bound)
+                    .into_iter()
+                    .map(unannotated)
+                    .any(|written| type_parameter(self.file, parameter, self.file.text_of(written)).is_some());
+                if variable {
+                    return None;
+                }
+                match self.bound(parameter) {
+                    Type::Class(name, given) if given.is_empty() && !name.contains('&') => Some(name),
+                    _ => None,
+                }
+            })
             .collect()
     }
 

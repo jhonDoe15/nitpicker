@@ -51,6 +51,10 @@ export function threadArguments(request: ThreadsRequest, slots = toolSlots()): s
     : [];
 }
 
+function wasStopped(error: unknown): boolean {
+  return error instanceof Error && ('timedOut' in error || 'interrupted' in error);
+}
+
 export function withSequentialRetry(
   threads: readonly string[],
   { work, build }: { readonly work: string; readonly build: (threads: readonly string[]) => void },
@@ -58,7 +62,7 @@ export function withSequentialRetry(
   try {
     build(threads);
   } catch (error) {
-    if (threads.length === 0 || (error instanceof Error && 'timedOut' in error)) {
+    if (threads.length === 0 || wasStopped(error)) {
       throw error;
     }
     rmSync(dependencyFolder(work), { recursive: true, force: true });

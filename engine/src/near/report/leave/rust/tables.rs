@@ -1,6 +1,7 @@
 //! Queries on different tables or columns of a `table!` module.
 use super::Match;
 use crate::near::tree::{Node, Tree, compare_text};
+use crate::near::walk::nodes;
 use fancy_regex::Regex;
 use std::collections::{BTreeSet, HashSet};
 use std::sync::LazyLock;
@@ -41,7 +42,7 @@ fn paths_of(node: &Node) -> Vec<String> {
 }
 
 fn written_paths(root: &Tree) -> Vec<String> {
-    let nodes = super::super::super::nodes(root);
+    let nodes = nodes(root);
     let called: HashSet<*const Node> = nodes
         .iter()
         .filter(|node| node.is("call"))

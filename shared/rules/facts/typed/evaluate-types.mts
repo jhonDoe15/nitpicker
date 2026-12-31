@@ -1,5 +1,6 @@
 import type { Finding } from '../../../values/findings.mts';
 import type { ExplainedCycle } from '../../../graph/explained-cycles.mts';
+import type { ConditionAnswer } from '../../conditions/condition-rows.mts';
 import type { ReuseModule } from './reuse-module-types.mts';
 import type { BaselineSource, Facts, RuleContext } from './fact-types.mts';
 
@@ -23,9 +24,7 @@ export type EvaluatorOptions = {
   readonly privateCopyFix?: unknown;
   readonly collisionFixFor?: unknown;
   readonly siblingCopiesAcrossPackages?: unknown;
-  readonly withoutEngine?: unknown;
   readonly exactCopies?: unknown;
-  readonly nearDuplicates?: unknown;
   readonly reportedNearDuplicates?: unknown;
   readonly [option: string]: unknown;
 };
@@ -33,6 +32,8 @@ export type EvaluatorOptions = {
 export type EvaluatorInput = {
   readonly facts: Facts;
   readonly modules: readonly ReuseModule[];
+  /** What the engine answers for the selected condition rules, asked for once. */
+  readonly conditions: () => ConditionAnswer;
   readonly context: RuleContext;
   readonly options: EvaluatorOptions;
 };

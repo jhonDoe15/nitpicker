@@ -247,18 +247,9 @@ fn try_closes(ctx: &Ctx, settings: &Settings, statement: u32, variable: u32) -> 
     )
 }
 
-fn statement(ctx: &Ctx, id: u32) -> bool {
-    let name = ctx.name(id);
-    name.ends_with("Statement")
-        || matches!(
-            name,
-            "Block" | "LocalVariableDeclaration" | "ExplicitConstructorInvocation"
-        )
-}
-
 /// PMD `anyCriticalStatementBetween`; nothing where PMD's `subList` throws on a `try` before the declaration.
 fn critical_between(ctx: &Ctx, variable: u32, statement_node: u32) -> Option<bool> {
-    let Some(declared) = ctx.ancestors(variable).find(|at| statement(ctx, *at)) else {
+    let Some(declared) = ctx.ancestors(variable).find(|at| ctx.is_statement(*at)) else {
         return Some(false);
     };
     if initializer(ctx, variable).is_some_and(|value| ctx.is(value, "NullLiteral"))
@@ -273,7 +264,7 @@ fn critical_between(ctx: &Ctx, variable: u32, statement_node: u32) -> Option<boo
         .kids(parent)
         .iter()
         .copied()
-        .filter(|at| statement(ctx, *at))
+        .filter(|at| ctx.is_statement(*at))
         .collect();
     let top = siblings.iter().position(|at| *at == declared).unwrap_or(0);
     let bottom = siblings.iter().position(|at| *at == statement_node).unwrap_or(0);

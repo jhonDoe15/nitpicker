@@ -1,10 +1,11 @@
 //! Whether two functions decide the same results for every input, which the solver proves.
+pub(crate) mod literals;
 mod program;
 mod terms;
 
 use crate::near::keys::{EXACT, key_of};
 use crate::near::tree::{Tree, size_of};
-use crate::solver::{Counterexample, Options, counterexample};
+use crate::solver::{Options, proves};
 use crate::typescript::rules::logic_terms::{Term, is_boolean_valued, key};
 use program::{Outcome, Program, fallback_key, outcomes_of, program_of, term};
 
@@ -176,6 +177,6 @@ pub fn proves_same(sides: &[ProofSide; 2]) -> bool {
                 integers: facts(query).valid,
                 ..Options::default()
             };
-            counterexample(&[], query, options) == Counterexample::Impossible
+            proves(&[], query, options)
         })
 }

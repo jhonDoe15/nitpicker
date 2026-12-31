@@ -60,7 +60,7 @@ async function operationsFor(config: unknown, selectedRules: readonly string[] =
   const operations: string[] = [];
   const result = await fixWorkingTree({
     ...BASE_OPTIONS,
-    environment: { XDG_CACHE_HOME: temporaryRoot('nitpicker-fix-cache-') },
+    environment: { XDG_CACHE_HOME: temporaryRoot('nitpicker-fix-cache-'), NITPICKER_ENGINE: 'off' },
     repositoryRoot: created.root,
     projectRoot: created.root,
     baseRef: 'base',

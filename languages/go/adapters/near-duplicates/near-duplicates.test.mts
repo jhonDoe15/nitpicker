@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { findNearDuplicates } from '../../../../shared/near-duplicates/engine.mts';
+import { judgedPairs } from '../../../../shared/near-duplicates/test-support/prove.mts';
 import { nearDuplicateFindings } from '../../../../shared/rules/near-duplicates/near-duplicates.mts';
 import { type GoParse, goParser, inPackage } from './test-support/parse-go.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
@@ -18,7 +18,7 @@ function messages(...lines: readonly string[]) {
 }
 
 function verdicts(...lines: readonly string[]) {
-  return findNearDuplicates(parse(inPackage(...lines))).map((found) => ({
+  return judgedPairs(parse(inPackage(...lines))).map((found) => ({
     verdict: fieldOf(found, 'verdict'),
     proof: fieldOf(found, 'proof'),
     units: listOf(fieldOf(found, 'units')).map((id) => {

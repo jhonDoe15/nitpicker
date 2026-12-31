@@ -32,6 +32,7 @@ function folderWith(names: string[]) {
 const snakeFolder = folderWith(['a_b.ts', 'c_d.ts', 'e_f.ts', 'index.ts']);
 const smallFolder = folderWith(['a_b.ts', 'c_d.ts']);
 const tiedFolder = folderWith(['a_b.ts', 'c_d.ts', 'e-f.ts', 'g-h.ts']);
+const otherTiedFolder = folderWith(['a_b.ts', 'c_d.ts', 'e-f.ts', 'g-h.ts']);
 const code = 'export const a = 1;';
 
 ruleTester.run('file-name-casing', {
@@ -123,7 +124,7 @@ ruleTester.run('file-name-casing', {
     },
     {
       code,
-      filename: path.join(tiedFolder, 'iJ.ts'),
+      filename: path.join(otherTiedFolder, 'iJ.ts'),
       errors: [{ messageId: 'casing', data: { name: 'iJ.ts', casing: 'kebab-case' } }],
     },
   ],

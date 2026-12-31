@@ -1,0 +1,3 @@
+class Stray {};
+
+// the end

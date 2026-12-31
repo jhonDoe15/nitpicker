@@ -12,7 +12,11 @@ pub fn template() -> &'static Regex {
 fn patterns() -> &'static [Regex; 2] {
     static PATTERNS: OnceLock<[Regex; 2]> = OnceLock::new();
     PATTERNS.get_or_init(|| {
-        [r#""(?:\\.|[^"\\])*""#, r"[\p{L}_$][\p{L}\p{N}_$]*"].map(|pattern| Regex::new(pattern).expect("pattern"))
+        [
+            r#""(?:\\[^\n\r\u{2028}\u{2029}]|[^"\\])*""#,
+            r"[\p{L}_$][\p{L}\p{N}_$]*",
+        ]
+        .map(|pattern| Regex::new(pattern).expect("pattern"))
     })
 }
 

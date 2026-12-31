@@ -42,6 +42,7 @@ describe('wholeStrategy.inputOf', () => {
       },
       {
         matches: [],
+        notes: [],
         units: [{ ...match, tokens: 1, final: true, tree: { kind: 'Root', children: [] } }],
         nodes: [units[0]],
       },

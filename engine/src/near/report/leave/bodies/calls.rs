@@ -1,6 +1,7 @@
 //! Bodies that are one call handed on, too little to share unless they chain several.
 use super::Match;
 use crate::near::tree::{Node, Tree};
+use crate::near::walk::{nodes, only_statement};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -15,7 +16,7 @@ static PLAIN_EXPRESSION: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 pub(in super::super) fn is_plain_value(node: &Tree) -> bool {
-    super::super::super::nodes(node).into_iter().all(|node| {
+    nodes(node).into_iter().all(|node| {
         let value = node.value.as_deref().unwrap_or("");
         match &*node.kind {
             "name" | "literal" | "this" | "member" | "type" | "call" | "new" | "none" => true,
@@ -30,12 +31,6 @@ fn is_plain_statement(statement: &Node) -> bool {
     matches!(&*statement.kind, "return" | "evaluate" | "throw") && statement.children.iter().all(is_plain_value)
 }
 
-fn only_statement(block: Option<&Tree>) -> Option<&Tree> {
-    block
-        .filter(|block| block.is("block") && block.children.len() == 1)
-        .map(|block| &block.children[0])
-}
-
 fn guarded(statement: &Tree) -> Option<&Tree> {
     let plain_handler = |handler: &Tree| {
         handler.is("statement")
@@ -47,7 +42,7 @@ fn guarded(statement: &Tree) -> Option<&Tree> {
     };
     let guard = statement.is("statement") && statement.value_is("try");
     match statement.children.split_first() {
-        Some((block, handlers)) if guard && handlers.iter().all(plain_handler) => only_statement(Some(block)),
+        Some((block, handlers)) if guard && handlers.iter().all(plain_handler) => only_statement(block),
         _ => Some(statement),
     }
 }
@@ -64,14 +59,16 @@ fn holds_call(value: &Tree) -> bool {
 }
 
 fn only_calls(tree: &Tree) -> bool {
-    only_statement(tree.children.get(2))
+    tree.children
+        .get(2)
+        .and_then(only_statement)
         .and_then(guarded)
         .is_some_and(|passed| is_plain_statement(passed) && passed.children.iter().any(holds_call))
 }
 
 fn composes_calls(found: &Match) -> bool {
     let calls = found.pair.map(|side| {
-        super::super::super::nodes(&side.unit.tree.children[2])
+        nodes(&side.unit.tree.children[2])
             .into_iter()
             .filter(|node| node.is("call") || node.is("new"))
             .count()

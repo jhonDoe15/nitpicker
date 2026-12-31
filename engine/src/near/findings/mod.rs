@@ -15,6 +15,7 @@ use crate::near::search;
 use crate::near::tree::{Node, Tree, compare_text, pre_order};
 pub(crate) use align::Hole;
 pub(crate) use describe::Finding;
+pub(crate) use logic::literals;
 use logic::logic_key;
 use proof::{inlined_proof, proof_of};
 use rayon::prelude::*;
@@ -57,6 +58,18 @@ pub(crate) fn prepared(unit: &RawUnit, tree: Tree) -> Prepared {
         plain_key: sha(&key_of(plain, &ABSTRACT)),
         rewritten: canonical.rewritten,
         tree: canonical.tree,
+    }
+}
+
+/// Gives a repeated identity its count, so that each function stays its own. Node reads them the same way.
+pub(crate) fn unique_ids(units: &mut [RawUnit]) {
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    for unit in units {
+        let count = seen.entry(unit.id.clone()).or_default();
+        *count += 1;
+        if *count > 1 {
+            unit.id = format!("{}\u{1}{count}", unit.id);
+        }
     }
 }
 

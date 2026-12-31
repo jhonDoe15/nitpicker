@@ -82,9 +82,9 @@ export function extractionRecipe(
       const { units } = parseUnits(
         runScript(JSON.stringify({ mode: 'near-units', files: sources })),
       );
-      const { candidates, notes } = STRATEGIES[strategy](
-        nearDuplicateMatches(units, { isExcepted: () => false }),
-      );
+      const near = nearDuplicateMatches(units, { isExcepted: () => false });
+      const { candidates, notes: declined } = STRATEGIES[strategy](near.matches);
+      const notes = [...near.notes, ...declined];
       if (candidates.length === 0) {
         return { fixes: [], notes };
       }

@@ -102,13 +102,24 @@ A finding is placed on the line that changes the number, in the lowest method th
 
 A module that another module of the build uses may have callers that are not seen, so a day that comes from the parameter of one of its public methods is unclear there and the rule is silent.
 
+## Reuse rules (`engine/src/java/reuse/whole/`)
+
+`java-reuse-rules --in <file> --out <file>` reads the Java and Kotlin files of a project once for `duplicate-definition`, `exported-name-collision` and `sibling-copy-edit`, and for the facts that rules in TypeScript still read. `languages/java/adapters/reuse/units/engine-reuse.mts` starts it.
+
+- **Input:** the first line is `{"packages": [{"root"}], "exceptions": [...], "baseline": {"root", "moved"}}`: the folders of the build modules, the policy's exceptions and, in a run that compares with an earlier state, the folder of the earlier project with the path each moved file had there. Each other line is a file: `{"path", "display", "module"}`, `module` being the folder of its build module.
+- **Output:** the header, then one line with `findings` (rows as every runner writes them, without `tool`), `modules` and `imports` (what `shared-used-by-one-feature` and `public-alternative-bypass` read) and `testCode` (the files that hold benchmarks or helpers of tests although they are listed as production code; near duplicates among them are left out) and `unread` (the files whose definitions a crash kept from being read). Then a line per Java file with its near-duplicate units, or a hand-back when the parser gave up on it.
+- **Definitions** (`definitions/`): one file read from its tokens; the command `java-reuse`, which nitpicker itself no longer starts, writes the same per file. **Links** (`links/`): what names stand for. An import wins over the file's package, the package over a wildcard import; of several types with one name the one in the same build module wins, else the first listed. A name a file declares itself never leads to another file.
+- **Keys** (`links/keys.rs`): the digest of a definition covers its text and what each name in it stands for: a file and name in the project, the value of a literal constant, the path of an import that leads out of the project, or the wildcard imports a type may come from. A name written like a constant that nothing explains may be inherited, so the supertypes count too.
+- **Kotlin:** the top-level functions of a file are also declared by the class Java sees (`TextKt`, or the name of `@file:JvmName`), and a `typealias` of a type in a folder below its own file is a re-export (`links/aliases.rs`).
+- A file whose reading panics is left out and listed in `unread`. The run then has an engine notice that names it, and the rules that count who uses a file do not run, because a file that is missing would look like one that uses nothing.
+
 ## Source rules (`engine/src/java/review/`)
 
 `java-review --in <file> [--out <file>]` finds what the review rules of Java and Kotlin sources look for that need no build. The TypeScript side (`languages/java/adapters/review-rules/engine-rows/`) lists the files, starts the command once for all rules and words the messages; `review-rules/<rule>/` holds the text and the test cases of each rule.
 
 - **Input:** the first line is `{"checks": [<rule>, ...]}`, each other line a file for a part of the rules: `{"path", "display", "part"}`, with a `module` for `context-tests`. `CopyPastedTest` reads the part `test`, `CopiedConstantInTest` the parts `constants` (production files) and `constant-tests`, which leave out other folders than the rest, `SpringContextPerMockSet` the part `context-tests` (the Java tests, those of one module after the other, `module` being its place in the build), and every other rule the part `main`. `UntestedRoundTrip` reads `round-trip-tests` (the Java tests) besides `main`. A file listed for several parts is read once. A file whose path ends in `.kt` is Kotlin.
 - **Output:** the header line of every command, then `{"rule", "file", "line", "data"}` per finding, those of one rule in the order the files are listed. `data` holds what the message names: `name` for all but `UntestedRoundTrip` and `CopiedConstantInTest`, which has the value as `text` or `number` and the constants that hold it as `copied`, a list of `{"name", "file"}`; `method` for the value checks; `count` for `CopyPastedTest`; `kind` (`int` or `long`) and `text` for `MaxValueOverflow`; `use` for `NullBranchFallThrough`; `timer` and `millis` for `UninjectableDelay`; `text` for `NegativeCountArgument`; `owner` and `rejects` for `IndexBoundOffByOne`; `other` and `mutual` for `SelfRecursion`; `kind` and `method` for `PatternTranslation`; `call` and `method` for `ExpandingReplacement`; `method` for `UnescapedHtmlValue`. `NullableReturnUse` has the method as `name`, the `variable` that holds its result, how that is used as `form` or `passedTo`, and as `origin` why the method can return `null` (`why`, `line`, `file`, `peers`) or how many callers check it (`checked`, `callers`). `UntestedRoundTrip` has no `name` but the `owner` type (empty for a function of a Kotlin file), the names of the `earlier` and `later` function, and the calls that the example shows as `inner` and `outer` (`{"name", "static"}`). `SpringContextPerMockSet` has `contexts`, `sharing`, `alike`, `example`, `mocks`, `module` and `applications`; `MutatingMethodInDomain` has `type`, `kind` and `method`; `DelegateSkipsDefaultMethod` has `contract`, `delegate` and the names `missing`; `HiddenInheritedField` has `kind`, `owner`, `type` and `scope`. The rules of `call_texts/` have a `key` that tells two findings of a file apart, and what else their messages name.
-- **Tokens** (`engine/src/java/tokens/`): the rules read tokens, not a syntax tree, so unfinished and mixed sources are read too. The lexer cuts as `languages/java/adapters/reuse/source/tokens/jvm-tokens.mts` does, including what `\s`, `\w` and `.` match in JavaScript, because the reuse facts of Kotlin projects are still read in Node (`languages/java/adapters/reuse/`). `source/` pairs the brackets and finds the methods (`frames.rs`); Java and Kotlin methods without a body are left out.
+- **Tokens** (`engine/src/java/tokens/`): the rules read tokens, not a syntax tree, so unfinished and mixed sources are read too. What counts as white space, a letter or a line end is what `\s`, `\w` and `.` match in JavaScript, because the rules were written there first and keys of findings hold the texts of tokens. `source/` pairs the brackets and finds the methods (`frames.rs`); Java and Kotlin methods without a body are left out.
 - **Maximum values** (`max_values/`) reads all files together: it spreads "can hold the maximum" from constants through fields, parameters and calls until nothing changes, then looks for the sums.
 - **Copied constants** (`copied_constants/`) reads the constants of all production files first (`engine/src/java/members/` finds them, the search the reuse definitions use too) and keeps them by value, so a literal of a test only meets the constants that hold its value.
 - **Nullable returns** (`nullable_returns/`) reads all Java files together as well: first the types of each file with the methods that can return `null` (a `return null`, a local that some path leaves `null`, or the Javadoc), then every call whose receiver has a type of the project. A use is reported when enough of the other callers check the result.
@@ -120,14 +131,16 @@ A module that another module of the build uses may have callers that are not see
 
 When the engine is off or fails, the run says that these rules did not run and reports nothing for them.
 
-## google-java-format (`engine/src/java/formatter/`)
+## google-java-format and palantir-java-format (`engine/src/java/formatter/`)
 
-`nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp] [--formatter-jdk <n>]
-[--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]` says which Java files google-java-format 1.35.0
-would write in another way: their paths, one a line in the order of the list, as the original prints them with
-`--dry-run`. `--replace` writes the files as well. Releases 1.28.0 to 1.34.1 format 12,139 files of open-source libraries
-exactly like 1.35.0, and 1.24.0 and 1.36.0 and later do not, so those nine versions are the ones the engine answers for
-(`languages/java/builds/format/engine-formatter.json`).
+`nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp | --palantir]
+[--formatter-jdk <n>] [--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]` says which Java files
+google-java-format 1.35.0, or with `--palantir` palantir-java-format 2.90.0, would write in another way: their paths, one
+a line in the order of the list, as the original prints them with `--dry-run`. `--replace` writes the files as well.
+google-java-format's releases 1.28.0 to 1.34.1 format 12,139 files of open-source libraries
+exactly like 1.35.0, and 1.24.0 and 1.36.0 and later do not, so those nine versions are the ones the engine answers for.
+palantir-java-format 2.89.0 writes what 2.90.0 does; 2.88.0 and older place some lambdas differently, and 2.91.0 and newer
+keep `///` comments as they are. `languages/java/builds/format/engine-formatter.json` lists the versions of each style.
 
 **A file is answered only when the answer is certain.** Every step gives nothing for a file it does not fully read, and
 the path then goes to `--left`, for the original to judge. Nothing in the engine reports an unreadable file: the original
@@ -140,6 +153,8 @@ does, with javac's message. Left are:
 - a file that is not UTF-8;
 - Javadoc with something the port cannot tell for certain (`javadoc::is_ambiguous`);
 - a file with more nesting than the parser follows;
+- a modifier list out of order with a line break behind a `/* name= */` comment in it, where the original fails;
+- a comment behind a last `};`, where the original adds a line;
 - a long string where the original fails on its own result. Known upstream bugs: it takes the `\t` in `\\t` for a tab and
   may break the line between the two backslashes, and it splits a literal that is an operand of another operator
   (`(Object) "long"`), sees that this changes the code, and gives up.
@@ -149,8 +164,25 @@ comments and blank lines around them, `syntax/` parses, `visit/` turns each cons
 levels, `doc/` chooses the breaks that fit and writes the text, `javadoc/` formats doc comments, `imports/` removes unused
 imports and orders the others, and `strings/` wraps long strings and indents text blocks, which lays the file out again.
 
+**palantir-java-format** started as a copy of google-java-format, so both share all steps, and `Options::is_palantir` picks
+where they differ:
+
+- **Breaks.** google-java-format breaks a level as soon as it does not fit. palantir-java-format tries, for a level that
+  does not fit, whether its last part can stay on the line while only what is inside it breaks, and keeps the better
+  result. `doc/explore/` holds this search: `Opening` says what a level may do, and `Slots` records what an attempt changed
+  so that it can be taken back.
+- **Constructs.** `visit/` gives other levels to method chains, lambdas, `switch` rules, annotations and records.
+- **Text.** The width is 120 columns and Javadoc is not formatted, a `/***` comment counts as Javadoc, `$NON-NLS-1$`
+  comments stay behind their line, and long strings are wrapped only when one is too long; the file is then laid out again.
+- **Left.** Besides the files above: a class without a declaration around it, a `_` pattern, a `;` alone in a class body or
+  right behind an import, a sign in front of a negative literal, a tab or form feed behind the last token, and a rewritten
+  string in the label of a `case … : { … }`. The original fails on most of these, and writes the others in a way the port
+  does not follow. A file whose levels lie so deep in each other that trying all ways takes too long (`MOST_LEVELS`) is
+  left too: about ten lambdas in each other's calls, where the original needs seconds as well.
+
 `engine/tests/java_format.rs` compares the command with files that the original wrote. To renew them, run google-java-format
-1.35.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace`, with and without the flags named there.
+1.35.0 and palantir-java-format 2.90.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace` and the
+flags named there.
 
 ## Inline suppressions (`engine/src/java/suppressions/`)
 
@@ -163,9 +195,24 @@ imports and orders the others, and `strings/` wraps long strings and indents tex
 
 When the engine is off or fails, the run says that this check did not run and reports nothing for it.
 
+## PMD's counting rules (`engine/src/java/pmd/coded/metrics/`)
+
+`CyclomaticComplexity`, `CognitiveComplexity`, `NPathComplexity`, `NcssCount`, `ExcessiveParameterList`, `ExcessiveImports`, `ExcessivePublicCount`, `SwitchDensity` and `AvoidDeeplyNestedIfStmts` are off in nitpicker's own rulesets. They are ported for projects whose ruleset sets their limits, because one rule left to PMD sends every rule there.
+
+- **Properties.** `metrics/mod.rs` lists the limits and options each rule reads. `TUNED_RULES` (`languages/java/builds/rulesets/engine/ported/pmd-ported-rules.mts`) names the ported rules whose properties a project may override and still get the engine; an override on any other ported rule keeps it on PMD. PMD keeps the first of two properties of one name in a `<properties>` block and the last of a rule's blocks, and prefers `<value>` to the attribute; `pmd-rule-parts.mts` reads them the same way. A property the port does not know, a limit PMD refuses (not a positive `int`) or an unknown or empty option hands the rule back to PMD.
+- **Sums.** Cyclomatic complexity and NCSS add up in one pass from the last node to the first (`sums`), so nested types cost nothing extra. A node PMD does not look into, such as a lambda for the cyclomatic complexity, gives its parent only its own count.
+- **NPath** (`npath/`): a port of `NPathMetricCalculator`. Its `CfPoint` objects are shared between states and changed in place, so points are indexes into one list, and the steps keep PMD's order.
+- **Oddities kept.** `NcssCount` shows `Highest = -2147483648` for a type without methods. `AvoidDeeplyNestedIfStmts` counts down for every `if` it leaves but up only for one without `else`. An enum constant counts as a public member.
+- **Fixtures.** `engine/tests/rules/metrics/` lists the rules at very low limits, with their options and at the defaults; `engine/tests/expected/metrics/` is what PMD 7.16.0 reports for `engine/tests/fixtures/pmd-metrics/` (`engine/parity/pmd-coded-expected.py`).
+
+**Known upstream bugs** (`expected/metrics/limits-pmd-wrong.json`, with what the engine reports in `limits-pmd-missed.json`):
+
+- `CognitiveComplexity` adds one for a recursive call, and PMD takes some calls of another method for recursive, or misses a recursive one. It picks the wider overload of a generic method for a narrower argument (`add(List<E>, List<E>)` beside `add(List<E>, Collection<E>)`), picks `Runnable` over `Callable` for a lambda that never returns, and takes `Name.super.run()` for a call of the own method. The engine picks what `javac` picks.
+- `NPathComplexity` loses the paths out of a switch expression that tests another switch expression.
+
 ## Checkstyle checks (`engine/src/java/checkstyle/`)
 
-Rule `Checkstyle` answers the checks of the Google configuration that stay on for formatted code, and of `rules/checkstyle-*.xml`. Rules `CheckstyleLayout2`, `CheckstyleLayout4` and `CheckstyleLayout` answer the 13 layout checks that `java.formatter: none` adds: with `Indentation` at two or four spaces, and without it for files indented with tabs. `checkstyleShare` (`languages/java/builds/checkstyle/checkstyle-share.mts`) picks the rules by comparing the configuration with the ones nitpicker writes, and drops the rows of checks the configuration does not hold. A file the engine cannot read the way Checkstyle does gets one row of rule `CheckstyleUnparsed` and goes to Checkstyle.
+Rule `Checkstyle` answers the checks of the Google configuration that stay on for formatted code, and of `rules/checkstyle-*.xml`. Rules `CheckstyleLayout2`, `CheckstyleLayout4` and `CheckstyleLayout` answer the 13 layout checks that `java.formatter: none` adds: with `Indentation` at two or four spaces, and without it for files indented with tabs. `checkstyleShare` (`languages/java/builds/checkstyle/checkstyle-share.mts`) picks the rules by comparing the configuration with the ones nitpicker writes, and drops the rows of checks the configuration does not hold. Rule `CheckstyleAdded` (`added/`) answers eight checks that projects add in a configuration of their own, only as they run without properties: `RedundantImport`, `IllegalImport`, `EqualsHashCode`, `SimplifyBooleanExpression`, `SimplifyBooleanReturn`, `EmptyStatement`, `LocalFinalVariableName` and `RedundantModifier`. For such a project `checkstyleShare` takes the rules that leave Checkstyle the fewest modules, and Checkstyle does not start when none is left. `UnusedImports` and the Javadoc modules go to Checkstyle together when a Javadoc module, or a class of the project's own, is left. A file the engine cannot read the way Checkstyle does gets one row of rule `CheckstyleUnparsed` and goes to Checkstyle.
 
 Checkstyle is LGPL, so the checks are written from its documentation and from what it prints and reports, never from its source.
 
@@ -177,3 +224,5 @@ Checkstyle is LGPL, so the checks are written from its documentation and from wh
 A file that starts with a byte order mark is not sent to the engine: Checkstyle cannot parse it and reports only its tabs. It goes to Checkstyle when it holds a tab and the configuration checks tabs, and has no findings otherwise.
 
 **Known differences (#7252).** On about 12,800 copies of modern Java with one random edit each, about 40 of 250,000 findings differ, all on code split, joined or commented where nobody does by hand. On unchanged projects (jsoup, Commons Lang, Guava, Kafka and Spring Boot, at both widths) every finding is the same.
+
+**Known upstream bugs.** Checkstyle stops with an exception, and reports nothing else for the file, when `RedundantImport` reads `import Name;`, an import of a type without a package, and when `RedundantModifier` reads the constructor of a `public` class declared directly in the body of an anonymous class. The engine goes on, and takes the latter as a constructor nobody outside can call. `UnusedImports` names an import with a comment inside by the comment (`java.util./*.`); the engine names the type.

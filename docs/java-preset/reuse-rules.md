@@ -8,17 +8,16 @@ Part of the [Java preset guide](../java-preset.md).
 Maven alike, in the project-wide step (`builds/project-wide.mts`), so they need no build output.
 The findings have tool `structure` and are lifted with the top-level `exceptions`.
 
-- **Producer.** `adapters/reuse/jvm-reuse-facts.mts` reads every `.java` file (and `.kt` file with
+- **Producer.** `adapters/reuse/jvm-reuse-facts.mts` lists every `.java` file (and `.kt` file with
   `preset: "kotlin"`) under the main source roots the build reports for each module, leaving out
-  roots under `build/` and files matched by `exclude`. One tokenizer
-  (`adapters/reuse/source/tokens/jvm-tokens.mts`) serves both languages: each string, text block, raw string
-  or character literal is one token, comments are dropped, Kotlin block comments nest and Kotlin
-  string templates are read for the names they use. The engine's `java-reuse` command reads the
-  definitions and imports of `.java` files from a port of the same tokenizer and definition reader
-  (`engine/src/java/reuse/definitions/`), in the same run that gives their near-duplicate units;
-  Kotlin files, `.java` files the engine hands back, base-snapshot text and every file when the
-  engine is off or fails go through the TypeScript scanner. A source file is a module and a Gradle or Maven
-  module is a package, so copies are compared within one build module.
+  roots under `build/` and files matched by `exclude`. The engine's `java-reuse-rules` command
+  reads them all in one call (`engine/src/java/reuse/whole/`), finds the copied definitions, the
+  names that collide and the copies edited apart, and gives the near-duplicate units of the `.java`
+  files and what the files take from each other. One tokenizer serves both languages: each string,
+  text block, raw string or character literal is one token, comments are dropped, Kotlin block
+  comments nest and Kotlin string templates are read for the names they use. There is no JavaScript
+  copy: when the engine is off or fails, the report says which rules were not checked. A source file
+  is a module and a Gradle or Maven module is a package, so copies are compared within one build module.
 - **Definitions.** Top-level types (Java `class` and `record` as `class`, `interface`, `enum`,
   `@interface` as `type`; Kotlin classes and `object`s as `class`, `interface`, `enum class`,
   `annotation class` and `typealias` as `type`), and the members that need no instance: Java
@@ -60,14 +59,14 @@ object`. Instance methods are left to the duplicates check, as class methods are
   difference either. Some equal lines inside `equals` or `hashCode` of two classes are not reported,
   unless a loop holds them or they hold one: that is logic to share. Equal lines in `toString` are reported, since
   they only match when their labels do. An `equals` that compares a field with another field of the argument is
-  reported too. The form of a comparison is no difference (`contracts/plain-contract.mts`): `Objects.equals(a, that.a)`,
+  reported too. The form of a comparison is no difference (`leave/contracts.rs`): `Objects.equals(a, that.a)`,
   `a.equals(that.a)`, `a == that.a`, `Arrays.equals`, `Double.compare(...) == 0` and a getter all compare one field, and
   a `hashCode` may start from another number. A tolerance, a loop, a lookup or a helper of the project is logic, so
   such methods are reported, and so are the methods of two classes with one name, where the class is the copy.
 - **`sibling-copy-edit`.** On the head run of a change the runner reads each changed file of the
   base checkout (`--baseline-root`) again, following renames from `--baseline-moves-file`, and
   compares the edited definition with its base copy and its same-named siblings in the module.
-- **`result-slip`.** The same trees feed `shared/rules/slips/`: an `indexOf` or `lastIndexOf` on a
+- **`result-slip`.** The same trees feed the engine's `condition-rules` command: an `indexOf` or `lastIndexOf` on a
   list or set whose declared type is known, tested with `> 0` (or `>= 1`, `<= 0`, `< 1`), misses a
   match at position 0. Use `>= 0`, `!= -1` or `contains`. SpotBugs `RV_CHECK_FOR_POSITIVE_INDEXOF`
   keeps the `String` case and Error Prone `CompareToZero` keeps `compareTo`/`compare` results
@@ -79,7 +78,7 @@ object`. Instance methods are left to the duplicates check, as class methods are
   it (and sizes, which are bounded) rule a case out. Use `Integer.compare`, `Math.floorMod`, or mask
   with `& Integer.MAX_VALUE`. The remainder slip `x % 2 == 1` is left to SpotBugs
   `IM_BAD_CHECK_FOR_ODD` on Java.
-- **`decided-condition`.** The same trees feed `shared/rules/decided/`, which walks each method body
+- **`decided-condition`.** The same trees feed the engine's `condition-rules` command, which walks each method body
   with what the guards before a condition tell (enclosing `if`s and their `else`, guard clauses that
   return, throw, break or continue, earlier `when` arms, the arms of a `switch` or `when (subject)` (the label in its arm, the earlier
   labels excluded in `default`, nothing for fall-through or pattern arms) and a `case` label the
@@ -133,12 +132,12 @@ object`. Instance methods are left to the duplicates check, as class methods are
   every arm of a complete `if` chain or `when` starts or ends with, when moving them before or after
   it keeps behaviour (pure conditions over locals that the moved statements do not write; a tail
   that reads no local declared earlier in the arm).
-- **`near-duplicate`.** The engine's `java-reuse` command reads the `.java` files with
+- **`near-duplicate`.** The engine reads the `.java` files with
   tree-sitter-java into one tree per method, constructor, accessor and field lambda;
-  `adapters/near-duplicates/jvm-trees.mts` does the same for `.kt` files, for `.java` files the
-  engine hands back, and for every file when the engine is off or fails, with tree-sitter
+  `adapters/near-duplicates/jvm-trees.mts` does the same for `.kt` files and for `.java` files the
+  engine hands back, with tree-sitter
   (`web-tree-sitter` and the vendored `tree-sitter-java` and `tree-sitter-kotlin` grammars in
-  `core/tooling/tree-sitter/grammar/`, in a child process; the `--fix` modes always use it). The shared engine (`shared/near-duplicates/`)
+  `core/tooling/tree-sitter/grammar/`, in a child process; the `--fix` modes always use it). The engine (`engine/src/near/`)
   proves which pairs of those trees are copies,
   also when one copy is a loop and the other its stream call, one calls a `private`, `static` or
   `final` helper of the same file that the other spells out, or a solver proves their guards and
@@ -150,42 +149,42 @@ object`. Instance methods are left to the duplicates check, as class methods are
   in the own helpers or classes named after those types (`Ints.reverse`/`Longs.reverse`) and in
   number literals next to them, in one file or in sibling files whose names carry the types
   (`Ints.java`, `Longs.java`), and a run shared by two members whose signatures differ only that
-  way. Java cannot merge them into one method without boxing (`type-families.mjs`). The platform
+  way. Java cannot merge them into one method without boxing (`leave/families.rs`). The platform
   variants of one Kotlin Multiplatform declaration are left out too: two units in different
   `src/<platform>Main/` source sets with the same name or the same path below the source set
   (`jvmMain` and `nativeMain` copies of `FileSink.write`), which the platform APIs keep apart
-  (`platform-variants.mts`). Two files with the same path apart from the version of a folder
+  (`leave/apart.rs`). Two files with the same path apart from the version of a folder
   (`spark/v3.5` and `spark/v4.1`, `http-ee9` and `http-ee10`) belong to a module kept once per supported version.
-  Their copies give one finding for all versions of the module (`versions/version-modules.mts`), which names the
+  Their copies give one finding for all versions of the module (`report/versions.rs`), which names the
   modules and how many functions they share. Copies inside such a module are left out when a newer version
   repeats them with the same code, so each is reported once, in the newest version that has it
-  (`versions/version-twins.mts`). A number counts as a version after a `v`, with a dot or underscore in it, or
+  (`report/versions.rs`). A number counts as a version after a `v`, with a dot or underscore in it, or
   at the end of the name of a folder that holds a `src/` folder.
-  Two example programs are not compared with each other (`example-programs.mts`): a folder such as
+  Two example programs are not compared with each other (`leave/apart.rs`): a folder such as
   `demo` or `shop-quickstart` is one program, each folder or file in a folder such as `examples` or
   `samples` is one, and so is each file below a `benchmarks` folder. Below `src/main/java` only the
   packages `examples` and `samples` count, so an app in the package `com.example.demo` is still
-  compared. Copies inside one program are reported, and so is a copy of library code. Translations are left out (`translations.mts`): functions that differ only in string literals, in
+  compared. Copies inside one program are reported, and so is a copy of library code. Translations are left out (`leave/apart.rs`): functions that differ only in string literals, in
   two files below a `locales`, `i18n`, `lang` or `translations` folder whose paths differ only in the
   language (`en.ts` and `pt-BR.ts`).
-  Two functions whose body is one plain call are left out (`bodies/plain-calls.mts`): the arguments are
+  Two functions whose body is one plain call are left out (`leave/bodies/calls.rs`): the arguments are
   parameters, constants, fields, casts and further plain calls, so a shared function would be one more
   call of the same size. A `try` around the call is plain when each `catch` only throws, returns or logs
   such values. An operator, a condition, a lambda or a `finally` is logic. A long chain is worth
   sharing too: two functions with at least 6 calls each are reported, and so are two equal functions with
   at least 3 calls. Functions count as equal when only the name of their own class differs (`Orders.fetch`
-  and `Returns.fetch`). Rust has its own form of this (`rust/plain-bodies.mts`).
+  and `Returns.fetch`). Rust has its own form of this (`leave/rust.rs`).
   Constructors of two classes are left out when the lines they share only fill fields with a value or
   one plain call (`this.shop = requireNonNull(shop)`), or pass values on to `super` or `this`
-  (`bodies/field-stores.mts`): final fields can only be set there. Two constructors of one class are
+  (`leave/bodies.rs`): final fields can only be set there. Two constructors of one class are
   reported, since one can call the other.
   Two overloads of one method are left out when each parameter whose type differs is only an argument of
-  other calls (`bodies/overloads.mts`), as in `write(char[])` and `write(String)`: every call picks another
+  other calls (`leave/bodies.rs`), as in `write(char[])` and `write(String)`: every call picks another
   overload, so one body cannot serve both. They are reported when the method reads or compares that
   parameter, when it has two or more branches or loops, when a value differs too, when one type is the box
   of the other or takes any object, and when they are constructors.
   Two files with tests or benchmarks that sit among the main sources are not compared with each other
-  (`languages/java/adapters/reuse/units/test-code.mts`): a file counts as one when it imports JMH, or when it
+  (`engine/src/java/reuse/whole/`): a file counts as one when it imports JMH, or when it
   imports a test library (JUnit, TestNG, Hamcrest, AssertJ, Mockito, Kotest) in a module named for tests or
   benchmarks, such as `testsuite` or `shop-test-support`. A helper there that uses no test library is still
   compared.

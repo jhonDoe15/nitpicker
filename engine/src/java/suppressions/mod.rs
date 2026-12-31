@@ -43,10 +43,6 @@ struct Row<'a> {
     suppression: Suppression,
 }
 
-fn read_line<T: for<'d> Deserialize<'d>>(line: &str) -> T {
-    serde_json::from_str(line).unwrap_or_else(|problem| args::fail(&format!("java-suppressions: {problem} in {line}")))
-}
-
 /// `java-suppressions --in <file> [--out <file>]`: the first line of the input holds the Error Prone check names,
 /// each other line a file.
 pub fn run(rest: &[String]) {
@@ -63,11 +59,11 @@ pub fn run(rest: &[String]) {
     let Some((first, listed)) = lines.split_first() else {
         args::fail("java-suppressions: the input is empty")
     };
-    let names: Names = read_line(first);
+    let names: Names = args::json("java-suppressions", first);
     let files: Vec<(Listed, Vec<Suppression>)> = listed
         .par_iter()
         .map(|line| {
-            let listed: Listed = read_line(line);
+            let listed: Listed = args::json("java-suppressions", line);
             let bytes = args::read_bytes(&listed.path);
             let found = found::suppressions(&String::from_utf8_lossy(&bytes), &names);
             (listed, found)

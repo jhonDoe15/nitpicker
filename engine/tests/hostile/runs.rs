@@ -5,8 +5,8 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 /// The Java passes the callers run, in one process.
-const JAVA_PASSES: &str =
-    "Checkstyle,MagicNumber,VisibilityModifier,_XPath,_PmdTree,_JavacLint,_JavacNames,_ErrorProne,_SpotBugs";
+const JAVA_PASSES: &str = "Checkstyle,CheckstyleAdded,CheckstyleLayout4,MagicNumber,VisibilityModifier,_XPath,\
+    _PmdTree,_JavacLint,_JavacNames,_ErrorProne,_SpotBugs";
 
 /// Exit status with which `cpd`, `java-structure` and `java-design-facts` refuse a project they cannot read.
 const LEAVE_TO_JVM: i32 = 3;

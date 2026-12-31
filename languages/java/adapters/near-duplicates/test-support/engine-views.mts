@@ -1,11 +1,5 @@
 import type { ShapeNode } from '../jvm-types.mts';
 
-export type Refusal = {
-  readonly units: readonly string[];
-  readonly subject: string;
-  readonly counterexample: string;
-};
-
 export type NearFinding = {
   readonly verdict: string;
   readonly proof?: string | undefined;

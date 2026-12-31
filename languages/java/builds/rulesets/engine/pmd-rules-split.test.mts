@@ -1,8 +1,9 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { zipOf } from '../../../../../shared/test-support/archives/zip-writer.mts';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { resolvedRulesets, rulesetReader } from './pmd-catalog.mts';
 import { onlyFiles, renderedRuleset, sarifOf } from './pmd-render.mts';
 import {
@@ -15,9 +16,11 @@ import {
   runsOnEngine,
   runsOnPmd,
 } from './pmd-rule-parts.mts';
+import { TUNED_RULES } from './ported/pmd-ported-rules.mts';
 
 const XPATH = 'net.sourceforge.pmd.lang.rule.xpath.XPathRule';
 const PORTED = 'net.sourceforge.pmd.lang.java.rule.bestpractices.MissingOverrideRule';
+const TUNED = 'net.sourceforge.pmd.lang.java.rule.design.NPathComplexityRule';
 const HEAD = '<ruleset name="demo" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">';
 
 function query(name: string, xpath: string, extra = ''): string {
@@ -353,13 +356,56 @@ const GATE_FILES: Readonly<Record<string, string>> = {
     '<rule ref="category/java/ported.xml/Ported"><properties>',
     '<property name="threshold" value="2"/></properties></rule></ruleset>',
   ].join(''),
+  'category/java/tuned.xml': `${HEAD}<rule name="Tuned" language="java" class="${TUNED}" message="tuned {0}"/></ruleset>`,
+  '/rules/tuned.xml': [
+    HEAD,
+    '<rule ref="category/java/tuned.xml/Tuned"><properties>',
+    '<property name="reportLevel" value="2"/></properties></rule></ruleset>',
+  ].join(''),
+  '/rules/tuned-twice.xml': [
+    HEAD,
+    '<rule ref="category/java/tuned.xml/Tuned"><properties>',
+    '<property name="reportLevel" value="1"/></properties><properties>',
+    '<property name="reportLevel" value="9"><value>3</value></property>',
+    '<property name="reportLevel" value="2"/></properties></rule></ruleset>',
+  ].join(''),
+  '/rules/tuned-message.xml': `${HEAD}<rule ref="category/java/tuned.xml/Tuned" message="reworded"/></ruleset>`,
 };
 
+function rulesOf(file: string): ReturnType<ReturnType<typeof resolvedRulesets>>['rules'] {
+  return resolvedRulesets((reference) => GATE_FILES[reference] ?? '')(file).rules;
+}
+
 function gated(file: string, name: string): (string | undefined)[] {
-  return resolvedRulesets((reference) => GATE_FILES[reference] ?? '')(file)
-    .rules.filter((candidate) => candidate.name === name)
+  return rulesOf(file)
+    .filter((candidate) => candidate.name === name)
     .map(projectRuleOnPmd);
 }
+
+describe('rules whose limits a project sets', () => {
+  it.each([
+    ['/rules/tuned.xml', '2'],
+    ['/rules/tuned-twice.xml', '3'],
+  ])('sends the engine the limit PMD reads from %s: %s', (file, value) => {
+    const sent = rulesOf(file).map((rule) => engineRule(rule, { include: [], exclude: [] }, true));
+
+    expect(sent.map(({ port, properties }) => [port, properties])).toEqual([
+      [TUNED, { reportLevel: { type: '', value } }],
+    ]);
+  });
+
+  it('names the rules the engine reads every property of', () => {
+    const listed = new URL(
+      '../../../../../engine/tests/rules/metrics/limits.json',
+      import.meta.url,
+    );
+    const ports = listOf(parseJson(readFileSync(listed, 'utf8'))).map((rule) =>
+      textOf(fieldOf(rule, 'port')),
+    );
+
+    expect([...TUNED_RULES].toSorted()).toEqual(ports.toSorted());
+  });
+});
 
 describe('projectRuleOnPmd', () => {
   it.each([
@@ -372,8 +418,10 @@ describe('projectRuleOnPmd', () => {
     ['/rules/gate.xml', 'Coded', 'the engine does not run it'],
     ['/rules/gate.xml', 'Unshipped', 'its class does not come from a shipped category'],
     ['/rules/gate.xml', 'Ported', undefined],
-    ['/rules/ported-overrides.xml', 'Ported', 'an override changes its message or properties'],
-    ['/rules/ported-property.xml', 'Ported', 'an override changes its message or properties'],
+    ['/rules/ported-overrides.xml', 'Ported', 'an override changes its message'],
+    ['/rules/ported-property.xml', 'Ported', 'an override changes its properties'],
+    ['/rules/tuned.xml', 'Tuned', undefined],
+    ['/rules/tuned-message.xml', 'Tuned', 'an override changes its message'],
     ['/rules/ported-suppressed.xml', 'Ported', undefined],
   ])('keeps %s %s on PMD only for the reason it gives: %s', (file, name, reason) => {
     expect(gated(file, name)).toEqual([reason]);

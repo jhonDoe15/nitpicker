@@ -49,9 +49,9 @@ describe('planFile', () => {
 
 describe('unitNodeOf', () => {
   it('fails for a unit without a syntax node', () => {
-    expect(() => unitNodeOf({ matches: [], units: [], nodes: [] }, { name: 'a' })).toThrow(
-      new TypeError('No syntax node for the unit a'),
-    );
+    expect(() =>
+      unitNodeOf({ matches: [], notes: [], units: [], nodes: [] }, { name: 'a' }),
+    ).toThrow(new TypeError('No syntax node for the unit a'));
   });
 });
 

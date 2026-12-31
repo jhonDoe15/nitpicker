@@ -3,10 +3,12 @@
 mod attached;
 mod build;
 mod comments;
+mod explore;
 mod layout;
 mod output;
 
 pub use build::{Builder, Op};
+pub use explore::{AsLast, Manner, Opening};
 pub use layout::Layout;
 pub use output::Output;
 
@@ -46,6 +48,8 @@ pub struct Break {
     pub flat: &'static str,
     pub indent: Indent,
     pub tag: Option<Tag>,
+    /// Whether the column limit of its level holds for it.
+    pub is_limited: bool,
 }
 
 pub const FORCED: Break = Break {
@@ -53,6 +57,7 @@ pub const FORCED: Break = Break {
     flat: "",
     indent: ZERO,
     tag: None,
+    is_limited: false,
 };
 
 #[derive(Clone, PartialEq, Eq, Debug)]

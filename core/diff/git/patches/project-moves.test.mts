@@ -122,7 +122,12 @@ describe('a project in a repository git cannot start in', () => {
         mergeBaseSha: 'HEAD',
         headSha: 'HEAD',
         projectRelativePath: 'app',
-        changes: { renames: [], added: new Set(), deleted: new Set(), touched: new Set() },
+        changes: {
+          renames: [],
+          added: new Set(),
+          deleted: new Set(),
+          touched: new Set(['app/package.json']),
+        },
       }),
     ).toThrow('ENOENT');
   });

@@ -120,7 +120,7 @@ mod security_values;
 mod selectors;
 mod service_locator;
 mod shell_commands;
-mod shorter_logic;
+pub mod shorter_logic;
 mod signatures;
 mod source_text;
 mod spacing;

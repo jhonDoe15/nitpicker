@@ -1,0 +1,7 @@
+[
+["m/Overloads.java", "CognitiveComplexity", 7, 22, "The method 'generic(List<E>, Collection<? extends E>)' has a cognitive complexity of 1, current threshold is 1"],
+["m/Overloads.java", "CognitiveComplexity", 31, 22, "The method 'exact(List<E>, Collection<E>)' has a cognitive complexity of 1, current threshold is 1"],
+["m/Unlisted.java", "CognitiveComplexity", 18, 10, "The method 'run()' has a cognitive complexity of 1, current threshold is 1"],
+["m/Unlisted.java", "CognitiveComplexity", 27, 8, "The method 'task(Runnable)' has a cognitive complexity of 4, current threshold is 1"],
+["m/Unlisted.java", "NPathComplexity", 6, 7, "The method 'nested(int)' has an NPath complexity of 2, current threshold is 1"]
+]

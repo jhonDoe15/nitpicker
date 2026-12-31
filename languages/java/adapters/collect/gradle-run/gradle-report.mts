@@ -30,6 +30,7 @@ import { textOf } from '../../../../../shared/values/readers.mts';
 import { once } from '../../../../../shared/values/caching/memoized.mts';
 import { startGradleEffects } from '../../../builds/effects/gradle-effects.mts';
 import { javaEngineFailures, javaRunNotes } from '../../../builds/paths/outside-roots.mts';
+import { leanRerunNotes } from '../../gradle-wrapper/memory/lean-rerun.mts';
 
 export type FinishedGradle = {
   readonly reportBase: string;
@@ -125,7 +126,7 @@ function readGradleReport(
     imports: read.imports,
     testsFailures: withRootSourceRoots(testsFailures, report.modules),
     notAffected: readNotAffected(reportBase),
-    runNotes: javaRunNotes(report.modules, projectRoot),
+    runNotes: [...javaRunNotes(report.modules, projectRoot), ...leanRerunNotes(reportBase)],
   };
 }
 

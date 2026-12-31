@@ -4,9 +4,7 @@ import path from 'node:path';
 import { runGit } from '../../git/repository/command.mts';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { isStrictlyInside } from '../../../../shared/filesystem.mts';
-import { fieldOf, parseJson, messageOf } from '../../../../shared/values/readers.mts';
-
-export const RUN_WORKING_TREE_VARIABLE = 'NITPICKER_RUN_WORKING_TREE';
+import { messageOf } from '../../../../shared/values/readers.mts';
 
 const MAX_HASHED_BYTES = 1024 * 1024;
 const DEFAULT_OUTPUT_PARENT = 'reports/quality';
@@ -23,7 +21,7 @@ function repositoryFolders(repositoryRoot: string, folders: readonly string[]): 
     .map((directory) => path.relative(repositoryRoot, directory).split(path.sep).join('/'));
 }
 
-export function outputFolders(projectRoot: string, outputRoot: string): string[] {
+function outputFolders(projectRoot: string, outputRoot: string): string[] {
   return [path.resolve(projectRoot, outputRoot), path.resolve(projectRoot, DEFAULT_OUTPUT_PARENT)];
 }
 
@@ -83,56 +81,51 @@ function computeDigest(projectRoot: string, outputRoot: string): string {
   return repositoryDigest(repositoryRootOf(projectRoot), outputFolders(projectRoot, outputRoot));
 }
 
-function attempted(compute: () => string | undefined): DigestResult {
+function attempted(compute: () => string): DigestResult {
   try {
-    const value = compute();
-    return value === undefined
-      ? { kind: 'unavailable', reason: 'no digest of this repository was shared' }
-      : { kind: 'digest', value };
+    return { kind: 'digest', value: compute() };
   } catch (error) {
     return { kind: 'unavailable', reason: messageOf(error) };
   }
 }
 
-function sharedDigest(projectRoot: string, shared: string): string | undefined {
-  const record = parseJson(shared);
-  const digest = fieldOf(record, 'digest');
-  return typeof digest === 'string' &&
-    fieldOf(record, 'repositoryRoot') === repositoryRootOf(projectRoot)
-    ? digest
-    : undefined;
-}
-
-function runDigest(projectRoot: string): DigestResult {
-  const shared = process.env[RUN_WORKING_TREE_VARIABLE] ?? '';
-  return attempted(() => (shared === '' ? undefined : sharedDigest(projectRoot, shared)));
-}
-
-export function runWorkingTreeValue(root: string, skipped: readonly string[]): DigestResult {
-  return attempted(() => {
-    const repositoryRoot = repositoryRootOf(root);
-    return JSON.stringify({ repositoryRoot, digest: repositoryDigest(repositoryRoot, skipped) });
-  });
+/** The digest for all projects of a run, without the report folders of any of them. */
+export function runWorkingTree(
+  repositoryRoot: string,
+  outputRoot: string,
+  projectRoots: readonly string[],
+): string | undefined {
+  const folders = [repositoryRoot, ...projectRoots].flatMap((root) =>
+    outputFolders(root, outputRoot),
+  );
+  const digest = attempted(() => repositoryDigest(repositoryRoot, folders));
+  return digest.kind === 'digest' ? digest.value : undefined;
 }
 
 export function workingTreeDigest(projectRoot: string, outputRoot: string): DigestResult {
   return attempted(() => computeDigest(projectRoot, outputRoot));
 }
 
+/** `sharedHead` names the tree a run captured for several projects: their reports are about that one. */
 export function runStamp({
   projectRoot,
   outputRoot,
+  sharedHead,
   now = new Date(),
 }: {
   readonly projectRoot: string;
   readonly outputRoot: string;
+  readonly sharedHead?: { readonly workingTree?: string | undefined } | undefined;
   readonly now?: Date;
 }): { readonly generatedAt: string; readonly workingTree?: string } {
-  const shared = runDigest(projectRoot);
-  const workingTree =
-    shared.kind === 'digest' ? shared : workingTreeDigest(projectRoot, outputRoot);
+  const workingTree = sharedHead?.workingTree ?? ownWorkingTree(projectRoot, outputRoot);
   return {
     generatedAt: now.toISOString(),
-    ...(workingTree.kind === 'digest' ? { workingTree: workingTree.value } : {}),
+    ...(workingTree === undefined ? {} : { workingTree }),
   };
+}
+
+function ownWorkingTree(projectRoot: string, outputRoot: string): string | undefined {
+  const digest = workingTreeDigest(projectRoot, outputRoot);
+  return digest.kind === 'digest' ? digest.value : undefined;
 }

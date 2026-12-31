@@ -33,15 +33,15 @@ impl Levels {
     }
 
     pub fn or(&self, level: usize) -> Self {
-        let mut levels = self.0.clone();
-        levels.push(level);
-        levels.sort_unstable();
-        levels.dedup();
-        Levels(levels)
+        self.join(&Levels::one(level))
     }
 
+    /// Joined in one pass: an array nested deeply has hundreds of levels at each depth.
     pub fn join(&self, others: &Levels) -> Self {
-        others.0.iter().fold(self.clone(), |levels, level| levels.or(*level))
+        let mut levels = [self.0.as_slice(), &others.0].concat();
+        levels.sort();
+        levels.dedup();
+        Levels(levels)
     }
 
     pub fn is_one(&self) -> bool {

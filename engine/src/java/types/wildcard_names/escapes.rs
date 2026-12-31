@@ -116,7 +116,7 @@ mod tests {
 
     #[test]
     fn lexer_table_escapes_cost_one_walk_and_only_outer_argument_lists_are_read() {
-        let pieces = "\"\\u0000\\u0001\" +\n".repeat(1500);
+        let pieces = "\"\\u0041\\u0042\" +\n".repeat(1500);
         let file = source(&format!(
             "List<List<? super T>> a; List<T> b; static final String DATA = {pieces}\"\";"
         ));

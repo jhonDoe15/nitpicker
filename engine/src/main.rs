@@ -1,5 +1,7 @@
 mod behaviours;
+mod branches;
 mod cli;
+mod conditions;
 mod container_images;
 mod context;
 mod custom;
@@ -122,6 +124,7 @@ fn run(command: &str, rest: &[String]) {
         "cpd" => java::cpd::run(rest),
         "java-structure" => java::structure::run(rest),
         "java-reuse" => cli::java::reuse(rest),
+        "java-reuse-rules" => java::reuse::whole::run(rest),
         "java-review" => java::review::run(rest),
         "java-suppressions" => java::suppressions::run(rest),
         "java-module" => java::module::run(rest),
@@ -146,6 +149,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-loaded-packages" => typescript::knip::loaded_folders::packages::run(rest),
         "near-duplicate-search" => near::near_duplicate_search(rest),
         "near-duplicate-report" => near::report::near_duplicate_report(rest),
+        "condition-rules" => conditions::run(rest),
         "logic-decide" => solver::cli::run(rest),
         "bytecode-dump" => java::bytecode::dump::run(rest),
         other => unreachable!("{other} is listed in cli::help but not run"),

@@ -1,14 +1,14 @@
-//! `java-format --files <list> --out <file> --left <file> [--aosp] [--formatter-jdk <n>] [--skip-javadoc-formatting]
-//! [--skip-reflowing-long-strings] [--replace]`: the files that google-java-format would write in another way, one path
-//! a line, as its `--dry-run` prints them. `--left` gets the files that this formatter does not read, for the original
-//! to judge. With `--replace` the files are written as well.
+//! `java-format --files <list> --out <file> --left <file> [--aosp | --palantir] [--formatter-jdk <n>]
+//! [--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]`: the files that google-java-format, or with
+//! `--palantir` palantir-java-format, would write in another way, one path a line, as its `--dry-run` prints them.
+//! `--left` gets the files that this formatter does not read, for the original to judge. With `--replace` the files are
+//! written as well.
 use super::{Options, formatted};
 use crate::cli::args::{self, Args};
 use crate::engine::guard;
 use rayon::prelude::*;
 
 const PASS: &str = "java-format";
-const WIDTH: usize = 100;
 /// The first JDK that reads `///` comments as Javadoc.
 const MARKDOWN_JDK: u32 = 23;
 
@@ -34,13 +34,7 @@ fn verdict(file: &str, options: Options, replaces: bool) -> Option<Verdict> {
 pub fn run(rest: &[String]) {
     let mut arguments = Args::new(PASS, rest);
     let (mut list, mut out, mut left) = (None, None, None);
-    let mut options = Options {
-        unit: 1,
-        width: WIDTH,
-        javadoc: true,
-        reflows: true,
-        has_markdown: true,
-    };
+    let mut options = Options::default();
     let mut replaces = false;
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
@@ -49,6 +43,7 @@ pub fn run(rest: &[String]) {
             "--left" => left = Some(arguments.value("--left")),
             "--formatter-jdk" => options.has_markdown = arguments.number::<u32>("--formatter-jdk") >= MARKDOWN_JDK,
             "--aosp" => options.unit = 2,
+            "--palantir" => options = options.for_palantir(),
             "--skip-javadoc-formatting" => options.javadoc = false,
             "--skip-reflowing-long-strings" => options.reflows = false,
             "--replace" => replaces = true,

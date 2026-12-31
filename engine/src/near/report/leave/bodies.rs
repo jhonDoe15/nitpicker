@@ -3,6 +3,7 @@ mod calls;
 
 use super::{Match, is_jvm_file};
 use crate::near::tree::{Node, Tree};
+use crate::near::walk::nodes;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -89,7 +90,7 @@ fn type_of(parameter: &Node) -> &str {
 }
 
 fn only_passes_on(tree: &Tree, names: &HashSet<&str>) -> bool {
-    let nodes = super::super::nodes(&tree.children[2]);
+    let nodes = nodes(&tree.children[2]);
     let named = |node: &Tree| node.is_bound() && node.value.as_deref().is_some_and(|value| names.contains(value));
     let uses = nodes.iter().filter(|node| named(node)).count();
     let given = nodes
@@ -122,7 +123,7 @@ fn passes_on_changed(here: &Tree, other: &Tree) -> bool {
         .any(|parameter| matches!(type_of(parameter), "Object" | "Any" | "Any?"));
     let names = changed
         .iter()
-        .flat_map(|parameter| super::super::nodes(parameter))
+        .flat_map(|parameter| nodes(parameter))
         .filter(|node| node.is_bound())
         .filter_map(|node| node.value.as_deref())
         .collect();

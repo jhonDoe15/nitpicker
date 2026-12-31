@@ -24,6 +24,7 @@ import { snapshotPolicy } from './conventions/resolve.mts';
 import { detachLocalGitVariables } from './diff/git/environment/local-variables.mts';
 import { runComparisonCli } from './command/run/run-comparison.mts';
 import { fixAllFilesIfRequested } from './command/fix-request.mts';
+import { headAfterFixes } from './command/fix/fixed-head.mts';
 import { applyRunProfile } from './quick/profile.mts';
 import { labeledRun } from './labels/analyzer-labels.mts';
 import { stagedCapture, withIndexFile } from './staged/capture-index.mts';
@@ -240,7 +241,7 @@ async function runSnapshot(cli: AheadCli, run: ConfiguredRun): Promise<unknown> 
   const snapshotHeadPolicy = withFrozenListings(() =>
     snapshotPolicy({ config, currentProjectRoot, headPolicy, stdout: cli.stdout }),
   );
-  const fixToolErrors = await fixAllFilesIfRequested(cli, {
+  const fixResult = await fixAllFilesIfRequested(cli, {
     ...run,
     headPolicy: snapshotHeadPolicy,
   });
@@ -259,8 +260,8 @@ async function runSnapshot(cli: AheadCli, run: ConfiguredRun): Promise<unknown> 
     environment: cli.environment,
     runTasks: cli.runTasks,
     scope: run.scope,
-    additionalToolErrors: fixToolErrors,
-    sharedHeadWorktree: cli.sharedHeadWorktree,
+    additionalToolErrors: fixResult.toolErrors,
+    ...headAfterFixes({ ...cli, ...run.setup }, fixResult),
     ahead: cli.ahead,
     build: { preset: config.preset, buildTool: optionalText(fieldOf(config.java, 'buildTool')) },
   });

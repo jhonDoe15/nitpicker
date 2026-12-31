@@ -94,8 +94,9 @@ impl Indentation<'_, '_> {
                     "LITERAL_CLASS" | "LITERAL_INTERFACE" | "ENUM" | "LITERAL_RECORD"
                 )
             });
-            if let Some(keyword) = keyword.filter(|keyword| self.leads(*keyword)) {
-                self.type_name(id, tree.token(keyword).start, self.column_of(keyword), levels);
+            let is_annotation = tree.kind(id) == "ANNOTATION_DEF";
+            if let Some(keyword) = keyword.filter(|keyword| !is_annotation || self.leads(*keyword)) {
+                self.type_name(id, tree.token(keyword).start, self.line_indent(keyword), levels);
             }
         }
         if let Some(at) = tree

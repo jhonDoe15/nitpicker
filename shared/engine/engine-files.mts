@@ -149,14 +149,16 @@ export function engineStepOutput<Result>(
   return stepOutput(command, { environment, step, isEmpty: files.length === 0, argumentsIn }, read);
 }
 
-export function engineStepLines<Result>(
+export function engineStepLines<Line, Result>(
   command: string,
   {
     lines,
+    lineOf = JSON.stringify,
     environment,
     step,
   }: {
-    readonly lines: readonly unknown[];
+    readonly lines: readonly Line[];
+    readonly lineOf?: (line: Line) => string;
     readonly environment: Environment;
     readonly step: NoticeStep;
   },
@@ -164,7 +166,7 @@ export function engineStepLines<Result>(
 ): Result | typeof UNANSWERED | undefined {
   function argumentsIn(folder: string): string[] {
     const input = path.join(folder, 'in.jsonl');
-    writeLines(input, lines, (line) => JSON.stringify(line));
+    writeLines(input, lines, (line) => lineOf(line));
     return ['--in', input];
   }
   return stepOutput(command, { environment, step, isEmpty: lines.length === 0, argumentsIn }, read);

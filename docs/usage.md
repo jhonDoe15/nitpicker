@@ -357,7 +357,7 @@ Using a coding agent? Copy the [agent guidance snippet](agents-snippet.md) into 
 
 - **Base**: the merge base of the base ref and `HEAD`.
 - **Head**: your checkout, including committed, staged, unstaged and untracked changes (ignored
-  files are excluded). Your index, branches and files are not touched. In CI the checkout is clean,
+  files are excluded, and so are the untracked reports of earlier runs under `reports/quality/`). Your index, branches and files are not touched. In CI the checkout is clean,
   so the same command checks the committed `HEAD`.
 - **No changes**: when the head has the same files as the merge base (before your first edit, after
   `git stash`, or after you undo a change), no finding can be new, so no analyzer runs. The run
@@ -1059,7 +1059,7 @@ nitpicker rules [--preset <name>] [--tool <name>] [--label <label>]... [--fixabl
   dead-code, duplicates, structure and coding-standards checks still read the whole project. Gradle
   runs with `--build-cache` in every run, quick or full (see
   [Gradle build cache](java-preset/how-it-works.md#build-cache-and-side-by-side-tools)); Maven runs
-  the tools of a module side by side in every run too.
+  the tools of a module side by side in every run too, and in a quick run those of all modules.
   The console summary, `report.txt`, `summary.json`, `report.junit.xml` and `report.sarif` name what
   was skipped, and exit codes keep their meaning, but a quick run is never a pass: run `nitpicker`
   without `--quick` before you finish. `--quick` works with `--base`, `--all`, `--analyzer` (a name
@@ -2779,7 +2779,8 @@ build Gradle runs from an enclosing folder.
 The same projects share one checkout of the head as well: nitpicker records the working tree as one
 commit for the run (the projects would each record the same tree) and adds one git worktree for it,
 so a repository's files are checked out once per run instead of once per project. A `--staged` run
-and the projects that get a base checkout of their own still check out their own head.
+and the projects that get a base checkout of their own still check out their own head, and so does a
+project in which `--fix` changed something, so that its report is about the fixed files.
 
 ### Reports and exit code
 
@@ -3008,7 +3009,8 @@ names in place of the condition, in Java and Kotlin functions, and puts it in pa
 operator wraps it. It leaves a condition that holds a comment, a condition whose text appears twice
 on its line, and generated sources. It is a `review` recipe: the shorter form evaluates fewer
 operands, so a dropped operand that could throw (unboxing a `null` `Boolean`, a call with a side
-effect) no longer runs.
+effect) no longer runs. The engine finds the conditions, so with the engine off or failing
+the recipe fixes nothing and says so.
 
 Switch labels. `jvm-merge-switch-labels` handles the `structure/duplicate-branch` findings on
 switch cases with the same body. It adds the labels of the later cases to the first one and removes

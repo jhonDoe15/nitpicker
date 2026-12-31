@@ -8,6 +8,7 @@ mod rust;
 
 use super::Match;
 use crate::near::keys::{OWN, key_of};
+use crate::near::walk::nodes;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -38,7 +39,7 @@ fn has_clone_tokens(found: &Match) -> bool {
 
 fn name_lengths(tree: &crate::near::tree::Tree) -> Vec<usize> {
     let body = tree.children.last().expect("a function has a body");
-    super::nodes(body)
+    nodes(body)
         .into_iter()
         .filter(|node| node.is("name"))
         .map(|node| {
