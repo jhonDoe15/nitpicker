@@ -119,12 +119,12 @@ impl<'a> Flow<'_, 'a> {
                     ("then" | "transform", None) => Value::Unknown,
                     ("exec", Some(_)) => Value::Unknown,
                     _ => {
-                        self.chained(file, &mut changed, method, arguments);
+                        self.chained(&mut changed, method, arguments);
                         Value::Query(changed.into())
                     }
                 }
             }
-            Value::Doc(doc) => self.on_row(file, doc, method, call),
+            Value::Doc(doc) => self.on_row(doc, method, call),
             Value::List(element) => {
                 let callback = argument(arguments, 0).and_then(|first| self.function_of(file, first));
                 match method {
@@ -144,7 +144,7 @@ impl<'a> Flow<'_, 'a> {
         }
     }
 
-    fn on_row(&mut self, file: usize, doc: std::rc::Rc<Doc>, method: &str, call: &'a CallExpression<'a>) -> Value {
+    fn on_row(&mut self, doc: std::rc::Rc<Doc>, method: &str, call: &'a CallExpression<'a>) -> Value {
         match method {
             "toObject" | "toJSON" => Value::Plain,
             "get" => {
@@ -164,7 +164,7 @@ impl<'a> Flow<'_, 'a> {
                     lean: false,
                     broken: false,
                 };
-                self.chained(file, &mut found, method, &call.arguments);
+                self.chained(&mut found, method, &call.arguments);
                 Value::doc(found.doc)
             }
             method => match self.row_method(doc.model, method) {

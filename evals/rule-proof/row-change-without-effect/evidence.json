@@ -1,0 +1,2494 @@
+{
+  "id": "row-change-without-effect",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 187,
+    "false": 0,
+    "debatable": 1,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "abdussalam-sultan-safetrip-backend",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "d3662bfebf7f",
+          "rule": "row-change-without-effect",
+          "file": "src/services/userServices.js",
+          "line": 167,
+          "message": "`delete` removes nothing here: `user` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ahmedhd123-kitab",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "00e58662be40",
+          "rule": "row-change-without-effect",
+          "file": "backend/src/repositories/reviewRepository.js",
+          "line": 408,
+          "message": "`helpfulCount` is not in the schema of `Review`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...review.toObject(), helpfulCount }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "anantakadel-class-sync",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "ceef7afd63aa",
+          "rule": "row-change-without-effect",
+          "file": "server/src/controllers/submissionController.ts",
+          "line": 276,
+          "message": "`grade` is not in the schema of `Submission`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...submission.toObject(), grade }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "481c8449a2d6",
+          "rule": "row-change-without-effect",
+          "file": "server/src/controllers/submissionController.ts",
+          "line": 279,
+          "message": "`gradedAt` is not in the schema of `Submission`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...submission.toObject(), gradedAt }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ardiyan15-typescript-elibrary",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "54fb81e32ef9",
+          "rule": "row-change-without-effect",
+          "file": "src/services/userService.ts",
+          "line": 92,
+          "message": "`delete` removes nothing here: `user` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "armand96-gaboot-cms",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "2fa6ef4cfe20",
+          "rule": "row-change-without-effect",
+          "file": "src/mainapp/master/customers/customers.service.ts",
+          "line": 51,
+          "message": "`delete` removes nothing here: `customer` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `customer.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "015bf28270c6",
+          "rule": "row-change-without-effect",
+          "file": "src/mainapp/master/user/user.service.ts",
+          "line": 63,
+          "message": "`delete` removes nothing here: `user` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "atriomar-chat",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a57e6c7498e9",
+          "rule": "row-change-without-effect",
+          "file": "server/routes/login.js",
+          "line": 38,
+          "message": "`delete` removes nothing here: `user` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ayrtongonsallo-concepts-et-travaux-api",
+      "kind": "sample",
+      "total": 14,
+      "findings": [
+        {
+          "key": "cdf16ecc7da1",
+          "rule": "row-change-without-effect",
+          "file": "ancien-app.js",
+          "line": 166,
+          "message": "`password` is not a column of `Utilisateur`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), password }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "4ba00e2d6b3d",
+          "rule": "row-change-without-effect",
+          "file": "ancien-app.js",
+          "line": 201,
+          "message": "`password` is not a column of `Utilisateur`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), password }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "f0af4530f79a",
+          "rule": "row-change-without-effect",
+          "file": "ancien-app.js",
+          "line": 2803,
+          "message": "`Images` is not a column of `Galerie`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...nouvelleGalerie.toJSON(), Images }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "b85c65682fa4",
+          "rule": "row-change-without-effect",
+          "file": "ancien-app.js",
+          "line": 2940,
+          "message": "`GalerieID` is not a column of `Piece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...nouvellePiece.toJSON(), GalerieID }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "dba99708f39e",
+          "rule": "row-change-without-effect",
+          "file": "ancien-app.js",
+          "line": 3027,
+          "message": "`GalerieID` is not a column of `Piece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...piece.toJSON(), GalerieID }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "4a02081ade64",
+          "rule": "row-change-without-effect",
+          "file": "ancien-app.js",
+          "line": 5028,
+          "message": "`Utilisateur` is not a column of `DevisPiece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...devis.toJSON(), Utilisateur }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "4aa72171864d",
+          "rule": "row-change-without-effect",
+          "file": "ancien-app.js",
+          "line": 5033,
+          "message": "`Payed` is not a column of `DevisPiece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...devis.toJSON(), Payed }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "b20cb5e8d868",
+          "rule": "row-change-without-effect",
+          "file": "ancien-app.js",
+          "line": 5054,
+          "message": "`Payed` is not a column of `DevisPiece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...devis.toJSON(), Payed }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5eb28479b6cb",
+          "rule": "row-change-without-effect",
+          "file": "routes/partie1.js",
+          "line": 138,
+          "message": "`password` is not a column of `Utilisateur`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), password }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "faa63b32cb22",
+          "rule": "row-change-without-effect",
+          "file": "routes/partie1.js",
+          "line": 173,
+          "message": "`password` is not a column of `Utilisateur`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), password }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "1f31c40a8895",
+          "rule": "row-change-without-effect",
+          "file": "routes/partie11.js",
+          "line": 42,
+          "message": "`Payed` is not a column of `DevisPiece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...devis.toJSON(), Payed }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "8abc0da4fe86",
+          "rule": "row-change-without-effect",
+          "file": "routes/partie14.js",
+          "line": 401,
+          "message": "`Utilisateur` is not a column of `DevisPiece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...devis.toJSON(), Utilisateur }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "c1b2888e0895",
+          "rule": "row-change-without-effect",
+          "file": "routes/partie6.js",
+          "line": 338,
+          "message": "`GalerieID` is not a column of `Piece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...nouvellePiece.toJSON(), GalerieID }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "c6b98b8f6070",
+          "rule": "row-change-without-effect",
+          "file": "routes/partie7.js",
+          "line": 93,
+          "message": "`GalerieID` is not a column of `Piece`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...piece.toJSON(), GalerieID }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "cloud-dev77-innercircle-socialnetwork-complex",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "81cbf9c01e6a",
+          "rule": "row-change-without-effect",
+          "file": "server/controllers/controllers.js",
+          "line": 32,
+          "message": "`delete` removes nothing here: `user` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "codenityorg-helpet-api",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "825bf46816d8",
+          "rule": "row-change-without-effect",
+          "file": "controllers/user.js",
+          "line": 50,
+          "message": "`delete` removes nothing here: `user` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "danielschmitz-vue-codes",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "7eb60b5ccb98",
+          "rule": "row-change-without-effect",
+          "file": "blog/server.js",
+          "line": 139,
+          "message": "`text` is not in the schema of `Post`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...post.toObject(), text }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "dhruvrekhawat-jp-backend-kshitiz",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "4c4373fe654d",
+          "rule": "row-change-without-effect",
+          "file": "src/Controller/Corporate/CorporateProfileController.ts",
+          "line": 238,
+          "message": "`password` is not in the schema of `Corporate`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...corporateProfile.toObject(), password }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "15ce90de167e",
+          "rule": "row-change-without-effect",
+          "file": "src/Controller/Recruiter/RecruiterProfileController.ts",
+          "line": 246,
+          "message": "`password` is not in the schema of `Recruiter`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...recruiterProfile.toObject(), password }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "dreamhero418-peertube-test",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "9f1607d1572a",
+          "rule": "row-change-without-effect",
+          "file": "server/initializers/migrations/0100-activitypub.ts",
+          "line": 71,
+          "message": "`publicKey` is not a column of `AccountModel`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...accountCreated.toJSON(), publicKey }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "f1ccba93dcce",
+          "rule": "row-change-without-effect",
+          "file": "server/initializers/migrations/0100-activitypub.ts",
+          "line": 72,
+          "message": "`privateKey` is not a column of `AccountModel`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...accountCreated.toJSON(), privateKey }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "1b363998ac7f",
+          "rule": "row-change-without-effect",
+          "file": "server/initializers/migrations/0100-activitypub.ts",
+          "line": 89,
+          "message": "`publicKey` is not a column of `AccountModel`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...account.toJSON(), publicKey }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "3f2780f2ea1f",
+          "rule": "row-change-without-effect",
+          "file": "server/initializers/migrations/0100-activitypub.ts",
+          "line": 90,
+          "message": "`privateKey` is not a column of `AccountModel`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...account.toJSON(), privateKey }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "edusantosgoncalves-ecos-2024",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "f8901b7b225b",
+          "rule": "row-change-without-effect",
+          "file": "server-js/repository/User.js",
+          "line": 345,
+          "message": "`github_installation_id` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), github_installation_id }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "enrilpz04-teacherapp-backend",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e2049b283168",
+          "rule": "row-change-without-effect",
+          "file": "src/controllers/notifications.controller.js",
+          "line": 101,
+          "message": "`read` is not a column of `Notification`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...notification.toJSON(), read }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "evanbosire-dashboard",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "a90e2f26198e",
+          "rule": "row-change-without-effect",
+          "file": "backend/routes/ManufacturingTaskRoutes.js",
+          "line": 394,
+          "message": "`quantityInStock` is not in the schema of `ProductTask`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...product.toObject(), quantityInStock }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "2c4b1b9f3cda",
+          "rule": "row-change-without-effect",
+          "file": "backend/routes/PaintRequestRoutes.js",
+          "line": 205,
+          "message": "`amountPaid` is not in the schema of `PaintRequest`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...request.toObject(), amountPaid }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "fabprojectmanger-seller-buyer-server",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "2738ad287530",
+          "rule": "row-change-without-effect",
+          "file": "functions/api.js",
+          "line": 97,
+          "message": "`delete` removes nothing here: `user` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "1acec52a6a23",
+          "rule": "row-change-without-effect",
+          "file": "functions/api.js",
+          "line": 118,
+          "message": "`delete` removes nothing here: `user` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "171239e2dca4",
+          "rule": "row-change-without-effect",
+          "file": "functions/api.js",
+          "line": 142,
+          "message": "`delete` removes nothing here: `selleruser` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `selleruser.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "fatj0n-ecommerce-backend-ts",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "6f659e8102cd",
+          "rule": "row-change-without-effect",
+          "file": "src/services/subscription_service/Worker.service.ts",
+          "line": 146,
+          "message": "`orderId` is not a column of `Replenishment`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...replenishment.toJSON(), orderId }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "fullenglishbreakfastt-web-psa",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "bd0e4c4e35ed",
+          "rule": "row-change-without-effect",
+          "file": "server/controllers/landing/participantController.js",
+          "line": 54,
+          "message": "`status` is not a column of `Participant`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...participant.toJSON(), status }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ganainy-vibehired-ai",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "60d9456b2564",
+          "rule": "row-change-without-effect",
+          "file": "server/src/controllers/webhookController.ts",
+          "line": 153,
+          "message": "`paymentFailed` is not in the schema of `User`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...user.toObject(), paymentFailed }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "32c9f999a3b4",
+          "rule": "row-change-without-effect",
+          "file": "server/src/routes/emailSuggestions.ts",
+          "line": 133,
+          "message": "`includeReadEmails` is not in the schema of `Profile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...profile.settings.emailSuggestions.toObject(), includeReadEmails }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "hughp135-osustuff-tournaments",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "b0f5b46efe42",
+          "rule": "row-change-without-effect",
+          "file": "back-end/src/game/send-system-message.ts",
+          "line": 18,
+          "message": "`delete` removes nothing here: `msg` is a Mongoose document, which keeps `userId` inside, so it stays in everything that is sent or saved. Delete it from a copy, `msg.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "61ed1725af6d",
+          "rule": "row-change-without-effect",
+          "file": "back-end/src/game/send-system-message.ts",
+          "line": 19,
+          "message": "`delete` removes nothing here: `msg` is a Mongoose document, which keeps `__v` inside, so it stays in everything that is sent or saved. Delete it from a copy, `msg.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "a99f49ce6b28",
+          "rule": "row-change-without-effect",
+          "file": "back-end/src/socket/messages/new-message.ts",
+          "line": 84,
+          "message": "`delete` removes nothing here: `message` is a Mongoose document, which keeps `userId` inside, so it stays in everything that is sent or saved. Delete it from a copy, `message.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "huseyinbabal-nodeschool-restful-api",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3070cdc38ddb",
+          "rule": "row-change-without-effect",
+          "file": "controller/auth.js",
+          "line": 15,
+          "message": "`delete` removes nothing here: `user` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "huzaifa-bubere-aether-ai-platform",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "33d1b5c80ac5",
+          "rule": "row-change-without-effect",
+          "file": "backend/src/routes/scheduling.ts",
+          "line": 198,
+          "message": "`reminderSent` is not in the schema of `Interview`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...interview.session.metadata.toObject(), reminderSent }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "2b5e122bc0d6",
+          "rule": "row-change-without-effect",
+          "file": "backend/src/routes/scheduling.ts",
+          "line": 375,
+          "message": "`reminderSent` is not in the schema of `Interview`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...interview.session.metadata.toObject(), reminderSent }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ian117-interview-api-node",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "c18401c61e54",
+          "rule": "row-change-without-effect",
+          "file": "src/auth/auth.service.ts",
+          "line": 35,
+          "message": "`delete` removes nothing here: `user` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "bcebeaa3282b",
+          "rule": "row-change-without-effect",
+          "file": "src/auth/auth.service.ts",
+          "line": 41,
+          "message": "`delete` removes nothing here: `user` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ifloriana-backend-ifloriana",
+      "kind": "sample",
+      "total": 11,
+      "findings": [
+        {
+          "key": "307db51a47d3",
+          "rule": "row-change-without-effect",
+          "file": "routes/customer.js",
+          "line": 539,
+          "message": "`branch_package` is not in the schema of `Customer`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...customer.toObject(), branch_package }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "81323a880f6d",
+          "rule": "row-change-without-effect",
+          "file": "routes/customer.js",
+          "line": 540,
+          "message": "`branch_package_bought_at` is not in the schema of `Customer`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...customer.toObject(), branch_package_bought_at }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "241591def805",
+          "rule": "row-change-without-effect",
+          "file": "routes/customer.js",
+          "line": 541,
+          "message": "`branch_package_valid_till` is not in the schema of `Customer`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...customer.toObject(), branch_package_valid_till }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5dfddf625bed",
+          "rule": "row-change-without-effect",
+          "file": "routes/customer.js",
+          "line": 589,
+          "message": "`branch_membership` is not in the schema of `Customer`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...customer.toObject(), branch_membership }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "54425564e0cc",
+          "rule": "row-change-without-effect",
+          "file": "routes/customer.js",
+          "line": 590,
+          "message": "`branch_membership_bought_at` is not in the schema of `Customer`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...customer.toObject(), branch_membership_bought_at }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "0c76956200d1",
+          "rule": "row-change-without-effect",
+          "file": "routes/customer.js",
+          "line": 591,
+          "message": "`branch_membership_valid_till` is not in the schema of `Customer`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...customer.toObject(), branch_membership_valid_till }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "007fa437bfe4",
+          "rule": "row-change-without-effect",
+          "file": "routes/customer.js",
+          "line": 632,
+          "message": "`branch_package_valid_till` is not in the schema of `Customer`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...customer.toObject(), branch_package_valid_till }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "bfb8c588dd77",
+          "rule": "row-change-without-effect",
+          "file": "routes/customer.js",
+          "line": 633,
+          "message": "`branch_package_bought_at` is not in the schema of `Customer`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...customer.toObject(), branch_package_bought_at }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "60951e68a517",
+          "rule": "row-change-without-effect",
+          "file": "routes/customer.js",
+          "line": 703,
+          "message": "`branch_membership` is not in the schema of `Customer`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...customer.toObject(), branch_membership }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "3f8a24d48177",
+          "rule": "row-change-without-effect",
+          "file": "routes/customer.js",
+          "line": 704,
+          "message": "`branch_membership_bought_at` is not in the schema of `Customer`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...customer.toObject(), branch_membership_bought_at }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "c1174ae15bb5",
+          "rule": "row-change-without-effect",
+          "file": "routes/customer.js",
+          "line": 705,
+          "message": "`branch_membership_valid_till` is not in the schema of `Customer`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...customer.toObject(), branch_membership_valid_till }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "joaquingarciadev-app-pedidos",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "510c92baf96d",
+          "rule": "row-change-without-effect",
+          "file": "api/models/user.model.js",
+          "line": 29,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "katakam001-accounts-db",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "fb308295c952",
+          "rule": "row-change-without-effect",
+          "file": "src/controllers/account.controller.js",
+          "line": 178,
+          "message": "`date_updated` is not a column of `Account`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...account.toJSON(), date_updated }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "b0ffccde4044",
+          "rule": "row-change-without-effect",
+          "file": "src/controllers/group.controller.js",
+          "line": 43,
+          "message": "`date_updated` is not a column of `Group`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...group.toJSON(), date_updated }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "567bf15c8612",
+          "rule": "row-change-without-effect",
+          "file": "src/controllers/groupMapping.controller.js",
+          "line": 180,
+          "message": "`name` is not a column of `GroupMapping`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...group.toJSON(), name }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "littlemanmichael-webdevai-test",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "78517faf2aab",
+          "rule": "row-change-without-effect",
+          "file": "controllers/auth-controller.js",
+          "line": 272,
+          "message": "`resetPasswordToken` is not in the schema of `User`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...user.toObject(), resetPasswordToken }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "3e300a557fe8",
+          "rule": "row-change-without-effect",
+          "file": "controllers/auth-controller.js",
+          "line": 273,
+          "message": "`resetPasswordExpires` is not in the schema of `User`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...user.toObject(), resetPasswordExpires }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "1728e33994b3",
+          "rule": "row-change-without-effect",
+          "file": "controllers/auth-controller.js",
+          "line": 315,
+          "message": "`resetPasswordToken` is not in the schema of `User`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...user.toObject(), resetPasswordToken }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "61544ed3a97f",
+          "rule": "row-change-without-effect",
+          "file": "controllers/auth-controller.js",
+          "line": 316,
+          "message": "`resetPasswordExpires` is not in the schema of `User`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...user.toObject(), resetPasswordExpires }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "mahmoud1-1-test-et-validation-project",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b66dc0e0de65",
+          "rule": "row-change-without-effect",
+          "file": "controllers/recruitController.js",
+          "line": 556,
+          "message": "`status` is not in the schema of `Application`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...application.toObject(), status }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "maiuoc-dev-graduation-thesis-v2",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "47f0cc7146b8",
+          "rule": "row-change-without-effect",
+          "file": "user-management/src/app/controllers/TeacherController.ts",
+          "line": 378,
+          "message": "`resetToken` is not a column of `Teacher`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...teacher.toJSON(), resetToken }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "d4c9512eb497",
+          "rule": "row-change-without-effect",
+          "file": "user-management/src/app/controllers/TeacherController.ts",
+          "line": 379,
+          "message": "`resetTokenExpiry` is not a column of `Teacher`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...teacher.toJSON(), resetTokenExpiry }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5bf012671c97",
+          "rule": "row-change-without-effect",
+          "file": "user-management/src/app/controllers/studentController.ts",
+          "line": 243,
+          "message": "`resetToken` is not a column of `Student`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...student.toJSON(), resetToken }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "1500ec896f3b",
+          "rule": "row-change-without-effect",
+          "file": "user-management/src/app/controllers/studentController.ts",
+          "line": 244,
+          "message": "`resetTokenExpiry` is not a column of `Student`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...student.toJSON(), resetTokenExpiry }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "manmaria-hub-diploma-thesis-web-application",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a6da5d500d43",
+          "rule": "row-change-without-effect",
+          "file": "Diploma_Thesis_Relational_Web_Application/backend_stack/graphql/resolvers/User.js",
+          "line": 73,
+          "message": "`token` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), token }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "marcellof23-dorayakifactoryservice",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "7d685726f698",
+          "rule": "row-change-without-effect",
+          "file": "src/Services/user.ts",
+          "line": 44,
+          "message": "`delete` removes nothing here: `user` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "matanbroner-stocksplatform",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c1965d608bdd",
+          "rule": "row-change-without-effect",
+          "file": "users/router/users.js",
+          "line": 136,
+          "message": "`delete` removes nothing here: `user` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "medicineyeh-mern-boilerplate",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "e18abc3e784e",
+          "rule": "row-change-without-effect",
+          "file": "server/user/models/user.js",
+          "line": 48,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "9de29fe97beb",
+          "rule": "row-change-without-effect",
+          "file": "server/user/models/user.js",
+          "line": 49,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `__v` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "102ddc52796e",
+          "rule": "row-change-without-effect",
+          "file": "server/user/models/user.js",
+          "line": 51,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `_id` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "memoadian-tracking-api",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "d2cf365a8fae",
+          "rule": "row-change-without-effect",
+          "file": "controllers/CheckPointController.js",
+          "line": 72,
+          "message": "`isEndRoute` is not a column of `CheckPoint`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...checkPoint.toJSON(), isEndRoute }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "milinthms13-star-super-app",
+      "kind": "sample",
+      "total": 88,
+      "findings": [
+        {
+          "key": "2c958fa65027",
+          "rule": "row-change-without-effect",
+          "file": "backend/jobs/matrimonialScheduler.js",
+          "line": 26,
+          "message": "`canBeDiscovered` is not in the schema of `MatrimonialProfile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...profile.toObject(), canBeDiscovered }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "531ecce11012",
+          "rule": "row-change-without-effect",
+          "file": "backend/jobs/matrimonialScheduler.js",
+          "line": 27,
+          "message": "`discoveryBlockReason` is not in the schema of `MatrimonialProfile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...profile.toObject(), discoveryBlockReason }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "40de2371302b",
+          "rule": "row-change-without-effect",
+          "file": "backend/routes/devadarshan.js",
+          "line": 987,
+          "message": "`transactionId` is not in the schema of `Payment`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...payment.toObject(), transactionId }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "054c7ba5ece9",
+          "rule": "row-change-without-effect",
+          "file": "backend/routes/fulfillmentWebhookRoutes.js",
+          "line": 345,
+          "message": "`itemsCondition` is not in the schema of `Return`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...returnRequest.toObject(), itemsCondition }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "2b930242f406",
+          "rule": "row-change-without-effect",
+          "file": "backend/routes/fulfillmentWebhookRoutes.js",
+          "line": 403,
+          "message": "`totalQuantity` is not in the schema of `InventoryManagement`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...inventory.toObject(), totalQuantity }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "1d5df8f7a586",
+          "rule": "row-change-without-effect",
+          "file": "backend/routes/fulfillmentWebhookRoutes.js",
+          "line": 404,
+          "message": "`reserved` is not in the schema of `InventoryManagement`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...inventory.toObject(), reserved }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "22106cf6c583",
+          "rule": "row-change-without-effect",
+          "file": "backend/routes/fulfillmentWebhookRoutes.js",
+          "line": 405,
+          "message": "`available` is not in the schema of `InventoryManagement`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...inventory.toObject(), available }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5b82412c27e4",
+          "rule": "row-change-without-effect",
+          "file": "backend/routes/orderNotificationRoutes.js",
+          "line": 145,
+          "message": "`notificationPreferences` is not in the schema of `User`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...user.toObject(), notificationPreferences }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "186b36e8b9ac",
+          "rule": "row-change-without-effect",
+          "file": "backend/routes/paymentWebhookRoutes.js",
+          "line": 323,
+          "message": "`metadata` is not in the schema of `Payment`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...dbPayment.toObject(), metadata }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5725858a011c",
+          "rule": "row-change-without-effect",
+          "file": "backend/scripts/migrateToNewEcommerce.js",
+          "line": 51,
+          "message": "`seller` is not in the schema of `Product`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...product.toObject(), seller }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "13df4d0592fe",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/AdvancedSecurityService.js",
+          "line": 25,
+          "message": "`twoFactorEnabled` is not in the schema of `User`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...user.toObject(), twoFactorEnabled }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "568ecbbf8276",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/CheckoutService.js",
+          "line": 501,
+          "message": "`refundId` is not in the schema of `Payment`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...payment.toObject(), refundId }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "1811a59332be",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/DriverKYCService.js",
+          "line": 66,
+          "message": "`kycStatus` is not in the schema of `DriverProfile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...driverProfile.toObject(), kycStatus }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "273f31ac0e5e",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/DriverKYCService.js",
+          "line": 139,
+          "message": "`kycStatus` is not in the schema of `DriverProfile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...driverProfile.toObject(), kycStatus }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "2307fff1187e",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/DriverKYCService.js",
+          "line": 172,
+          "message": "`kycStatus` is not in the schema of `DriverProfile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...driverProfile.toObject(), kycStatus }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "28566719df59",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/DriverKYCService.js",
+          "line": 173,
+          "message": "`kycRejectionReason` is not in the schema of `DriverProfile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...driverProfile.toObject(), kycRejectionReason }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5c5bb8a4c3d6",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/ProductListingService.js",
+          "line": 192,
+          "message": "`deletedAt` is not in the schema of `Product`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...product.toObject(), deletedAt }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "0aa2a511d88e",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/ReturnService.js",
+          "line": 72,
+          "message": "`returnId` is not in the schema of `Order`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...order.toObject(), returnId }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "34684293d8da",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/RideShareSOSService.js",
+          "line": 188,
+          "message": "`notes` is not in the schema of `SosIncident`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...sosIncident.toObject(), notes }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "20ceaa8f1074",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/RideShareSOSService.js",
+          "line": 193,
+          "message": "`closedAt` is not in the schema of `SosIncident`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...sosIncident.toObject(), closedAt }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "48957df363b5",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/SocialCommerceService.js",
+          "line": 131,
+          "message": "`shareCount` is not in the schema of `Product`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...product.toObject(), shareCount }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "2bd5845bf800",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/VerificationBadgeService.js",
+          "line": 148,
+          "message": "`isActive` is not in the schema of `DriverProfile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...driver.toObject(), isActive }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5642874f9e05",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/VerificationBadgeService.js",
+          "line": 149,
+          "message": "`deactivationReason` is not in the schema of `DriverProfile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...driver.toObject(), deactivationReason }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "3900d8281592",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/VerificationBadgeService.js",
+          "line": 253,
+          "message": "`backgroundCheckDate` is not in the schema of `DriverProfile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...driver.toObject(), backgroundCheckDate }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "07b34184d929",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/messageFilterService.js",
+          "line": 193,
+          "message": "`archived` is not in the schema of `Message`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...message.toObject(), archived }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "41dbdcce3d45",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/messageFilterService.js",
+          "line": 206,
+          "message": "`starred` is not in the schema of `Message`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...message.toObject(), starred }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "338746f8a114",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/messageFilterService.js",
+          "line": 211,
+          "message": "`folderPath` is not in the schema of `Message`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...message.toObject(), folderPath }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "0c5df134159b",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/ridesharing/PremiumFeaturesService.js",
+          "line": 96,
+          "message": "`premiumTier` is not in the schema of `UserProfile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...userProfile.toObject(), premiumTier }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5881da4bf697",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/ridesharing/PremiumFeaturesService.js",
+          "line": 464,
+          "message": "`premiumTier` is not in the schema of `UserProfile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...userProfile.toObject(), premiumTier }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "2e0206d062b2",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/ridesharing/SafetyAndEmergencyService.js",
+          "line": 384,
+          "message": "`safetyViolations` is not in the schema of `UserProfile`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...userProfile.toObject(), safetyViolations }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "min2312-pbl5-restaurant-management",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "a4e32cb58be8",
+          "rule": "row-change-without-effect",
+          "file": "backend/src/service/userService.js",
+          "line": 212,
+          "message": "`delete` removes nothing here: `user` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "92c5f711acf2",
+          "rule": "row-change-without-effect",
+          "file": "backend/src/service/userService.js",
+          "line": 213,
+          "message": "`delete` removes nothing here: `newUser` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `newUser.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "mohammedannansadhoni-ubantu-nofasolution",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "19b48056c767",
+          "rule": "row-change-without-effect",
+          "file": "routes/event.js",
+          "line": 2390,
+          "message": "`uploadImage_url` is not in the schema of `Event`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...event.toObject(), uploadImage_url }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "muhammadammar33-lms",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "070a197375b7",
+          "rule": "row-change-without-effect",
+          "file": "routes/admin.js",
+          "line": 425,
+          "message": "`teacher` is not in the schema of `Class`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...foundClass.toObject(), teacher }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "701559f66dc0",
+          "rule": "row-change-without-effect",
+          "file": "routes/admin.js",
+          "line": 426,
+          "message": "`student` is not in the schema of `Class`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...foundClass.toObject(), student }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "mukut-d-webscrapper",
+      "kind": "sample",
+      "total": 5,
+      "findings": [
+        {
+          "key": "7f4a054f6793",
+          "rule": "row-change-without-effect",
+          "file": "keywordAPIService/src/payment/razorpay-payment.js",
+          "line": 94,
+          "message": "`balance` is not a column of `account_balance`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...accountBalance.toJSON(), balance }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "27531715be85",
+          "rule": "row-change-without-effect",
+          "file": "marketplaces/src/controllers/api/v1/product.js",
+          "line": 99,
+          "message": "`email` is not a column of `scratchProducts`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...found.toJSON(), email }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "bdb6d43f3409",
+          "rule": "row-change-without-effect",
+          "file": "marketplaces/src/controllers/api/v1/user.js",
+          "line": 72,
+          "message": "`delete` removes nothing here: `user` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "765c16bbc165",
+          "rule": "row-change-without-effect",
+          "file": "marketplaces/src/controllers/api/v1/user.js",
+          "line": 73,
+          "message": "`delete` removes nothing here: `user` is a Sequelize instance, which keeps `salt` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "cef5410099bf",
+          "rule": "row-change-without-effect",
+          "file": "marketplaces/src/marketplaceapis/shopify/catalogue.js",
+          "line": 219,
+          "message": "`sku` is not a column of `csku`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...item.toJSON(), sku }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "munichmakerlab-ewindow-webrtc",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "09449bb92ecf",
+          "rule": "row-change-without-effect",
+          "file": "routes/admin.js",
+          "line": 87,
+          "message": "`delete` removes nothing here: `user` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nikhilsahu07-authverse-mern",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "6ba334bcad33",
+          "rule": "row-change-without-effect",
+          "file": "server/src/models/User.ts",
+          "line": 177,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `passwordResetToken` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "59a9ff696922",
+          "rule": "row-change-without-effect",
+          "file": "server/src/models/User.ts",
+          "line": 178,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `passwordResetExpires` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nvs-pratik-joshi-property-rental-backend-invoice-generator",
+      "kind": "sample",
+      "total": 11,
+      "findings": [
+        {
+          "key": "045e8e96a56e",
+          "rule": "row-change-without-effect",
+          "file": "controller/propertyController.js",
+          "line": 110,
+          "message": "`tenantId` is not a column of `Property`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...property.toJSON(), tenantId }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "6671e262bddb",
+          "rule": "row-change-without-effect",
+          "file": "controller/userController.js",
+          "line": 58,
+          "message": "`Username` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), Username }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "fb2a3efda311",
+          "rule": "row-change-without-effect",
+          "file": "controller/userController.js",
+          "line": 59,
+          "message": "`Password` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), Password }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "2a60a7e400a2",
+          "rule": "row-change-without-effect",
+          "file": "controller/userController.js",
+          "line": 60,
+          "message": "`Email` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), Email }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "ddd07d78f910",
+          "rule": "row-change-without-effect",
+          "file": "controller/userController.js",
+          "line": 61,
+          "message": "`FirstName` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), FirstName }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "d60523fbdd9b",
+          "rule": "row-change-without-effect",
+          "file": "controller/userController.js",
+          "line": 62,
+          "message": "`LastName` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), LastName }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "57c956c59776",
+          "rule": "row-change-without-effect",
+          "file": "controller/userController.js",
+          "line": 63,
+          "message": "`PhoneNumber` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), PhoneNumber }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "c664765b96cc",
+          "rule": "row-change-without-effect",
+          "file": "controller/userController.js",
+          "line": 64,
+          "message": "`Role` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), Role }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "4b52bff609e0",
+          "rule": "row-change-without-effect",
+          "file": "controller/userController.js",
+          "line": 65,
+          "message": "`modifiedBy` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), modifiedBy }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "09aa35e1e978",
+          "rule": "row-change-without-effect",
+          "file": "controller/userController.js",
+          "line": 66,
+          "message": "`modifiedDate` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), modifiedDate }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "6661c2974802",
+          "rule": "row-change-without-effect",
+          "file": "controller/userController.js",
+          "line": 194,
+          "message": "`token` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...checkUserExists.toJSON(), token }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "omgupta4510-mc-ai-tool",
+      "kind": "sample",
+      "total": 6,
+      "findings": [
+        {
+          "key": "adbb3a3b4c99",
+          "rule": "row-change-without-effect",
+          "file": "Backend-Example/routes/commercialStrategy.js",
+          "line": 111,
+          "message": "`lastAnalyzed` is not in the schema of `Company`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...company.toObject(), lastAnalyzed }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "732165db2a5d",
+          "rule": "row-change-without-effect",
+          "file": "Backend-Example/routes/commercialStrategy.js",
+          "line": 533,
+          "message": "`lastAnalyzed` is not in the schema of `Company`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...company.toObject(), lastAnalyzed }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "2b74ebda3e27",
+          "rule": "row-change-without-effect",
+          "file": "Backend-Example/routes/trendsRegulations.js",
+          "line": 136,
+          "message": "`lastAnalyzed` is not in the schema of `Company`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...company.toObject(), lastAnalyzed }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "8b266fd56d34",
+          "rule": "row-change-without-effect",
+          "file": "Backend-Example/routes/trendsRegulations.js",
+          "line": 281,
+          "message": "`lastAnalyzed` is not in the schema of `Company`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...company.toObject(), lastAnalyzed }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "a214d013cc20",
+          "rule": "row-change-without-effect",
+          "file": "Backend-Example/routes/trendsRegulations.js",
+          "line": 426,
+          "message": "`lastAnalyzed` is not in the schema of `Company`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...company.toObject(), lastAnalyzed }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "e0f667b81107",
+          "rule": "row-change-without-effect",
+          "file": "Backend-Example/routes/winningMessage.js",
+          "line": 110,
+          "message": "`lastAnalyzed` is not in the schema of `Company`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...company.toObject(), lastAnalyzed }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "optimeio-mbk-project",
+      "kind": "sample",
+      "total": 6,
+      "findings": [
+        {
+          "key": "4e1b5b57f458",
+          "rule": "row-change-without-effect",
+          "file": "backend/modules/drive/trainerScheduleDriveFolders.service.js",
+          "line": 149,
+          "message": "`googleDriveFolderId` is not in the schema of `Trainer`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...trainer.toObject(), googleDriveFolderId }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "e54444dd4417",
+          "rule": "row-change-without-effect",
+          "file": "backend/routes/courseRoutes.js",
+          "line": 176,
+          "message": "`driveFileId` is not in the schema of `Course`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...course.toObject(), driveFileId }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "997725435f44",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/auth/authRegistrationService.js",
+          "line": 341,
+          "message": "`emailOtp` is not in the schema of `User`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...user.toObject(), emailOtp }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "96b8439538e1",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/auth/authRegistrationService.js",
+          "line": 342,
+          "message": "`emailOtpExpires` is not in the schema of `User`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...user.toObject(), emailOtpExpires }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "158cbf574cfa",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/trainerAutoSaveService.mjs",
+          "line": 183,
+          "message": "`syncedToGoogleDrive` is not in the schema of `TrainerDocument`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...doc.toObject(), syncedToGoogleDrive }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "f6f162db1a46",
+          "rule": "row-change-without-effect",
+          "file": "backend/services/trainerAutoSaveService.mjs",
+          "line": 184,
+          "message": "`googleDriveFileId` is not in the schema of `TrainerDocument`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...doc.toObject(), googleDriveFileId }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "pin4eva-video-app",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c18401c61e54",
+          "rule": "row-change-without-effect",
+          "file": "src/auth/auth.service.ts",
+          "line": 36,
+          "message": "`delete` removes nothing here: `user` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "platinum-saber-mecha-24",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "13d5eb987aa4",
+          "rule": "row-change-without-effect",
+          "file": "backend/index.js",
+          "line": 398,
+          "message": "`snack_id` is not a column of `CalorieDiary`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...calorieDiary.toJSON(), snack_id }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "bd19df2234f0",
+          "rule": "row-change-without-effect",
+          "file": "backend/index.js",
+          "line": 455,
+          "message": "`state` is not a column of `CalorieDiary`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...calorieDiary.toJSON(), state }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "plnatoic-vocabulary-list",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "9c5367abfe31",
+          "rule": "row-change-without-effect",
+          "file": "server/src/services/userService.js",
+          "line": 156,
+          "message": "`address` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), address }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "praveenkanna16-lms-final",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "aa6a4f598d05",
+          "rule": "row-change-without-effect",
+          "file": "lms-backend/controllers/fcmController.js",
+          "line": 19,
+          "message": "`deviceType` is not a column of `FCMToken`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...existingToken.toJSON(), deviceType }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "a3ffc6c8647f",
+          "rule": "row-change-without-effect",
+          "file": "lms-backend/controllers/fcmController.js",
+          "line": 20,
+          "message": "`deviceId` is not a column of `FCMToken`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...existingToken.toJSON(), deviceId }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "princexpoddar-project-nexus",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e996242c1295",
+          "rule": "row-change-without-effect",
+          "file": "project-nexus-backend/src/models/User.model.js",
+          "line": 49,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `passwordHash` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "projet-integration-developpement-4twin6-projet-integration-developpement-backend-greencrowd",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b66dc0e0de65",
+          "rule": "row-change-without-effect",
+          "file": "controllers/recruitController.js",
+          "line": 556,
+          "message": "`status` is not in the schema of `Application`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...application.toObject(), status }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "rafaelg1004-centro-backend",
+      "kind": "sample",
+      "total": 6,
+      "findings": [
+        {
+          "key": "154c5563dc62",
+          "rule": "row-change-without-effect",
+          "file": "routes/cups.js",
+          "line": 197,
+          "message": "`nombre` is not a column of `CupsCatalogo`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...codigoExistente.toJSON(), nombre }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "22b670bf7f43",
+          "rule": "row-change-without-effect",
+          "file": "routes/cups.js",
+          "line": 199,
+          "message": "`tipoServicio` is not a column of `CupsCatalogo`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...codigoExistente.toJSON(), tipoServicio }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "6966c0f6d4e8",
+          "rule": "row-change-without-effect",
+          "file": "routes/cups.js",
+          "line": 201,
+          "message": "`valor` is not a column of `CupsCatalogo`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...codigoExistente.toJSON(), valor }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "b960f3e8b944",
+          "rule": "row-change-without-effect",
+          "file": "routes/cups.js",
+          "line": 203,
+          "message": "`diagnosticoCIE` is not a column of `CupsCatalogo`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...codigoExistente.toJSON(), diagnosticoCIE }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "4d67cfb1a9ce",
+          "rule": "row-change-without-effect",
+          "file": "routes/cups.js",
+          "line": 204,
+          "message": "`grupoServicio` is not a column of `CupsCatalogo`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...codigoExistente.toJSON(), grupoServicio }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "57a5aa629645",
+          "rule": "row-change-without-effect",
+          "file": "routes/cups.js",
+          "line": 207,
+          "message": "`claveInterna` is not a column of `CupsCatalogo`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...codigoExistente.toJSON(), claveInterna }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "ralphsleigh-bookings",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ad9748240f0d",
+          "rule": "row-change-without-effect",
+          "file": "server/api/events.js",
+          "line": 100,
+          "message": "`userId` is not a column of `event`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...event.toJSON(), userId }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "rony7743-ecomarce-chatting",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "0be95ded2598",
+          "rule": "row-change-without-effect",
+          "file": "MeargeBackend/backend/controllers/AdminController.js",
+          "line": 698,
+          "message": "`categoryId` is not a column of `Product`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...product.toJSON(), categoryId }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "e319b108becc",
+          "rule": "row-change-without-effect",
+          "file": "MeargeBackend/backend/controllers/AdminController.js",
+          "line": 699,
+          "message": "`subCategoryId` is not a column of `Product`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...product.toJSON(), subCategoryId }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "rsktaker-ai-contract-sign",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "af93d0867676",
+          "rule": "row-change-without-effect",
+          "file": "app/api/contracts/[id]/sign/route.ts",
+          "line": 48,
+          "message": "`completedAt` is not in the schema of `Contract`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...contract.toObject(), completedAt }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sanbangarh309-digital-signature",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "e18abc3e784e",
+          "rule": "row-change-without-effect",
+          "file": "server/user/models/user.js",
+          "line": 51,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "9de29fe97beb",
+          "rule": "row-change-without-effect",
+          "file": "server/user/models/user.js",
+          "line": 52,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `__v` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "102ddc52796e",
+          "rule": "row-change-without-effect",
+          "file": "server/user/models/user.js",
+          "line": 54,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `_id` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sanbangarh309-new-digital-sign",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "e18abc3e784e",
+          "rule": "row-change-without-effect",
+          "file": "server/user/models/user.js",
+          "line": 51,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "9de29fe97beb",
+          "rule": "row-change-without-effect",
+          "file": "server/user/models/user.js",
+          "line": 52,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `__v` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "102ddc52796e",
+          "rule": "row-change-without-effect",
+          "file": "server/user/models/user.js",
+          "line": 54,
+          "message": "`delete` removes nothing here: `this` is a Mongoose document, which keeps `_id` inside, so it stays in everything that is sent or saved. Delete it from a copy, `this.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "shankerl-simformsolutions-node-postgres",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "eeb7448bbb47",
+          "rule": "row-change-without-effect",
+          "file": "route/index.js",
+          "line": 381,
+          "message": "`token` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), token }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "shivam-patel22-legal-partner",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "7f603e007938",
+          "rule": "row-change-without-effect",
+          "file": "server/src/routes/placement.routes.ts",
+          "line": 269,
+          "message": "`lockedByUserId` is not in the schema of `PortabilityEstimate`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...latestEstimate.toObject(), lockedByUserId }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sidharth096-cotton-candy",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "2d84b1c80dd7",
+          "rule": "row-change-without-effect",
+          "file": "helpers/coupenhelper.js",
+          "line": 15,
+          "message": "`coupon` is not in the schema of `cart`, so the Mongoose document neither sends nor saves it. Add it to the schema, or send it beside a copy: `{ ...cart.toObject(), coupon }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sonht1109-react-graphql-chat-app",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "750abe5ff3f2",
+          "rule": "row-change-without-effect",
+          "file": "server/graphql/resolvers/user.js",
+          "line": 22,
+          "message": "`token` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...me.toJSON(), token }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "03fc30186971",
+          "rule": "row-change-without-effect",
+          "file": "server/graphql/resolvers/user.js",
+          "line": 83,
+          "message": "`token` is not a column of `User`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...user.toJSON(), token }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "syed-yarooq-hussain-sap-freelance-be",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "fd871ae54d93",
+          "rule": "row-change-without-effect",
+          "file": "src/project/project.service.ts",
+          "line": 194,
+          "message": "`delete` removes nothing here: `project` is a Sequelize instance, which keeps `projectDetails` inside, so it stays in everything that is sent or saved. Delete it from a copy, `project.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "taiworoqeeb-startbuld-test",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b39c74674681",
+          "rule": "row-change-without-effect",
+          "file": "apps/user/src/user.service.ts",
+          "line": 87,
+          "message": "`delete` removes nothing here: `checkUser` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `checkUser.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "tina-rt-pharmatech-complete",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "b9181575bf3b",
+          "rule": "row-change-without-effect",
+          "file": "Back-end-Pharmatech/controller/categorieController.js",
+          "line": 73,
+          "message": "`description` is not a column of `categorie`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...resultat.toJSON(), description }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "a3df81dfcc48",
+          "rule": "row-change-without-effect",
+          "file": "Back-end-Pharmatech/controller/utilisateurController.js",
+          "line": 151,
+          "message": "`mot_de_passe` is not a column of `utilisateur`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...resultat.toJSON(), mot_de_passe }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "tomasgeneroso-doapp",
+      "kind": "sample",
+      "total": 8,
+      "findings": [
+        {
+          "key": "7e8687b1a78e",
+          "rule": "row-change-without-effect",
+          "file": "server/routes/contracts.ts",
+          "line": 102,
+          "message": "`firstContractId` is not a column of `Referral`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...referral.toJSON(), firstContractId }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "d4f65d3890ff",
+          "rule": "row-change-without-effect",
+          "file": "server/routes/contracts.ts",
+          "line": 112,
+          "message": "`creditedAt` is not a column of `Referral`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...referral.toJSON(), creditedAt }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "8ea0b9ac994b",
+          "rule": "row-change-without-effect",
+          "file": "server/routes/contracts.ts",
+          "line": 1793,
+          "message": "`pausedReason` is not a column of `Job`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...job.toJSON(), pausedReason }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "9e1c0cfb1455",
+          "rule": "row-change-without-effect",
+          "file": "server/routes/contracts.ts",
+          "line": 1794,
+          "message": "`pausedAt` is not a column of `Job`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...job.toJSON(), pausedAt }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "58d8ba0c3072",
+          "rule": "row-change-without-effect",
+          "file": "server/routes/jobs.ts",
+          "line": 2611,
+          "message": "`pausedAt` is not a column of `Job`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...job.toJSON(), pausedAt }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "99f4fd1dec62",
+          "rule": "row-change-without-effect",
+          "file": "server/routes/jobs.ts",
+          "line": 2792,
+          "message": "`pausedAt` is not a column of `Job`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...job.toJSON(), pausedAt }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "8ac46c3f3255",
+          "rule": "row-change-without-effect",
+          "file": "server/services/solicitudesDeCambio.ts",
+          "line": 545,
+          "message": "`pausedReason` is not a column of `Job`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...job.toJSON(), pausedReason }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "54c693413351",
+          "rule": "row-change-without-effect",
+          "file": "server/services/solicitudesDeCambio.ts",
+          "line": 546,
+          "message": "`pausedAt` is not a column of `Job`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...job.toJSON(), pausedAt }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "tryharder782-kft",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "3454a072c264",
+          "rule": "row-change-without-effect",
+          "file": "controllers/userController.js",
+          "line": 128,
+          "message": "`delete` removes nothing here: `user.user_info` is a Sequelize instance, which keeps `mediaList` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "1618eb9037c3",
+          "rule": "row-change-without-effect",
+          "file": "controllers/userController.js",
+          "line": 354,
+          "message": "`delete` removes nothing here: `u` is a Sequelize instance, which keeps `user_info` inside, so it stays in everything that is sent or saved. Delete it from a copy, `u.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "91d99ac9c367",
+          "rule": "row-change-without-effect",
+          "file": "controllers/userController.js",
+          "line": 354,
+          "message": "`status` is not a column of `user`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...u.toJSON(), status }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "umarkhan110-ropero",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "451f3f4b8855",
+          "rule": "row-change-without-effect",
+          "file": "routes/post.js",
+          "line": 676,
+          "message": "`colorId` is not a column of `Posts`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...postExist.toJSON(), colorId }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "dcd6543b8e3a",
+          "rule": "row-change-without-effect",
+          "file": "routes/post.js",
+          "line": 678,
+          "message": "`materialId` is not a column of `Posts`, so the Sequelize instance neither sends nor saves it. Add it to the model, or send it beside a copy: `{ ...postExist.toJSON(), materialId }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "vartikasaxena99-vartika-immunify",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "908d7585c455",
+          "rule": "row-change-without-effect",
+          "file": "1-Project/backend-mongodb/src/database/repositories/userRepository.js",
+          "line": 73,
+          "message": "`delete` removes nothing here: `user` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "1f1c812dcfe3",
+          "rule": "row-change-without-effect",
+          "file": "1-Project/backend-sql/src/database/repositories/userRepository.js",
+          "line": 86,
+          "message": "`delete` removes nothing here: `user` is a Sequelize instance, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toJSON()`. To remove it from the database as well, set it to `null` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "seeded-delete-before-answer",
+      "kind": "seeded",
+      "total": 4,
+      "findings": [
+        {
+          "key": "7f9bb65f8b47",
+          "rule": "row-change-without-effect",
+          "file": "functions/api.js",
+          "line": 69,
+          "message": "`delete` removes nothing here: `me` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `me.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "2738ad287530",
+          "rule": "row-change-without-effect",
+          "file": "functions/api.js",
+          "line": 103,
+          "message": "`delete` removes nothing here: `user` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "1acec52a6a23",
+          "rule": "row-change-without-effect",
+          "file": "functions/api.js",
+          "line": 124,
+          "message": "`delete` removes nothing here: `user` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `user.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        },
+        {
+          "key": "171239e2dca4",
+          "rule": "row-change-without-effect",
+          "file": "functions/api.js",
+          "line": 148,
+          "message": "`delete` removes nothing here: `selleruser` is a Mongoose document, which keeps `password` inside, so it stays in everything that is sent or saved. Delete it from a copy, `selleruser.toObject()`. To remove it from the database as well, set it to `undefined` and save.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

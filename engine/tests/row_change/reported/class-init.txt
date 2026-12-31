@@ -1,0 +1,44 @@
+=== a model that a static method of its class initialises
+--- src/models/role.ts < sequelize
+import { DataTypes, Model } from 'sequelize';
+export class Role extends Model {
+  declare name: string;
+  static initial(options) {
+    this.init({ name: { type: DataTypes.STRING } }, options);
+  }
+}
+--- src/models/member.js
+const { DataTypes, Model } = require('sequelize');
+class Member extends Model {
+  static init(sequelize) {
+    super.init({ token: { type: DataTypes.STRING } }, { sequelize });
+    return this;
+  }
+}
+module.exports = Member;
+--- src/roles.ts
+import { Role } from './models/role';
+const Member = require('./models/member');
+export async function rename(id, name) {
+  const role = await Role.findByPk(id);
+  role.name = name;
+  «role.title = name»;
+  await role.save();
+  const member = await Member.findByPk(id);
+  member.token = name;
+  «member.expires = name»;
+  await member.save();
+}
+=== a class whose columns no file gives may hold any field
+--- src/models/role.ts < sequelize
+import { Model } from 'sequelize';
+export class Role extends Model {
+  declare name: string;
+}
+--- src/roles.ts
+import { Role } from './models/role';
+export async function rename(id, name) {
+  const role = await Role.findByPk(id);
+  role.title = name;
+  await role.save();
+}

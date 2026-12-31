@@ -5,6 +5,7 @@ use crate::typescript::row_changes::values::syntax::{argument, object, property,
 use crate::typescript::row_changes::values::{Library, Value};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{AssignmentExpression, AssignmentTarget, CallExpression, Expression};
+use oxc_semantic::NodeId;
 
 const ASSOCIATIONS: [&str; 4] = ["hasMany", "hasOne", "belongsTo", "belongsToMany"];
 const HOOK_METHODS: [&str; 2] = ["pre", "plugin"];
@@ -25,8 +26,8 @@ impl<'a> Flow<'_, 'a> {
                 match kind {
                     AstKind::CallExpression(call) => calls.push((index, id, call)),
                     AstKind::NewExpression(made) => {
-                        if matches!(self.eval(index, &made.callee), Value::Imported(Library::Mongoose, name) if &*name == "Schema")
-                        {
+                        let callee = self.eval(index, &made.callee);
+                        if matches!(callee, Value::Imported(Library::Mongoose, name) if &*name == "Schema") {
                             self.schema_shape((index, id));
                         }
                     }
@@ -40,7 +41,7 @@ impl<'a> Flow<'_, 'a> {
                     "model" | "define" | "createForClass" => {
                         self.value_of((*file, *id));
                     }
-                    "init" => self.init(*file, call),
+                    "init" => self.init(*file, *id, call),
                     _ => {}
                 }
             } else if let Expression::Identifier(name) = &call.callee
@@ -68,13 +69,21 @@ impl<'a> Flow<'_, 'a> {
                 }
             }
         }
+        self.open_unread_classes();
     }
 
-    fn init(&mut self, file: usize, call: &'a CallExpression<'a>) {
+    fn init(&mut self, file: usize, id: NodeId, call: &'a CallExpression<'a>) {
         let Expression::StaticMemberExpression(member) = &call.callee else {
             return;
         };
-        let Value::Class(at) = self.eval(file, &member.object) else {
+        let at = match &member.object {
+            Expression::ThisExpression(_) | Expression::Super(_) => self.enclosing_class(file, id),
+            object => match self.eval(file, object) {
+                Value::Class(at) => Some(at),
+                _ => None,
+            },
+        };
+        let Some(at) = at else {
             return;
         };
         let Some(core) = self.sequelize_class(at, 0) else {

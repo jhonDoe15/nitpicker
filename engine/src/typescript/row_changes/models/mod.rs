@@ -38,6 +38,8 @@ pub struct Shape {
     pub open_all: bool,
     /// It may have more fields than the files show.
     pub open_fields: bool,
+    /// Whether an `init`, a `define` or a column decorator gave the columns.
+    pub columns_known: bool,
     /// `strict: false`.
     pub loose: bool,
     pub lean: bool,

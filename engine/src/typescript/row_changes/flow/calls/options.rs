@@ -83,7 +83,7 @@ pub(super) fn is_function(value: &Expression) -> bool {
 }
 
 impl<'a> Flow<'_, 'a> {
-    pub(super) fn mongoose_options(&mut self, file: usize, options: &'a Expression<'a>, query: &mut Query) {
+    pub(super) fn mongoose_options(&mut self, options: &'a Expression<'a>, query: &mut Query) {
         if is_function(options) || matches!(bare(options), Expression::NullLiteral(_)) {
             return;
         }
@@ -135,7 +135,7 @@ impl<'a> Flow<'_, 'a> {
     }
 
     /// What a query method does to a query.
-    pub fn chained(&mut self, file: usize, query: &mut Query, method: &str, arguments: &'a [Argument<'a>]) {
+    pub fn chained(&mut self, query: &mut Query, method: &str, arguments: &'a [Argument<'a>]) {
         let first = argument(arguments, 0);
         match method {
             "lean" => query.lean = !first.is_some_and(is_false),
@@ -149,7 +149,7 @@ impl<'a> Flow<'_, 'a> {
                 }
             }
             "setOptions" => match first {
-                Some(options) => self.mongoose_options(file, options, query),
+                Some(options) => self.mongoose_options(options, query),
                 None => query.broken = true,
             },
             "exec" | "cursor" => query.many |= method == "cursor",
@@ -191,7 +191,8 @@ impl<'a> Flow<'_, 'a> {
             || {
                 let shape = self.world.shape(query.doc.model);
                 let fits = shape.fields.iter().filter(|(_, field)| {
-                    matches!(field, crate::typescript::row_changes::models::Field::Association { model, .. } if Some(*model) == target)
+                    use crate::typescript::row_changes::models::Field::Association;
+                    matches!(field, Association { model, .. } if Some(*model) == target)
                 });
                 fits.map(|(name, _)| name.clone()).collect()
             },

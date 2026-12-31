@@ -39,6 +39,10 @@ fn is_global(callee: &Expression, object: &str, method: &str) -> bool {
         && matches!(&member.object, Expression::Identifier(name) if name.name == object))
 }
 
+fn calls_one_of(callee: &Expression, methods: &[&str]) -> bool {
+    matches!(callee, Expression::StaticMemberExpression(member) if methods.contains(&member.property.name.as_str()))
+}
+
 impl<'a> Judge<'_, '_, 'a> {
     /// Whether this use of the row, and of what it becomes, leaves the value unread.
     pub(super) fn follow(&mut self, walk: &mut Walk, from: NodeId) -> bool {
@@ -206,7 +210,7 @@ impl<'a> Judge<'_, '_, 'a> {
             Expression::FunctionExpression(function) => &function.params,
             _ => return,
         };
-        let sorting = matches!(&call.callee, Expression::StaticMemberExpression(member) if matches!(member.property.name.as_str(), "sort" | "toSorted"));
+        let sorting = calls_one_of(&call.callee, &["sort", "toSorted"]);
         for parameter in parameters.items.iter().take(if sorting { 2 } else { 1 }) {
             match &parameter.pattern {
                 BindingPattern::BindingIdentifier(id) => walk.hold(id.symbol_id.get()),
@@ -243,7 +247,7 @@ impl<'a> Judge<'_, '_, 'a> {
         let (parent, above) = nodes.above(function);
         match above {
             AstKind::CallExpression(call) => {
-                let mapping = matches!(&call.callee, Expression::StaticMemberExpression(member) if matches!(member.property.name.as_str(), "map" | "flatMap"));
+                let mapping = calls_one_of(&call.callee, &["map", "flatMap"]);
                 mapping && self.follow(walk, parent)
             }
             AstKind::MethodDefinition(method) => {

@@ -6,6 +6,7 @@ use crate::typescript::row_changes::values::syntax::{bare, is_false, object, pro
 use crate::typescript::row_changes::values::{At, Library, Value};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Class, ClassElement, Decorator, Expression, MethodDefinitionKind, PropertyDefinition, TSType};
+use oxc_semantic::NodeId;
 
 const COLUMNS: [&str; 6] = ["Prop", "prop", "Column", "PrimaryKey", "ForeignKey", "CreatedAt"];
 const ONE: [&str; 2] = ["BelongsTo", "HasOne"];
@@ -58,6 +59,31 @@ impl<'a> Flow<'_, 'a> {
             }
             Value::Class(base) if depth < 8 => self.sequelize_class(base, depth + 1),
             _ => None,
+        }
+    }
+
+    pub(super) fn enclosing_class(&self, file: usize, mut id: NodeId) -> Option<At> {
+        let nodes = &self.project.files[file].nodes;
+        loop {
+            let (parent, kind) = nodes.above(id);
+            if matches!(kind, AstKind::Class(_)) {
+                return Some((file, parent));
+            }
+            if matches!(kind, AstKind::Program(_)) {
+                return None;
+            }
+            id = parent;
+        }
+    }
+
+    /// A class whose columns no file spells out may hold any field.
+    pub(super) fn open_unread_classes(&mut self) {
+        for model in self.world.model_at.values() {
+            let model = &self.world.models[*model];
+            let shape = &mut self.world.shapes[model.shape];
+            if model.library == Library::Sequelize && !shape.columns_known {
+                shape.open_fields = true;
+            }
         }
     }
 
@@ -175,6 +201,7 @@ impl<'a> Flow<'_, 'a> {
             if !COLUMNS.contains(&kind) {
                 continue;
             }
+            shape.columns_known = true;
             let options = options.map(bare);
             if let Some(given) = options.and_then(object)
                 && property(given, "select").is_some_and(is_false)

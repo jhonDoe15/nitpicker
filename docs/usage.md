@@ -2323,6 +2323,9 @@ remove it. The same rules run on every preset whose column in the
   the request, for something the request shows is bought, without comparing it with a price the server knows, so the
   buyer can change what they pay. Stripe, PayPal, Razorpay and Mercado Pago payments are read. Amounts that the buyer
   may choose, such as donations and top-ups, are left alone.
+- `row-change-without-effect` (TypeScript and JavaScript): a change to a Mongoose document or a Sequelize instance
+  that the library drops, such as `delete user.password` before the user is sent, or `user.token = token` where the
+  model has no `token`. Plain copies, lean and raw rows, and code that does not show what it holds are left alone.
 - `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
   the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
   showing, and saving, the first record.

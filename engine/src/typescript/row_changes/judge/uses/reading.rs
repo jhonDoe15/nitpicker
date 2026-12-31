@@ -43,7 +43,7 @@ fn reads<'a>(project: &Project<'a>, file: usize) -> HashSet<&'a str> {
         match kind {
             AstKind::StaticMemberExpression(member) => {
                 let parent = found.nodes.semantic.nodes().parent_node(id).kind();
-                let target = matches!(parent, AstKind::AssignmentExpression(assignment) if assignment.left.span() == member.span);
+                let target = matches!(parent, AstKind::AssignmentExpression(made) if made.left.span() == member.span);
                 if !target {
                     names.insert(member.property.name.as_str());
                 }

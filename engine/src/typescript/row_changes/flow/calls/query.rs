@@ -20,12 +20,12 @@ impl<'a> Flow<'_, 'a> {
     /// A method called on a model.
     pub fn on_model(&mut self, file: usize, query: Query, method: &str, arguments: &'a [Argument<'a>]) -> Value {
         match self.world.models[query.doc.model].library {
-            Library::Mongoose => self.on_mongoose(file, query, method, arguments),
+            Library::Mongoose => self.on_mongoose(query, method, arguments),
             Library::Sequelize => self.on_sequelize(file, query, method, arguments),
         }
     }
 
-    fn on_mongoose(&mut self, file: usize, mut query: Query, method: &str, arguments: &'a [Argument<'a>]) -> Value {
+    fn on_mongoose(&mut self, mut query: Query, method: &str, arguments: &'a [Argument<'a>]) -> Value {
         if let Some((many, projection, options)) = mongoose_places(method) {
             query.many = many;
             if let Some(fields) = projection.and_then(|place| argument(arguments, place))
@@ -34,7 +34,7 @@ impl<'a> Flow<'_, 'a> {
                 select(&mut query.doc.selection, fields);
             }
             if let Some(options) = argument(arguments, options) {
-                self.mongoose_options(file, options, &mut query);
+                self.mongoose_options(options, &mut query);
             }
             return Value::Query(query.into());
         }
@@ -51,7 +51,7 @@ impl<'a> Flow<'_, 'a> {
                 query.many = true;
                 query.doc.made = true;
                 if let Some(options) = argument(arguments, 1) {
-                    self.mongoose_options(file, options, &mut query);
+                    self.mongoose_options(options, &mut query);
                 }
                 query.result()
             }
@@ -133,7 +133,7 @@ impl<'a> Flow<'_, 'a> {
             };
             let method = member.property.name.as_str();
             if !matches!(method, "then" | "exec" | "cursor") {
-                self.chained(file, &mut query, method, &call.arguments);
+                self.chained(&mut query, method, &call.arguments);
             }
         }
         Value::Query(query.into())

@@ -19,6 +19,7 @@ pub fn excluded<'a>(options: &'a ObjectExpression<'a>) -> Option<BTreeSet<String
 impl<'a> Flow<'_, 'a> {
     pub fn columns(&mut self, file: usize, attributes: &'a Expression<'a>, shape: &mut Shape) {
         shape.files.insert(file);
+        shape.columns_known = true;
         let Some((file, attributes)) = self.spelled(file, attributes) else {
             shape.open_fields = true;
             return;

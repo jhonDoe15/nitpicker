@@ -1,0 +1,1137 @@
+{
+  "issue": 6070,
+  "language": "typescript",
+  "rules": ["row-change-without-effect"],
+  "runner": "command",
+  "command": [
+    "row-change-without-effect",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "expect": "Reports a delete or a write on a Mongoose document or Sequelize instance that the library drops. No wrong reports.",
+  "cases": [
+    {
+      "name": "abdussalam-sultan-safetrip-backend",
+      "kind": "sample",
+      "repo": "https://github.com/Abdussalam-Sultan/safetrip-backend",
+      "commit": "5bbe8711556c7182e7e1fef04756564a2eba5594",
+      "files": [
+        "package.json",
+        "src/app.js",
+        "src/config/sequelize.js",
+        "src/models/CheckIn.js",
+        "src/models/Contact.js",
+        "src/models/SOSAlert.js",
+        "src/models/Tip.js",
+        "src/models/User.js",
+        "src/models/index.js",
+        "src/services/userServices.js"
+      ]
+    },
+    {
+      "name": "ahmedhd123-kitab",
+      "kind": "sample",
+      "repo": "https://github.com/ahmedhd123/kitab",
+      "commit": "f872134d2e84c3467113907b4310ce8d72f76854",
+      "files": [
+        "api/package.json",
+        "backend/package.json",
+        "backend/src/models/Review.js",
+        "backend/src/repositories/reviewRepository.js",
+        "mobile-app/KitabiMobile/package.json",
+        "mobile-app/KitabiMobile/tsconfig.json",
+        "package.json",
+        "scripts/package.json",
+        "web-app/package.json",
+        "web-app/tsconfig.json"
+      ]
+    },
+    {
+      "name": "anantakadel-class-sync",
+      "kind": "sample",
+      "repo": "https://github.com/Anantakadel/class-sync",
+      "commit": "6c525930b59a02b97387351e8f1c62ddc4c46d9b",
+      "files": [
+        "client/package.json",
+        "client/tsconfig.json",
+        "package.json",
+        "server/package.json",
+        "server/src/controllers/submissionController.ts",
+        "server/src/index.ts",
+        "server/src/models/Assignment.ts",
+        "server/src/models/Notification.ts",
+        "server/src/models/Submission.ts",
+        "server/src/models/User.ts",
+        "server/tsconfig.json"
+      ]
+    },
+    {
+      "name": "ardiyan15-typescript-elibrary",
+      "kind": "sample",
+      "repo": "https://github.com/ardiyan15/typescript-elibrary",
+      "commit": "13e5c7edb70113cbbe540c7b5e998640dba88998",
+      "files": [
+        "package.json",
+        "src/models/backoffice/users/user.ts",
+        "src/public/vendor/fontawesome-free/package.json",
+        "src/repositories/userRepository.ts",
+        "src/services/userService.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "armand96-gaboot-cms",
+      "kind": "sample",
+      "repo": "https://github.com/Armand96/gaboot-cms",
+      "commit": "b77306c5080176ff4924e5529f261b4623537637",
+      "files": [
+        "package.json",
+        "src/mainapp/master/customers/customers.service.ts",
+        "src/mainapp/master/customers/entities/customer.entity.ts",
+        "src/mainapp/master/user/entities/user.entity.ts",
+        "src/mainapp/master/user/user.service.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "atriomar-chat",
+      "kind": "sample",
+      "repo": "https://github.com/AtriOmar/chat",
+      "commit": "ecd09c9c0fdc1e0e6eff4f77d52ec2510d5f3255",
+      "files": [
+        "client/package.json",
+        "server/models/User.js",
+        "server/package.json",
+        "server/routes/login.js"
+      ]
+    },
+    {
+      "name": "ayrtongonsallo-concepts-et-travaux-api",
+      "kind": "sample",
+      "repo": "https://github.com/AyrtonGonsallo/concepts-et-travaux-api",
+      "commit": "de36db1eeb9289731037b2439cab272c67c9e7a7",
+      "files": [
+        "Categorie_piece.js",
+        "DevisPiece.js",
+        "DevisTache.js",
+        "Galerie.js",
+        "Piece.js",
+        "Projet.js",
+        "Role.js",
+        "Tva.js",
+        "Utilisateur.js",
+        "ancien-app.js",
+        "package.json",
+        "routes/partie1.js",
+        "routes/partie11.js",
+        "routes/partie14.js",
+        "routes/partie6.js",
+        "routes/partie7.js"
+      ]
+    },
+    {
+      "name": "cloud-dev77-innercircle-socialnetwork-complex",
+      "kind": "sample",
+      "repo": "https://github.com/Cloud-Dev77/InnerCircle_socialNetwork_complex",
+      "commit": "0cebff79fffa72811ae98497f3234b67c2990a17",
+      "files": [
+        "client/package.json",
+        "client/src/scenes/loginPage/Form.js",
+        "server/controllers/controllers.js",
+        "server/index.js",
+        "server/package.json",
+        "server/schema/Post.js",
+        "server/schema/User.js"
+      ]
+    },
+    {
+      "name": "codenityorg-helpet-api",
+      "kind": "sample",
+      "repo": "https://github.com/CodenityOrg/helpet-API",
+      "commit": "176c70192496c92e41fffee7cbc1fe807aa715af",
+      "files": [
+        "controllers/user.js",
+        "db/index.js",
+        "models/Notification.js",
+        "models/Photo.js",
+        "models/Post.js",
+        "models/Preference.js",
+        "models/Tag.js",
+        "models/User.js",
+        "package.json",
+        "utils/image.js"
+      ]
+    },
+    {
+      "name": "danielschmitz-vue-codes",
+      "kind": "sample",
+      "repo": "https://github.com/danielschmitz/vue-codes",
+      "commit": "f9e84bd09cf0502fd0e70672329d41e24bfcbadf",
+      "files": [
+        "blog/model/post.js",
+        "blog/model/user.js",
+        "blog/package.json",
+        "blog/server.js",
+        "my-vue-app/package.json",
+        "plugin-dollar/package.json",
+        "vue-mixin/package.json"
+      ]
+    },
+    {
+      "name": "dhruvrekhawat-jp-backend-kshitiz",
+      "kind": "sample",
+      "repo": "https://github.com/DhruvRekhawat/jp-backend-kshitiz",
+      "commit": "9512a6a94d4e74ebe84654090a39de360ab87e18",
+      "files": [
+        "package.json",
+        "src/Controller/Corporate/CorporateProfileController.ts",
+        "src/Controller/Recruiter/RecruiterProfileController.ts",
+        "src/Model/Corporate.ts",
+        "src/Model/Recruiter.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "dreamhero418-peertube-test",
+      "kind": "sample",
+      "repo": "https://github.com/dreamhero418/peertube_test",
+      "commit": "2d20ef2525e0556870392b014d7289020bfb9364",
+      "files": [
+        "client/package.json",
+        "client/tsconfig.json",
+        "package.json",
+        "server/initializers/migrations/0100-activitypub.ts",
+        "server/lib/user.ts",
+        "server/models/account/account.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "edusantosgoncalves-ecos-2024",
+      "kind": "sample",
+      "repo": "https://github.com/edusantosgoncalves/ecos-2024",
+      "commit": "775fa43a3fbde47dbed6fd049e7bb9f0e721832f",
+      "files": [
+        "api_services_server-js/package.json",
+        "client/package.json",
+        "server-js/database/db.js",
+        "server-js/models/Environment.js",
+        "server-js/models/EnvironmentShare.js",
+        "server-js/models/GitHubInstallations.js",
+        "server-js/models/User.js",
+        "server-js/package.json",
+        "server-js/repository/User.js"
+      ]
+    },
+    {
+      "name": "enrilpz04-teacherapp-backend",
+      "kind": "sample",
+      "repo": "https://github.com/enrilpz04/TeacherApp-BackEnd",
+      "commit": "e8098dadf482d83714b1e8af9d2f0723db9aa9c6",
+      "files": [
+        "package.json",
+        "src/controllers/notifications.controller.js",
+        "src/models/index.js",
+        "src/models/notifications.model.js",
+        "src/models/users.model.js"
+      ]
+    },
+    {
+      "name": "evanbosire-dashboard",
+      "kind": "sample",
+      "repo": "https://github.com/evanbosire/Dashboard",
+      "commit": "0e56c348113437bd014319cf4ca7d9178f8b7038",
+      "files": [
+        "backend/models/PaintRequest.js",
+        "backend/models/ProductTask.js",
+        "backend/package.json",
+        "backend/routes/ManufacturingTaskRoutes.js",
+        "backend/routes/PaintRequestRoutes.js",
+        "frontend/package.json"
+      ]
+    },
+    {
+      "name": "fabprojectmanger-seller-buyer-server",
+      "kind": "sample",
+      "repo": "https://github.com/fabprojectmanger/seller-buyer-server",
+      "commit": "a152f9d11c75f652440e7aed128cb6f4b3f43868",
+      "files": [
+        "functions/api.js",
+        "model/buyerPost.js",
+        "model/contacts.js",
+        "model/location.js",
+        "model/messageModel.js",
+        "model/products.js",
+        "model/register.js",
+        "model/userModel.js",
+        "package.json"
+      ]
+    },
+    {
+      "name": "fatj0n-ecommerce-backend-ts",
+      "kind": "sample",
+      "repo": "https://github.com/Fatj0n/ecommerce-backend-ts",
+      "commit": "38d4aad7241a4466fd4a5f73f3fe54e542f8e755",
+      "files": [
+        "package.json",
+        "src/models/relational/Replenishment.model.ts",
+        "src/models/relational/index.ts",
+        "src/services/subscription_service/Worker.service.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "fullenglishbreakfastt-web-psa",
+      "kind": "sample",
+      "repo": "https://github.com/fullenglishbreakfastt/web-psa",
+      "commit": "c8226695e62cd641c295bd83ffcfabf9ff772240",
+      "files": [
+        "client/package.json",
+        "server/controllers/landing/participantController.js",
+        "server/models/participantModel.js",
+        "server/models/programModel.js",
+        "server/package.json"
+      ]
+    },
+    {
+      "name": "ganainy-vibehired-ai",
+      "kind": "sample",
+      "repo": "https://github.com/ganainy/VibeHired-ai",
+      "commit": "8aad506ebdffbe585ef1ad9f120b7197bee7da18",
+      "files": [
+        "client/package.json",
+        "client/tsconfig.json",
+        "electron/package.json",
+        "electron/tsconfig.json",
+        "package.json",
+        "server/package.json",
+        "server/src/controllers/webhookController.ts",
+        "server/src/models/Profile.ts",
+        "server/src/models/User.ts",
+        "server/src/routes/emailSuggestions.ts",
+        "server/tsconfig.json"
+      ]
+    },
+    {
+      "name": "hughp135-osustuff-tournaments",
+      "kind": "sample",
+      "repo": "https://github.com/Hughp135/osustuff-tournaments",
+      "commit": "9de33976eb51ae4f485e3df45c555d0d2bba57b6",
+      "files": [
+        "back-end/package.json",
+        "back-end/src/game/send-system-message.ts",
+        "back-end/src/models/Message.model.ts",
+        "back-end/src/socket/messages/new-message.ts",
+        "back-end/tsconfig.json",
+        "front-end/package.json",
+        "front-end/tsconfig.json"
+      ]
+    },
+    {
+      "name": "huseyinbabal-nodeschool-restful-api",
+      "kind": "sample",
+      "repo": "https://github.com/huseyinbabal/nodeschool-restful-api",
+      "commit": "37dfcdeeecf4c2a13cf18d71471ef9495ee55958",
+      "files": [
+        "controller/auth.js",
+        "controller/user.js",
+        "core/express.js",
+        "core/mongoose.js",
+        "index.js",
+        "model/user.js",
+        "package.json",
+        "test/api_test.js"
+      ]
+    },
+    {
+      "name": "huzaifa-bubere-aether-ai-platform",
+      "kind": "sample",
+      "repo": "https://github.com/Huzaifa-Bubere/AETHER-AI-PLATFORM",
+      "commit": "ea1c5a232ff75c69312581c859816b0ac87d1fd3",
+      "files": [
+        "backend/package.json",
+        "backend/src/models/Interview.ts",
+        "backend/src/routes/scheduling.ts",
+        "backend/tsconfig.json",
+        "frontend/package.json",
+        "frontend/tsconfig.json"
+      ]
+    },
+    {
+      "name": "ian117-interview-api-node",
+      "kind": "sample",
+      "repo": "https://github.com/ian117/interview-api-node",
+      "commit": "1f8001eec45b6118a9e75cc9a4acb0f324a10eea",
+      "files": [
+        "package.json",
+        "src/auth/auth.service.ts",
+        "src/core/models/users.model.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "ifloriana-backend-ifloriana",
+      "kind": "sample",
+      "repo": "https://github.com/iFloriana/backend_ifloriana",
+      "commit": "691634d4dee1eec7f3275eadbd6eec8e1e7a974a",
+      "files": ["models/Customer.js", "package.json", "routes/customer.js"]
+    },
+    {
+      "name": "joaquingarciadev-app-pedidos",
+      "kind": "sample",
+      "repo": "https://github.com/joaquingarciadev/app-pedidos",
+      "commit": "2205e6d5fabc4e52e4890a43e66a4446ec27a40e",
+      "files": [
+        "api/controllers/auth.controller.js",
+        "api/controllers/menu.controller.js",
+        "api/controllers/order.controller.js",
+        "api/controllers/user.controller.js",
+        "api/middlewares/auth.middleware.js",
+        "api/models/menu.model.js",
+        "api/models/order.model.js",
+        "api/models/user.model.js",
+        "api/package.json",
+        "api/server.js",
+        "client/package.json"
+      ]
+    },
+    {
+      "name": "katakam001-accounts-db",
+      "kind": "sample",
+      "repo": "https://github.com/katakam001/accounts-db",
+      "commit": "443c42b05e4fb5ae54560c65a73f27353c64ad0a",
+      "files": [
+        "package.json",
+        "src/controllers/account.controller.js",
+        "src/controllers/group.controller.js",
+        "src/controllers/groupMapping.controller.js",
+        "src/models/account.model.js",
+        "src/models/address.model.js",
+        "src/models/cashEntry.model.js",
+        "src/models/entry.model.js",
+        "src/models/group.model.js",
+        "src/models/groupMapping.model.js",
+        "src/models/index.js",
+        "src/utils/getDb.js"
+      ]
+    },
+    {
+      "name": "littlemanmichael-webdevai-test",
+      "kind": "sample",
+      "repo": "https://github.com/LittleManMichael/WebDevAI_Test",
+      "commit": "98ef3da8b968a5eb244ac50d36c48b30f41778bf",
+      "files": ["controllers/auth-controller.js", "models/user.js", "package.json"]
+    },
+    {
+      "name": "mahmoud1-1-test-et-validation-project",
+      "kind": "sample",
+      "repo": "https://github.com/mahmoud1-1/Test-et-validation-project-",
+      "commit": "c659015366d0fa51afb29a703e0c6c6ed53d54dc",
+      "files": ["controllers/recruitController.js", "models/applicationSchema.js", "package.json"]
+    },
+    {
+      "name": "maiuoc-dev-graduation-thesis-v2",
+      "kind": "sample",
+      "repo": "https://github.com/maiuoc-dev/graduation-thesis-v2",
+      "commit": "42aa3c48c22f6f84bd9847715932e21c183a77bc",
+      "files": [
+        "frontend/package.json",
+        "frontend/tsconfig.json",
+        "service-chat/package.json",
+        "service-chat/tsconfig.json",
+        "service-course/package.json",
+        "service-course/tsconfig.json",
+        "service-exam/package.json",
+        "service-exam/tsconfig.json",
+        "service-notification/package.json",
+        "service-notification/tsconfig.json",
+        "service-payment/package.json",
+        "service-payment/tsconfig.json",
+        "user-management/package.json",
+        "user-management/src/app/controllers/TeacherController.ts",
+        "user-management/src/app/controllers/studentController.ts",
+        "user-management/src/app/models/category.ts",
+        "user-management/src/app/models/student.ts",
+        "user-management/src/app/models/teacher.ts",
+        "user-management/tsconfig.json"
+      ]
+    },
+    {
+      "name": "manmaria-hub-diploma-thesis-web-application",
+      "kind": "sample",
+      "repo": "https://github.com/manmaria-hub/Diploma_Thesis_Web_Application",
+      "commit": "50dcb19d1850ba51ac9af665cf62e1ce233b4be4",
+      "files": [
+        "Diploma_Thesis_NoSQL_Web_Application/backend_stack/package.json",
+        "Diploma_Thesis_NoSQL_Web_Application/frontend_stack/package.json",
+        "Diploma_Thesis_Relational_Web_Application/backend_stack/graphql/resolvers/User.js",
+        "Diploma_Thesis_Relational_Web_Application/backend_stack/models/index.js",
+        "Diploma_Thesis_Relational_Web_Application/backend_stack/models/user.js",
+        "Diploma_Thesis_Relational_Web_Application/backend_stack/package.json"
+      ]
+    },
+    {
+      "name": "marcellof23-dorayakifactoryservice",
+      "kind": "sample",
+      "repo": "https://github.com/marcellof23/DorayakiFactoryService",
+      "commit": "2234dc5a7cf42314d536f0c349ddf6c07532abd3",
+      "files": [
+        "package.json",
+        "src/Loaders/sequelize/index.ts",
+        "src/Models/User.ts",
+        "src/Models/index.ts",
+        "src/Services/user.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "matanbroner-stocksplatform",
+      "kind": "sample",
+      "repo": "https://github.com/matanbroner/StocksPlatform",
+      "commit": "d0ac5e38b31c5e8281f2b334ca7134b6891ec6d7",
+      "files": [
+        "client/package.json",
+        "package.json",
+        "users/config/passport.js",
+        "users/models/Users.js",
+        "users/models/index.js",
+        "users/models/tokens.js",
+        "users/package.json",
+        "users/router/users.js",
+        "users/utils/query.js"
+      ]
+    },
+    {
+      "name": "medicineyeh-mern-boilerplate",
+      "kind": "sample",
+      "repo": "https://github.com/MedicineYeh/MERN-boilerplate",
+      "commit": "5dfb3188c367ff99a40164463e57e727c378636b",
+      "files": [
+        "package.json",
+        "server/auth/routes.js",
+        "server/index.js",
+        "server/models/counter.js",
+        "server/user/models/user.js"
+      ]
+    },
+    {
+      "name": "memoadian-tracking-api",
+      "kind": "sample",
+      "repo": "https://github.com/memoadian/tracking_api",
+      "commit": "f15a0d2356ac9d1eecd1038f5cc4fe6ccbdcb7ee",
+      "files": [
+        "controllers/CheckPointController.js",
+        "models/checkpoint.js",
+        "models/point.js",
+        "models/route.js",
+        "package.json"
+      ]
+    },
+    {
+      "name": "milinthms13-star-super-app",
+      "kind": "sample",
+      "repo": "https://github.com/milinthms13-star/Super-App",
+      "commit": "eff01012f359084c63baf38940f07ff3c633c480",
+      "files": [
+        "backend/jobs/matrimonialScheduler.js",
+        "backend/models/AbandonedCart.js",
+        "backend/models/BiometricDevice.js",
+        "backend/models/BulkOrder.js",
+        "backend/models/Business.js",
+        "backend/models/Chat.js",
+        "backend/models/DiaryEntry.js",
+        "backend/models/Driver.js",
+        "backend/models/DriverProfile.js",
+        "backend/models/EcommercePayout.js",
+        "backend/models/FinanceLead.js",
+        "backend/models/GroupMember.js",
+        "backend/models/InventoryManagement.js",
+        "backend/models/Invoice.js",
+        "backend/models/MatrimonialProfile.js",
+        "backend/models/Message.js",
+        "backend/models/NilaAIHubSession.js",
+        "backend/models/Order.js",
+        "backend/models/Payment.js",
+        "backend/models/Product.js",
+        "backend/models/Return.js",
+        "backend/models/ScheduledMessage.js",
+        "backend/models/SosIncident.js",
+        "backend/models/User.js",
+        "backend/models/UserProfile.js",
+        "backend/package.json",
+        "backend/routes/abandonedcarts.js",
+        "backend/routes/auth.js",
+        "backend/routes/businessBuilderUploadRoutes.js",
+        "backend/routes/businessServices.js",
+        "backend/routes/devadarshan.js",
+        "backend/routes/driverKYCRoutes.js",
+        "backend/routes/fulfillmentWebhookRoutes.js",
+        "backend/routes/institutionPortal.js",
+        "backend/routes/orderNotificationRoutes.js",
+        "backend/routes/paymentWebhookRoutes.js",
+        "backend/scripts/migrateToNewEcommerce.js",
+        "backend/services/AdvancedSecurityService.js",
+        "backend/services/B2BServiceLayerService.js",
+        "backend/services/BiometricAuthService.js",
+        "backend/services/CheckoutService.js",
+        "backend/services/DriverKYCService.js",
+        "backend/services/FulfillmentService.js",
+        "backend/services/InvoiceService.js",
+        "backend/services/NilaAIHubService.js",
+        "backend/services/PayoutManagementService.js",
+        "backend/services/ProductListingService.js",
+        "backend/services/ReturnService.js",
+        "backend/services/RideShareSOSService.js",
+        "backend/services/SocialCommerceService.js",
+        "backend/services/SubscriptionManagementService.js",
+        "backend/services/VerificationBadgeService.js",
+        "backend/services/messageEncryptionService.js",
+        "backend/services/messageFilterService.js",
+        "backend/services/messageScheduleService.js",
+        "backend/services/reactionService.js",
+        "backend/services/ridesharing/PremiumFeaturesService.js",
+        "backend/services/ridesharing/SafetyAndEmergencyService.js",
+        "backend/services/schedulingService.js",
+        "backend/utils/diaryVersionShare.js",
+        "backend/utils/foodStore.js",
+        "microservices/ai-chat-service/package.json",
+        "microservices/analytics-service/package.json",
+        "microservices/astrology-service/package.json",
+        "microservices/auth-service/package.json",
+        "microservices/beauty-ai-service/package.json",
+        "microservices/business-builder-service/package.json",
+        "microservices/classifieds-service/package.json",
+        "microservices/diary-service/package.json",
+        "microservices/ecommerce-service/package.json",
+        "microservices/education-service/package.json",
+        "microservices/file-service/package.json",
+        "microservices/finance-service/package.json",
+        "microservices/food-delivery-service/package.json",
+        "microservices/freelancer-service/package.json",
+        "microservices/gulf-services-service/package.json",
+        "microservices/healthcare-service/package.json",
+        "microservices/hotel-booking-service/package.json",
+        "microservices/insurance-service/package.json",
+        "microservices/inventory-service/package.json",
+        "microservices/jobs-service/package.json",
+        "microservices/kids-video-service/package.json",
+        "microservices/matrimonial-service/package.json",
+        "microservices/messaging-service/package.json",
+        "microservices/notification-service/package.json",
+        "microservices/payment-service/package.json",
+        "microservices/poll-service/package.json",
+        "microservices/realestate-service/package.json",
+        "microservices/recommendation-service/package.json",
+        "microservices/shipping-service/package.json",
+        "microservices/social-service/package.json",
+        "microservices/tourism-service/package.json",
+        "microservices/travel-service/package.json",
+        "microservices/user-service/package.json",
+        "microservices/vehicles-service/package.json",
+        "microservices/vendor-service/package.json",
+        "package.json"
+      ]
+    },
+    {
+      "name": "min2312-pbl5-restaurant-management",
+      "kind": "sample",
+      "repo": "https://github.com/min2312/PBL5-Restaurant-Management",
+      "commit": "5b058428807228d4a4cc8f01e72269464759c8af",
+      "files": [
+        "backend/package.json",
+        "backend/src/models/index.js",
+        "backend/src/models/user.js",
+        "backend/src/service/userService.js",
+        "frontend/package.json"
+      ]
+    },
+    {
+      "name": "mohammedannansadhoni-ubantu-nofasolution",
+      "kind": "sample",
+      "repo": "https://github.com/Mohammedannansadhoni/ubantu-nofasolution",
+      "commit": "afa38cb933311e1844098a24b62c5dead3c83a1d",
+      "files": [
+        "models/event.js",
+        "package.json",
+        "public/library/jquery-ui-1.12.1/package.json",
+        "routes/event.js"
+      ]
+    },
+    {
+      "name": "muhammadammar33-lms",
+      "kind": "sample",
+      "repo": "https://github.com/muhammadammar33/LMS",
+      "commit": "591236597e54b37ab13b29f11b8b293b38481c27",
+      "files": ["models/class.js", "package.json", "routes/admin.js"]
+    },
+    {
+      "name": "mukut-d-webscrapper",
+      "kind": "sample",
+      "repo": "https://github.com/mukut-d/webscrapper",
+      "commit": "c1d817042073cdcb58cb69aec39dbd7aaa68bd2c",
+      "files": [
+        "authentication/package.json",
+        "authentication/tsconfig.json",
+        "cluster-service/package.json",
+        "keywordAPIService/package.json",
+        "keywordAPIService/src/models/account-balance.js",
+        "keywordAPIService/src/payment/razorpay-payment.js",
+        "keywordAPIService/src/transactions/account-balance.js",
+        "keywordScrapingService/package.json",
+        "marketplaces/package.json",
+        "marketplaces/src/controllers/api/v1/catalogue.js",
+        "marketplaces/src/controllers/api/v1/product.js",
+        "marketplaces/src/controllers/api/v1/user.js",
+        "marketplaces/src/marketplaceapis/shopify/catalogue.js",
+        "marketplaces/src/models/csku.js",
+        "marketplaces/src/models/marketplace.js",
+        "marketplaces/src/models/scratchProducts.js",
+        "marketplaces/src/models/user.js",
+        "package.json",
+        "redis-connection/package.json",
+        "scraping/package.json",
+        "utility-scripts/package.json"
+      ]
+    },
+    {
+      "name": "munichmakerlab-ewindow-webrtc",
+      "kind": "sample",
+      "repo": "https://github.com/munichmakerlab/ewindow_webrtc",
+      "commit": "e5cffe260eeb946252908819b85d76816c7cc211",
+      "files": [
+        "auth.js",
+        "models/User.js",
+        "package.json",
+        "routes/admin.js",
+        "routes/auth.js",
+        "secure_server.js"
+      ]
+    },
+    {
+      "name": "nikhilsahu07-authverse-mern",
+      "kind": "sample",
+      "repo": "https://github.com/nikhilsahu07/authverse-mern",
+      "commit": "3ba3ae0f532a62467466fe80039c4ed0abbd3533",
+      "files": [
+        "client/package.json",
+        "client/tsconfig.json",
+        "server/package.json",
+        "server/src/models/User.ts",
+        "server/tsconfig.json"
+      ]
+    },
+    {
+      "name": "nvs-pratik-joshi-property-rental-backend-invoice-generator",
+      "kind": "sample",
+      "repo": "https://github.com/NVS-PRATIK-JOSHI/Property-Rental-Backend-Invoice-Generator",
+      "commit": "26e6f081f36b2765eee56c872d78d33f063a3458",
+      "files": [
+        "config/db_config.js",
+        "controller/invoiceController.js",
+        "controller/propertyController.js",
+        "controller/reminderController.js",
+        "controller/userController.js",
+        "model/Invoice.js",
+        "model/Property.js",
+        "model/Reminder.js",
+        "model/Tenant.js",
+        "model/User.js",
+        "package.json"
+      ]
+    },
+    {
+      "name": "omgupta4510-mc-ai-tool",
+      "kind": "sample",
+      "repo": "https://github.com/omgupta4510/MC_AI_Tool",
+      "commit": "76a4952a8970c9ffc40c6eb065682091a22df1ef",
+      "files": [
+        "Backend-Example/models/Company.js",
+        "Backend-Example/package.json",
+        "Backend-Example/routes/commercialStrategy.js",
+        "Backend-Example/routes/trendsRegulations.js",
+        "Backend-Example/routes/winningMessage.js",
+        "Frontend/package.json",
+        "Frontend/tsconfig.json"
+      ]
+    },
+    {
+      "name": "optimeio-mbk-project",
+      "kind": "sample",
+      "repo": "https://github.com/optimeio/mbk_project",
+      "commit": "e9cf416c8abd931e81f6a01d7d42f1c87eda307e",
+      "files": [
+        "backend/models/Course.js",
+        "backend/models/Trainer.js",
+        "backend/models/TrainerDocument.js",
+        "backend/models/User.js",
+        "backend/models/index.js",
+        "backend/modules/drive/trainerScheduleDriveFolders.service.js",
+        "backend/package.json",
+        "backend/routes/courseRoutes.js",
+        "backend/services/auth/authRegistrationService.js",
+        "backend/services/trainerAutoSaveService.mjs",
+        "frontend/package.json",
+        "frontend/tsconfig.json",
+        "package.json"
+      ]
+    },
+    {
+      "name": "pin4eva-video-app",
+      "kind": "sample",
+      "repo": "https://github.com/pin4eva/video-app",
+      "commit": "4fb5b6f6c172db53d62dc63bd6487e8f77892d20",
+      "files": [
+        "package.json",
+        "src/auth/auth.service.ts",
+        "src/user/schema/user.schema.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "platinum-saber-mecha-24",
+      "kind": "sample",
+      "repo": "https://github.com/Platinum-Saber/Mecha_24",
+      "commit": "805b2d9298ef12d093d60f4666bb3792cb4043f9",
+      "files": [
+        "backend/index.js",
+        "backend/migrations/20240928104521-add-state-to-calorie-diary.js",
+        "backend/models/calorie_diary.js",
+        "backend/models/food_data.js",
+        "backend/models/index.js",
+        "backend/models/meal_plans.js",
+        "backend/models/snacks.js",
+        "backend/models/user.js",
+        "backend/models/user_profiles.js",
+        "backend/package.json"
+      ]
+    },
+    {
+      "name": "plnatoic-vocabulary-list",
+      "kind": "sample",
+      "repo": "https://github.com/plnatoic/vocabulary_list",
+      "commit": "35646a7abb64408076297468a50795b4c613563e",
+      "files": [
+        "server/package.json",
+        "server/src/models/index.js",
+        "server/src/models/user.js",
+        "server/src/services/userService.js"
+      ]
+    },
+    {
+      "name": "praveenkanna16-lms-final",
+      "kind": "sample",
+      "repo": "https://github.com/Praveenkanna16/LMS-Final",
+      "commit": "01d53c119b26b5a264ff7376625d524cd91f8329",
+      "files": [
+        "lms-backend/controllers/fcmController.js",
+        "lms-backend/models/FCMToken.js",
+        "lms-backend/package.json",
+        "lms-frontend/package.json",
+        "lms-frontend/tsconfig.json"
+      ]
+    },
+    {
+      "name": "princexpoddar-project-nexus",
+      "kind": "sample",
+      "repo": "https://github.com/princexpoddar/project-nexus",
+      "commit": "175e6e41d4f7db37c30148e327eaeb3825a04fe9",
+      "files": [
+        "project-nexus-backend/package.json",
+        "project-nexus-backend/src/config/db.js",
+        "project-nexus-backend/src/controllers/auth.controller.js",
+        "project-nexus-backend/src/controllers/campus.controller.js",
+        "project-nexus-backend/src/controllers/googleAuth.controller.js",
+        "project-nexus-backend/src/models/Campus.model.js",
+        "project-nexus-backend/src/models/EmailVerification.model.js",
+        "project-nexus-backend/src/models/PasswordReset.model.js",
+        "project-nexus-backend/src/models/User.model.js",
+        "project-nexus-backend/src/scripts/seed_campuses_list.js",
+        "project-nexus-frontend/package.json"
+      ]
+    },
+    {
+      "name": "projet-integration-developpement-4twin6-projet-integration-developpement-backend-greencrowd",
+      "kind": "sample",
+      "repo": "https://github.com/Projet-Integration-Developpement-4Twin6/Projet-Integration-Developpement-Backend_GreenCrowd",
+      "commit": "60cb89ad464883c931ba18f34aea4c39b590ea77",
+      "files": ["controllers/recruitController.js", "models/applicationSchema.js", "package.json"]
+    },
+    {
+      "name": "rafaelg1004-centro-backend",
+      "kind": "sample",
+      "repo": "https://github.com/rafaelg1004/centro-backend",
+      "commit": "a463aeddf299d3aaeaf34518d15bc2d1c3d0b85b",
+      "files": [
+        "models-sequelize/CupsCatalogo.js",
+        "models-sequelize/index.js",
+        "package.json",
+        "routes/cups.js"
+      ]
+    },
+    {
+      "name": "ralphsleigh-bookings",
+      "kind": "sample",
+      "repo": "https://github.com/RalphSleigh/bookings",
+      "commit": "ca559078fa54e08e5d43f77735e0ba63fe2fad47",
+      "files": [
+        "package.json",
+        "server/api/events.js",
+        "server/models/event.js",
+        "server/orm.js",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "rony7743-ecomarce-chatting",
+      "kind": "sample",
+      "repo": "https://github.com/rony7743/Ecomarce-Chatting",
+      "commit": "0ccecdeee45310d9418e87a667e8c205194427a5",
+      "files": [
+        "ChatFrontend/package.json",
+        "Ecomarce_Frontend/package.json",
+        "MeargeBackend/backend/controllers/AdminController.js",
+        "MeargeBackend/backend/models/Product.js",
+        "MeargeBackend/package.json"
+      ]
+    },
+    {
+      "name": "rsktaker-ai-contract-sign",
+      "kind": "sample",
+      "repo": "https://github.com/rsktaker/ai-contract-sign",
+      "commit": "df85ca5f16541cf880dab26b73bcd0dda6ccc0f8",
+      "files": [
+        "app/api/contracts/[id]/sign/route.ts",
+        "models/Contract.ts",
+        "package.json",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "sanbangarh309-digital-signature",
+      "kind": "sample",
+      "repo": "https://github.com/sanbangarh309/Digital-Signature",
+      "commit": "8f7be2edeb22ddc51f87f89f43fb9f1ec060ffe1",
+      "files": [
+        "package.json",
+        "server/auth/routes.js",
+        "server/index.js",
+        "server/models/Doc.js",
+        "server/models/counter.js",
+        "server/routes/doc.js",
+        "server/user/models/user.js"
+      ]
+    },
+    {
+      "name": "sanbangarh309-new-digital-sign",
+      "kind": "sample",
+      "repo": "https://github.com/sanbangarh309/new-digital-sign",
+      "commit": "1a69c85e30c5283af17386c76e32263cdafe6830",
+      "files": ["package.json", "server/user/models/user.js"]
+    },
+    {
+      "name": "shankerl-simformsolutions-node-postgres",
+      "kind": "sample",
+      "repo": "https://github.com/shankerl-simformsolutions/node-postgres",
+      "commit": "0bf2f68e05c039ef725ecbd60d726227de39a897",
+      "files": ["models/index.js", "models/user.js", "package.json", "route/index.js"]
+    },
+    {
+      "name": "shivam-patel22-legal-partner",
+      "kind": "sample",
+      "repo": "https://github.com/Shivam-Patel22/Legal-Partner-",
+      "commit": "a25a3c1c2aa0b8afd5e23d3a39ba92d9e4df9bb9",
+      "files": [
+        "client/package.json",
+        "client/tsconfig.json",
+        "mobile-app/package.json",
+        "mobile-app/tsconfig.json",
+        "mobile/package.json",
+        "mobile/tsconfig.json",
+        "package.json",
+        "server/package.json",
+        "server/src/models/placement.model.ts",
+        "server/src/routes/placement.routes.ts",
+        "server/tsconfig.json"
+      ]
+    },
+    {
+      "name": "sidharth096-cotton-candy",
+      "kind": "sample",
+      "repo": "https://github.com/sidharth096/Cotton-Candy",
+      "commit": "db8e5d0c6bbda9969c988f1ffa2526484251e228",
+      "files": ["helpers/coupenhelper.js", "models/cartmodel.js", "package.json"]
+    },
+    {
+      "name": "sonht1109-react-graphql-chat-app",
+      "kind": "sample",
+      "repo": "https://github.com/sonht1109/react-graphql-chat-app",
+      "commit": "b2634ea4febc1a7cc31e51af6c082fc473fca5e5",
+      "files": [
+        "client/package.json",
+        "client/tsconfig.json",
+        "server/graphql/resolvers/message.js",
+        "server/graphql/resolvers/user.js",
+        "server/index.js",
+        "server/models/index.js",
+        "server/models/message.js",
+        "server/models/user.js",
+        "server/package.json"
+      ]
+    },
+    {
+      "name": "syed-yarooq-hussain-sap-freelance-be",
+      "kind": "sample",
+      "repo": "https://github.com/Syed-Yarooq-Hussain/SAP-Freelance-BE",
+      "commit": "2ccb9fd1fcc6914d2035e7aa7c6b4116ff6d9159",
+      "files": [
+        "models/project-detail.model.ts",
+        "models/project.model.ts",
+        "package.json",
+        "repository/project.repository.ts",
+        "src/project/project.service.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "taiworoqeeb-startbuld-test",
+      "kind": "sample",
+      "repo": "https://github.com/taiworoqeeb/startbuld-test",
+      "commit": "628ae9b61c67da2963bb2d072a50f06d6d9d2b9f",
+      "files": [
+        "apps/user/src/model/user.schema.ts",
+        "apps/user/src/user.service.ts",
+        "package.json",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "tina-rt-pharmatech-complete",
+      "kind": "sample",
+      "repo": "https://github.com/Tina-rt/pharmatech-complete",
+      "commit": "6eff1e0429bea5065c0a9e841d80db4466fd2a3a",
+      "files": [
+        "Back-end-Pharmatech/controller/categorieController.js",
+        "Back-end-Pharmatech/controller/utilisateurController.js",
+        "Back-end-Pharmatech/db/models/categorie.js",
+        "Back-end-Pharmatech/db/models/commande.js",
+        "Back-end-Pharmatech/db/models/panier.js",
+        "Back-end-Pharmatech/db/models/produit.js",
+        "Back-end-Pharmatech/db/models/utilisateur.js",
+        "Back-end-Pharmatech/package.json",
+        "pharma-tech/package.json",
+        "pharma-tech/server/tsconfig.json",
+        "pharma-tech/tsconfig.json",
+        "pharmatech-nuxt-admin/package.json",
+        "pharmatech-nuxt-admin/server/tsconfig.json",
+        "pharmatech-nuxt-admin/tsconfig.json"
+      ]
+    },
+    {
+      "name": "tomasgeneroso-doapp",
+      "kind": "sample",
+      "repo": "https://github.com/tomasgeneroso/DOAPP",
+      "commit": "f37a343ea167d6f967bc5f6f3e0d125fd3f0b103",
+      "files": [
+        "mobile/package.json",
+        "mobile/tsconfig.json",
+        "package.json",
+        "server/models/sql/Contract.model.ts",
+        "server/models/sql/Job.model.ts",
+        "server/models/sql/Referral.model.ts",
+        "server/routes/contracts.ts",
+        "server/routes/jobs.ts",
+        "server/services/solicitudesDeCambio.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "tryharder782-kft",
+      "kind": "sample",
+      "repo": "https://github.com/Tryharder782/KFT",
+      "commit": "fb97a83ef5694220c8708e0e2abbac5699b3864d",
+      "files": [
+        "client/package.json",
+        "controllers/userController.js",
+        "models/models.js",
+        "package.json"
+      ]
+    },
+    {
+      "name": "umarkhan110-ropero",
+      "kind": "sample",
+      "repo": "https://github.com/umarkhan110/ropero",
+      "commit": "ebeed03f29ce4efa683a4e2d268d33aefadea4e7",
+      "files": [
+        "models/Brand.js",
+        "models/Category.js",
+        "models/Colors.js",
+        "models/Material.js",
+        "models/NestedSubcategory.js",
+        "models/PostImages.js",
+        "models/Posts.js",
+        "models/Size.js",
+        "models/SubNestedSubcategory.js",
+        "models/Subcategory.js",
+        "models/User.js",
+        "package.json",
+        "routes/post.js"
+      ]
+    },
+    {
+      "name": "vartikasaxena99-vartika-immunify",
+      "kind": "sample",
+      "repo": "https://github.com/Vartikasaxena99/vartika-immunify",
+      "commit": "7770e38a96aca95feeb6a71e2458ee6fc8f1b948",
+      "files": [
+        "1-Project/backend-mongodb/package.json",
+        "1-Project/backend-mongodb/src/database/database.js",
+        "1-Project/backend-mongodb/src/database/models/user.js",
+        "1-Project/backend-mongodb/src/database/repositories/userRepository.js",
+        "1-Project/backend-sql/package.json",
+        "1-Project/backend-sql/src/database/models/index.js",
+        "1-Project/backend-sql/src/database/models/user.js",
+        "1-Project/backend-sql/src/database/repositories/userRepository.js",
+        "1-Project/frontend/package.json",
+        "1-Project/package.json",
+        "2-Basics/1 - NodeJS and Javascript/package.json",
+        "2-Basics/2 - Vue/backend/package.json",
+        "2-Basics/2 - Vue/frontend/package.json",
+        "2-Basics/4 - Element UI/backend/package.json",
+        "2-Basics/4 - Element UI/frontend/package.json",
+        "2-Basics/5 - Vuex/backend/package.json",
+        "2-Basics/5 - Vuex/frontend/package.json",
+        "2-Basics/6 - ExpressJS/backend/package.json",
+        "2-Basics/7 - SQL and Sequelize/backend/package.json",
+        "2-Basics/8 - MongoDB and Mongoose/backend/package.json"
+      ]
+    },
+    {
+      "name": "seeded-delete-before-answer",
+      "kind": "seeded",
+      "repo": "https://github.com/fabprojectmanger/seller-buyer-server",
+      "commit": "a152f9d11c75f652440e7aed128cb6f4b3f43868",
+      "files": [
+        "functions/api.js",
+        "model/buyerPost.js",
+        "model/contacts.js",
+        "model/location.js",
+        "model/messageModel.js",
+        "model/products.js",
+        "model/register.js",
+        "model/userModel.js",
+        "package.json"
+      ],
+      "patch": "delete-before-answer.patch",
+      "at": [
+        {
+          "file": "functions/api.js",
+          "lines": [69, 69]
+        }
+      ]
+    }
+  ]
+}

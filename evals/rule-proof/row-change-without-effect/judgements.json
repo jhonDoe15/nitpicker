@@ -1,0 +1,754 @@
+{
+  "d3662bfebf7f": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "00e58662be40": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `helpfulCount`, so the library neither sends nor saves what is assigned here."
+  },
+  "ceef7afd63aa": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `grade`, so the library neither sends nor saves what is assigned here."
+  },
+  "481c8449a2d6": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `gradedAt`, so the library neither sends nor saves what is assigned here."
+  },
+  "54fb81e32ef9": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "2fa6ef4cfe20": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "015bf28270c6": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "a57e6c7498e9": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "cdf16ecc7da1": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `password`, so the library neither sends nor saves what is assigned here."
+  },
+  "4ba00e2d6b3d": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `password`, so the library neither sends nor saves what is assigned here."
+  },
+  "f0af4530f79a": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `Images`, so the library neither sends nor saves what is assigned here."
+  },
+  "b85c65682fa4": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `GalerieID`, so the library neither sends nor saves what is assigned here."
+  },
+  "dba99708f39e": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `GalerieID`, so the library neither sends nor saves what is assigned here."
+  },
+  "4a02081ade64": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `Utilisateur`, so the library neither sends nor saves what is assigned here."
+  },
+  "4aa72171864d": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `Payed`, so the library neither sends nor saves what is assigned here."
+  },
+  "b20cb5e8d868": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `Payed`, so the library neither sends nor saves what is assigned here."
+  },
+  "5eb28479b6cb": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `password`, so the library neither sends nor saves what is assigned here."
+  },
+  "faa63b32cb22": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `password`, so the library neither sends nor saves what is assigned here."
+  },
+  "1f31c40a8895": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `Payed`, so the library neither sends nor saves what is assigned here."
+  },
+  "8abc0da4fe86": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `Utilisateur`, so the library neither sends nor saves what is assigned here."
+  },
+  "c1b2888e0895": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `GalerieID`, so the library neither sends nor saves what is assigned here."
+  },
+  "c6b98b8f6070": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `GalerieID`, so the library neither sends nor saves what is assigned here."
+  },
+  "81cbf9c01e6a": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "825bf46816d8": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "7eb60b5ccb98": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `text`, so the library neither sends nor saves what is assigned here."
+  },
+  "4c4373fe654d": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `password`, so the library neither sends nor saves what is assigned here."
+  },
+  "15ce90de167e": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `password`, so the library neither sends nor saves what is assigned here."
+  },
+  "9f1607d1572a": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `publicKey`, so the library neither sends nor saves what is assigned here."
+  },
+  "f1ccba93dcce": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `privateKey`, so the library neither sends nor saves what is assigned here."
+  },
+  "1b363998ac7f": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `publicKey`, so the library neither sends nor saves what is assigned here."
+  },
+  "3f2780f2ea1f": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `privateKey`, so the library neither sends nor saves what is assigned here."
+  },
+  "f8901b7b225b": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `github_installation_id`, so the library neither sends nor saves what is assigned here."
+  },
+  "e2049b283168": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `read`, so the library neither sends nor saves what is assigned here."
+  },
+  "a90e2f26198e": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `quantityInStock`, so the library neither sends nor saves what is assigned here."
+  },
+  "2c4b1b9f3cda": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `amountPaid`, so the library neither sends nor saves what is assigned here."
+  },
+  "2738ad287530": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "1acec52a6a23": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "171239e2dca4": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "6f659e8102cd": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `orderId`, so the library neither sends nor saves what is assigned here."
+  },
+  "bd0e4c4e35ed": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `status`, so the library neither sends nor saves what is assigned here."
+  },
+  "60d9456b2564": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `paymentFailed`, so the library neither sends nor saves what is assigned here."
+  },
+  "32c9f999a3b4": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `includeReadEmails`, so the library neither sends nor saves what is assigned here."
+  },
+  "b0f5b46efe42": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "61ed1725af6d": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "a99f49ce6b28": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "3070cdc38ddb": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "33d1b5c80ac5": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `reminderSent`, so the library neither sends nor saves what is assigned here."
+  },
+  "2b5e122bc0d6": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `reminderSent`, so the library neither sends nor saves what is assigned here."
+  },
+  "c18401c61e54": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "bcebeaa3282b": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "307db51a47d3": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `branch_package`, so the library neither sends nor saves what is assigned here."
+  },
+  "81323a880f6d": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `branch_package_bought_at`, so the library neither sends nor saves what is assigned here."
+  },
+  "241591def805": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `branch_package_valid_till`, so the library neither sends nor saves what is assigned here."
+  },
+  "5dfddf625bed": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `branch_membership`, so the library neither sends nor saves what is assigned here."
+  },
+  "54425564e0cc": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `branch_membership_bought_at`, so the library neither sends nor saves what is assigned here."
+  },
+  "0c76956200d1": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `branch_membership_valid_till`, so the library neither sends nor saves what is assigned here."
+  },
+  "007fa437bfe4": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `branch_package_valid_till`, so the library neither sends nor saves what is assigned here."
+  },
+  "bfb8c588dd77": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `branch_package_bought_at`, so the library neither sends nor saves what is assigned here."
+  },
+  "60951e68a517": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `branch_membership`, so the library neither sends nor saves what is assigned here."
+  },
+  "3f8a24d48177": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `branch_membership_bought_at`, so the library neither sends nor saves what is assigned here."
+  },
+  "c1174ae15bb5": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `branch_membership_valid_till`, so the library neither sends nor saves what is assigned here."
+  },
+  "510c92baf96d": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "fb308295c952": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `date_updated`, so the library neither sends nor saves what is assigned here."
+  },
+  "b0ffccde4044": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `date_updated`, so the library neither sends nor saves what is assigned here."
+  },
+  "567bf15c8612": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `name`, so the library neither sends nor saves what is assigned here."
+  },
+  "78517faf2aab": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `resetPasswordToken`, so the library neither sends nor saves what is assigned here."
+  },
+  "3e300a557fe8": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `resetPasswordExpires`, so the library neither sends nor saves what is assigned here."
+  },
+  "1728e33994b3": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `resetPasswordToken`, so the library neither sends nor saves what is assigned here."
+  },
+  "61544ed3a97f": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `resetPasswordExpires`, so the library neither sends nor saves what is assigned here."
+  },
+  "b66dc0e0de65": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `status`, so the library neither sends nor saves what is assigned here."
+  },
+  "47f0cc7146b8": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `resetToken`, so the library neither sends nor saves what is assigned here."
+  },
+  "d4c9512eb497": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `resetTokenExpiry`, so the library neither sends nor saves what is assigned here."
+  },
+  "5bf012671c97": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `resetToken`, so the library neither sends nor saves what is assigned here."
+  },
+  "1500ec896f3b": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `resetTokenExpiry`, so the library neither sends nor saves what is assigned here."
+  },
+  "a6da5d500d43": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `token`, so the library neither sends nor saves what is assigned here."
+  },
+  "7d685726f698": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "c1965d608bdd": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "e18abc3e784e": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "9de29fe97beb": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "102ddc52796e": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "d2cf365a8fae": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `isEndRoute`, so the library neither sends nor saves what is assigned here."
+  },
+  "2c958fa65027": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `canBeDiscovered`, so the library neither sends nor saves what is assigned here."
+  },
+  "531ecce11012": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `discoveryBlockReason`, so the library neither sends nor saves what is assigned here."
+  },
+  "40de2371302b": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `transactionId`, so the library neither sends nor saves what is assigned here."
+  },
+  "054c7ba5ece9": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `itemsCondition`, so the library neither sends nor saves what is assigned here."
+  },
+  "2b930242f406": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `totalQuantity`, so the library neither sends nor saves what is assigned here."
+  },
+  "1d5df8f7a586": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `reserved`, so the library neither sends nor saves what is assigned here."
+  },
+  "22106cf6c583": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `available`, so the library neither sends nor saves what is assigned here."
+  },
+  "5b82412c27e4": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `notificationPreferences`, so the library neither sends nor saves what is assigned here."
+  },
+  "186b36e8b9ac": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `metadata`, so the library neither sends nor saves what is assigned here."
+  },
+  "5725858a011c": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `seller`, so the library neither sends nor saves what is assigned here."
+  },
+  "13df4d0592fe": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `twoFactorEnabled`, so the library neither sends nor saves what is assigned here."
+  },
+  "568ecbbf8276": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `refundId`, so the library neither sends nor saves what is assigned here."
+  },
+  "1811a59332be": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `kycStatus`, so the library neither sends nor saves what is assigned here."
+  },
+  "273f31ac0e5e": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `kycStatus`, so the library neither sends nor saves what is assigned here."
+  },
+  "2307fff1187e": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `kycStatus`, so the library neither sends nor saves what is assigned here."
+  },
+  "28566719df59": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `kycRejectionReason`, so the library neither sends nor saves what is assigned here."
+  },
+  "5c5bb8a4c3d6": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `deletedAt`, so the library neither sends nor saves what is assigned here."
+  },
+  "0aa2a511d88e": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `returnId`, so the library neither sends nor saves what is assigned here."
+  },
+  "34684293d8da": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `notes`, so the library neither sends nor saves what is assigned here."
+  },
+  "20ceaa8f1074": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `closedAt`, so the library neither sends nor saves what is assigned here."
+  },
+  "48957df363b5": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `shareCount`, so the library neither sends nor saves what is assigned here."
+  },
+  "2bd5845bf800": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `isActive`, so the library neither sends nor saves what is assigned here."
+  },
+  "5642874f9e05": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `deactivationReason`, so the library neither sends nor saves what is assigned here."
+  },
+  "3900d8281592": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `backgroundCheckDate`, so the library neither sends nor saves what is assigned here."
+  },
+  "07b34184d929": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `archived`, so the library neither sends nor saves what is assigned here."
+  },
+  "41dbdcce3d45": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `starred`, so the library neither sends nor saves what is assigned here."
+  },
+  "338746f8a114": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `folderPath`, so the library neither sends nor saves what is assigned here."
+  },
+  "0c5df134159b": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `premiumTier`, so the library neither sends nor saves what is assigned here."
+  },
+  "5881da4bf697": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `premiumTier`, so the library neither sends nor saves what is assigned here."
+  },
+  "2e0206d062b2": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `safetyViolations`, so the library neither sends nor saves what is assigned here."
+  },
+  "a4e32cb58be8": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "92c5f711acf2": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "19b48056c767": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `uploadImage_url`, so the library neither sends nor saves what is assigned here."
+  },
+  "070a197375b7": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `teacher`, so the library neither sends nor saves what is assigned here."
+  },
+  "701559f66dc0": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `student`, so the library neither sends nor saves what is assigned here."
+  },
+  "7f4a054f6793": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `balance`, so the library neither sends nor saves what is assigned here."
+  },
+  "27531715be85": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `email`, so the library neither sends nor saves what is assigned here."
+  },
+  "bdb6d43f3409": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "765c16bbc165": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "cef5410099bf": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `sku`, so the library neither sends nor saves what is assigned here."
+  },
+  "09449bb92ecf": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "6ba334bcad33": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "59a9ff696922": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "045e8e96a56e": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `tenantId`, so the library neither sends nor saves what is assigned here."
+  },
+  "6671e262bddb": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `Username`, so the library neither sends nor saves what is assigned here."
+  },
+  "fb2a3efda311": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `Password`, so the library neither sends nor saves what is assigned here."
+  },
+  "2a60a7e400a2": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `Email`, so the library neither sends nor saves what is assigned here."
+  },
+  "ddd07d78f910": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `FirstName`, so the library neither sends nor saves what is assigned here."
+  },
+  "d60523fbdd9b": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `LastName`, so the library neither sends nor saves what is assigned here."
+  },
+  "57c956c59776": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `PhoneNumber`, so the library neither sends nor saves what is assigned here."
+  },
+  "c664765b96cc": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `Role`, so the library neither sends nor saves what is assigned here."
+  },
+  "4b52bff609e0": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `modifiedBy`, so the library neither sends nor saves what is assigned here."
+  },
+  "09aa35e1e978": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `modifiedDate`, so the library neither sends nor saves what is assigned here."
+  },
+  "6661c2974802": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `token`, so the library neither sends nor saves what is assigned here."
+  },
+  "adbb3a3b4c99": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `lastAnalyzed`, so the library neither sends nor saves what is assigned here."
+  },
+  "732165db2a5d": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `lastAnalyzed`, so the library neither sends nor saves what is assigned here."
+  },
+  "2b74ebda3e27": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `lastAnalyzed`, so the library neither sends nor saves what is assigned here."
+  },
+  "8b266fd56d34": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `lastAnalyzed`, so the library neither sends nor saves what is assigned here."
+  },
+  "a214d013cc20": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `lastAnalyzed`, so the library neither sends nor saves what is assigned here."
+  },
+  "e0f667b81107": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `lastAnalyzed`, so the library neither sends nor saves what is assigned here."
+  },
+  "4e1b5b57f458": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `googleDriveFolderId`, so the library neither sends nor saves what is assigned here."
+  },
+  "e54444dd4417": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `driveFileId`, so the library neither sends nor saves what is assigned here."
+  },
+  "997725435f44": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `emailOtp`, so the library neither sends nor saves what is assigned here."
+  },
+  "96b8439538e1": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `emailOtpExpires`, so the library neither sends nor saves what is assigned here."
+  },
+  "158cbf574cfa": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `syncedToGoogleDrive`, so the library neither sends nor saves what is assigned here."
+  },
+  "f6f162db1a46": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `googleDriveFileId`, so the library neither sends nor saves what is assigned here."
+  },
+  "13d5eb987aa4": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `snack_id`, so the library neither sends nor saves what is assigned here."
+  },
+  "bd19df2234f0": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `state`, so the library neither sends nor saves what is assigned here."
+  },
+  "9c5367abfe31": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `address`, so the library neither sends nor saves what is assigned here."
+  },
+  "aa6a4f598d05": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `deviceType`, so the library neither sends nor saves what is assigned here."
+  },
+  "a3ffc6c8647f": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `deviceId`, so the library neither sends nor saves what is assigned here."
+  },
+  "e996242c1295": {
+    "verdict": "debatable",
+    "reason": "The delete does nothing, but it runs only when the new row holds no password, so what is saved differs from the intent by an empty value at most."
+  },
+  "154c5563dc62": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `nombre`, so the library neither sends nor saves what is assigned here."
+  },
+  "22b670bf7f43": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `tipoServicio`, so the library neither sends nor saves what is assigned here."
+  },
+  "6966c0f6d4e8": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `valor`, so the library neither sends nor saves what is assigned here."
+  },
+  "b960f3e8b944": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `diagnosticoCIE`, so the library neither sends nor saves what is assigned here."
+  },
+  "4d67cfb1a9ce": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `grupoServicio`, so the library neither sends nor saves what is assigned here."
+  },
+  "57a5aa629645": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `claveInterna`, so the library neither sends nor saves what is assigned here."
+  },
+  "ad9748240f0d": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `userId`, so the library neither sends nor saves what is assigned here."
+  },
+  "0be95ded2598": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `categoryId`, so the library neither sends nor saves what is assigned here."
+  },
+  "e319b108becc": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `subCategoryId`, so the library neither sends nor saves what is assigned here."
+  },
+  "af93d0867676": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `completedAt`, so the library neither sends nor saves what is assigned here."
+  },
+  "eeb7448bbb47": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `token`, so the library neither sends nor saves what is assigned here."
+  },
+  "7f603e007938": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `lockedByUserId`, so the library neither sends nor saves what is assigned here."
+  },
+  "2d84b1c80dd7": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `coupon`, so the library neither sends nor saves what is assigned here."
+  },
+  "750abe5ff3f2": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `token`, so the library neither sends nor saves what is assigned here."
+  },
+  "03fc30186971": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `token`, so the library neither sends nor saves what is assigned here."
+  },
+  "fd871ae54d93": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "b39c74674681": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "b9181575bf3b": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `description`, so the library neither sends nor saves what is assigned here."
+  },
+  "a3df81dfcc48": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `mot_de_passe`, so the library neither sends nor saves what is assigned here."
+  },
+  "7e8687b1a78e": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `firstContractId`, so the library neither sends nor saves what is assigned here."
+  },
+  "d4f65d3890ff": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `creditedAt`, so the library neither sends nor saves what is assigned here."
+  },
+  "8ea0b9ac994b": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `pausedReason`, so the library neither sends nor saves what is assigned here."
+  },
+  "9e1c0cfb1455": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `pausedAt`, so the library neither sends nor saves what is assigned here."
+  },
+  "58d8ba0c3072": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `pausedAt`, so the library neither sends nor saves what is assigned here."
+  },
+  "99f4fd1dec62": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `pausedAt`, so the library neither sends nor saves what is assigned here."
+  },
+  "8ac46c3f3255": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `pausedReason`, so the library neither sends nor saves what is assigned here."
+  },
+  "54c693413351": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `pausedAt`, so the library neither sends nor saves what is assigned here."
+  },
+  "3454a072c264": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "1618eb9037c3": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "91d99ac9c367": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `status`, so the library neither sends nor saves what is assigned here."
+  },
+  "451f3f4b8855": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `colorId`, so the library neither sends nor saves what is assigned here."
+  },
+  "dcd6543b8e3a": {
+    "verdict": "true",
+    "reason": "The model of the row declares no `materialId`, so the library neither sends nor saves what is assigned here."
+  },
+  "908d7585c455": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "1f1c812dcfe3": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  },
+  "7f9bb65f8b47": {
+    "verdict": "true",
+    "reason": "The object is the row itself, not a copy, and the model stores the field, so the delete leaves it in the row."
+  }
+}
