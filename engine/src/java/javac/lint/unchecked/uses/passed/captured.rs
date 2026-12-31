@@ -7,7 +7,7 @@ use crate::java::types::model::{Bindings, Type};
 use tree_sitter::Node;
 
 /// Whether `formal`, as declared, becomes a type with captured type arguments when `members` is put in.
-pub fn captures(unchecked: &Unchecked, call: Node, formal: &Type, members: &Bindings) -> bool {
+pub fn captures(unchecked: &Unchecked, call: Node, declaring: &str, formal: &Type, members: &Bindings) -> bool {
     match formal {
         // A type argument that a wildcard receiver fills is always a captured one.
         Type::Class(_, given) => given.iter().any(|argument| match argument {
@@ -16,7 +16,7 @@ pub fn captures(unchecked: &Unchecked, call: Node, formal: &Type, members: &Bind
         }),
         Type::Variable(name) => members
             .get(name)
-            .is_some_and(|filled| has_wildcard_argument(filled) && taken_from_value(unchecked, call)),
+            .is_some_and(|filled| has_wildcard_argument(filled) && taken_from_value(unchecked, call, declaring, name)),
         _ => false,
     }
 }
@@ -26,8 +26,9 @@ fn has_wildcard_argument(kind: &Type) -> bool {
 }
 
 /// Whether the call is made on the result of a generic method that takes its one type argument from the type of a
-/// value: javac captures the wildcards of that value's type first, as of every expression.
-fn taken_from_value(unchecked: &Unchecked, call: Node) -> bool {
+/// value, and `variable` is that type argument: javac captures the wildcards of the value's type first, as of every
+/// expression. A variable a supertype fills has what the `extends` clause writes.
+fn taken_from_value(unchecked: &Unchecked, call: Node, declaring: &str, variable: &str) -> bool {
     let resolver = unchecked.resolver;
     let Some(receiver) = call.child_by_field_name("object").map(unwrap) else {
         return false;
@@ -39,9 +40,15 @@ fn taken_from_value(unchecked: &Unchecked, call: Node) -> bool {
         return false;
     };
     let method = &made.method;
-    let Type::Class(_, given) = &method.generic_returns else {
+    let Type::Class(returned, given) = &method.generic_returns else {
         return false;
     };
+    let listed = unchecked.lint.index.get(returned);
+    if returned != declaring
+        || !listed.is_some_and(|info| info.type_parameters.iter().any(|(name, _)| name == variable))
+    {
+        return false;
+    }
     let [Type::Variable(own)] = given.as_slice() else {
         return false;
     };

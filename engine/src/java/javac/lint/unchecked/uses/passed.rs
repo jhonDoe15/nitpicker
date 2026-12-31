@@ -109,9 +109,12 @@ pub fn argument_use<'t>(
     }
     let receiver = unchecked.resolver.captured(&resolved.receiver);
     let members = unchecked.lint.index.declared_map(&receiver, &resolved.declaring);
-    let captured = !method.is_static && captured::captures(unchecked, call, formal, &members);
+    let captured = !method.is_static && captured::captures(unchecked, call, &resolved.declaring, formal, &members);
     let formal = formal.substitute(&members);
     let lost = captured && captured::converted(unchecked, kind, &formal);
+    if lost && method.varargs {
+        return Use::Unsure("a value of a raw type passed where varargs take a captured type");
+    }
     if !lost && unchecked.known(&formal) && !absorbed::needs_conversion(unchecked, &formal, kind, &[]) {
         return Use::Fine;
     }
