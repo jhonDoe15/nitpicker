@@ -78,7 +78,7 @@ pub enum Thing<'a> {
     Missing,
 }
 
-pub fn first_binding<'a>(function: Callable<'a>) -> Option<&'a BindingIdentifier<'a>> {
+pub fn first_binding(function: Callable<'_>) -> Option<&BindingIdentifier<'_>> {
     let first = function.parameters().items.first();
     first.and_then(|parameter| parameter.pattern.get_binding_identifier())
 }

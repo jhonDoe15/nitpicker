@@ -18,7 +18,7 @@ use resolve::Found;
 use std::sync::LazyLock;
 
 static CHANGE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"^\s*(?:(?:\.\s*transaction|\[[^\]]*\])\s*)?(?:\?\?|\|\||&&)?=(?:[^=]|$)"#).expect("valid")
+    Regex::new(r"^\s*(?:(?:\.\s*transaction|\[[^\]]*\])\s*)?(?:\?\?|\|\||&&)?=(?:[^=]|$)").expect("valid")
 });
 
 fn changed(text: &str, start: usize, end: usize) -> bool {
@@ -62,8 +62,9 @@ fn collects(init: &Expression) -> bool {
             .callee
             .get_inner_expression()
             .as_member_expression()
-            .and_then(|member| member.static_property_name())
-            .is_some_and(|name| name.as_str().is_some_and(|name| OVER_ARRAYS.contains(&name))),
+            .and_then(oxc_ast::ast::MemberExpression::static_property_name)
+            .and_then(oxc_str::JSStr::as_str)
+            .is_some_and(|name| OVER_ARRAYS.contains(&name)),
         _ => false,
     }
 }

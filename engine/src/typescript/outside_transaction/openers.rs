@@ -148,7 +148,7 @@ fn calls<'a>(current: &Module<'a>) -> Vec<&'a CallExpression<'a>> {
     calls
 }
 
-pub fn check<'a>(world: &mut World<'_, 'a>, (module, file): (usize, &str), findings: &mut Findings) {
+pub fn check(world: &mut World, (module, file): (usize, &str), findings: &mut Findings) {
     let current = world.module(module);
     for call in calls(&current) {
         let Some(transaction) = transaction(world, module, call) else {

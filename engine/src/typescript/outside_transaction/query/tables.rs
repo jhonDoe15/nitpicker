@@ -34,8 +34,10 @@ fn words(name: &str) -> Vec<String> {
             words.push(String::new());
         }
         lower = character.is_lowercase() || character.is_numeric();
-        if character.is_alphanumeric() {
-            words.last_mut().expect("word").push(character.to_ascii_lowercase());
+        if character.is_alphanumeric()
+            && let Some(word) = words.last_mut()
+        {
+            word.push(character.to_ascii_lowercase());
         }
     }
     words
@@ -75,6 +77,8 @@ pub fn read_sql(sql: &str) -> Option<(bool, String)> {
     if let Some(found) = WRITTEN.captures(sql).filter(|_| first != "SELECT") {
         return Some((true, found[1].to_string()));
     }
-    let table = READ.captures(sql).map(|found| found[1].to_string()).unwrap_or_default();
+    let table = READ
+        .captures(sql)
+        .map_or_else(String::new, |found| found[1].to_string());
     Some((false, table))
 }

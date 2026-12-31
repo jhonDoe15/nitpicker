@@ -40,7 +40,7 @@ fn assigned_to<'a>(statement: &'a Statement<'a>, name: &str) -> Option<(&'a Expr
         return None;
     };
     let target = assigned.left.as_member_expression()?;
-    let named = target.static_property_name().and_then(|found| found.as_str()) == Some(name);
+    let named = target.static_property_name().and_then(oxc_str::JSStr::as_str) == Some(name);
     named.then_some((target.object(), &assigned.right))
 }
 
@@ -105,7 +105,7 @@ impl<'a> World<'_, 'a> {
 
     pub fn class_value(&mut self, module: usize, class: &'a Class<'a>) -> Option<Thing<'a>> {
         let lineage = self.lineage(module, class);
-        let name = class.id.as_ref().map(|id| id.name.to_string()).unwrap_or_default();
+        let name = class.id.as_ref().map_or_else(String::new, |id| id.name.to_string());
         if lineage.record {
             return Some(Thing::Record(name));
         }
