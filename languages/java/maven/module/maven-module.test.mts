@@ -202,6 +202,8 @@ describe('buildAndTest', () => {
       quick: false,
       pinned: { jacoco: '0.8.12' },
       modules: [module],
+      reactor: [module],
+      environment: {},
       spawn: (_command: string, args: readonly string[]) => {
         calls.push(args);
         return { status: 0, stdout: '', stderr: '' };

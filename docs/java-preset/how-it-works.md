@@ -163,6 +163,20 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   `-XX:TieredStopAtLevel=4` restores all tiers for a long build. Maven reads `.mvn/jvm.config` before
   `MAVEN_OPTS`, so the same option in that file does not. The build of a full run keeps the JVM's
   defaults, except when it is repeated without its tests because they ran out of time.
+- **Maven modules side by side.** A `--quick` run that starts no tests builds the modules with
+  `--threads`, one per module up to one per CPU, or fewer when memory is short or the heap set in
+  `MAVEN_OPTS` or `.mvn/jvm.config` holds less than 512 MB for each. It keeps building one module at a
+  time when:
+  - the project sets its own threads (`.mvn/maven.config` or `MAVEN_ARGS`);
+  - a module has a plugin that runs before the tests and is not known to be safe in parallel;
+  - a module reads or writes a folder outside itself, or its annotation processor is another module it
+    does not depend on. Maven does not know that order, so a parallel build could use an old file.
+
+  When a parallel build fails, it runs again one module at a time, and only that build is reported.
+  Code that does not compile is therefore built twice: 17 s instead of 14 s on a project of seven
+  modules (one run each). A full run always builds one module at a time, because tests may share ports
+  and files.
+
 - **Maven tools side by side.** The per-module tools (PMD, SpotBugs, Error Prone, the format
   check, Checkstyle, structure metrics, jdeps) run side by side in every Maven run, through the
   process supervisor in `languages/java/maven/parallel/`, at most one per CPU. Measured against
