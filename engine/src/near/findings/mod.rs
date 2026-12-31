@@ -18,16 +18,13 @@ pub(crate) use describe::Finding;
 use logic::logic_key;
 use proof::{inlined_proof, proof_of};
 use rayon::prelude::*;
-use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-#[derive(Deserialize)]
 pub(crate) struct RawUnit {
     pub(crate) id: String,
     pub(crate) file: String,
     pub(crate) name: String,
-    #[serde(rename = "final", default)]
     pub(crate) is_final: bool,
 }
 

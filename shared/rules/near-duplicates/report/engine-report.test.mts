@@ -30,16 +30,29 @@ describe('the near-duplicate findings from the engine', () => {
     expect(engineReport(units, context, false)).toEqual(expected);
   });
 
-  it('give the extraction fixes the pairs that JavaScript gives them', () => {
-    const options = { isExcepted: context.isExcepted };
-    const expected = withJavascriptOracle(() => nearDuplicateMatches(units, options));
-    const found = nearDuplicateMatches(units, options);
+  it.each(['left-to-duplicate-clone', 'reported'] as const)(
+    'give the extraction fixes the pairs that JavaScript gives them, with exact copies %s',
+    (exactCopies) => {
+      const options = { isExcepted: context.isExcepted, exactCopies };
+      const expected = withJavascriptOracle(() => nearDuplicateMatches(units, options));
+      vi.stubEnv('NITPICKER_NEAR_DUPLICATE_ENGINE', 'required');
+      const found = nearDuplicateMatches(units, options);
+      vi.unstubAllEnvs();
 
-    expect(found.length).toBeGreaterThan(0);
-    expect(JSON.parse(JSON.stringify(found))).toEqual(
-      expect.arrayContaining(JSON.parse(JSON.stringify(expected)) as unknown[]),
-    );
-    expect(found).toHaveLength(expected.length);
+      expect(expected.some(({ finding }) => finding.run !== undefined)).toBe(true);
+      expect(JSON.parse(JSON.stringify(found))).toEqual(JSON.parse(JSON.stringify(expected)));
+    },
+  );
+
+  it('leave the fixes no pair of an excepted file', () => {
+    vi.stubEnv('NITPICKER_NEAR_DUPLICATE_ENGINE', 'required');
+    const found = nearDuplicateMatches(units, {
+      isExcepted: (_rule, file) => file === 'src/rows.js',
+    });
+    vi.unstubAllEnvs();
+
+    const files = found.flatMap(({ pair }) => pair.map(({ file }) => file));
+    expect(new Set(files)).toEqual(new Set(['src/orders.js']));
   });
 
   it('fail loudly when the engine is required and its call fails', () => {

@@ -5,7 +5,7 @@ import { engineEnvironment } from '../../../engine/engine-environment.config.mts
 import { readEngineLinesSync } from '../../../engine/engine-rows.mts';
 import { runEngineSync } from '../../../engine/engine-run.mts';
 import { javascriptOracle } from '../../../engine/notices/javascript-oracle.mts';
-import { noteEngineFailure } from '../../../engine/notices/notice-scope.mts';
+import { noteEngineNotice } from '../../../engine/notices/notice-scope.mts';
 import { writeLines } from '../../../filesystem.mts';
 import { requiredSwitchCheck } from '../../../processes/environment.mts';
 import { runTemporaryFolder } from '../../../processes/run-folder/run-folder.mts';
@@ -22,15 +22,25 @@ const TIME_LIMIT_MS = 30 * 60 * 1000;
 const REPORT_STEP = {
   step: 'near-duplicate-report',
   tool: 'structure',
-  label: 'the JavaScript near-duplicate check',
+  label: 'JavaScript',
   unchecked: 'The near-duplicate check',
-};
+  failed: false,
+  ranInstead: true,
+} as const;
 const checkOptional = requiredSwitchCheck(SWITCH);
 
 type Line = Omit<ReuseFindingDetails, 'key'>;
 
 const parseLine: (text: string) => Line = JSON.parse;
-const parseFinding: (text: string) => NearFinding = JSON.parse;
+const parseJson: (text: string) => NearFinding = JSON.parse;
+
+function parseFinding(text: string): NearFinding {
+  const finding = parseJson(text);
+  if (!Array.isArray(finding.units)) {
+    throw new TypeError('the engine answered without matches: it is older than nitpicker');
+  }
+  return finding;
+}
 
 function inputLines(
   units: readonly FactUnit[],
@@ -78,7 +88,7 @@ function reportedIn<Line>(
   } catch (error) {
     const reason = String(error);
     checkOptional(engineEnvironment(), reason, error);
-    noteEngineFailure(REPORT_STEP, `the engine failed: ${reason}`);
+    noteEngineNotice({ ...REPORT_STEP, reason: `the engine failed: ${reason}` });
     return undefined;
   }
 }

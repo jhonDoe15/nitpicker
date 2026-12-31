@@ -212,8 +212,8 @@ fn line(report: &Report) -> String {
     line
 }
 
-/// The first input line is `{"exactCopiesReported","matchesOnly"}`; then each unit's line with its tree on the next one. Each output
-/// line is a finding's place and message values.
+/// The input is a line of options, then each unit's line with its tree on the next one. Each output line is a
+/// finding's place and message values, or with `matchesOnly` one kept pair.
 pub fn near_duplicate_report(args: &[String]) {
     let (input, out) = crate::cli::in_and_out("near-duplicate-report", args);
     let text = crate::cli::args::read(&input);
