@@ -1,9 +1,10 @@
 import { cpSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { ANALYZER_NAME, createEntryPointAnalyzer } from '../../adapters/entry-points.mts';
 import { createEslintAnalyzer } from '../../adapters/eslint/analyzer.mts';
 import { createStaticCheckAnalyzer } from '../../adapters/static-checks/analyzer.mts';
@@ -107,6 +108,14 @@ afterEach(() => {
   for (const root of temporaryRoots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+beforeAll(() => {
+  vi.stubEnv('NITPICKER_ENGINE', findEngine(process.env));
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('default configs used in place', () => {
