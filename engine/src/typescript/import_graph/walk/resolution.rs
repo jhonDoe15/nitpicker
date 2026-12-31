@@ -10,7 +10,7 @@ use std::path::{Component, Path, PathBuf};
 const COMPILED: [&str; 4] = [".js", ".jsx", ".mjs", ".cjs"];
 const TYPESCRIPT: [&str; 4] = [".ts", ".tsx", ".cts", ".mts"];
 
-/// `path.relative(base, file)` for two absolute paths.
+/// `path.relative(base, file)` for two absolute paths, written with `/`.
 fn relative(base: &Path, file: &Path) -> Option<String> {
     let mut left = base.components().peekable();
     let mut right = file.components().peekable();
@@ -20,7 +20,7 @@ fn relative(base: &Path, file: &Path) -> Option<String> {
     }
     let up = left.map(|_| Component::ParentDir);
     let path: PathBuf = up.chain(right).collect();
-    path.to_str().map(str::to_string)
+    path.to_str().map(|text| text.replace(std::path::MAIN_SEPARATOR, "/"))
 }
 
 pub struct Names<'c> {
@@ -89,6 +89,7 @@ mod tests {
     fn a_path_is_told_from_the_base() {
         let from = |file: &str| relative(Path::new("/a/b"), Path::new(file)).expect("text");
         assert_eq!(from("/a/b/c.ts"), "c.ts");
+        assert_eq!(from("/a/b/c/d.ts"), "c/d.ts");
         assert_eq!(from("/a/x/c.ts"), "../x/c.ts");
         assert_eq!(from("/a/bc/d.ts"), "../bc/d.ts");
         assert_eq!(from("/a/b"), "");

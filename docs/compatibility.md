@@ -120,7 +120,8 @@ The oldest glibc the supported Node.js versions run on is 2.28.
 
 The `old-libc` job of the `platforms` workflow runs the native tools and the TypeScript sample in
 Ubuntu 20.04 (glibc 2.31), Rocky Linux 8 (glibc 2.28, no `ps`), Alpine (musl) and Alpine on arm64,
-and fails when a tool cannot start without a replacement.
+and fails when a tool cannot start without a replacement. The job runs the sample with an
+engine that it links statically against musl, as a release does.
 
 ## Java build tools
 

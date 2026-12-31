@@ -4,7 +4,7 @@ import path from 'node:path';
 import { rootsScope } from '../../builds/paths/module-path.mts';
 import { reportRootPattern } from '../../builds/tools/tool-commands.mts';
 import { signalEnd } from '../../../../shared/processes/process-failure.mts';
-import { listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { listOf, textsOf } from '../../../../shared/values/readers.mts';
 
 const CPD_REPORT = 'cpd.xml';
 const CPD_FAILURE = 'cpd-failed.txt';
