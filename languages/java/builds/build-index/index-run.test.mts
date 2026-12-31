@@ -274,7 +274,14 @@ describe('startMavenIndex', () => {
     );
     const otherSets = [{ sourceRoots: [path.join(at, 'src/jmh/java')], resourceRoots: [] }];
     const app = moduleIn(root, 'app', {
-      answered: { sets, otherSets, writtenFolders: [], dependencies: [] },
+      answered: {
+        sets,
+        otherSets,
+        writtenFolders: [],
+        dependencies: [],
+        projectRoot: at,
+        buildFolders: [],
+      },
     });
 
     startMavenIndex(

@@ -31,7 +31,10 @@ export type GradleSet = AnsweredSet & {
   readonly outsideFolders: string[];
 };
 /** A project without the `java` plugin, such as a platform. It is not checked, but changes in it reach its users. */
-export type OtherProject = Pick<AnsweredModule, 'path' | 'directory' | 'requires'>;
+export type OtherProject = Pick<
+  AnsweredModule,
+  'path' | 'directory' | 'buildDirectory' | 'requires'
+>;
 export type GradleAnswer = {
   readonly others: readonly OtherProject[];
   readonly modules: readonly AnsweredModule[];
@@ -126,6 +129,7 @@ export function readAnswer(folder: string): GradleAnswer {
     others: listOf(others).map((other) => ({
       path: textOf(fieldOf(other, 'path')),
       directory: textOf(fieldOf(other, 'directory')),
+      buildDirectory: textOf(fieldOf(other, 'buildDirectory')),
       requires: textsOf(fieldOf(other, 'requires')),
     })),
     tools: Object.fromEntries(Object.entries(tools).map(([name, jars]) => [name, textsOf(jars)])),

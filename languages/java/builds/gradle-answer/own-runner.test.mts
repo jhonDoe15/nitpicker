@@ -71,18 +71,6 @@ describe('coveredAnswer', () => {
     });
   });
 
-  it('leaves a build that shares a source folder between projects to the Gradle tasks', () => {
-    const { modules, ...answer } = answerOf('/p/app');
-    const sharing = modules.map((module) => ({
-      ...module,
-      sets: module.sets.map((set) => ({ ...set, sourceRoots: ['/p/shared/java'] })),
-    }));
-
-    expect(coveredAnswer('/p', {}, () => ({ ...answer, modules: sharing }))).toEqual({
-      left: ':p compiles a source folder outside its own folder',
-    });
-  });
-
   it('leaves a project that does not compile to the Gradle tasks, which report why', () => {
     const covered = coveredAnswer('/p', {}, () => {
       throw new Error('Compilation failed');

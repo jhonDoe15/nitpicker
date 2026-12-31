@@ -31,6 +31,10 @@ export type AnsweredDependency = {
 };
 /** What Gradle answered about a module, which a Maven module reads from its POM instead. */
 export type AnsweredParts = {
+  /** The checked folder, from which the reports of an answered module name its files. */
+  readonly projectRoot: string;
+  /** The build folders of every project of the build. */
+  readonly buildFolders: readonly string[];
   readonly sets: readonly AnsweredSet[];
   readonly otherSets: readonly SourceFolders[];
   readonly writtenFolders: readonly string[];

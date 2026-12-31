@@ -8,7 +8,6 @@ import { toolCoordinates } from '../../maven/programs/tool-coordinates.mts';
 import { withoutTestTools } from '../../maven/quick/maven-quick.mts';
 import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
 import { fieldOf, messageOf } from '../../../../shared/values/readers.mts';
-import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import { askGradle } from './ask-gradle.mts';
 import type { AnsweredModule, GradleAnswer } from './read-answer.mts';
 
@@ -39,21 +38,11 @@ function holdsOtherLanguages({ sets }: AnsweredModule): boolean {
   );
 }
 
-function sharesSources({ directory, sets }: AnsweredModule): boolean {
-  return sets.some(({ sourceRoots }) =>
-    sourceRoots.some((root) => !isInsideDirectory(directory, root)),
-  );
-}
-
 function uncovered({ modules }: GradleAnswer): string | undefined {
   const other = modules.find(holdsOtherLanguages);
-  if (other !== undefined) {
-    return `${other.path} holds classes of a language other than Java`;
-  }
-  const sharing = modules.find(sharesSources);
-  return sharing === undefined
+  return other === undefined
     ? undefined
-    : `${sharing.path} compiles a source folder outside its own folder`;
+    : `${other.path} holds classes of a language other than Java`;
 }
 
 export function leftToGradle(reason: string): { readonly tool: string; readonly message: string } {

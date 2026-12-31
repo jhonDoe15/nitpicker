@@ -18,7 +18,10 @@ const SETS = [{ name: 'main' }];
 const AWAITILITY = '/jars/awaitility-4.2.2.jar';
 
 function analyzed(root: string, fields: Readonly<Record<string, unknown>>) {
-  const [only] = answeredModules({ projectRoot: root, modules: [moduleOf(fields)] }, {});
+  const [only] = answeredModules(
+    { projectRoot: root, modules: [moduleOf(fields)], others: [] },
+    {},
+  );
   if (only === undefined) {
     throw new Error('no module');
   }

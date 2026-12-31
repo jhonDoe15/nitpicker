@@ -172,7 +172,8 @@ def writeBuildFacts = { Project project ->
         insideAnalysisRoot(it.projectDir) && !it.plugins.hasPlugin('java')
     }
     new File(answerFolder, 'other-projects.json').setText(json(withoutJava.collect {
-        [path: it.path, directory: it.projectDir.absolutePath, requires: requiredProjects(it)]
+        [path: it.path, directory: it.projectDir.absolutePath, requires: requiredProjects(it),
+            buildDirectory: it.layout.buildDirectory.get().asFile.absolutePath]
     }), 'UTF-8')
 }
 

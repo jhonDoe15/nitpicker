@@ -59,7 +59,7 @@ function prepared(
   options: MavenPresetOptions,
 ): Prepared {
   const { policy = {}, environment = runnerEnvironment() } = options;
-  const everything = answeredModules({ projectRoot, modules: answer.modules }, environment);
+  const everything = answeredModules({ projectRoot, ...answer }, environment);
   const reactor = everything.map(({ module }) => module);
   const scope = mavenScope<ScopeModule>({
     modules: [...reactor, ...answer.others.map(withoutCode)],

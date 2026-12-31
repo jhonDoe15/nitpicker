@@ -55,7 +55,7 @@ function flagged(modules: readonly ModuleReport[], flag: string): boolean {
   return modules.some(({ manifest }) => manifest[flag] === true);
 }
 
-function mergeManifests(modules: readonly ModuleReport[]): JavaManifest {
+export function mergeManifests(modules: readonly ModuleReport[]): JavaManifest {
   const declared = MERGED_LISTS.filter((list) =>
     modules.some(({ manifest }) => Array.isArray(manifest[list])),
   );
