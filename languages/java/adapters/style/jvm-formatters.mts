@@ -48,11 +48,11 @@ export const JAVA_FORMATTERS: Readonly<Record<string, JavaFormatter>> & {
 
 /** The version of the style's formatter that runs: the project's own, or the one nitpicker pins. */
 export function formatterVersion(
-  style: string,
+  style: string | undefined,
   pinned: Pinned,
   version: string | undefined,
 ): string | undefined {
-  const formatter = JAVA_FORMATTERS[style];
+  const formatter = JAVA_FORMATTERS[style ?? 'google'];
   return formatter === undefined ? undefined : (version ?? pinned[formatter.pin]);
 }
 

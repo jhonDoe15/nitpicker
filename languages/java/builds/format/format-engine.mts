@@ -90,7 +90,7 @@ function argumentsOf(
     ...['--out', lists.out],
     ...['--left', lists.left],
     ...(jdk === undefined ? [] : ['--formatter-jdk', String(jdk)]),
-    ...(JAVA_FORMATTERS[style]?.flags ?? []),
+    ...textsOf(fieldOf(JAVA_FORMATTERS[style], 'flags')),
     ...flags,
     ...(task === 'replace' ? ['--replace'] : []),
   ];

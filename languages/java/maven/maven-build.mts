@@ -100,7 +100,7 @@ function analyzeAll({ analyzed, policy, kotlin, work, ...shared }: AnalyzeReques
     indentation,
     formatterFlags,
     formatterVersion: formatterVersion(
-      policy.javaStyle ?? 'google',
+      policy.javaStyle,
       shared.pinned,
       javaFormatterSettings(policy.conventions).version,
     ),

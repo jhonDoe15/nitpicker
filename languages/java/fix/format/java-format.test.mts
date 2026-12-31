@@ -51,8 +51,8 @@ describe('javaFormat', () => {
           passed.push(readFileSync(file, 'utf8'));
           writeFileSync(file, 'formatter\n');
         }
-        const stderr = status === 0 ? '' : `${String(files[0])}:1:1: error: bad`;
-        return { status, stdout: '', stderr };
+        const named = status === 1 ? `${String(files[0])}:1:1: error: bad` : 'no such option';
+        return { status, stdout: '', stderr: status === 0 ? '' : named };
       },
     });
     const result = format(new Map(names.map((name) => [name, `source of ${name}\n`])));
@@ -81,6 +81,12 @@ describe('javaFormat', () => {
 
   it('names a file that neither can format', () => {
     expect(formatWithEngine(['A.java', 'BLeft.java'], 1).unformattable).toEqual(['BLeft.java']);
+  });
+
+  it('fails with what the formatter said when that names no file', () => {
+    expect(() => formatWithEngine(['BLeft.java'], 2)).toThrow(
+      'google-java-format failed with exit code 2: no such option',
+    );
   });
 });
 

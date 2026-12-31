@@ -90,15 +90,14 @@ function leftByEngine(
   formatter: Pick<JavaFormatPlan, 'style' | 'version' | 'flags' | 'java'>,
   { directory, entries, environment }: Workspace,
 ): Entry[] {
-  const files = new Map(
-    entries.map((entry) => [containedPath(directory, entry.relative), entry] as const),
-  );
+  const pathOf = ({ relative }: Entry): string => containedPath(directory, relative);
   const { left } = javaFormatOnEngine(
-    { ...formatter, files: [...files.keys()], task: 'replace' },
+    { ...formatter, files: entries.map(pathOf), task: 'replace' },
     environment,
     { log: process.stderr },
   );
-  return left.flatMap((file) => files.get(file) ?? []);
+  const leftFiles = new Set(left);
+  return entries.filter((entry) => leftFiles.has(pathOf(entry)));
 }
 
 function writtenAgain(directory: string, left: readonly Entry[]): string[] {
