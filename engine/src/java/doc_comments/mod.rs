@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 
 use scopes::Scopes;
 use tokens::Kind;
+pub use tokens::spaced_as_javascript;
 
 fn comments(source: &str) -> Vec<Value> {
     let (code, docs) = tokens::read(source);

@@ -4,7 +4,7 @@ import { inModule } from '../../builds/paths/module-path.mts';
 import { kotlinModules, readKotlinMetrics } from '../kotlin/kotlin-metrics.mts';
 import { outerClass, packageOf } from '../../ingest/class-names.mts';
 import { parseJdeps } from '../metrics/java-coupling.mts';
-import { readDeclarations } from '../review-rules/source-declarations.mts';
+import { declarationsByEngine, readDeclarations } from '../review-rules/source-declarations.mts';
 import type {
   ClassEdge,
   ClassEntry,
@@ -15,6 +15,11 @@ import type {
 } from '../domain/domain-types.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
 import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+
+type Sources = {
+  readonly projectRoot: string;
+  readonly answered: ReadonlyMap<string, unknown>;
+};
 
 type ProjectRead = {
   readonly project: ClassProject;
@@ -46,17 +51,18 @@ function isInside(projectRoot: string, root: string): boolean {
   return full === base || full.startsWith(base + path.sep);
 }
 
+function rootsInside(projectRoot: string, project: ClassProject): string[] {
+  return [...project.sourceRoots, ...(project.kotlinSourceRoots ?? [])].filter((root) =>
+    isInside(projectRoot, root),
+  );
+}
+
 function sourceFileReader(
-  projectRoot: string,
+  { projectRoot, answered }: Sources,
   project: ClassProject,
 ): (name: string) => string | undefined {
   const kotlin = kotlinModules(readKotlinMetrics(project.reportRoot));
-  const declared = readDeclarations(
-    projectRoot,
-    [...project.sourceRoots, ...(project.kotlinSourceRoots ?? [])].filter((root) =>
-      isInside(projectRoot, root),
-    ),
-  );
+  const declared = readDeclarations(projectRoot, rootsInside(projectRoot, project), answered);
   return (name) => {
     const module = kotlin.moduleOf.get(name);
     const file = module === undefined ? undefined : kotlin.fileOf.get(module);
@@ -64,7 +70,7 @@ function sourceFileReader(
   };
 }
 
-function readProject(projectRoot: string, project: ClassProject): ProjectRead {
+function readProject(sources: Sources, project: ClassProject): ProjectRead {
   const names = [
     ...new Set(
       readFileSync(reportFiles(project).classes, 'utf8')
@@ -73,7 +79,7 @@ function readProject(projectRoot: string, project: ClassProject): ProjectRead {
         .map(outerClass),
     ),
   ];
-  const fileOf = sourceFileReader(projectRoot, project);
+  const fileOf = sourceFileReader(sources, project);
   const classes = names.flatMap((name) => {
     const file = fileOf(name);
     return file === undefined
@@ -135,7 +141,10 @@ export function readClassGraph(
   projectRoot: string,
   projects: readonly ClassProject[],
 ): ResolvedGraph {
-  const read = projects.filter(isComplete).map((project) => readProject(projectRoot, project));
+  const complete = projects.filter(isComplete);
+  const roots = complete.flatMap((project) => rootsInside(projectRoot, project));
+  const sources = { projectRoot, answered: declarationsByEngine(projectRoot, roots) };
+  const read = complete.map((project) => readProject(sources, project));
   const resolver = classResolver(read);
   const edges = read.flatMap(({ project }) => projectEdges(project, resolver));
   return {

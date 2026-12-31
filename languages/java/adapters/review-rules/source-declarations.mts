@@ -2,6 +2,10 @@ import { lineAt } from '../../../../shared/conventions/lines.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { blankLiterals, packageOf, pathInside, sourceFilesUnder } from './java-sources.mts';
+import {
+  answeredByEngine,
+  type EngineAnnotationOptions,
+} from '../../builds/jar-annotations/engine/engine-annotations.mts';
 
 type Declared = { readonly line: number; readonly entryPoint: boolean };
 type DeclaredEntry = readonly [string, Declared];
@@ -108,6 +112,22 @@ function declarationsIn(file: string): DeclaredEntry[] {
   return [...classes, ...(kotlin ? facadeOf(file, raw, { text, depths, qualify }) : [])];
 }
 
+export function declarationsByEngine(
+  projectRoot: string,
+  roots: readonly string[],
+  hooks?: EngineAnnotationOptions,
+): ReadonlyMap<string, unknown> {
+  const items = sourcesUnder(projectRoot, roots).filter((file) => file.endsWith('.java'));
+  const request = { command: 'java-declarations', flag: '--files', items };
+  return answeredByEngine({ ...request, unread: 'the Java declarations' }, hooks);
+}
+
+function sourcesUnder(projectRoot: string, roots: readonly string[]): string[] {
+  return [...new Set(roots)].flatMap((root) =>
+    sourceFilesUnder(pathInside(projectRoot, root), SOURCE_EXTENSIONS),
+  );
+}
+
 function hasBody(text: string, from: number): boolean {
   return /^[^;{]*\{/u.test(text.slice(from));
 }
@@ -125,14 +145,14 @@ export function mainMethodLines(raw: string): [number, number][] {
 export function readDeclarations(
   projectRoot: string,
   roots: readonly string[],
+  answered: ReadonlyMap<string, unknown> = declarationsByEngine(projectRoot, roots),
 ): Map<string, Declared & { readonly file: string }> {
   const declarations = new Map<string, Declared & { readonly file: string }>();
-  const files = [...new Set(roots)].flatMap((root) =>
-    sourceFilesUnder(pathInside(projectRoot, root), SOURCE_EXTENSIONS),
-  );
+  const files = sourcesUnder(projectRoot, roots);
   const found = files.flatMap((file) => {
     const relative = path.relative(projectRoot, file).replaceAll('\\', '/');
-    return declarationsIn(file).map(([className, declared]): FileDeclaration => [
+    const read = (answered.get(file) as DeclaredEntry[] | undefined) ?? declarationsIn(file);
+    return read.map(([className, declared]): FileDeclaration => [
       className,
       { ...declared, file: relative },
     ]);

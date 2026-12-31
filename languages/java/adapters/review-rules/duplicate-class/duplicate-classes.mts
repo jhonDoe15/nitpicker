@@ -1,7 +1,7 @@
 import { DUPLICATE_CLASS_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { EXCEPTION_HINT, allowedForm } from '../../../../../shared/policy.mts';
 import { outerClass } from '../../../ingest/class-names.mts';
-import { readDeclarations } from '../source-declarations.mts';
+import { declarationsByEngine, readDeclarations } from '../source-declarations.mts';
 import type { ReadProject } from '../test-only/test-only-classes.mts';
 import { classFinding, type ClassFinding } from '../whole-build/class-finding.mts';
 
@@ -69,6 +69,10 @@ function finding({ className, runner, at, other }: Placed): ClassFinding {
   );
 }
 
+function rootsOf({ sourceRoots, kotlinSourceRoots }: Module): string[] {
+  return [...sourceRoots, ...kotlinSourceRoots];
+}
+
 export function readDuplicateClassFindings(
   projectRoot: string,
   projects: readonly ReadProject[],
@@ -76,11 +80,10 @@ export function readDuplicateClassFindings(
   const pairs = pairsIn(
     projects.map((project) => ({ ...project, classes: new Set(project.classes.map(outerClass)) })),
   );
+  const modules = [...new Set(pairs.flatMap(({ copies }) => copies))];
+  const answered = declarationsByEngine(projectRoot, modules.flatMap(rootsOf));
   const declared = new Map(
-    [...new Set(pairs.flatMap(({ copies }) => copies))].map((module) => [
-      module,
-      readDeclarations(projectRoot, [...module.sourceRoots, ...module.kotlinSourceRoots]),
-    ]),
+    modules.map((module) => [module, readDeclarations(projectRoot, rootsOf(module), answered)]),
   );
   return pairs
     .flatMap((pair) => placed(pair, (module, name) => declared.get(module)?.get(name)))

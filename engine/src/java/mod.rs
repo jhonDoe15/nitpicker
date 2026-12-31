@@ -9,6 +9,7 @@ pub mod class_graph;
 pub mod class_usage;
 pub mod context;
 pub mod cpd;
+pub mod declarations;
 pub mod design_facts;
 pub mod doc_comments;
 pub mod effects;
