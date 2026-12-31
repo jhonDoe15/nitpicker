@@ -35,7 +35,7 @@ type PitOptions = SpawnSettings & {
   /** One test task of several, or of a Gradle build: its test classes, history file and report subfolder. */
   readonly task?: PitTask | undefined;
 };
-export type PitTask = {
+type PitTask = {
   readonly tests: readonly string[];
   readonly history: string;
   readonly part: string;

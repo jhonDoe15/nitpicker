@@ -26,7 +26,8 @@ export function wantedTools(policy: JavaPolicy): Record<string, readonly string[
   const { version } = javaFormatterSettings(policy.conventions);
   const all = toolCoordinates(pinned);
   const mutationOff = policy['mutationOff'] === true;
-  const used = policy.quick === true ? withoutTestTools(all) : withoutPitTools(all, { mutationOff });
+  const used =
+    policy.quick === true ? withoutTestTools(all) : withoutPitTools(all, { mutationOff });
   const tools = Object.entries(used).map(([name, { coordinates }]) => ({ name, coordinates }));
   return Object.fromEntries(
     [...tools, ...formatTool(policy.javaStyle, pinned, version), ...hostAsmTool(pinned)].map(

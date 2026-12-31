@@ -29,7 +29,7 @@ export type AnsweredModule = {
   readonly unaffected?: boolean;
   readonly tests?: AnsweredTests | undefined;
 };
-export type AnsweredTests = {
+type AnsweredTests = {
   readonly tasks: readonly {
     readonly name: string;
     readonly results: string;
@@ -38,7 +38,7 @@ export type AnsweredTests = {
   }[];
   readonly archunit: string[];
 };
-export type MutationFacts = {
+type MutationFacts = {
   readonly tests: string[];
   readonly classpath: string[];
   readonly jvmArgs: string[];

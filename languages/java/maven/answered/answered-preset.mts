@@ -125,7 +125,9 @@ export function runAnsweredPreset(
     );
     return {
       ...finished,
-      gradlePaths: Object.fromEntries(answer.modules.map((module) => [module.directory, module.path])),
+      gradlePaths: Object.fromEntries(
+        answer.modules.map((module) => [module.directory, module.path]),
+      ),
       complete: finished.complete && isOneProjectBuild(projectRoot, answer.modules.length),
       unseenModules: finished.unseenModules || isPartOfLargerBuild(projectRoot),
     };

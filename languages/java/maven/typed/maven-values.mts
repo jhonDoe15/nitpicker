@@ -46,7 +46,10 @@ export type AnsweredParts = {
   /** What PIT needs of each test task, in place of the module's one test class path. */
   readonly mutationRuns?: readonly MutationRun[] | undefined;
   /** The test source sets no test task runs. */
-  readonly unrunTestSets?: readonly { readonly name: string; readonly sourceRoots: readonly string[] }[];
+  readonly unrunTestSets?: readonly {
+    readonly name: string;
+    readonly sourceRoots: readonly string[];
+  }[];
 };
 export type MavenModule = ModuleLayout &
   JacocoSettings & {

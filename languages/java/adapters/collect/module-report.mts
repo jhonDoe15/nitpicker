@@ -33,7 +33,11 @@ type ReportOptions = ReportPolicy & {
 };
 
 /** A finding about a whole module, named as the Gradle tasks name it: by its project path, not its folder. */
-function inModule(finding: JavaFinding, prefix: string, gradlePath: string | undefined): JavaFinding {
+function inModule(
+  finding: JavaFinding,
+  prefix: string,
+  gradlePath: string | undefined,
+): JavaFinding {
   if (gradlePath === undefined || finding.path !== '.') {
     return prefixedFinding(finding, prefix);
   }
