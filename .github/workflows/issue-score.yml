@@ -19,7 +19,8 @@ jobs:
       !contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) ||
       startsWith(github.event.label.name, 'impact: ') ||
       startsWith(github.event.label.name, 'size: ') ||
-      startsWith(github.event.label.name, 'confidence: ')
+      startsWith(github.event.label.name, 'confidence: ') ||
+      startsWith(github.event.label.name, 'code: ')
     concurrency:
       group: ${{ github.workflow }}
       cancel-in-progress: true
