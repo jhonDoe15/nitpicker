@@ -163,10 +163,11 @@ fn unsafe_wildcard_follows_declarations_of_other_files() {
 }
 
 /// A source class whose parameter has no bound but `Object` can take any `? super` argument, so the generic calls and
-/// `null`s around it are answered; a bounded one is still checked.
+/// `null`s around it are answered; one bounded by another type variable is still checked, and so is a local class
+/// that shares its name, whose file goes back to Error Prone.
 #[test]
 fn unsafe_wildcard_answers_source_classes_without_bounds() {
-    check("source-open", None, &[]);
+    check("source-open", None, &["w/Shadowed.java"]);
 }
 
 #[test]

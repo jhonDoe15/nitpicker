@@ -1352,15 +1352,7 @@ impl<'a> Resolver<'a> {
             .filter(|child| child.kind() == "type_parameters")
             .flat_map(children)
             .filter(|child| child.kind() == "type_parameter")
-            .map(|parameter| {
-                children(parameter)
-                    .into_iter()
-                    .filter(|part| part.kind() == "type_bound")
-                    .all(|bound| {
-                        named_children(bound).len() == 1
-                            && matches!(self.bound(parameter), Type::Class(name, _) if name == "java.lang.Object")
-                    })
-            })
+            .map(|parameter| children(parameter).iter().all(|part| part.kind() != "type_bound"))
             .collect()
     }
 

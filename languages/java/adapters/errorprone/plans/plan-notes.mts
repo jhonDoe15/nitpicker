@@ -47,15 +47,16 @@ function handBackMessage(record: unknown, set: string, root: string): string | u
   const entries = listOf(fieldOf(record, 'handedBack')).map((entry) => {
     const file = textOf(fieldOf(entry, 'file') ?? '');
     const shown = root === '' ? file : path.relative(root, file).split(path.sep).join('/');
-    return `${shown} (${textsOf(fieldOf(entry, 'checks')).join(', ')})`;
+    return `${shown} (${checksText(textsOf(fieldOf(entry, 'checks')))})`;
   });
   if (entries.length === 0) {
     return undefined;
   }
   const hidden = entries.length - SHOWN_FILES;
   const more = hidden > 0 ? ` and ${String(hidden)} more` : '';
+  const files = entries.length === 1 ? 'file' : 'files';
   return (
-    `${NOT_CHECKED_PREFIX}some Error Prone checks in ${String(entries.length)} files of ${set}, because the engine ` +
+    `${NOT_CHECKED_PREFIX}some Error Prone checks in ${String(entries.length)} ${files} of ${set}, because the engine ` +
     `cannot check them exactly and Error Prone did not start: ${entries.slice(0, SHOWN_FILES).join(', ')}${more}.`
   );
 }

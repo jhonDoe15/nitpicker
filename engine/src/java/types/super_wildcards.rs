@@ -6,7 +6,7 @@
 use super::classfile::{self, Member};
 use super::index::TypeIndex;
 use super::model::Type;
-use super::scope::{FileScope, Resolver};
+use super::scope::{FileScope, Resolver, TYPE_DECLARATIONS};
 use super::wildcard_names::ClassFileNames;
 use crate::engine::source::Up;
 use crate::engine::source::{SourceFile, named_children, walk};
@@ -600,8 +600,27 @@ fn argument_position(list: tree_sitter::Node, argument: tree_sitter::Node) -> Op
         .position(|part| part.id() == argument.id())
 }
 
-/// Whether the `? super` wildcard is an argument of a generic type whose class is a class file with an unbounded
-/// parameter there, or whose lower bound is a class its parameter's bound cannot be a subtype of.
+/// Whether the file declares a local class of that simple name, which the name may stand for where the resolver
+/// gives the class outside.
+fn declared_locally(node: tree_sitter::Node, file: &SourceFile, name: &str) -> bool {
+    let simple = name.rsplit('.').next().unwrap_or(name);
+    let mut root = node;
+    while let Some(parent) = root.up() {
+        root = parent;
+    }
+    let mut found = false;
+    walk(root, |part| {
+        found |= TYPE_DECLARATIONS.contains(&part.kind())
+            && crate::engine::source::ancestor(part, &["block", "constructor_body"]).is_some()
+            && part
+                .child_by_field_name("name")
+                .is_some_and(|own| file.text_of(own) == simple);
+    });
+    found
+}
+
+/// Whether the `? super` wildcard is an argument of a generic type whose class has an unbounded parameter there, or
+/// whose lower bound is a class its parameter's bound cannot be a subtype of.
 fn wildcard_is_safe(resolver: &Resolver, classes: &Indexed, wildcard: tree_sitter::Node) -> bool {
     let Some(list) = wildcard.up().filter(|parent| parent.kind() == "type_arguments") else {
         return false;
@@ -613,6 +632,9 @@ fn wildcard_is_safe(resolver: &Resolver, classes: &Indexed, wildcard: tree_sitte
     let (Some(Type::Class(name, _)), Some(position)) = (named, argument_position(list, wildcard)) else {
         return false;
     };
+    if declared_locally(wildcard, resolver.file, &name) {
+        return false;
+    }
     written_is_safe(&name, position, classes) || written_lower_is_safe(resolver, classes, &name, position, wildcard)
 }
 
