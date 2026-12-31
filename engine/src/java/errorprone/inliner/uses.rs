@@ -7,6 +7,7 @@ use super::super::returns::referenced;
 use super::api::{Unknown, marked};
 use crate::engine::source::Up;
 use crate::engine::source::children;
+use crate::java::helpers::constructor_call;
 use crate::java::types::expr::Call;
 use crate::java::types::model::Method;
 use std::collections::HashSet;
@@ -20,13 +21,6 @@ pub enum Target {
     /// A method reference that may stand for any of these members, some with an annotation named `InlineMe`.
     Candidates(Vec<(String, Method)>),
     None,
-}
-
-fn starts_with_delegation(body: Node) -> bool {
-    children(body)
-        .into_iter()
-        .find(|part| part.is_named() && !part.kind().ends_with("comment"))
-        .is_some_and(|first| first.kind() == "explicit_constructor_invocation")
 }
 
 /// The class declaration around a node, from the node itself up.
@@ -194,7 +188,7 @@ pub fn target(context: &Context, node: Node) -> Result<Target, Unknown> {
                 .and_then(|body| body.up())
                 .is_some_and(|class| class.kind() == "class_declaration");
             let body = node.child_by_field_name("body");
-            if in_class && body.is_some_and(|body| !starts_with_delegation(body)) {
+            if in_class && body.is_some_and(|body| !constructor_call(body).is_some()) {
                 failing(resolver.resolve_implicit_super(node))
             } else {
                 Ok(Target::None)

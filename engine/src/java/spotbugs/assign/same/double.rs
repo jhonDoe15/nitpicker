@@ -15,6 +15,7 @@ use super::super::flow::values::Val;
 use super::super::flow::{Put, Walk};
 use super::Found;
 use crate::engine::source::{named_children, walk};
+use crate::java::helpers::{constructor_call, is_this_call};
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::flag;
 use std::collections::{HashMap, HashSet};
@@ -42,13 +43,16 @@ fn steps<'a>(node: Node<'a>, initializers: &[Node<'a>], out: &mut Vec<Step<'a>>)
     };
     match node.kind() {
         "constructor_body" => {
-            let mut parts = named_children(node).into_iter().peekable();
-            let delegation = parts.next_if(|part| part.kind() == "explicit_constructor_invocation");
-            out.extend(delegation.map(Step::Statement));
-            if !delegation.is_some_and(|call| {
-                call.child_by_field_name("constructor")
-                    .is_some_and(|called| called.kind() == "this")
-            }) {
+            let mut parts = named_children(node);
+            let call = constructor_call(node);
+            if let Some(at) = parts
+                .iter()
+                .position(|part| part.kind() == "explicit_constructor_invocation")
+            {
+                parts.drain(..at).for_each(|part| steps(part, initializers, out));
+                out.push(Step::Statement(parts.remove(0)));
+            }
+            if !call.is_some_and(is_this_call) {
                 for initializer in initializers {
                     match initializer.kind() {
                         "field_declaration" => out.extend(
@@ -61,7 +65,7 @@ fn steps<'a>(node: Node<'a>, initializers: &[Node<'a>], out: &mut Vec<Step<'a>>)
                     }
                 }
             }
-            parts.for_each(|part| steps(part, initializers, out));
+            parts.into_iter().for_each(|part| steps(part, initializers, out));
         }
         "block" | "switch_block_statement_group" => named_children(node)
             .into_iter()

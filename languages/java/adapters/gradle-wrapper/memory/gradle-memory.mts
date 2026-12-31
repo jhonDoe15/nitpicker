@@ -11,7 +11,7 @@ type Machine = { readonly slots?: number; readonly cpus?: number };
 
 const GIB = 1024 ** 3;
 const WORKERS_MAX = /^\s*org\.gradle\.workers\.max\s*[=:]\s*(\d+)\s*$/mu;
-const MEMORY_LOST =
+export const MEMORY_LOST =
   /Gradle build daemon disappeared unexpectedly|java\.lang\.OutOfMemoryError|GC overhead limit exceeded/u;
 
 function projectWorkers(projectRoot: string, environment: Environment): number | undefined {

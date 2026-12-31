@@ -69,9 +69,22 @@ impl FileScope {
                 _ => {}
             }
         }
+        scope.add_imported_modules(file);
         let package = scope.package.clone();
         crate::java::javac::classes::number(file, &package, &mut scope.names);
         scope
+    }
+
+    /// The packages of `import module` come after the `*` imports, which shadow them.
+    fn add_imported_modules(&mut self, file: &SourceFile) {
+        use crate::java::grammar::modules;
+        let imports_base = children(file.tree.root_node())
+            .into_iter()
+            .any(|node| node.kind() == "module_import_declaration" && modules::name(file, node) == "java.base");
+        if imports_base {
+            self.on_demand
+                .extend(modules::JAVA_BASE.iter().map(|package| (*package).to_string()));
+        }
     }
 }
 
@@ -1256,6 +1269,7 @@ impl<'a> Resolver<'a> {
             generic_supers: parent.into_iter().chain(above).collect(),
             package: self.scope.package.clone(),
             type_parameters: self.declared_parameters(declaration),
+            unbounded_parameters: self.unbounded_parameters(declaration),
             is_interface: matches!(kind, "interface_declaration" | "annotation_type_declaration"),
             enum_constants: (kind == "enum_declaration").then(|| constant_count(declaration)),
             permitted: self.permitted(declaration, &own_name, &self.listed(declaration, "permits")),
@@ -1342,6 +1356,16 @@ impl<'a> Resolver<'a> {
                     .find(|c| matches!(c.kind(), "type_identifier" | "identifier"))?;
                 Some((self.file.text_of(named).to_string(), self.bound(parameter)))
             })
+            .collect()
+    }
+
+    fn unbounded_parameters(&self, declaration: Node) -> Vec<bool> {
+        children(declaration)
+            .into_iter()
+            .filter(|child| child.kind() == "type_parameters")
+            .flat_map(children)
+            .filter(|child| child.kind() == "type_parameter")
+            .map(|parameter| children(parameter).iter().all(|part| part.kind() != "type_bound"))
             .collect()
     }
 

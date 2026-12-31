@@ -30,13 +30,13 @@ function linesOfMembers(side: OutlinedWindow, isWanted: (member: Member) => bool
   return new Set(members.flatMap((member) => linesOfMember(member, side.window)));
 }
 
-type Rows = { readonly texts: readonly string[]; readonly holdsLiterals: boolean };
+export type Rows = { readonly texts: readonly string[]; readonly holdsLiterals: boolean };
 
 function isRow(text: string, declared: boolean): boolean {
   return declared || REGISTRATION.test(text) || CALL_OPENING.test(text);
 }
 
-function rowsOf(side: OutlinedWindow): Rows | undefined {
+export function rowsOf(side: OutlinedWindow): Rows | undefined {
   const headers = linesOfMembers(side, ({ kind }) => kind === 'header');
   const declarations = linesOfMembers(side, isRowMember);
   const texts: string[] = [];
@@ -83,9 +83,7 @@ function longestSharedRun(left: readonly string[], right: readonly string[]): nu
   return longest;
 }
 
-export function isDistinctRows(first: OutlinedWindow, second: OutlinedWindow): boolean {
-  const left = rowsOf(first);
-  const right = rowsOf(second);
+export function isDistinctRows(left: Rows | undefined, right: Rows | undefined): boolean {
   if (left === undefined || right === undefined) {
     return false;
   }

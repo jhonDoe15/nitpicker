@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parseXml } from '../../../../shared/ingest/report-records.mts';
 import { coveredByCpd, cpdClones, readCpdFindings } from '../cpd-duplicates.mts';
 
 const roots: string[] = [];
@@ -41,9 +42,14 @@ function project(xml: string) {
 }
 
 describe('a CPD report', () => {
-  it('has no clone for a duplication that names no file', () => {
-    expect(cpdClones('<pmd-cpd><duplication lines="1" tokens="1"/></pmd-cpd>', '.')).toEqual([]);
-  });
+  it.each(['', '<file path="." line="1" endline="1"/>'])(
+    'has no clone for a duplication that names fewer than two files: %s',
+    (files) => {
+      const xml = `<pmd-cpd><duplication lines="1" tokens="1">${files}</duplication></pmd-cpd>`;
+
+      expect(cpdClones(parseXml(xml), '.')).toEqual([]);
+    },
+  );
 
   it('reports both copies when the same block is repeated twice between two files', () => {
     const { root, reportRoot } = project(duplication(2, 2) + duplication(18, 18));

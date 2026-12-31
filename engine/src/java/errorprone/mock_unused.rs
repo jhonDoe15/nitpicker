@@ -237,6 +237,7 @@ fn names_something(node: Node, child: Node) -> bool {
         | "inferred_parameters"
         | "scoped_identifier"
         | "import_declaration"
+        | "module_import_declaration"
         | "package_declaration"
         | "lambda_expression" => node.kind() != "lambda_expression" || field_is("parameters"),
         _ => false,
@@ -266,7 +267,7 @@ fn used_nodes<'t>(context: &Context<'t>, node: Node<'t>, out: &mut Vec<Node<'t>>
                 used_nodes(context, right, out);
             }
         }
-        "import_declaration" | "package_declaration" => {}
+        "import_declaration" | "module_import_declaration" | "package_declaration" => {}
         _ => {
             for child in children(node) {
                 if child.kind() == "identifier" && names_something(node, child) {

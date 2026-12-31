@@ -276,7 +276,7 @@ One model of the code that every language fills from its own parse, so rules tha
 [--packages <file>]` reads the listed
 project-relative files (one per line) and writes the header every engine output starts with, then:
 
-- `handBacks`: `{ file, reason: "unparsed", detail }` for a file it cannot read, that the grammar rejects, that
+- `handBacks`: `{ file, reason: "unparsed", detail }` for a file it cannot read, that the grammar rejects, that imports a module other than `java.base`, that
   nests too deeply or whose path is absolute or leaves the project. Such a file is in no unit, and the package its
   `package` line names (in Rust, the module the file is) gets no `depth` row, so a package is never judged from part
   of its files.

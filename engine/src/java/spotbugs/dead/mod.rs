@@ -36,6 +36,7 @@ use super::{Context, names};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::flow::cfg::{self, Cfg, Exit};
 use crate::java::helpers::{body_children, has_modifier};
+use crate::java::helpers::{constructor_call, is_this_call};
 use crate::java::types::model::flag;
 use std::collections::HashSet;
 use tree_sitter::Node;
@@ -129,7 +130,7 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
                 } else {
                     u16::from(inner(class))
                 };
-                let runs_init = body.is_some_and(|body| !delegates(body));
+                let runs_init = body.is_some_and(|body| !constructor_call(body).is_some_and(is_this_call));
                 Unit {
                     listed,
                     label: names::method(context, own, member, outer().as_deref()),
@@ -247,18 +248,6 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
             handlers: &handlers,
         });
     }
-}
-
-fn delegates(body: Node) -> bool {
-    let first = named_children(body)
-        .into_iter()
-        .find(|part| !part.kind().ends_with("comment"));
-    first.is_some_and(|first| {
-        first.kind() == "explicit_constructor_invocation"
-            && first
-                .child_by_field_name("constructor")
-                .is_some_and(|called| called.kind() == "this")
-    })
 }
 
 /// A method as the compiled code has it: what javac and Lombok put before the written parameters and the body.
