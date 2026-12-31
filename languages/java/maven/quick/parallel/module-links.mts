@@ -6,7 +6,10 @@ import { executionsOf, pluginsOf, textAt } from '../../configuration/pom-element
 import type { MavenModule, ModuleLinks } from '../../typed/maven-values.mts';
 import { runsByTest } from './parallel-plugins.mts';
 
-type LinkedModule = Pick<MavenModule, 'buildDirectory' | 'coordinates' | 'links'>;
+type LinkedModule = Pick<
+  MavenModule,
+  'basedir' | 'buildDirectory' | 'coordinates' | 'links' | 'packaging'
+>;
 
 const SKIPPED_PLUGINS = new Set([
   'com.github.spotbugs:spotbugs-maven-plugin',
@@ -15,8 +18,10 @@ const SKIPPED_PLUGINS = new Set([
   'org.apache.maven.plugins:maven-surefire-plugin',
   'org.jacoco:jacoco-maven-plugin',
 ]);
-const UNRESOLVED_FOLDER = /^\$\{[^}]+\}[\\/]/u;
-const PARENT_FOLDER = /^\.\.(?:[\\/]|$)/u;
+const SEPARATORS = /[\s,:;=]+/u;
+const HOST = /^\/\/[^/]/u;
+const UNRESOLVED_FOLDER = /\$\{[^}]+\}[\\/]/u;
+const PARENT_SEGMENT = /(?:^|[\\/])\.\.(?:[\\/]|$)/u;
 
 function withDescendants(element: XmlElement): XmlElement[] {
   return [element, ...element.children.flatMap(withDescendants)];
@@ -39,16 +44,22 @@ function buildElements(project: XmlElement): XmlElement[] {
   return [...own, ...configured].flatMap(withDescendants);
 }
 
-function outsidePath(text: string, basedir: string): string[] {
-  if (UNRESOLVED_FOLDER.test(text)) {
-    return [text];
-  }
-  if (text.includes('*') || !(path.isAbsolute(text) || PARENT_FOLDER.test(text))) {
-    return [];
-  }
-  const target = path.resolve(basedir, text);
-  const own = target === basedir || isStrictlyInside(basedir, target);
-  return own || path.basename(target) === '.git' ? [] : [target];
+function namesOutside(word: string): boolean {
+  return PARENT_SEGMENT.test(word) || (path.isAbsolute(word) && !word.includes('*'));
+}
+
+function outsidePaths(text: string, basedir: string): string[] {
+  return text
+    .split(SEPARATORS)
+    .filter((word) => !HOST.test(word))
+    .flatMap((word) => {
+      if (UNRESOLVED_FOLDER.test(word)) {
+        return [word];
+      }
+      const target = path.resolve(basedir, word);
+      const own = target === basedir || isStrictlyInside(basedir, target);
+      return !namesOutside(word) || own || path.basename(target) === '.git' ? [] : [target];
+    });
 }
 
 export function moduleLinks(
@@ -63,18 +74,28 @@ export function moduleLinks(
     )
     .filter((artifact) => !requires.includes(artifact));
   const paths = elements.flatMap(({ text }) =>
-    text === undefined ? [] : outsidePath(text.trim(), basedir),
+    text === undefined ? [] : outsidePaths(text, basedir),
   );
   return { artifacts: [...new Set(artifacts)], paths: [...new Set(paths)] };
 }
 
 export function hasHiddenLinks(reactor: readonly LinkedModule[]): boolean {
   const built = new Set(reactor.map(({ coordinates }) => coordinates));
-  const isCheckedInFile = (file: string) =>
-    isFile(file) && !reactor.some(({ buildDirectory }) => isStrictlyInside(buildDirectory, file));
-  return reactor.some(
-    ({ links }) =>
-      links.artifacts.some((artifact) => built.has(artifact)) ||
-      !links.paths.every(isCheckedInFile),
+  const compiled = reactor.filter(({ packaging }) => packaging !== 'pom');
+  const isSharedFile = (file: string) =>
+    isFile(file) &&
+    !compiled.some(
+      ({ basedir, buildDirectory }) =>
+        isStrictlyInside(basedir, file) || isStrictlyInside(buildDirectory, file),
+    );
+  const holdsAnother = compiled.some((outer) =>
+    reactor.some((inner) => isStrictlyInside(outer.basedir, inner.basedir)),
+  );
+  return (
+    holdsAnother ||
+    reactor.some(
+      ({ links }) =>
+        links.artifacts.some((artifact) => built.has(artifact)) || !links.paths.every(isSharedFile),
+    )
   );
 }

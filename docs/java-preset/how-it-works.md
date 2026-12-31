@@ -170,7 +170,9 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   - the project sets its own threads (`.mvn/maven.config` or `MAVEN_ARGS`);
   - a module has a plugin that runs before the tests and is not known to be safe in parallel;
   - a module reads or writes a folder outside itself, or its annotation processor is another module it
-    does not depend on. Maven does not know that order, so a parallel build could use an old file.
+    does not depend on. Maven does not know that order, so a parallel build could use an old file. A single
+    file outside every module that builds classes is fine;
+  - a module that builds classes holds another module in its folder.
 
   When a parallel build fails, it runs again one module at a time, and only that build is reported.
   Code that does not compile is therefore built twice: 17 s instead of 14 s on a project of seven
