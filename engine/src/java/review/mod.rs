@@ -238,10 +238,6 @@ fn read_texts(listed: Vec<Listed>) -> Vec<File> {
         .collect()
 }
 
-fn read_line<T: for<'d> Deserialize<'d>>(line: &str) -> T {
-    serde_json::from_str(line).unwrap_or_else(|problem| args::fail(&format!("java-review: {problem} in {line}")))
-}
-
 /// `java-review --in <file> [--out <file>]`: the first line of the input names the rules, each other line a file.
 pub fn run(rest: &[String]) {
     let mut arguments = Args::new("java-review", rest);
@@ -257,8 +253,8 @@ pub fn run(rest: &[String]) {
     let Some((first, listed)) = lines.split_first() else {
         args::fail("java-review: the input is empty")
     };
-    let Request { checks } = read_line(first);
-    let files = read_texts(listed.par_iter().map(|line| read_line(line)).collect());
+    let Request { checks } = args::json("java-review", first);
+    let files = read_texts(listed.par_iter().map(|line| args::json("java-review", line)).collect());
     let rows = review(&files, &checks);
     let mut sink = args::sink(out.as_deref());
     crate::cli::typescript::write_header(&mut sink, "java-review");

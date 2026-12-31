@@ -12,7 +12,7 @@ use super::exceptions::sentence::Entry;
 use super::identity::hash;
 use super::rows::Row;
 use crate::engine::collation::locale_compare;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
@@ -40,23 +40,26 @@ pub struct Package {
 }
 
 /// A name one module takes from another, with the name it has here when that is another one.
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Name {
     pub name: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alias: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Import {
     pub from: String,
     pub to: String,
     pub names: Vec<Name>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub reexport: bool,
     /// It may not run, as a `require` in a branch.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub conditional: bool,
     /// It names the module without importing it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub reference: bool,
     #[serde(skip)]
     pub role: Role,

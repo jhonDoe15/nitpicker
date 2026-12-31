@@ -68,3 +68,12 @@ fn an_annotation_list_with_a_target_ends_at_its_bracket() {
         ["const x"]
     );
 }
+
+#[test]
+fn a_kotlin_type_holds_its_companion_before_the_objects_in_it() {
+    let source = "class K {\n  object O { const val P = 1 }\n  companion object { const val Q = 2 }\n}\n";
+    assert_eq!(
+        found(source, true, Nested::Read),
+        ["class K", "const K.Q", "const K.O.P"]
+    );
+}

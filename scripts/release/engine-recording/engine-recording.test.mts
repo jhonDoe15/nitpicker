@@ -74,7 +74,7 @@ describe('recordingCalls', () => {
       `${java} --rules _SpotBugs`,
       `${java} --rules _JavacLint`,
       `${java} --rules Checkstyle,CheckstyleLayout4`,
-      'java-reuse --files java-from-root.txt',
+      'java-reuse-rules --in java-reuse-request.txt --out java-reuse-answer.jsonl',
       'context --language java --project engine/tests/fixtures --files java-from-folder.txt',
       'call-sites --language java --project engine/tests/fixtures --files java-from-folder.txt',
       'typescript-lint --files typescript-from-root.txt',
@@ -99,6 +99,10 @@ describe('recordingCalls', () => {
     expect(Object.fromEntries(written)).toEqual({
       'java-from-folder.txt': ['a/A.java'],
       'java-from-root.txt': ['engine/tests/fixtures/a/A.java'],
+      'java-reuse-request.txt': [
+        '{"exceptions":[],"packages":[{"root":""}]}',
+        '{"path":"engine/tests/fixtures/a/A.java","display":"engine/tests/fixtures/a/A.java","module":""}',
+      ],
       'rust-from-folder.txt': ['main.rs'],
       'rust-from-root.txt': ['engine/src/main.rs'],
       'typescript-from-folder.txt': ['core/cli.mts'],

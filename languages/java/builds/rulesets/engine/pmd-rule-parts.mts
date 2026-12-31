@@ -1,6 +1,6 @@
 import { childrenNamed, type XmlElement } from '../../../../../shared/ingest/report-records.mts';
 import type { ResolvedRule } from './pmd-catalog.mts';
-import { PORTED_RULES, UNUSED_SUPPRESSION_RULE } from './ported/pmd-ported-rules.mts';
+import { PORTED_RULES, TUNED_RULES, UNUSED_SUPPRESSION_RULE } from './ported/pmd-ported-rules.mts';
 
 export type EngineRule = {
   readonly name: string;
@@ -54,21 +54,23 @@ const QUOTED_SECTION = /\\Q(?<literal>[\s\S]*?)(?:\\E|$)/gu;
 const REGEX_SPECIAL = /[$()*+.?[\\\]^{|}]/gu;
 
 function propertyElements(element: XmlElement): XmlElement[] {
-  return childrenNamed(element, 'properties').flatMap((group) => childrenNamed(group, 'property'));
+  return childrenNamed(element, 'properties').flatMap((group) => {
+    const named = childrenNamed(group, 'property');
+    const names = named.map(({ attrs }) => attrs['name']);
+    return named.filter(({ attrs }, at) => names.indexOf(attrs['name']) === at);
+  });
 }
 
 function valueOf(property: XmlElement): string {
-  return property.attrs['value'] ?? childrenNamed(property, 'value')[0]?.text ?? '';
+  return childrenNamed(property, 'value')[0]?.text ?? property.attrs['value'] ?? '';
 }
 
 function ruleProperties({ definition, overrides }: ResolvedRule): Map<string, RuleProperty> {
   const properties = new Map<string, RuleProperty>();
-  for (const element of [definition, ...overrides]) {
-    for (const property of propertyElements(element)) {
-      const name = property.attrs['name'] ?? '';
-      const type = properties.get(name)?.type || (property.attrs['type'] ?? '');
-      properties.set(name, { type, value: valueOf(property) });
-    }
+  for (const property of [definition, ...overrides].flatMap(propertyElements)) {
+    const name = property.attrs['name'] ?? '';
+    const type = properties.get(name)?.type || (property.attrs['type'] ?? '');
+    properties.set(name, { type, value: valueOf(property) });
   }
   return properties;
 }
@@ -177,10 +179,13 @@ function portRuleOnPmd(rule: ResolvedRule): string | undefined {
   if (!rule.source.startsWith(SHIPPED_CATEGORY)) {
     return 'its class does not come from a shipped category';
   }
-  const changed =
-    overriddenMessage(rule) !== undefined ||
-    overriddenProperties(rule).some(({ attrs }) => attrs['name'] !== SUPPRESS_QUERY);
-  return changed ? 'an override changes its message or properties' : undefined;
+  if (overriddenMessage(rule) !== undefined) {
+    return 'an override changes its message';
+  }
+  const changed = overriddenProperties(rule).some(({ attrs }) => attrs['name'] !== SUPPRESS_QUERY);
+  return changed && !TUNED_RULES.has(portOf(rule))
+    ? 'an override changes its properties'
+    : undefined;
 }
 
 /**

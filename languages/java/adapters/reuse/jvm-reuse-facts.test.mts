@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
-import { jvmReuseFacts } from './jvm-reuse-facts.mts';
+import { readReusePart } from './jvm-reuse-facts.mts';
 import {
   createReuseProjects,
   JAVA_ROOT,
@@ -15,7 +15,7 @@ import { readJvmReuse } from './test-support/whole-reuse.mts';
 const { project } = createReuseProjects();
 
 const SINGLE = SINGLE_PROJECT;
-const SKIPPED = { exclude: ['**/Skipped.java'], analyzeGeneratedSources: false };
+const SKIPPED = { exclude: ['**/Skipped.java'] };
 
 function javaClass(packageName: string, name: string, body: string, imports = ''): string {
   return `package ${packageName};\n\n${imports}public class ${name} {\n${body}}\n`;
@@ -438,7 +438,7 @@ describe('near-duplicate on Java and Kotlin', () => {
   });
 });
 
-describe('jvmReuseFacts', () => {
+describe('readReusePart', () => {
   it('lists the production sources of every module once, skipping build output and excluded files', () => {
     const root = project({
       [`app/${JAVA_ROOT}/shop/App.java`]: javaClass(
@@ -456,9 +456,9 @@ describe('jvmReuseFacts', () => {
       },
     ];
 
-    const facts = jvmReuseFacts(root, { projects, ...SKIPPED });
+    const { usage } = readReusePart(root, { projects, policy: SKIPPED });
 
-    expect([facts.modules, facts.packages, facts.imports]).toEqual([
+    expect([usage.modules, usage.packages, usage.imports]).toEqual([
       [{ file: `app/${JAVA_ROOT}/shop/App.java`, role: 'production', entry: true }],
       [{ root: 'app', published: false }],
       [],

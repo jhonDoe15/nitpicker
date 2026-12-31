@@ -262,6 +262,8 @@ nitpicker-engine files-with-words --request <file> [--out <file>]"),
 nitpicker-engine near-duplicate-search --in <file> --out <file>"),
     internal("near-duplicate-report", "the findings of the near-duplicate rule", "\
 nitpicker-engine near-duplicate-report --in <file> --out <file>"),
+    internal("java-reuse-rules", "copied definitions, names that collide and copies edited apart in Java and Kotlin", "\
+nitpicker-engine java-reuse-rules --in <file> --out <file>"),
     internal("condition-rules", "decided and overlong conditions, misread numbers, branches that do the same", "\
 nitpicker-engine condition-rules --in <file> --out <file>"),
     internal("logic-decide", "answer shared/logic questions with the engine solver, one JSON line each", "\
