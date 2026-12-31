@@ -2,7 +2,7 @@
 
 A replacement string that is built at run time and given to `String.replaceAll`, `String.replaceFirst`,
 `Matcher.replaceAll` or Kotlin `Regex.replace` is an enforceable `pmd/ExpandingReplacement` finding
-(`languages/java/adapters/review-rules/string-calls/`), in the Java and Kotlin presets alike. The replacement
+(`engine/src/java/review/string_calls/replacements.rs`), in the Java and Kotlin presets alike. The replacement
 reads `$1`, `${name}` and `\`, so a `$` or `\` in a namespace, a tenant id or a table name is expanded or throws
 `IllegalArgumentException` instead of being inserted. The rule is read from the main sources of every module and
 printed as a PMD rule, so it runs the same on Gradle and Maven builds. The finding is on the call.

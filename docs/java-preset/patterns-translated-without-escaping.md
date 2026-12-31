@@ -2,7 +2,7 @@
 
 A chain of `replace`, `replaceAll` or `replaceFirst` calls that turns a glob, a regex source or a `LIKE` pattern
 into another pattern language, without escaping the target's metacharacters first, is an enforceable
-`pmd/PatternTranslation` finding (`languages/java/adapters/review-rules/string-calls/`), in the Java and Kotlin
+`pmd/PatternTranslation` finding (`engine/src/java/review/string_calls/translations.rs`), in the Java and Kotlin
 presets alike. A configured value with a `.` in it then matches any character and widens an allow-list, a `$`
 in a table name breaks the generated regex, and a `%` or `_` in the source becomes a `LIKE` wildcard. The rule is
 read from the main sources of every module and printed as a PMD rule, so it runs the same on Gradle and Maven

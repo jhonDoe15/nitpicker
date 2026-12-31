@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseSource } from '../max-value-sums/source/source-file.mts';
-import { sourceRunners } from '../test-support/source-runners.mts';
-import { findAffixChecks } from './affix-calls.mts';
+import { AFFIX_BOUNDARY_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import { sourceRunners, wholeFileRunners } from '../test-support/source-runners.mts';
 
 const { java, kotlin } = sourceRunners({
-  find: findAffixChecks,
-  pick: ({ kind }) => kind,
+  rule: AFFIX_BOUNDARY_RULE,
+  pick: (data) => data['kind'],
   java: {
     file: 'Files.java',
     wrap: (body) =>
@@ -19,6 +18,8 @@ const { java, kotlin } = sourceRunners({
       `hostname: String, domain: String) {\n${body}\n  }\n}\n`,
   },
 });
+
+const whole = wholeFileRunners(AFFIX_BOUNDARY_RULE, 'A');
 
 describe('AffixWithoutBoundary in Java', () => {
   it('reports a prefix, suffix and origin check without a boundary', () => {
@@ -65,7 +66,7 @@ describe('AffixWithoutBoundary in Java', () => {
   it('leaves a Path alone, since Path.startsWith compares whole segments', () => {
     const text =
       'class A {\n  boolean in(Path file, Path base) { return file.startsWith(base); }\n}\n';
-    expect(findAffixChecks(parseSource(text, { file: 'A.java', kotlin: false }))).toEqual([]);
+    expect(whole.java(text)).toEqual([]);
   });
 });
 

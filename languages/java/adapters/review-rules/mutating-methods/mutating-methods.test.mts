@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { useScanner } from '../test-support/temp-projects.mts';
 import { readMutatingMethodFindings as read } from './mutating-methods.mts';
+import { kindOf } from './unchanged-forms.mts';
 
 const scan = useScanner('nitpicker-jvm-mutation-', read);
 
@@ -113,5 +114,11 @@ describe('MutatingMethodInDomain in Kotlin', () => {
 describe('a Kotlin parameter written without a type', () => {
   it('is not judged', () => {
     expect(lines(kotlin('  fun a(items) { items.add("x") }'))).toEqual([]);
+  });
+});
+
+describe('the forms that change nothing', () => {
+  it('refuses a kind it has no words for', () => {
+    expect(() => kindOf('stack')).toThrow('kind stack');
   });
 });

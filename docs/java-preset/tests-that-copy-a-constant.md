@@ -1,8 +1,9 @@
 # Tests that copy a constant
 
 A string or number literal in a test that equals a production constant the test can see is an
-enforceable `pmd/CopiedConstantInTest` finding
-(`languages/java/adapters/review-rules/copied-constants/`), in the Java and Kotlin presets alike.
+enforceable `pmd/CopiedConstantInTest` finding (found by the engine in
+`engine/src/java/review/copied_constants/`, worded in
+`languages/java/adapters/review-rules/copied-constants/`), in the Java and Kotlin presets alike.
 When the constant changes, a test that holds a copy of its value keeps checking the old value, or a
 boundary test (`isValid("x".repeat(65))` next to `MAX_LENGTH = 64`) stops testing the boundary.
 The rule prints as a PMD rule like the other test honesty rules, but nitpicker computes it over the

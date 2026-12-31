@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nullableReturnUses } from './nullable-returns.mts';
-import { MARK, flaggedReport, peers, reported, sample } from './test-support/samples.mts';
+import { MARK, flaggedReport, messages, peers, reported, sample } from './test-support/samples.mts';
 
 describe('NullableReturnUse: the Defects4J shapes', () => {
   it('reports a local that stays null on one path and is copied by the caller', () => {
@@ -60,7 +59,7 @@ public class SubLine {
   }`);
     const { found, marked } = flaggedReport(text);
     expect(found).toEqual(marked);
-    const [message] = nullableReturnUses([{ file: 'Sample.java', text }]).map((use) => use.message);
+    const [message] = messages({ 'Sample.java': text });
     expect(message).toBe(
       [
         '`Sample.getImplicitPrototype` is null-checked by 4 of its 5 callers, and the result',
@@ -204,14 +203,11 @@ ${peers('entry')}
   });
 
   it('names the method, where it returns null, the fix and the exception', () => {
-    const [message] = nullableReturnUses([
-      {
-        file: 'Sample.java',
-        text: sample(
-          `${callee}  int a(String key) { Object value = find(key); return value.hashCode(); }`,
-        ),
-      },
-    ]).map((use) => use.message);
+    const [message] = messages({
+      'Sample.java': sample(
+        `${callee}  int a(String key) { Object value = find(key); return value.hashCode(); }`,
+      ),
+    });
     expect(message).toBe(
       [
         '`Sample.find` returns `null` on line 6 of Sample.java, and other callers check it, and',

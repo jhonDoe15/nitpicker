@@ -119,7 +119,7 @@ fn patterns_report_what_spotbugs_reports() {
     );
     assert_eq!(
         expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(),
-        288
+        303
     );
 }
 
@@ -290,6 +290,19 @@ const INJECTIONS: &[&str] = &[
     "SQL_INJECTION_VERTX",
     "SCALA_SQL_INJECTION_SLICK",
     "SCALA_SQL_INJECTION_ANORM",
+    "CRLF_INJECTION_LOGS",
+    "XPATH_INJECTION",
+    "SPEL_INJECTION",
+    "EL_INJECTION",
+    "SCRIPT_ENGINE_INJECTION",
+    "EXTERNAL_CONFIG_CONTROL",
+    "SMTP_HEADER_INJECTION",
+    "HTTP_PARAMETER_POLLUTION",
+    "BEAN_PROPERTY_INJECTION",
+    "SPRING_FILE_DISCLOSURE",
+    "STRUTS_FILE_DISCLOSURE",
+    "FORMAT_STRING_MANIPULATION",
+    "TRUST_BOUNDARY_VIOLATION",
 ];
 
 #[test]

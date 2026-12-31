@@ -1,9 +1,6 @@
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { MAX_VALUE_RULE } from '../../../catalog/rules/review-rule-names.mts';
-import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
-import { reviewRows } from '../engine-rows/review-rows.mts';
-import type { MainSourceOptions } from '../java-sources.mts';
+import { ruleReader } from '../engine-rows/rule-reader.mts';
 
 type NumberKind = 'int' | 'long';
 
@@ -32,28 +29,16 @@ function maxValueMessage({
   );
 }
 
-export function readMaxValueFindings(
-  projectRoot: string,
-  options: MainSourceOptions,
-  rows = reviewRows(projectRoot, options, [MAX_VALUE_RULE]),
-): ReviewFinding[] {
-  const finding = findingFactory();
-  return rows
-    .filter(({ rule }) => rule === MAX_VALUE_RULE)
-    .map(({ rule, file, kotlin, line, data }) => {
-      const name = textOf(data['name']);
-      const expression = textOf(data['text']);
-      const kind = data['kind'] === 'long' ? 'long' : 'int';
-      return finding({
-        rule,
-        file,
-        line,
-        symbol: name,
-        key: `${file}:${expression}`,
-        message: maxValueMessage({ expression, name, kind, kotlin }),
-      });
-    });
-}
+export const readMaxValueFindings = ruleReader(MAX_VALUE_RULE, ({ file, kotlin, data }) => {
+  const name = textOf(data['name']);
+  const expression = textOf(data['text']);
+  const kind = data['kind'] === 'long' ? 'long' : 'int';
+  return {
+    symbol: name,
+    key: `${file}:${expression}`,
+    message: maxValueMessage({ expression, name, kind, kotlin }),
+  };
+});
 
 export const MAX_VALUE_ALLOWED = maxValueMessage({
   expression: '<start> + <width>',

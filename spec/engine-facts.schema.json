@@ -301,7 +301,6 @@
             },
             "data": {
               "type": "object",
-              "required": ["name"],
               "description": "What the message of the rule names."
             }
           },

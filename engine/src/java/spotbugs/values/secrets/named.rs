@@ -211,7 +211,7 @@ fn derived(context: &Context, node: Node, depth: usize) -> Option<String> {
     let given = arguments(node);
     let listed: Vec<String> = call.method.parameters.iter().map(|kind| kind.erased().name()).collect();
     let on = returns::made_on(context, &call);
-    if let Some(row) = jdk::row(context.resolver.index, &on, &call.method.name, &listed.join(",")) {
+    if let Some(row) = jdk::row(context.resolver.index, &on, &call.method.name, &listed.join(","), None) {
         if row.result.level != Level::Safe || row.result.params.count_ones() != 1 {
             return None;
         }
