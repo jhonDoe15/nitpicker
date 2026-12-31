@@ -175,13 +175,13 @@ function buildReactor(
 }
 
 function builtOutputsOf(
-  { projectRoot, mavenRoot }: MavenRun,
+  { projectRoot, mavenRoot, quick }: MavenRun,
   {
     live,
     reactor,
   }: { readonly live: string | undefined; readonly reactor: ReadModules['reactor'] },
 ): BuiltOutputs | undefined {
-  if (live === undefined || live === projectRoot) {
+  if (!quick || live === undefined || live === projectRoot) {
     return undefined;
   }
   const liveMavenRoot = path.resolve(live, path.relative(projectRoot, mavenRoot));
@@ -200,8 +200,7 @@ function prepare(
   const setup = { ...run, policy, modules: built, effectivePom, work, environment };
   const kotlin = kotlinSetup(setup);
   const since = Date.now() - REPORT_CLOCK_SKEW_MS;
-  const live = run.quick ? policy.liveRoot : undefined;
-  const reused = builtOutputsOf(run, { live, reactor });
+  const reused = builtOutputsOf(run, { live: policy.liveRoot, reactor });
   const build = { ...run, projectRoot: run.mavenRoot, selection: scope.selection, work };
   const { timedOut, failed } = buildReactor(
     { ...build, modules: built, reactor, environment, reruns: testReruns(configs), built: reused },

@@ -1,7 +1,6 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { isStrictlyInside } from '../../../../../shared/filesystem.mts';
-import { MAVEN_REPORT_DIRECTORY, type MavenModule } from '../../typed/maven-values.mts';
+import type { MavenModule } from '../../typed/maven-values.mts';
 
 export type Module = Pick<
   MavenModule,
@@ -22,8 +21,8 @@ export type BuiltRequest = {
   readonly reactor: readonly Module[];
 };
 
-export function demand(holds: boolean): asserts holds {
-  if (!holds) {
+export function demand(evidence: unknown): asserts evidence {
+  if (!evidence) {
     throw new Error('the last compile does not prove these sources');
   }
 }
@@ -37,67 +36,4 @@ export function classOf(source: string, roots: readonly string[]): string {
   const root = roots.find((candidate) => isStrictlyInside(candidate, source));
   demand(root !== undefined);
   return `${path.relative(root, source).slice(0, -'.java'.length)}.class`.split(path.sep).join('/');
-}
-
-function requiredBy(reactor: readonly Module[], module: Module): Set<string> {
-  const requires = new Map(reactor.map((other) => [other.coordinates, other.requires]));
-  const upstream = new Set(module.requires);
-  for (const coordinates of upstream) {
-    requires.get(coordinates)?.forEach((next) => upstream.add(next));
-  }
-  return upstream;
-}
-
-function requireBuiltAfterUpstream(
-  reactor: readonly Module[],
-  builtAt: ReadonlyMap<Module, number>,
-): void {
-  for (const [module, own] of builtAt) {
-    const upstream = requiredBy(reactor, module);
-    for (const [other, time] of builtAt) {
-      demand(!upstream.has(other.coordinates) || !Number.isFinite(time) || own >= time);
-    }
-  }
-}
-
-function ownerOf(reactor: readonly Module[], file: string): Module | undefined {
-  return reactor
-    .filter(({ basedir }) => file === basedir || isStrictlyInside(basedir, file))
-    .toSorted((left, right) => right.basedir.length - left.basedir.length)[0];
-}
-
-export function requireUnchangedSince(
-  request: BuiltRequest,
-  builtAt: ReadonlyMap<Module, number>,
-): void {
-  const { checkout, reactor } = request;
-  const times = [...builtAt.values()].filter((time) => Number.isFinite(time));
-  demand(times.length > 0);
-  requireBuiltAfterUpstream(reactor, builtAt);
-  const oldest = Math.min(...times);
-  const reports = path.dirname(MAVEN_REPORT_DIRECTORY);
-  const skipped = reactor.flatMap(({ basedir, buildDirectory }) => [
-    buildDirectory,
-    path.join(basedir, reports),
-  ]);
-  const pending = [checkout];
-  for (let folder = pending.pop(); folder !== undefined; folder = pending.pop()) {
-    for (const entry of readdirSync(folder, { withFileTypes: true })) {
-      const file = path.join(folder, entry.name);
-      if (skipped.includes(file) || entry.name === '.git') {
-        continue;
-      }
-      const owner = ownerOf(reactor, file);
-      const own = owner === undefined ? undefined : builtAt.get(owner);
-      const limit = own !== undefined && Number.isFinite(own) ? own : oldest;
-      const live = liveOf(request, file);
-      const status = statSync(live);
-      demand(Math.max(status.mtimeMs, status.ctimeMs) <= limit);
-      if (entry.isDirectory()) {
-        pending.push(file);
-      } else {
-        demand(readFileSync(live).equals(readFileSync(file)));
-      }
-    }
-  }
 }

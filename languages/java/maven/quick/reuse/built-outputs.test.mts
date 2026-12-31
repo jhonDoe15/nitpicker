@@ -11,7 +11,7 @@ const MAIN = 'src/main/java/shop';
 const TEST = 'src/test/java/shop';
 const STATUS = 'target/maven-status/maven-compiler-plugin';
 const SOURCE_TIME = 1000;
-const BUILD_TIME = Math.floor(Date.now() / 1000) + 1000;
+const BUILD_TIME = 4_000_000_000;
 
 const roots: string[] = [];
 
@@ -103,11 +103,20 @@ function project() {
 
 type Project = ReturnType<typeof project>;
 
+const PLACED = { discard: expect.any(Function) as unknown };
+
 const STALE: readonly (readonly [string, (made: Project) => void])[] = [
-  ['an edited source', ({ checkout }) => put(path.join(checkout, MAIN, 'Shop.java'), 'edited')],
+  [
+    'an edited source',
+    ({ checkout }) => {
+      put(path.join(checkout, MAIN, 'Shop.java'), 'edited');
+    },
+  ],
   [
     'a source touched after the compile',
-    ({ live }) => put(path.join(live, MAIN, 'Shop.java'), 'class Shop {}', BUILD_TIME + 1),
+    ({ live }) => {
+      put(path.join(live, MAIN, 'Shop.java'), 'class Shop {}', BUILD_TIME + 1);
+    },
   ],
   [
     'a new source',
@@ -116,19 +125,48 @@ const STALE: readonly (readonly [string, (made: Project) => void])[] = [
       put(path.join(live, MAIN, 'Cart.java'), 'class Cart {}');
     },
   ],
-  ['a removed source', ({ checkout }) => rmSync(path.join(checkout, TEST, 'ShopTest.java'))],
-  ['a source only in the checkout', ({ live }) => rmSync(path.join(live, MAIN, 'Shop.java'))],
-  ['a changed pom', ({ checkout }) => put(path.join(checkout, 'pom.xml'), '<project> </project>')],
-  ['changed Maven settings', ({ checkout }) => put(path.join(checkout, '.mvn/maven.config'), '-X')],
+  [
+    'a removed source',
+    ({ checkout }) => {
+      rmSync(path.join(checkout, TEST, 'ShopTest.java'));
+    },
+  ],
+  [
+    'a source only in the checkout',
+    ({ live }) => {
+      rmSync(path.join(live, MAIN, 'Shop.java'));
+    },
+  ],
+  [
+    'a changed pom',
+    ({ checkout }) => {
+      put(path.join(checkout, 'pom.xml'), '<project> </project>');
+    },
+  ],
+  [
+    'changed Maven settings',
+    ({ checkout }) => {
+      put(path.join(checkout, '.mvn/maven.config'), '-X');
+    },
+  ],
   [
     'no compile record',
-    ({ live }) => rmSync(path.join(live, STATUS), { recursive: true, force: true }),
+    ({ live }) => {
+      rmSync(path.join(live, STATUS), { recursive: true, force: true });
+    },
   ],
   [
     'no input list',
-    ({ live }) => rmSync(path.join(live, STATUS, 'compile/default-compile/inputFiles.lst')),
+    ({ live }) => {
+      rmSync(path.join(live, STATUS, 'compile/default-compile/inputFiles.lst'));
+    },
   ],
-  ['a missing class', ({ live }) => rmSync(path.join(live, 'target/classes/shop/Shop.class'))],
+  [
+    'a missing class',
+    ({ live }) => {
+      rmSync(path.join(live, 'target/classes/shop/Shop.class'));
+    },
+  ],
   [
     'a source replaced after the compile',
     ({ live }) => {
@@ -137,15 +175,21 @@ const STALE: readonly (readonly [string, (made: Project) => void])[] = [
   ],
   [
     'a resource removed since the compile',
-    ({ live }) => utimesSync(path.join(live, 'src/main/resources'), BUILD_TIME + 1, BUILD_TIME + 1),
+    ({ live }) => {
+      utimesSync(path.join(live, 'src/main/resources'), BUILD_TIME + 1, BUILD_TIME + 1);
+    },
   ],
   [
     'another compile execution',
-    ({ live }) => put(path.join(live, STATUS, 'compile/extra/createdFiles.lst'), ''),
+    ({ live }) => {
+      put(path.join(live, STATUS, 'compile/extra/createdFiles.lst'), '');
+    },
   ],
   [
     'sources from another generator',
-    ({ live }) => put(path.join(live, 'target/generated-sources/templates/V.java'), 'class V {}'),
+    ({ live }) => {
+      put(path.join(live, 'target/generated-sources/templates/V.java'), 'class V {}');
+    },
   ],
   [
     'a changed file outside the sources',
@@ -165,7 +209,9 @@ const STALE: readonly (readonly [string, (made: Project) => void])[] = [
   ],
   [
     'a class changed after the record',
-    ({ live }) => put(path.join(live, 'target/classes/shop/Shop.class'), 'other', BUILD_TIME + 1),
+    ({ live }) => {
+      put(path.join(live, 'target/classes/shop/Shop.class'), 'other', BUILD_TIME + 1);
+    },
   ],
   [
     'a folder that lost a file since the compile',
@@ -176,10 +222,17 @@ const STALE: readonly (readonly [string, (made: Project) => void])[] = [
       utimesSync(path.join(live, 'config'), BUILD_TIME + 1, BUILD_TIME + 1);
     },
   ],
-  ['a file only in the checkout', ({ checkout }) => put(path.join(checkout, 'lombok.config'), '')],
+  [
+    'a file only in the checkout',
+    ({ checkout }) => {
+      put(path.join(checkout, 'lombok.config'), '');
+    },
+  ],
   [
     'a source without a listed class',
-    ({ live }) => put(path.join(live, STATUS, 'compile/default-compile/createdFiles.lst'), ''),
+    ({ live }) => {
+      put(path.join(live, STATUS, 'compile/default-compile/createdFiles.lst'), '');
+    },
   ],
   [
     'main sources compiled again after the tests',
@@ -200,7 +253,9 @@ const STALE: readonly (readonly [string, (made: Project) => void])[] = [
   ],
   [
     'outputs already in the checkout',
-    ({ checkout }) => put(path.join(checkout, 'target/classes/a'), ''),
+    ({ checkout }) => {
+      put(path.join(checkout, 'target/classes/a'), '');
+    },
   ],
 ];
 
@@ -243,12 +298,16 @@ describe('placeBuiltOutputs', () => {
   it('copies nothing for Kotlin modules, outputs outside the checkout or no sources', () => {
     const made = project();
     const [, module] = made.reactor;
-    const kotlin = mavenModule({ ...module, kotlin: {} as never });
+    const roots = { sourceRoots: [], testSourceRoots: [] };
+    const none = { jdkToolchain: undefined, allOpen: { annotations: [], presets: [] } };
+    const kotlin = mavenModule({ ...module, kotlin: { ...none, ...roots } });
     const outside = mavenModule({ ...module, buildDirectory: path.join(made.live, 'out') });
 
-    for (const reactor of [[kotlin], [outside], [mavenModule({ basedir: made.checkout })]]) {
-      expect(placeBuiltOutputs({ ...made, reactor })).toBeUndefined();
-    }
+    const empty = mavenModule({ basedir: made.checkout });
+
+    expect(
+      [[kotlin], [outside], [empty]].map((reactor) => placeBuiltOutputs({ ...made, reactor })),
+    ).toEqual([undefined, undefined, undefined]);
   });
 
   it('copies nothing when a module it uses was compiled after it', () => {
@@ -282,7 +341,7 @@ describe('placeBuiltOutputs', () => {
     const user = mavenModule({ ...module, requires: ['demo:middle:1'] });
 
     expect(placeBuiltOutputs({ ...made, reactor: [upstream, middle, user] })).toBeUndefined();
-    expect(placeBuiltOutputs({ ...made, reactor: [upstream, user] })).toBeDefined();
+    expect(placeBuiltOutputs({ ...made, reactor: [upstream, user] })).toEqual(PLACED);
   });
 
   it('recreates a generated source folder that the compile left empty', () => {
@@ -312,7 +371,7 @@ describe('placeBuiltOutputs', () => {
       testOutputDirectory: path.join(out, 'test-classes'),
     });
 
-    expect(placeBuiltOutputs({ ...made, reactor: [moved] })).toBeDefined();
+    expect(placeBuiltOutputs({ ...made, reactor: [moved] })).toEqual(PLACED);
   });
 
   it('reuses a module whose own folder changed after an earlier module was compiled', () => {
@@ -339,7 +398,7 @@ describe('placeBuiltOutputs', () => {
       sourceRoots: [path.join(nested, 'src/main/java')],
     });
 
-    expect(placeBuiltOutputs({ ...made, reactor: [mavenModule(module), later] })).toBeDefined();
+    expect(placeBuiltOutputs({ ...made, reactor: [mavenModule(module), later] })).toEqual(PLACED);
   });
 
   it('takes out a copy that could not be finished', () => {

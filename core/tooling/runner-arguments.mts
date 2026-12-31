@@ -198,9 +198,7 @@ export function parseRunnerArguments(
       exclude,
       exceptions,
       legacyInventory: values.get('--legacy-inventory'),
-      policyRoot: realpathOptional(values.get('--policy-root')),
-      baselineRoot: realpathOptional(values.get('--baseline-root')),
-      liveRoot: realpathOptional(values.get('--live-root')),
+      ...comparedRoots(values),
       logRoot: values.get('--log-root'),
       logLabel: values.get('--log-label'),
       snapshot: values.get('--snapshot') ?? 'head',
@@ -221,6 +219,14 @@ export function parseRunnerArguments(
         : undefined,
       toolPrecedence: toolPrecedence(values, precedenceTools),
     },
+  };
+}
+
+function comparedRoots(values: ReadonlyMap<string, string>) {
+  return {
+    policyRoot: realpathOptional(values.get('--policy-root')),
+    baselineRoot: realpathOptional(values.get('--baseline-root')),
+    liveRoot: realpathOptional(values.get('--live-root')),
   };
 }
 
