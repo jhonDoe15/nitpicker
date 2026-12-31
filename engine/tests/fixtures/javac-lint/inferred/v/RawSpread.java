@@ -2,12 +2,8 @@ package v;
 
 import java.util.List;
 
-class RawKept {
-    static class Base<U> {
-        void take(U value) {}
-    }
-
-    static class Stub<T> extends Base<List<?>> {
+class RawSpread {
+    static class Stub<T> {
         @SafeVarargs
         final void all(T... values) {}
     }
@@ -21,7 +17,6 @@ class RawKept {
     }
 
     void raw(List raw) {
-        when(list()).take(raw);
         when(list()).all(raw, raw);
     }
 }
