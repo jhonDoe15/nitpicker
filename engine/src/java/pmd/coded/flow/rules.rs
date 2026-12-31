@@ -1,7 +1,10 @@
-//! UnusedAssignment and ImplicitSwitchFallThrough, read off the data flow of the file.
+//! Rules on what is assigned and where a branch goes on: UnusedAssignment, ImplicitSwitchFallThrough and the two on
+//! variables that could be `final`.
 use super::{Entry, Tri};
+use crate::java::pmd::coded::bestpractices::never_used;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
-use crate::java::pmd::coded::{hit, hit_saying};
+use crate::java::pmd::coded::naming::is_final;
+use crate::java::pmd::coded::{hit, hit_saying, hit_with};
 use regex::Regex;
 use std::fmt::Write as _;
 use std::sync::LazyLock;
@@ -193,5 +196,54 @@ pub fn implicit_switch_fall_through(ctx: &Ctx, out: &mut Vec<Hit>) {
                 out.push(hit(label));
             }
         }
+    }
+}
+
+/// PMD's `isEffectivelyFinal`: a local variable without a value may be written once on every path.
+fn is_effectively_final(ctx: &Ctx, variable: u32) -> bool {
+    let is_blank = super::is_local_variable(ctx, variable) && super::initializer(ctx, variable).is_none();
+    let usages = ctx.usages().of_variable(variable).iter();
+    let mut writes = usages.filter(|usage| ctx.text(**usage, "AccessType") == "WRITE");
+    writes.all(|write| {
+        is_blank
+            && ctx
+                .flow()
+                .reaching_definitions(ctx, *write)
+                .is_some_and(|earlier| earlier.is_empty())
+    })
+}
+
+pub fn local_variable_could_be_final(ctx: &Ctx, out: &mut Vec<Hit>) {
+    let ignores_loops = ctx.property_flag("ignoreForEachDecl", false);
+    for &declaration in ctx.all("LocalVariableDeclaration") {
+        let in_loop = ctx
+            .parent(declaration)
+            .is_some_and(|parent| ctx.is(parent, "ForeachStatement"));
+        let variables: Vec<u32> = ctx.declared_variables(declaration).collect();
+        if ignores_loops && in_loop
+            || ctx.has_modifier(declaration, "final")
+            || variables
+                .iter()
+                .any(|variable| is_final(ctx, *variable) || !is_effectively_final(ctx, *variable))
+        {
+            continue;
+        }
+        let used = variables.into_iter().filter(|variable| !never_used(ctx, *variable));
+        out.extend(used.map(|variable| hit_with(variable, &[&ctx.text(variable, "Name")])));
+    }
+}
+
+pub fn method_argument_could_be_final(ctx: &Ctx, out: &mut Vec<Hit>) {
+    for method in ctx.all_of(&["MethodDeclaration", "ConstructorDeclaration"]) {
+        if ctx.kid(method, "Block").is_none() {
+            continue;
+        }
+        let parameters = ctx
+            .formal_parameters(method)
+            .filter_map(|formal| ctx.kid(formal, "VariableId"));
+        let could_be = parameters.filter(|parameter| {
+            !is_final(ctx, *parameter) && !never_used(ctx, *parameter) && is_effectively_final(ctx, *parameter)
+        });
+        out.extend(could_be.map(|parameter| hit_with(parameter, &[&ctx.text(parameter, "Name")])));
     }
 }

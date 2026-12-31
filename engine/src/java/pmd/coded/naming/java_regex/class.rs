@@ -21,6 +21,7 @@ impl Reader<'_> {
                     out.push(']');
                     return Some(out);
                 }
+                '[' if self.rest.starts_with([':', '.', '=']) => return None,
                 '[' => {
                     out.push_str(&self.class()?);
                     None
