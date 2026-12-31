@@ -1,0 +1,142 @@
+use crate::typescript::hidden_failure::consumers::origin;
+use crate::typescript::outlived_timeout::world::World;
+use crate::typescript::outlived_timeout::world::at::{At, Name};
+use crate::typescript::support::words::words;
+use oxc_ast::AstKind;
+
+const LOGGERS: &[&str] = &["console", "logger", "log", "logging", "debug", "winston", "pino"];
+const LEVELS: &[&str] = &[
+    "critical", "debug", "error", "exception", "fatal", "info", "log", "trace", "verbose", "warn", "warning",
+];
+const SETTLES: &[&str] = &["ack", "resolveOffset", "commitOffsets", "heartbeat"];
+const NOTES: &[&str] = &["log", "updateProgress", "discard"];
+const FORMATS: &[&str] = &[
+    "String",
+    "Number",
+    "Boolean",
+    "toString",
+    "stringify",
+    "join",
+    "slice",
+    "toISOString",
+    "inspect",
+    "format",
+    "now",
+];
+const MAX_DEPTH: usize = 3;
+
+#[derive(Default)]
+pub struct Caught<'w> {
+    pub returns: bool,
+    pub does_something: bool,
+    pub written: Vec<Name<'w>>,
+}
+
+pub fn is_parameter(at: At) -> bool {
+    at.name()
+        .is_some_and(|name| matches!(name.declaration().kind(), AstKind::FormalParameter(_)))
+}
+
+fn is_log(call: At) -> bool {
+    let Some(callee) = call.callee() else { return false };
+    let last_word = |text: &str| words(text).pop().unwrap_or_default();
+    match callee.member() {
+        Some((object, method)) => {
+            let owner = object.member().map_or_else(|| object.text(), |(_, name)| name);
+            object.text() == "console"
+                || LEVELS.contains(&method) && LOGGERS.contains(&last_word(owner).as_str())
+                || words(method).first().is_some_and(|word| word == "log")
+                || object.text() == "process.stdout"
+        }
+        None => {
+            let name = callee.text();
+            LOGGERS.contains(&name) || words(name).first().is_some_and(|word| word == "log")
+        }
+    }
+}
+
+fn is_done(call: At) -> bool {
+    let is_plain = call.argument(0).is_none_or(|first| first.text() == "null" || first.text() == "undefined");
+    call.called() == "done" && call.callee().is_some_and(is_parameter) && is_plain
+}
+
+pub fn is_quiet_call<'w>(world: &World<'w>, call: At<'w>, depth: usize) -> bool {
+    let called = call.called();
+    let member = call.callee().and_then(At::member);
+    let is_settle = SETTLES.contains(&called) || is_done(call);
+    let is_note = member.is_some_and(|(object, method)| NOTES.contains(&method) && is_parameter(object));
+    if is_settle || is_note || FORMATS.contains(&called) {
+        return true;
+    }
+    match call.callee().and_then(|callee| origin::function(world, callee)) {
+        Some(function) => depth < MAX_DEPTH && only_tells(world, function, depth + 1),
+        None => is_log(call),
+    }
+}
+
+fn only_tells<'w>(world: &World<'w>, function: At<'w>, depth: usize) -> bool {
+    let Some(body) = function.body() else { return false };
+    let mut caught = Caught::default();
+    world.step(1) && is_quiet(world, body, &mut caught, depth)
+}
+
+fn is_told_back(at: At) -> bool {
+    at.all().any(|inner| match inner.kind() {
+        AstKind::ObjectProperty(it) => {
+            it.key.is_specific_static_name("itemIdentifier")
+                || it.key.is_specific_static_name("batchItemFailures") && inner.to(&it.value).text() != "[]"
+        }
+        _ => false,
+    })
+}
+
+fn root(target: At) -> Option<Name> {
+    match target.member() {
+        Some((object, _)) => root(object),
+        None => target.name(),
+    }
+}
+
+fn children<'w>(at: At<'w>) -> impl Iterator<Item = At<'w>> {
+    at.all().skip(1).filter(move |inner| inner.parent() == at)
+}
+
+pub fn is_quiet<'w>(world: &World<'w>, at: At<'w>, caught: &mut Caught<'w>, depth: usize) -> bool {
+    if !world.step(1) {
+        return false;
+    }
+    match at.kind() {
+        AstKind::ThrowStatement(_) | AstKind::YieldExpression(_) | AstKind::ImportExpression(_) => false,
+        AstKind::NewExpression(it) => {
+            let made = it.callee.get_identifier_reference().map(|name| name.name.as_str());
+            matches!(made, Some("Date" | "Error"))
+        }
+        AstKind::CallExpression(_) => {
+            caught.does_something = true;
+            is_quiet_call(world, at, depth)
+                && at.arguments().into_iter().all(|argument| {
+                    argument.is_function() || is_quiet(world, argument, caught, depth)
+                })
+        }
+        AstKind::AssignmentExpression(it) => {
+            let target = at.to(&it.left);
+            let Some(name) = root(target).filter(|_| !target.text().starts_with("this.")) else {
+                return false;
+            };
+            caught.does_something = true;
+            caught.written.push(name);
+            is_quiet(world, at.to(&it.right), caught, depth)
+        }
+        AstKind::ReturnStatement(it) => {
+            let Some(value) = it.argument.as_ref().map(|value| at.to(value)) else {
+                return true;
+            };
+            if value.text() != "undefined" {
+                caught.returns = true;
+            }
+            !is_told_back(value) && is_quiet(world, value, caught, depth)
+        }
+        AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) => true,
+        _ => children(at).all(|child| is_quiet(world, child, caught, depth)),
+    }
+}

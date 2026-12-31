@@ -1,0 +1,156 @@
+use super::quiet::{Caught, is_quiet};
+use super::{flows, work};
+use crate::typescript::hidden_failure::consumers::origin;
+use crate::typescript::outlived_timeout::world::World;
+use crate::typescript::outlived_timeout::world::at::At;
+use oxc_ast::AstKind;
+use std::collections::HashMap;
+
+const MAX_CALLS: usize = 3;
+
+#[derive(Clone, Copy)]
+pub struct Site<'w> {
+    pub region: At<'w>,
+    pub protected: At<'w>,
+    pub handler: Option<At<'w>>,
+    pub start: u32,
+    pub returns: bool,
+    pub is_empty: bool,
+}
+
+impl<'w> Site<'w> {
+    pub fn of_call(call: At<'w>) -> Site<'w> {
+        Site {
+            region: call,
+            protected: call,
+            handler: None,
+            start: call.span().start,
+            returns: false,
+            is_empty: false,
+        }
+    }
+}
+
+fn read<'w>(world: &World<'w>, site: &mut Site<'w>, handler: At<'w>) -> bool {
+    let mut caught = Caught::default();
+    let is_hidden = match handler.body() {
+        Some(body) => {
+            let is_value = !matches!(body.kind(), AstKind::FunctionBody(_));
+            let is_nothing = is_value && matches!(body.text(), "undefined" | "{}");
+            caught.returns = is_value && !matches!(body.kind(), AstKind::CallExpression(_)) && !is_nothing;
+            is_quiet(world, body, &mut caught, 0)
+        }
+        None => is_quiet(world, handler, &mut caught, 0),
+    };
+    site.returns = caught.returns;
+    site.is_empty = !caught.does_something && !caught.returns;
+    is_hidden
+        && caught
+            .written
+            .into_iter()
+            .filter(|name| !handler.holds(name.declaration()))
+            .all(|name| flows::ends_after(world, name, site.region.span().end))
+}
+
+fn tried<'w>(world: &World<'w>, at: At<'w>) -> Option<Site<'w>> {
+    let AstKind::TryStatement(it) = at.kind() else {
+        return None;
+    };
+    let clause = at.to(&**it.handler.as_ref()?);
+    let AstKind::CatchClause(caught) = clause.kind() else {
+        return None;
+    };
+    let body = at.to(&*caught.body);
+    let mut site = Site {
+        region: at,
+        protected: at.to(&*it.block),
+        handler: Some(body),
+        start: clause.span().start,
+        returns: false,
+        is_empty: false,
+    };
+    read(world, &mut site, body).then_some(site)
+}
+
+fn chained<'w>(world: &World<'w>, at: At<'w>) -> Option<Site<'w>> {
+    let (object, method) = at.callee()?.member()?;
+    if method != "catch" {
+        return None;
+    }
+    let given = at.argument(0)?;
+    let handler = origin::function(world, given).unwrap_or(given);
+    let AstKind::StaticMemberExpression(member) = at.callee()?.kind() else {
+        return None;
+    };
+    let mut site = Site {
+        region: at,
+        protected: object,
+        handler: Some(handler),
+        start: member.property.span.start,
+        returns: false,
+        is_empty: false,
+    };
+    if handler.is_function() {
+        return read(world, &mut site, handler).then_some(site);
+    }
+    let is_console = handler.member().is_some_and(|(object, _)| {
+        matches!(object.text(), "console" | "logger" | "log" | "this.logger")
+    });
+    is_console.then_some(site)
+}
+
+pub fn hidden<'w>(world: &World<'w>, function: At<'w>) -> Vec<Site<'w>> {
+    function
+        .all()
+        .filter_map(|at| match at.kind() {
+            AstKind::TryStatement(_) => tried(world, at),
+            AstKind::CallExpression(_) => chained(world, at),
+            _ => None,
+        })
+        .collect()
+}
+
+#[derive(Default)]
+pub struct Helpers<'w> {
+    known: HashMap<(usize, usize), Option<bool>>,
+    marker: std::marker::PhantomData<&'w ()>,
+}
+
+impl<'w> Helpers<'w> {
+    pub fn hiding(&mut self, world: &World<'w>, call: At<'w>) -> Option<(At<'w>, bool)> {
+        let function = origin::function(world, call.callee()?)?;
+        self.hides(world, function, MAX_CALLS).map(|answers| (function, answers))
+    }
+
+    fn hides(&mut self, world: &World<'w>, function: At<'w>, left: usize) -> Option<bool> {
+        if let Some(known) = self.known.get(&function.key()) {
+            return *known;
+        }
+        if left == 0 || !world.step(1) {
+            return None;
+        }
+        self.known.insert(function.key(), None);
+        let body = work::Body::of(world, function, None);
+        let own = hidden(world, function)
+            .into_iter()
+            .find(|site| body.stands_alone(site.region))
+            .map(|_| answers(function));
+        let found = own.or_else(|| {
+            let [only] = body.units()[..] else { return None };
+            if !matches!(only.kind(), AstKind::CallExpression(_)) || !flows::ends_quietly(world, only) {
+                return None;
+            }
+            let called = origin::function(world, only.callee()?)?;
+            self.hides(world, called, left - 1)
+        });
+        self.known.insert(function.key(), found);
+        found
+    }
+}
+
+fn answers(function: At) -> bool {
+    function.all().any(|inner| {
+        matches!(inner.kind(), AstKind::ReturnStatement(it) if it.argument.is_some())
+            && inner.function() == Some(function)
+    })
+}
