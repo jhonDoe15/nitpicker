@@ -50,3 +50,33 @@ fn damaged_bytes_are_not_returned() {
     std::fs::write(&path, bytes).expect("saves");
     assert_eq!(Jar::open(&path).expect("opens").read("a/Stored.class"), None);
 }
+
+#[test]
+fn a_changed_file_is_listed_again() {
+    let path = written("changed", b"");
+    let first = Jar::open(&path).expect("opens");
+    written("changed", b"#!/bin/sh\n");
+    let second = Jar::open(&path).expect("opens");
+    assert!(!std::sync::Arc::ptr_eq(&first, &second));
+    assert_eq!(
+        second.read("a/Stored.class"),
+        Some("a/Stored.class".repeat(40).into_bytes())
+    );
+}
+
+#[test]
+fn an_entry_longer_than_it_declares_is_not_returned() {
+    let path = written("understated", b"");
+    let mut bytes = std::fs::read(&path).expect("reads");
+    let length = ("a/Deflated.class".len() * 40) as u32;
+    let declared = bytes
+        .windows(4)
+        .enumerate()
+        .filter(|(_, found)| *found == length.to_le_bytes())
+        .map(|(at, _)| at)
+        .next_back()
+        .expect("the central directory states the size");
+    bytes[declared..declared + 4].copy_from_slice(&1_u32.to_le_bytes());
+    std::fs::write(&path, bytes).expect("saves");
+    assert_eq!(Jar::open(&path).expect("opens").read("a/Deflated.class"), None);
+}

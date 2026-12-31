@@ -5,7 +5,7 @@ mod tests;
 
 use rustc_hash::FxHashMap;
 use std::collections::HashMap;
-use std::fs::File;
+use std::fs::{File, Metadata};
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, Weak};
@@ -30,7 +30,20 @@ pub struct Jar {
     by_name: FxHashMap<Arc<str>, u32>,
 }
 
-type Stamp = (PathBuf, u64, Option<SystemTime>);
+/// What tells one state of a file from another: its canonical path, size, modification time and, on Unix, its
+/// inode and change time.
+type Stamp = (PathBuf, u64, Option<SystemTime>, (u64, i64, i64));
+
+#[cfg(unix)]
+fn identity(metadata: &Metadata) -> (u64, i64, i64) {
+    use std::os::unix::fs::MetadataExt;
+    (metadata.ino(), metadata.ctime(), metadata.ctime_nsec())
+}
+
+#[cfg(not(unix))]
+fn identity(_: &Metadata) -> (u64, i64, i64) {
+    (0, 0, 0)
+}
 
 static OPEN: LazyLock<Mutex<HashMap<Stamp, Weak<Jar>>>> = LazyLock::new(Mutex::default);
 
@@ -38,7 +51,8 @@ impl Jar {
     pub fn open(path: &Path) -> Option<Arc<Jar>> {
         let file = File::open(path).ok()?;
         let metadata = file.metadata().ok()?;
-        let stamp = (path.to_path_buf(), metadata.len(), metadata.modified().ok());
+        let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let stamp = (canonical, metadata.len(), metadata.modified().ok(), identity(&metadata));
         let open = || OPEN.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(jar) = open().get(&stamp).and_then(Weak::upgrade) {
             return Some(jar);
@@ -74,7 +88,7 @@ impl Jar {
         let by_name = places.map(|(at, entry)| (entry.name.clone(), at as u32)).collect();
         Some(Jar {
             path: path.to_path_buf(),
-            file: Mutex::new(File::open(path).ok()?),
+            file: Mutex::new(archive.into_inner().into_inner()),
             entries,
             by_name,
         })
@@ -122,13 +136,14 @@ impl Jar {
             CompressionMethod::Deflated => {
                 let mut bytes = Vec::with_capacity(entry.size.min(1 << 24) as usize);
                 flate2::read::DeflateDecoder::new(packed.as_slice())
+                    .take(entry.size.saturating_add(1))
                     .read_to_end(&mut bytes)
                     .ok()?;
                 bytes
             }
             _ => return None,
         };
-        (crc32fast::hash(&bytes) == entry.crc).then_some(bytes)
+        (bytes.len() as u64 <= entry.size && crc32fast::hash(&bytes) == entry.crc).then_some(bytes)
     }
 
     fn packed(&self, entry: &Entry) -> Option<Vec<u8>> {
