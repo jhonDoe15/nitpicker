@@ -10,6 +10,8 @@ public class Safe<N extends Number, I extends Integer> {
         return all.get(0);
     }
 
+    String color = "\u001B[31m";
+
     void use(List<Sink<? super N>> all) {
         var one = first(all);
         Sink<? super N> none = null;

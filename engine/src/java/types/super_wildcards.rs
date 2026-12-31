@@ -686,8 +686,8 @@ pub fn super_wildcard(node: tree_sitter::Node) -> bool {
             .any(|part| part.kind() == "super")
 }
 
-/// Whether every unicode escape of a file decodes to a character outside ASCII and sits in a string, character or
-/// comment, where it cannot spell a keyword, a name or a delimiter. Other escapes can change how javac reads the file.
+/// Whether every unicode escape of a file decodes to a control character other than a line end, or to a character
+/// outside ASCII, and sits in a string, character or comment, where it cannot spell a keyword, a name or a delimiter. Other escapes can change how javac reads the file.
 pub fn harmless_escapes(file: &SourceFile) -> bool {
     let bytes = file.text.as_bytes();
     let root = file.tree.root_node();
@@ -710,7 +710,7 @@ pub fn harmless_escapes(file: &SourceFile) -> bool {
         else {
             return false;
         };
-        if code < 0x80 {
+        if code < 0x80 && (code >= 0x20 || matches!(code, 0x0a | 0x0d)) {
             return false;
         }
         let Some(holder) = root.descendant_for_byte_range(start, digits + 4) else {
