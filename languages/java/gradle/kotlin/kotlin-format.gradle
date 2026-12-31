@@ -86,7 +86,7 @@ tasks.register('nitpickerKtlint', JavaExec) {
             defaultsArguments + kotlinLintedDirs().collect { "${relative(it)}/**/*.kt".toString() })
     }
     doLast {
-        if (executionResult.get().exitValue > 1 || !report.get().asFile.exists()) {
+        if (executionResult.get().exitValue > 1 || report.get().asFile.length() == 0) {
             throw new GradleException("ktlint failed: ${log.toString('UTF-8').trim()}")
         }
     }
