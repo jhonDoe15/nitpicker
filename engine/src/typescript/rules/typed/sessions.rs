@@ -1,12 +1,15 @@
 //! The typed rules of one call on several compilers at once. A compiler answers one question at a time, so on a large
-//! project one session leaves every other core idle. Each session loads the whole project and lints the next run of
-//! neighbouring files until none is left, those it has type checked before any others; a file's findings do not depend on
-//! the session that linted it.
+//! project one session leaves every other core idle. The first session loads the project, and the others ask the same
+//! program with checkers of their own. Each lints the next run of neighbouring files until none is left, those it has
+//! type checked before any others; a file's findings do not depend on the session that linted it.
+mod program;
+
 use super::effects::store::Common;
 use super::type_check::{Checked, Share, TypeCheck};
 use super::types::{Types, compiler_path};
 use crate::engine::guard;
 use crate::typescript::rules::{Listed, Reported, Selection, lint_typed};
+use program::Program;
 use std::cell::RefCell;
 use std::num::NonZeroUsize;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -158,9 +161,9 @@ pub fn count(given: &str) -> Result<usize, &'static str> {
 }
 
 /// A session that has checked its share of the files, when the call type checks the project too, and those files. A
-/// check that breaks off leaves the checker half way through a file, so the rules get a new one.
-fn opened((compiler, project): (&Path, &str), share: Option<Share>) -> Result<(Types, Checked), String> {
-    let mut types = Types::open(compiler, project)?;
+/// check that breaks off leaves the checker half way through a file, so the rules get a new one with its own program.
+fn opened(program: &Program, share: Option<Share>) -> Result<(Types, Checked), String> {
+    let mut types = program.session()?;
     let Some(share) = share else {
         return Ok((types, Checked::default()));
     };
@@ -168,7 +171,7 @@ fn opened((compiler, project): (&Path, &str), share: Option<Share>) -> Result<(T
         return Ok((types, checked));
     }
     drop(types);
-    Types::open(compiler, project).map(|types| (types, Checked::default()))
+    program.load().map(|types| (types, Checked::default()))
 }
 
 /// Tells the sessions that wait on `known` what `work` found. When it panics they hear of no work, because nothing else
@@ -192,14 +195,15 @@ pub fn useful(sessions: usize, files: usize) -> usize {
 /// project, and check their shares of it, while `work` is still finding out what to lint.
 pub fn findings<'w>(
     work: impl FnOnce() -> Option<Work<'w>> + Send,
-    program: (&Path, &str),
+    (compiler, project): (&Path, &str),
     sessions: usize,
     type_check: Option<&TypeCheck>,
 ) -> Vec<Reported> {
+    let program = Program::of(compiler, project, sessions);
     let known: OnceLock<Option<(Waiting, &Selection)>> = OnceLock::new();
     let failure = OnceLock::new();
     let common = Common::default();
-    let session = |share: Option<Share>| match opened(program, share) {
+    let session = |share: Option<Share>| match opened(&program, share) {
         Ok((types, checked)) => match known.wait() {
             Some((waiting, selection)) => worked(waiting, selection, (types.sharing(&common), checked), &failure),
             None => Vec::new(),
