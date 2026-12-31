@@ -540,3 +540,14 @@ copied through temporary files and renamed into the cache and each worktree's re
 these are independent copies, using reflinks where supported. The installed `.d` file lists the
 current worktree's inputs for the test runner's stale-binary warning. Test setup restores cache hits
 only; it does not compile on a miss. CI keeps its existing engine action and cache.
+
+## Analyzer reports (`engine/src/fitted_report/`)
+
+`report-write --in <plan>` writes an analyzer's report to stdout with the bytes the TypeScript runners write. `fitted_report::write` does the same for a caller inside the engine. No runner calls it yet: a command of its own would add a process and a second copy of the findings, so it is for the run's one engine process (#7407, #7425). The plan is one JSON object:
+
+- `analyzer`: the preset's name, used in the note about findings that are left out;
+- `limitBytes`: the analyzer output limit, or `null`;
+- `findings`: the parts of the findings list, in report order. A part is `{"items": [...]}`, or `{"file": "<path>"}` naming a file with one compact JSON finding per line;
+- `sections`: the rest of the report, an object whose members keep their order.
+
+Findings and sections are copied as the text they arrive in. `fit.rs` cuts the findings as `shared/report-output/fit-findings.mts` does, and `pieces.rs` lays out lines as `compactJsonLines` of `shared/values/json/pieces` does. A change to either TypeScript file needs the same change here; `shared/report-output/engine/fitted-report.test.mts` compares the two.
