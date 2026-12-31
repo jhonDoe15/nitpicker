@@ -1,29 +1,33 @@
 mod judge;
+mod names;
 mod relay;
+#[cfg(test)]
+mod tests;
 mod tree;
 
 pub use judge::finding;
 
+use self::names::{Names, only_queries};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::methods::{Facts, called};
 use crate::rust::rules::per_item::batch::Statement;
 use crate::rust::rules::per_item::batch::around::branch::{after_a_failure_that_skips, one_of_several_actions};
 use crate::rust::rules::per_item::batch::around::order::{
-    feeds_the_next_pass, inserted_tables, read_table, read_tables, takes_locks, written_table, written_tables,
+    feeds_the_next_pass, inserted_tables, read_table, read_tables, written_table, written_tables,
 };
 use crate::rust::rules::per_item::batch::around::place::{embedded, other_work, passed_on};
 use crate::rust::rules::per_item::batch::around::worth_it;
 use crate::rust::rules::per_item::batch::callers::{Given, Parameter, given, walked_parameter};
 use crate::rust::rules::per_item::batch::helper::{Helper, batchable, helper, varying_arguments};
 use crate::rust::rules::per_item::batch::miss::{binds_new_id, keeps_new_id, new_id_given_to};
-use crate::rust::rules::per_item::graph::{Holders, Site, declared};
+use crate::rust::rules::per_item::graph::{Site, declared};
 use crate::rust::rules::per_item::queries::{Library, library};
-use crate::rust::rules::per_item::shape::deferred::{Memo, deferred, skipped_file};
+use crate::rust::rules::per_item::shape::deferred::{deferred, skipped_file};
 use crate::rust::rules::per_item::shape::exits::runs_once;
 use crate::rust::rules::per_item::shape::recorded::{own_transaction, records_a_send};
 use crate::rust::rules::per_item::shape::{chain, loop_bound, per_item, within};
-use crate::rust::rules::support::{Origin, View, arguments, callee, calls, in_test, origin, outer_function, receiver};
+use crate::rust::rules::support::{Origin, View, arguments, callee, calls, in_test, origin, receiver};
 use std::collections::{BTreeMap, HashSet};
 use std::sync::{Arc, Mutex};
 
@@ -105,14 +109,6 @@ struct Found {
 }
 
 #[derive(Default)]
-struct Names {
-    holders: Holders,
-    memo: Memo,
-    /// The functions whose tables are known, or that take locks: their other calls add nothing.
-    settled: HashSet<u32>,
-}
-
-#[derive(Default)]
 pub struct IoInLoop(Mutex<BTreeMap<String, Found>>);
 
 fn per_target(view: &View, around: u32, call: u32) -> bool {
@@ -139,25 +135,6 @@ fn named_helper(view: &View, call: u32, library: Library, names: &mut Names) -> 
         return None;
     }
     Some((names.holders.of(view, call)?, helper(view, call, library)?))
-}
-
-fn only_queries(view: &View, call: u32, names: &mut Names) -> Option<(String, Tables)> {
-    let function = outer_function(view, call).filter(|function| !names.settled.contains(function))?;
-    let locks = takes_locks(view, function);
-    if !locks && !other_work(view, function, call).is_empty() {
-        return None;
-    }
-    names.settled.insert(function);
-    if locks {
-        return None;
-    }
-    let (writes, reads) = (written_tables(view, function), read_tables(view, function));
-    let tables = Tables {
-        writes,
-        reads,
-        inserts: inserted_tables(view, function),
-    };
-    Some((names.holders.of(view, call)?, tables))
 }
 
 fn functions_called(view: &View, around: u32) -> Vec<String> {
