@@ -2809,6 +2809,11 @@
     "hostSplit": "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception."
    }
   },
+  "nitpicker/no-ignored-cloud-batch-failure": {
+   "messages": {
+    "partial": "`{{command}}` can succeed while some items fail. Read `{{fields}}` from its response and retry or report the failed items before returning success; request-level catches and SDK retries do not handle partial failures."
+   }
+  },
   "nitpicker/no-in-memory-query": {
    "messages": {
     "count": "These rows are loaded only to count them or to check that there are none. Ask the database instead: count (TypeORM, Prisma, Sequelize, MikroORM), exists or existsBy (TypeORM), findFirst (Prisma), or select({ value: count() }) in Drizzle. An exception fits only for a small fixed lookup list that is meant to be loaded whole.",
