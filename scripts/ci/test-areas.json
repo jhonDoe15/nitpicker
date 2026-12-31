@@ -178,7 +178,7 @@
       "kind": "repo-files",
       "calls": ["import(url)"],
       "loads": ["languages/java/maven/**", "!**/*.test.*"],
-      "reason": "Child-process script text that loads the task URLs maven-module.mts builds from modules next to it."
+      "reason": "Loads, in a process of its own, the task URLs maven-module.mts builds from modules next to it."
     },
     {
       "file": "languages/typescript/adapters/dependency-graph/cruiser-hooks/cruiser-hooks.test.mts",
