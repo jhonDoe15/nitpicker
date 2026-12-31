@@ -30,7 +30,7 @@ export function packageChecksOf(
   cpus = availableParallelism(),
 ): PackageChecks {
   const packages = rows.filter(
-    ({ selection, project }) => selection.selected && project.preset === 'typescript',
+    ({ selection, project }) => selection.selected && SCRIPT_PRESETS.has(project.preset),
   );
   if (packages.length <= SMALL_TYPESCRIPT_RUN) {
     return 'local';

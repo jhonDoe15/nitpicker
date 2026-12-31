@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { SHARE_CHECKS, startPackageTask } from './package-host.mts';
 import { tmpdir } from 'node:os';
@@ -23,9 +23,19 @@ beforeEach(async () => {
   writeFileSync(
     path.join(root, 'probe.mjs'),
     `
-import { renameSync, writeFileSync } from 'node:fs';
+import { renameSync, rmSync, writeFileSync } from 'node:fs';
 let calls = 0;
 export async function hostedRun(args, output, env) {
+  if (env.CLEANUP) {
+    writeFileSync(env.CLEANUP, 'temp');
+    process.once('SIGTERM', () => {
+      rmSync(env.CLEANUP, { force: true });
+      process.exit(143);
+    });
+  }
+  if (env.IGNORE_TERM) {
+    process.on('SIGTERM', () => {});
+  }
   if (env.HANG) {
     writeFileSync(env.HANG + '.tmp', String(process.pid));
     renameSync(env.HANG + '.tmp', env.HANG);
@@ -70,14 +80,23 @@ async function answer(folder: string, kind: string, extra?: NodeJS.ProcessEnv) {
   return String(fieldOf(result.findings[0], 'message')).split('/');
 }
 
+async function answerArgs(folder: string, args: readonly string[]) {
+  const check = probe(folder, 'coupling');
+  const result = await executeAnalyzerTask({
+    ...check,
+    invocation: { ...check.invocation, args },
+  });
+  return String(fieldOf(result.findings[0], 'message')).split('/');
+}
+
 it.each([
   'prettier',
+  'typecheck',
   'coding-standards',
   'coupling',
   'test-runtime',
   'duplicates',
   'dead-code',
-  'typecheck',
 ])('shares %s across folders with the current environment', async (kind) => {
   const [pid] = await answer('first', kind);
   expect(await answer('second', kind)).toEqual([pid, '2', 'second']);
@@ -85,21 +104,20 @@ it.each([
 
 it.each(['entry-points-runner.mjs', 'entry-points-runner.mts'])(
   'shares %s across folders without a --kind flag',
-  async (scriptName) => {
-    const script = path.join(root, scriptName);
-    writeFileSync(script, readFileSync(path.join(root, 'probe.mjs'), 'utf8'));
-    const run = async (folder: string) => {
-      const check = probe(folder, 'unused');
-      const result = await executeAnalyzerTask({
-        ...check,
-        invocation: { ...check.invocation, args: [script] },
-      });
-      return String(fieldOf(result.findings[0], 'message')).split('/');
-    };
-    const [pid] = await run('first');
-    expect(await run('second')).toEqual([pid, '2', 'second']);
+  async (script) => {
+    const runner = path.join(root, script);
+    writeFileSync(runner, readFileSync(path.join(root, 'probe.mjs'), 'utf8'));
+    const args = [runner, '--source-root', 'src'];
+    const [pid] = await answerArgs('first', args);
+    expect(await answerArgs('second', args)).toEqual([pid, '2', 'second']);
   },
 );
+
+it('keeps other scripts without --kind in the project pool', async () => {
+  const args = [path.join(root, 'probe.mjs'), '--source-root', 'src'];
+  const [pid] = await answerArgs('first', args);
+  expect(await answerArgs('second', args)).not.toContain(pid);
+});
 
 it.each(['structure', 'architecture'])('keeps %s in the project pool', async (kind) => {
   const [pid] = await answer('first', kind);
@@ -147,15 +165,18 @@ it('reports the failed task with its diagnostic', async () => {
   await expect(answer('first', 'coupling', { STATUS: '2' })).rejects.toThrow('diagnostic');
 });
 
-it('terminates a running check on cancellation', async () => {
+it('terminates a running check on cancellation and lets SIGTERM clean up temporary files', async () => {
   const stop = new AbortController();
   const file = path.join(root, 'pid');
-  const running = executeAnalyzerTask(probe('first', 'coupling', { HANG: file }), {
+  const temp = path.join(root, 'temp-policy');
+  const running = executeAnalyzerTask(probe('first', 'typecheck', { HANG: file, CLEANUP: temp }), {
     signal: stop.signal,
   });
   await waitForFile(file);
+  expect(existsSync(temp)).toBe(true);
   stop.abort();
   await expect(running).rejects.toThrow('stopped');
+  expect(existsSync(temp)).toBe(false);
   const pid = Number(readFileSync(file, 'utf8'));
   expect(pid).toBeGreaterThan(0);
   await vi.waitFor(
@@ -164,6 +185,24 @@ it('terminates a running check on cancellation', async () => {
     },
     { timeout: 5000 },
   );
+});
+
+it('force-kills a shared host that ignores SIGTERM and cancels before connect', async () => {
+  const stop = new AbortController();
+  const file = path.join(root, 'stubborn-pid');
+  const running = executeAnalyzerTask(
+    probe('first', 'typecheck', { HANG: file, IGNORE_TERM: '1' }),
+    { signal: stop.signal },
+  );
+  await waitForFile(file);
+  stop.abort();
+  await expect(running).rejects.toThrow('stopped');
+  const pid = Number(readFileSync(file, 'utf8'));
+  await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 5000 });
+  const earlyStop = new AbortController();
+  const early = executeAnalyzerTask(probe('first', 'typecheck'), { signal: earlyStop.signal });
+  earlyStop.abort();
+  await expect(early).rejects.toThrow('stopped');
 });
 
 it('keeps the analyzer deadline when the host hangs', async () => {
