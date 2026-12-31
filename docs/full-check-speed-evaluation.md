@@ -32,15 +32,16 @@ Round 7 as of 8ea22428c5, with an engine built like a release (link-time optimiz
 | Right after it, everything warm                                   | 1 min 14 s             | 233         | 478 G        |
 | For comparison: warm, engine without a release's optimizations    | 1 min 20 s, 1 min 22 s | 292         | 575 G        |
 
-- Another program compiled beside these runs and the machine was swapping, so their wall times are too high by an unknown
-  amount. The instructions are not affected. The runs will be repeated on a quiet machine.
+- Other programs compiled beside these runs and the machine was swapping, so the wall times are upper limits. A second
+  set of three runs, under more memory pressure, did the same work (492, 493 and 479 G) in 1 min 37 s and 2 min 20 s
+  cold and 1 min 51 s warm. A quiet machine is still needed for a wall time to rely on.
 - The release build saves about 59 CPU seconds (20 %) but only 6 to 8 s of wall time.
-- A cold start costs 16 to 18 s. The checks start after 19 s instead of 9, because the copy of the repository is written
+- A cold start cost 16 to 18 s in the first set. The checks start after 19 s instead of 9, because the copy of the repository is written
   first. The lint engine then needs 4 to 7 s more to start and runs 10 s longer.
 - The lint engine alone takes 91 to 94 CPU seconds, more than a third of the run. In the cold runs it decides the end.
-- In the warm run it was done after 58 s, and the run went on for another 16 s. The unused code, duplicate and coding
-  standards checks started only after 55 s, when lint and structure gave back memory. In a cold run the unused code
-  check started with them. This wait is the cheapest thing left to look at.
+- In four of the six runs the unused code, duplicate and coding standards checks started only when lint and structure gave
+  back memory, and the run went on for 11 to 17 s after the lint engine. In the two others they did not wait. This wait
+  is the cheapest thing left to look at.
 - No tool failed. Four enforceable findings of the earlier round 7 runs are gone and two are new, the lost ones all in
   files that changed between the two.
 - Work merged after 8ea22428c5 is not in these numbers.
@@ -142,16 +143,16 @@ findings (fixed: the key holds a build id the engine reports).
 
 ## Unfinished work
 
-Three branches hold work that is not in this one. None is proven.
+Work of `experiment/open-one-typescript-program` that is not merged: a formatter change that must be checked on real
+templates, because it could hide findings, and parsed files shared between config folders, which was not measured.
 
-| Branch                                   | What it holds                                                                                                              | What is missing                                                                                                                                         |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `experiment/open-one-typescript-program` | the lint's type checkers share one program; design, cost split and memory plan for one process that loads the project once | never built into the whole engine, no findings compared. Also a formatter change that must be checked on real templates, because it could hide findings |
+## One program for the lint sessions
 
-`experiment/open-one-typescript-program` was then built into the whole engine and is not merged
-([#7147](https://github.com/jhonDoe15/nitpicker/issues/7147)). With four checkers on one program the checker panicked,
-and all five full runs of this repository ended with tool errors and other findings, so no time or memory saving is
-proven. Its second commit, parsed files shared between config folders, was not measured on its own.
+The lint's type checkers share one TypeScript program
+([#7147](https://github.com/jhonDoe15/nitpicker/issues/7147)). It crashed at first because one path still asked another
+session's checker. With that fixed, five runs of this repository before and after gave the same findings, and the peak
+memory of the lint call went from 2.75 to 2.42 GB. On the 2,499 files of Documenso's web app, four sessions went from
+2.16 to 1.86 GB with the same 39,906 finding rows. Time and CPU did not change beyond the noise.
 
 ## Ideas not started
 
@@ -281,6 +282,10 @@ give that much.
   takes 9 s instead of 19 s on one, 53 s instead of 66 s on Backstage, and as long as before where many files are not
   formatted.
 - Follow-up: the engine now judges JSON too, so one command settles everything that does not go to Prettier.
+  Plain block-style YAML is settled there too: 33 of 53 YAML files on Backstage that used to reach Prettier.
+  Projected for a full run: Backstage about 13 s less wall time, about 1 % of an 1,152 s run, and no clear change in
+  CPU time (estimated: the formatting check measured on its own). Spring Boot: none, the Java run does not use
+  Prettier. JSON and YAML: under 1 s on both (guess; no timing of their own).
 - Run `--debug rule-gates=check` on real projects of other styles.
 - Run the full test suite, `npm run check:coverage`, `npm run check:engine` and two reviews.
 - Get the changed workflows green. Their first run in CI found four causes: the wait left over from the merge, Rust code

@@ -10,24 +10,36 @@ import {
   textOf,
 } from '../../../../../shared/values/readers.mts';
 import {
+  AFFIX_BOUNDARY_RULE,
+  AFFIX_REPLACE_RULE,
+  CASE_LOOKUP_RULE,
+  PRECONDITION_MESSAGE_RULE,
+  QUERY_TEXT_RULE,
+  OBJECT_LISTING_RULE,
   BACKOFF_RULE,
+  COPIED_CONSTANT_RULE,
   COPY_PASTED_TEST_RULE,
+  EXPANDING_REPLACEMENT_RULE,
   FIXED_DELAY_RULE,
   INDEX_BOUND_RULE,
   MAX_VALUE_RULE,
   NAN_GUARD_RULE,
   NEGATIVE_COUNT_RULE,
   NULL_FALL_THROUGH_RULE,
+  NULLABLE_RETURN_RULE,
+  PATTERN_TRANSLATION_RULE,
   RESPONSE_BODY_RULE,
+  SELF_RECURSION_RULE,
+  UNESCAPED_HTML_RULE,
   WALL_CLOCK_RULE,
+  ROUND_TRIP_RULE,
+  SPRING_CONTEXT_RULE,
+  MUTATING_METHOD_RULE,
+  DELEGATE_SKIPS_DEFAULT_RULE,
+  HIDDEN_INHERITED_FIELD_RULE,
 } from '../../../catalog/rules/review-rule-names.mts';
-import {
-  type MainSourceOptions,
-  pathInside,
-  projectSourceFiles,
-  sourceRootsOf,
-  testFilesUnder,
-} from '../java-sources.mts';
+import type { MainSourceOptions } from '../java-sources.mts';
+import { listedFiles } from './listed-files.mts';
 
 export type ReviewRow = {
   readonly rule: string;
@@ -36,7 +48,6 @@ export type ReviewRow = {
   readonly line: number;
   readonly data: Readonly<Record<string, unknown>>;
 };
-type Listed = { readonly path: string; readonly display: string; readonly test: boolean };
 
 const COMMAND = 'java-review';
 const STEP = {
@@ -47,6 +58,7 @@ const STEP = {
   advice: 'Install or fix the engine to check them.',
 };
 export const ENGINE_REVIEW_RULES = [
+  COPIED_CONSTANT_RULE,
   COPY_PASTED_TEST_RULE,
   MAX_VALUE_RULE,
   RESPONSE_BODY_RULE,
@@ -56,48 +68,24 @@ export const ENGINE_REVIEW_RULES = [
   BACKOFF_RULE,
   WALL_CLOCK_RULE,
   NULL_FALL_THROUGH_RULE,
+  NULLABLE_RETURN_RULE,
   FIXED_DELAY_RULE,
+  SELF_RECURSION_RULE,
+  PATTERN_TRANSLATION_RULE,
+  EXPANDING_REPLACEMENT_RULE,
+  UNESCAPED_HTML_RULE,
+  AFFIX_BOUNDARY_RULE,
+  AFFIX_REPLACE_RULE,
+  CASE_LOOKUP_RULE,
+  PRECONDITION_MESSAGE_RULE,
+  QUERY_TEXT_RULE,
+  OBJECT_LISTING_RULE,
+  ROUND_TRIP_RULE,
+  SPRING_CONTEXT_RULE,
+  MUTATING_METHOD_RULE,
+  DELEGATE_SKIPS_DEFAULT_RULE,
+  HIDDEN_INHERITED_FIELD_RULE,
 ];
-
-function mainFiles(projectRoot: string, options: MainSourceOptions): string[] {
-  const { projects, kotlin, policy } = options;
-  const files = projectSourceFiles(projectRoot, {
-    projects,
-    kotlin,
-    exclude: policy?.exclude,
-    test: false,
-  });
-  return [...files.keys()];
-}
-
-function testFiles(projectRoot: string, options: MainSourceOptions): string[] {
-  const { projects, kotlin, policy } = options;
-  return testFilesUnder(
-    projectRoot,
-    projects.flatMap((project) => sourceRootsOf(project, { kotlin, test: true })),
-    { extensions: kotlin ? ['.java', '.kt'] : ['.java'], exclude: policy?.exclude ?? [] },
-  );
-}
-
-function listedFiles(
-  projectRoot: string,
-  options: MainSourceOptions,
-  rules: readonly string[],
-): Listed[] {
-  const main = rules.some((rule) => rule !== COPY_PASTED_TEST_RULE);
-  const test = rules.includes(COPY_PASTED_TEST_RULE);
-  function listed(files: readonly string[], inTests: boolean): Listed[] {
-    return files.map((file) => ({
-      path: pathInside(projectRoot, file),
-      display: file,
-      test: inTests,
-    }));
-  }
-  return [
-    ...listed(main ? mainFiles(projectRoot, options) : [], false),
-    ...listed(test ? testFiles(projectRoot, options) : [], true),
-  ];
-}
 
 function rowOf(line: unknown): ReviewRow {
   const file = textOf(fieldOf(line, 'file'));

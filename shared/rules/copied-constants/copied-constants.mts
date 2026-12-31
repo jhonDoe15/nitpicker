@@ -5,25 +5,6 @@ export type ConstantLiteral =
 type TemplateKind = ConstantLiteral['kind'];
 type ShownLiteral = { readonly kind: TemplateKind; readonly value: string | number };
 
-const CONSTANT_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/u;
-const SMALL_COUNT = 10;
-const MINIMUM_STRING_LENGTH = 3;
-const BLANK = /^\s*$/u;
-
-export function isConstantName(name: string): boolean {
-  return name.length >= 2 && CONSTANT_NAME.test(name);
-}
-
-export function isTrivialValue(literal: ConstantLiteral): boolean {
-  if (literal.kind === 'number') {
-    return (
-      !Number.isFinite(literal.value) ||
-      (Number.isInteger(literal.value) && Math.abs(literal.value) <= SMALL_COUNT)
-    );
-  }
-  return literal.value.length < MINIMUM_STRING_LENGTH || BLANK.test(literal.value);
-}
-
 export function valueKey({ kind, value }: ConstantLiteral): string {
   return `${kind}:${String(value)}`;
 }

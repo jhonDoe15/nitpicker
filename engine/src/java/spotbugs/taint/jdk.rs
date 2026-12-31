@@ -1,6 +1,6 @@
 //! What FindSecBugs makes of JDK, servlet and encoding library methods, from `jdk-taint.tsv`: one row per method,
 //! measured by running SpotBugs with FindSecBugs on lab code that hands each method safe, unknown and tainted values.
-use super::{CRLF, THIS, Value, XSS};
+use super::{CRLF, THIS, URL, Value, XSS};
 use crate::java::types::index::TypeIndex;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::OnceLock;
@@ -12,6 +12,12 @@ pub struct Row {
     pub mutates: bool,
     /// Arguments of mutable types are unknown afterwards.
     pub spoils: bool,
+    /// The same, only for an argument that is `Value::made`.
+    pub spoils_new: bool,
+    /// Only for a value whose static type is the class itself.
+    pub exact: bool,
+    /// An argument that takes in another one: `Collections.addAll(list, value)`.
+    pub filled: Option<(usize, usize)>,
 }
 
 type Key = (String, String, String);
@@ -41,11 +47,20 @@ fn rows() -> &'static HashMap<Key, Row> {
                 },
                 _ => value,
             });
-            let tags = if flags.contains("xss") { XSS } else { 0 } | if flags.contains("crlf") { CRLF } else { 0 };
+            let tags = if flags.contains("xss") { XSS } else { 0 }
+                | if flags.contains("crlf") { CRLF } else { 0 }
+                | if flags.contains("url") { URL } else { 0 };
             let row = Row {
                 result: Value { tags, ..value },
                 mutates: flags.contains("mutates"),
-                spoils: flags.contains("spoils"),
+                spoils: flags.split(',').any(|flag| flag == "spoils"),
+                spoils_new: flags.contains("spoils-new"),
+                exact: flags.contains("exact"),
+                filled: flags.split(',').find_map(|flag| {
+                    let (target, source) = flag.split_once('=')?;
+                    let position = |name: &str| name.strip_prefix("arg")?.parse().ok();
+                    Some((position(target)?, position(source)?))
+                }),
             };
             rows.insert((owner.to_string(), name.to_string(), parameters.to_string()), row);
         }
@@ -54,8 +69,9 @@ fn rows() -> &'static HashMap<Key, Row> {
 }
 
 /// The row for a method named on a value of class `start`, looked up on that class and then on its superclasses
-/// and interfaces, nearest first. `parameters` are the erased parameter types, comma separated.
-pub fn row(index: &TypeIndex, start: &str, name: &str, parameters: &str) -> Option<&'static Row> {
+/// and interfaces, nearest first. `parameters` are the erased parameter types, comma separated. `body` is the class of
+/// the run whose method body the call names: rows of what that class inherits do not count.
+pub fn row(index: &TypeIndex, start: &str, name: &str, parameters: &str, body: Option<&str>) -> Option<&'static Row> {
     let rows = rows();
     let mut pending = VecDeque::from([start.to_string()]);
     let mut seen = HashSet::new();
@@ -63,13 +79,17 @@ pub fn row(index: &TypeIndex, start: &str, name: &str, parameters: &str) -> Opti
         if !seen.insert(class.clone()) {
             continue;
         }
-        if let Some(row) = rows.get(&(class.clone(), name.to_string(), parameters.to_string())) {
+        let row = rows.get(&(class.clone(), name.to_string(), parameters.to_string()));
+        if let Some(row) = row.filter(|row| !row.exact || class == start) {
             return Some(row);
         }
-        if let Some(info) = index.get(&class) {
+        if let Some(info) = index.get(&class).filter(|_| body != Some(class.as_str())) {
             pending.extend(info.superclass.iter().cloned());
             pending.extend(info.interfaces.iter().cloned());
         }
     }
-    None
+    if body.is_some() {
+        return None;
+    }
+    rows.get(&("java.lang.Object".to_string(), name.to_string(), parameters.to_string()))
 }

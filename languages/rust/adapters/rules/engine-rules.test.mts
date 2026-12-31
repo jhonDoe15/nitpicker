@@ -232,7 +232,8 @@ describe('rustRuleFindings', () => {
 
     expect(rows.map(({ path: file }) => file)).toEqual(['src/lib.rs']);
     expect(unchecked).toEqual([
-      'the Rust rules and function limits could not check src/broken.rs (unparsed)',
+      'the Rust rules and function limits could not check src/broken.rs (unparsed), ' +
+        'so rules that judge all files together stayed quiet',
     ]);
   });
 

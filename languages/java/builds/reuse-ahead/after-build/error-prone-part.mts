@@ -1,5 +1,5 @@
 import { readErrorProneFindings } from '../../../adapters/errorprone/java-errorprone.mts';
-import { lintedRoots, projectRoots } from '../../../adapters/reporting/java-reports.mts';
+import { lintedRoots, projectRoots } from '../../../adapters/reporting/typed/module-roots.mts';
 import type { JavaFinding } from '../../../adapters/typed/java-values.mts';
 import type { ModuleReport } from '../../typed/java-manifest.mts';
 

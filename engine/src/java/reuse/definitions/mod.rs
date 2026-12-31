@@ -1,13 +1,15 @@
 //! The reuse definitions and imports of one Java file, in the shape `readJvmDefinitions` in
 //! `languages/java/adapters/reuse/source/jvm-definitions.mts` returns for Java: the top-level types, and the static
 //! members and constants of each, read from the same token stream. Kotlin files stay on the TypeScript scanner.
-mod layout;
 mod lexer;
 mod lookups;
 #[cfg(test)]
 mod tests;
 
-use layout::{INTERFACE, ImportEntry, Layout, Member, MemberInfo, Range, is_literal, read_header};
+use crate::java::members::{
+    Found, ImportEntry, Layout, Member, MemberNames, Nested, Range, is_literal, read_header, top_level,
+};
+use crate::java::tokens;
 use lexer::Token;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -54,141 +56,15 @@ pub struct Definitions {
     definitions: Vec<Definition>,
 }
 
-/// A member kept as a definition: a top-level type, or a static member of one.
-struct Found {
-    info: MemberInfo,
-    name: String,
-    kind: Option<&'static str>,
-    member: Member,
-    owner: Option<String>,
-    supertypes: Option<String>,
-}
-
-/// The names the members of the file declare, each once, in the order they are met.
-#[derive(Default)]
-struct MemberNames {
-    order: Vec<String>,
-    seen: HashSet<String>,
-}
-
-impl MemberNames {
-    fn add(&mut self, name: &str) {
-        if self.seen.insert(name.to_string()) {
-            self.order.push(name.to_string());
-        }
-    }
-}
-
-fn const_kind(info: &MemberInfo, owner_kind: Option<&str>) -> Option<&'static str> {
-    let kind = info.kind?;
-    if matches!(kind, "variable" | "fields") || ["expect", "actual"].iter().any(|name| info.modifiers.contains(*name)) {
-        return None;
-    }
-    if kind != "field" {
-        return Some(kind);
-    }
-    let constant =
-        owner_kind == Some(INTERFACE) || (info.modifiers.contains("static") && info.modifiers.contains("final"));
-    constant.then_some("const")
-}
-
-fn supertypes_of(layout: &Layout, member: Member, body: Range) -> String {
-    let header = Range {
-        from: member.start,
-        to: body.from.saturating_sub(1),
-    };
-    let mark = layout
-        .top_level(header)
-        .into_iter()
-        .find(|index| matches!(layout.text(*index), "extends" | "implements" | ":"));
-    match mark {
-        Some(mark) if mark < header.to => layout.tokens[mark..header.to]
-            .iter()
-            .map(|token| token.text.as_str())
-            .collect::<Vec<_>>()
-            .join(" "),
-        _ => String::new(),
-    }
-}
-
-/// The static members and constants of one type body.
-fn static_members(
-    layout: &Layout,
-    names: &mut MemberNames,
-    owner: (&str, Option<&'static str>),
-    body: Range,
-    supertypes: &str,
-) -> Vec<Found> {
-    let (owner, owner_kind) = owner;
-    let mut found = Vec::new();
-    for member in layout.members(body) {
-        let info = layout.member(member);
-        let Some(name) = info.name.clone() else { continue };
-        names.add(&name);
-        if info.is_type {
-            continue;
-        }
-        let is_static =
-            info.modifiers.contains("static") || (owner_kind == Some(INTERFACE) && info.kind == Some("field"));
-        let kind = const_kind(&info, owner_kind);
-        let constructor = info.kind == Some("function") && name == owner;
-        if is_static && kind.is_some() && !constructor && !info.modifiers.contains("override") {
-            let (owner, supertypes) = (Some(owner.to_string()), Some(supertypes.to_string()));
-            found.push(Found {
-                info,
-                name,
-                kind,
-                member,
-                owner,
-                supertypes,
-            });
-        }
-    }
-    found
-}
-
-fn top_level(layout: &Layout, names: &mut MemberNames, header_end: usize) -> Vec<Found> {
-    let mut found = Vec::new();
-    for member in layout.members(Range {
-        from: header_end,
-        to: layout.tokens.len(),
-    }) {
-        let info = layout.member(member);
-        let Some(name) = info.name.clone() else { continue };
-        names.add(&name);
-        if !info.is_type || const_kind(&info, None).is_none() {
-            continue;
-        }
-        let members = match layout.body_of(member) {
-            Some(body) if matches!(info.kind, Some("class" | "interface" | "enum")) => {
-                let supertypes = supertypes_of(layout, member, body);
-                static_members(layout, names, (name.as_str(), info.kind), body, &supertypes)
-            }
-            _ => Vec::new(),
-        };
-        let kind = info.kind;
-        found.push(Found {
-            info,
-            name,
-            kind,
-            member,
-            owner: None,
-            supertypes: None,
-        });
-        found.extend(members);
-    }
-    found
-}
-
 fn export_name(found: &Found) -> String {
     found
         .owner
         .as_ref()
-        .map_or_else(|| found.name.clone(), |owner| format!("{owner}.{}", found.name))
+        .map_or_else(|| found.name.to_string(), |owner| format!("{owner}.{}", found.name))
 }
 
 fn overload_key(found: &Found) -> (Option<&'static str>, Option<String>, String) {
-    (found.kind, found.owner.clone(), found.name.clone())
+    (found.kind, found.owner.clone(), found.name.to_string())
 }
 
 struct Context<'a> {
@@ -200,8 +76,8 @@ struct Context<'a> {
 fn definition(layout: &Layout, found: &Found, context: &Context) -> Definition {
     let tokens = layout.tokens;
     let Member { start, end } = found.member;
-    let texts: Vec<String> = tokens[start..end].iter().map(|token| token.text.clone()).collect();
-    let exported = !found.info.modifiers.contains("private");
+    let texts: Vec<String> = tokens[start..end].iter().map(|token| token.text.to_string()).collect();
+    let exported = !found.info.has("private");
     let base = export_name(found);
     let overloaded = context.overloads.get(&overload_key(found)).copied().unwrap_or(0) > 1;
     let qualified = if overloaded {
@@ -211,17 +87,17 @@ fn definition(layout: &Layout, found: &Found, context: &Context) -> Definition {
     };
     let used_locally = context
         .positions
-        .get(found.name.as_str())
+        .get(found.name)
         .is_some_and(|indexes| indexes.iter().any(|index| *index < start || *index >= end));
-    let line_of = |index: usize| tokens.get(index).map(|token| token.line);
+    let line_of = |index: usize| tokens.get(index).map(|token| token.line as usize);
     let entry = if found.info.is_type {
-        context.main_types.contains(&found.name) || lookups::has_discovery_annotation(tokens, start, end)
+        context.main_types.contains(found.name) || lookups::has_discovery_annotation(tokens, start, end)
     } else {
         found.name == "main"
     };
     let range = Range { from: start, to: end };
     Definition {
-        name: found.name.clone(),
+        name: found.name.to_string(),
         kind: found.kind.unwrap_or("").to_string(),
         line: line_of(start),
         lines: end.checked_sub(1).and_then(line_of).unwrap_or(0) as i64 - line_of(start).unwrap_or(0) as i64 + 1,
@@ -243,11 +119,11 @@ fn definition(layout: &Layout, found: &Found, context: &Context) -> Definition {
 
 /// The definitions and imports of Java source text.
 pub fn read(source: &str) -> Definitions {
-    let tokens = lexer::tokenize(source);
-    let layout = Layout::new(&tokens);
+    let tokens = tokens::tokenize(source, false);
+    let layout = Layout::new(&tokens, false);
     let header = read_header(&layout);
     let mut names = MemberNames::default();
-    let found = top_level(&layout, &mut names, header.end);
+    let found = top_level(&layout, &mut names, header.end, Nested::Skipped);
     let mut overloads = HashMap::new();
     for item in &found {
         *overloads.entry(overload_key(item)).or_insert(0) += 1;
@@ -270,6 +146,6 @@ pub fn read(source: &str) -> Definitions {
         member_names: names.order,
         header_end: header.end,
         definitions,
-        tokens: tokens.clone(),
+        tokens: tokens.iter().map(Token::from).collect(),
     }
 }

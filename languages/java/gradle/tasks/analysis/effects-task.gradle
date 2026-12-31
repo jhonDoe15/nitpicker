@@ -1,120 +1,123 @@
-def reportDir = project.ext.nitpickerReportDir
-def moduleDir = rootDir.toPath().relativize(projectDir.toPath()).toString().replace(File.separator, '/') ?: '.'
-def effectsOptions = { ->
-    (gradle.startParameter.projectProperties['nitpicker.effects.options'] ?: '').toString().split(',')*.trim()
-        .findAll { it }
-        .findAll { !it.contains('@') || it.substring(it.lastIndexOf('@') + 1) == moduleDir }
-        .collect { it.contains('@') ? it.substring(0, it.lastIndexOf('@')) : it }
-}
-
-def toolchains = project.extensions.getByType(JavaToolchainService)
-// The JDK whose classes the engine reads where a module's class path lacks them.
-def engineJdk = { ->
-    if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)) {
-        return new File(System.getProperty('java.home'))
-    }
-    try {
-        return toolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }.get().metadata.installationPath.asFile
-    } catch (Exception unavailable) {
-        return null
-    }
-}
-
 def gradleDirectory = buildscript.sourceFile.parentFile.parentFile.parentFile
-def submitScript = ['gradle-effects.mts', 'gradle-effects.mjs']
-    .collect { new File(gradleDirectory, "../builds/effects/${it}").canonicalFile }
-    .find { it.exists() }
-// Where each module of this build that runs nitpickerEffects puts its main classes, for the modules that compile
-// against them: the build's engine session analyses those first.
-if (!gradle.ext.has('nitpickerEffectsModules')) {
-    def modules = new java.util.concurrent.CopyOnWriteArrayList<Map>()
-    gradle.ext.nitpickerEffectsModules = modules
-    gradle.taskGraph.whenReady { graph ->
-        graph.allTasks.findAll { it.name == 'nitpickerEffects' }.each { task ->
-            def module = task.project
-            modules << [
-                path   : module.path,
-                report : module.ext.nitpickerReportDir,
-                classes: module.sourceSets.main.output.classesDirs,
-                jars   : module.tasks.withType(Jar).collect { it.archiveFile },
-            ]
-        }
-    }
-}
-def neededReports = { Collection<File> entries ->
-    gradle.ext.nitpickerEffectsModules.findAll { other ->
-        if (other.path == project.path) {
-            return false
-        }
-        def outputs = other.classes.files + other.jars.collect { it.getOrNull()?.asFile }
-        entries.any { outputs.contains(it) }
-    }.collect { it.report.get().asFile.absolutePath }
-}
 
-tasks.register('nitpickerEffects') {
-    group = 'nitpicker'
-    dependsOn tasks.named('classes')
-    inputs.files(sourceSets.main.output.classesDirs, sourceSets.main.compileClasspath).withPropertyName('classes')
-    inputs.files(sourceSets.main.resources).withPropertyName('resources')
-    inputs.property('options', providers.provider { effectsOptions().join(',') })
-    inputs.property('jdk', "${System.getProperty('java.vendor')}|${System.getProperty('java.version')}")
-    outputs.file(reportDir.map { it.file('effects.json') }).withPropertyName('report')
-    outputs.file(reportDir.map { it.file('effects-engine.json') }).withPropertyName('engineRequest')
-    onlyIf {
-        if (sourceSets.main.output.classesDirs.files.any { it.exists() && it.list()?.length }) {
-            return true
-        }
-        def directory = reportDir.get().asFile
-        directory.mkdirs()
-        new File(directory, 'effects-engine.json').delete()
-        new File(directory, 'effects.json').text =
-            '{"classes":0,"skipped":0,"unreadableLibraries":0,"unresolved":{"supertypes":0,"total":0},' +
-            '"degraded":{"oversizedMethods":0,"timeBudgetExceeded":false},"covered":[],"violations":[]}\n'
-        false
+gradle.ext.nitpickerProjectScript = { Project project ->
+    def reportDir = project.ext.nitpickerReportDir
+    def moduleDir = rootDir.toPath().relativize(projectDir.toPath()).toString().replace(File.separator, '/') ?: '.'
+    def effectsOptions = { ->
+        (gradle.startParameter.projectProperties['nitpicker.effects.options'] ?: '').toString().split(',')*.trim()
+            .findAll { it }
+            .findAll { !it.contains('@') || it.substring(it.lastIndexOf('@') + 1) == moduleDir }
+            .collect { it.contains('@') ? it.substring(0, it.lastIndexOf('@')) : it }
     }
-    doLast {
-        def directory = reportDir.get().asFile
-        directory.mkdirs()
-        def output = new File(directory, 'effects.json')
-        output.delete()
-        new File(directory, 'effects-engine.json').delete()
-        def jdk = engineJdk()
-        if (jdk == null) {
-            output.text = groovy.json.JsonOutput.toJson([unavailable: "The effects rules did not run: " +
-                "the engine reads the JDK's classes from JDK 17 or newer, but Gradle runs on Java " +
-                "${JavaVersion.current()} and no JDK 17 toolchain was found; run Gradle with JDK 17 or newer " +
-                "(JAVA_HOME or org.gradle.java.home) or install a JDK 17 toolchain"]) + '\n'
-            return
+
+    def toolchains = project.extensions.getByType(JavaToolchainService)
+    // The JDK whose classes the engine reads where a module's class path lacks them.
+    def engineJdk = { ->
+        if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)) {
+            return new File(System.getProperty('java.home'))
         }
-        def mainClasses = sourceSets.main.output.classesDirs.files.findAll { it.exists() }
-        def ownBuild = buildDir.absolutePath + File.separator
-        def inBuild = { File entry ->
-            entry.absolutePath.startsWith(rootDir.absolutePath + File.separator) &&
-                !entry.absolutePath.startsWith(ownBuild) &&
-                (entry.directory || entry.name.endsWith('.jar'))
-        }
-        def compileFiles = sourceSets.main.compileClasspath.files.findAll { it.exists() }
-        def resourceDirs = [sourceSets.main.output.resourcesDir].findAll { it != null && it.exists() }
-        def inputText = (mainClasses.collect { "main ${it.absolutePath}" } +
-            resourceDirs.collect { "resources ${it.absolutePath}" } +
-            compileFiles.collect { "classpath ${it.absolutePath}" } +
-            compileFiles.findAll(inBuild).collect { "dependency ${it.absolutePath}" } +
-            effectsOptions().collect { "option ${it}" })
-            .collect { it + '\n' }.join('')
-        // The engine runs in the build's session as modules arrive, or once for the whole build after Gradle
-        // (builds/effects/gradle-effects.mts).
-        def deferred = new File(directory, 'effects-engine-input.txt')
-        deferred.text = inputText
-        new File(directory, 'effects-engine.json').text = groovy.json.JsonOutput.toJson([
-            input   : deferred.absolutePath,
-            output  : output.absolutePath,
-            javaHome: jdk.absolutePath,
-        ]) + '\n'
-        def sessions = gradle.startParameter.projectProperties['nitpicker.engineSessions']
-        if (sessions != null && submitScript != null && gradle.ext.has('nitpickerNodeCalls')) {
-            gradle.ext.nitpickerNodeCalls.run(submitScript, 'submitGradleEffects',
-                [directory.absolutePath, neededReports(compileFiles.findAll(inBuild))])
+        try {
+            return toolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }.get().metadata.installationPath.asFile
+        } catch (Exception unavailable) {
+            return null
         }
     }
+
+    def submitScript = ['gradle-effects.mts', 'gradle-effects.mjs']
+        .collect { new File(gradleDirectory, "../builds/effects/${it}").canonicalFile }
+        .find { it.exists() }
+    // Where each module of this build that runs nitpickerEffects puts its main classes, for the modules that compile
+    // against them: the build's engine session analyses those first.
+    if (!gradle.ext.has('nitpickerEffectsModules')) {
+        def modules = new java.util.concurrent.CopyOnWriteArrayList<Map>()
+        gradle.ext.nitpickerEffectsModules = modules
+        gradle.taskGraph.whenReady { graph ->
+            graph.allTasks.findAll { it.name == 'nitpickerEffects' }.each { task ->
+                def module = task.project
+                modules << [
+                    path   : module.path,
+                    report : module.ext.nitpickerReportDir,
+                    classes: module.sourceSets.main.output.classesDirs,
+                    jars   : module.tasks.withType(Jar).collect { it.archiveFile },
+                ]
+            }
+        }
+    }
+    def neededReports = { Collection<File> entries ->
+        gradle.ext.nitpickerEffectsModules.findAll { other ->
+            if (other.path == project.path) {
+                return false
+            }
+            def outputs = other.classes.files + other.jars.collect { it.getOrNull()?.asFile }
+            entries.any { outputs.contains(it) }
+        }.collect { it.report.get().asFile.absolutePath }
+    }
+
+    tasks.register('nitpickerEffects') {
+        group = 'nitpicker'
+        dependsOn tasks.named('classes')
+        inputs.files(sourceSets.main.output.classesDirs, sourceSets.main.compileClasspath).withPropertyName('classes')
+        inputs.files(sourceSets.main.resources).withPropertyName('resources')
+        inputs.property('options', providers.provider { effectsOptions().join(',') })
+        inputs.property('jdk', "${System.getProperty('java.vendor')}|${System.getProperty('java.version')}")
+        outputs.file(reportDir.map { it.file('effects.json') }).withPropertyName('report')
+        outputs.file(reportDir.map { it.file('effects-engine.json') }).withPropertyName('engineRequest')
+        onlyIf {
+            if (sourceSets.main.output.classesDirs.files.any { it.exists() && it.list()?.length }) {
+                return true
+            }
+            def directory = reportDir.get().asFile
+            directory.mkdirs()
+            new File(directory, 'effects-engine.json').delete()
+            new File(directory, 'effects.json').text =
+                '{"classes":0,"skipped":0,"unreadableLibraries":0,"unresolved":{"supertypes":0,"total":0},' +
+                '"degraded":{"oversizedMethods":0,"timeBudgetExceeded":false},"covered":[],"violations":[]}\n'
+            false
+        }
+        doLast {
+            def directory = reportDir.get().asFile
+            directory.mkdirs()
+            def output = new File(directory, 'effects.json')
+            output.delete()
+            new File(directory, 'effects-engine.json').delete()
+            def jdk = engineJdk()
+            if (jdk == null) {
+                output.text = groovy.json.JsonOutput.toJson([unavailable: "The effects rules did not run: " +
+                    "the engine reads the JDK's classes from JDK 17 or newer, but Gradle runs on Java " +
+                    "${JavaVersion.current()} and no JDK 17 toolchain was found; run Gradle with JDK 17 or newer " +
+                    "(JAVA_HOME or org.gradle.java.home) or install a JDK 17 toolchain"]) + '\n'
+                return
+            }
+            def mainClasses = sourceSets.main.output.classesDirs.files.findAll { it.exists() }
+            def ownBuild = buildDir.absolutePath + File.separator
+            def inBuild = { File entry ->
+                entry.absolutePath.startsWith(rootDir.absolutePath + File.separator) &&
+                    !entry.absolutePath.startsWith(ownBuild) &&
+                    (entry.directory || entry.name.endsWith('.jar'))
+            }
+            def compileFiles = sourceSets.main.compileClasspath.files.findAll { it.exists() }
+            def resourceDirs = [sourceSets.main.output.resourcesDir].findAll { it != null && it.exists() }
+            def inputText = (mainClasses.collect { "main ${it.absolutePath}" } +
+                resourceDirs.collect { "resources ${it.absolutePath}" } +
+                compileFiles.collect { "classpath ${it.absolutePath}" } +
+                compileFiles.findAll(inBuild).collect { "dependency ${it.absolutePath}" } +
+                effectsOptions().collect { "option ${it}" })
+                .collect { it + '\n' }.join('')
+            // The engine runs in the build's session as modules arrive, or once for the whole build after Gradle
+            // (builds/effects/gradle-effects.mts).
+            def deferred = new File(directory, 'effects-engine-input.txt')
+            deferred.text = inputText
+            new File(directory, 'effects-engine.json').text = groovy.json.JsonOutput.toJson([
+                input   : deferred.absolutePath,
+                output  : output.absolutePath,
+                javaHome: jdk.absolutePath,
+            ]) + '\n'
+            def sessions = gradle.startParameter.projectProperties['nitpicker.engineSessions']
+            if (sessions != null && submitScript != null && gradle.ext.has('nitpickerNodeCalls')) {
+                gradle.ext.nitpickerNodeCalls.run(submitScript, 'submitGradleEffects',
+                    [directory.absolutePath, neededReports(compileFiles.findAll(inBuild))])
+            }
+        }
+    }
+    tasks.named('nitpickerJava') { dependsOn 'nitpickerEffects' }
 }
-tasks.named('nitpickerJava') { dependsOn 'nitpickerEffects' }

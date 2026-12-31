@@ -213,3 +213,209 @@ class Lab {
 ",
     );
 }
+
+#[test]
+fn a_stack_trace_kept_in_memory_or_on_the_console_is_not_exposed() {
+    check(
+        "INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE",
+        "package e;
+
+import java.io.*;
+
+class Lab {
+  PrintWriter page;
+
+  String text(Exception failure) {
+    StringWriter text = new StringWriter();
+    PrintWriter writer = new PrintWriter(text);
+    failure.printStackTrace(writer); // exact
+    failure.printStackTrace(new PrintWriter(text, true)); // exact
+    failure.printStackTrace(System.err); // exact
+    return text.toString();
+  }
+
+  byte[] bytes(Exception failure) {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (PrintStream stream = new PrintStream(bytes)) {
+      failure.printStackTrace(stream); // exact
+    }
+    return bytes.toByteArray();
+  }
+
+  void sends(Exception failure, OutputStream client, PrintWriter given) {
+    failure.printStackTrace(page); // kept
+    failure.printStackTrace(given); // kept
+    failure.printStackTrace(new PrintWriter(client)); // kept
+    PrintWriter writer = new PrintWriter(new StringWriter());
+    writer = given;
+    failure.printStackTrace(writer); // kept
+  }
+}
+",
+    );
+}
+
+#[test]
+fn a_static_field_read_after_a_store_holds_what_was_stored() {
+    check(
+        "CRLF_INJECTION_LOGS",
+        "package e;
+
+import java.util.logging.Logger;
+
+class Lab {
+  static Logger log = Logger.getLogger(\"x\");
+  static String state = read();
+
+  static native String read();
+
+  void constant() {
+    state = \"a\";
+    log.info(state); // exact
+  }
+
+  void unknown() {
+    state = read();
+    log.info(state); // kept
+  }
+}
+",
+    );
+}
+
+#[test]
+fn a_switch_without_a_text_label_compares_no_text() {
+    check(
+        "IMPROPER_UNICODE",
+        "package e;
+
+class Lab {
+  int fallback(String name) {
+    int length = name.toLowerCase().length();
+    switch (name) {
+      default -> {
+        return length;
+      }
+    }
+  }
+
+  int labelled(String name) {
+    int length = name.toLowerCase().length(); // kept
+    switch (name) {
+      case \"a\" -> {
+        return length;
+      }
+      default -> {
+        return 0;
+      }
+    }
+  }
+}
+",
+    );
+}
+
+#[test]
+fn a_new_array_of_numbers_holds_no_text() {
+    check(
+        "CRLF_INJECTION_LOGS",
+        "package e;
+
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+class Lab {
+  static final Logger LOG = Logger.getLogger(\"x\");
+
+  void numbers() {
+    LOG.log(Level.INFO, \"{0}\", new int[3]); // exact
+  }
+
+  void given(int[] sizes) {
+    LOG.log(Level.INFO, \"{0}\", sizes); // kept
+  }
+}
+",
+    );
+}
+
+#[test]
+fn a_constant_from_one_caller_does_not_clear_the_others() {
+    check(
+        "CRLF_INJECTION_LOGS",
+        "package e;
+
+import java.util.function.Consumer;
+import java.util.logging.Logger;
+
+class Lab {
+  static final Logger LOG = Logger.getLogger(\"x\");
+
+  void received(String body) {
+    audit(body);
+  }
+
+  void starts() {
+    audit(\"started\");
+    listens(\"ping\");
+  }
+
+  private void audit(String event) {
+    LOG.info(event); // kept
+  }
+
+  void listens(String body) {
+    LOG.info(body); // kept
+  }
+
+  Consumer<String> handed() {
+    return this::listens;
+  }
+}
+",
+    );
+}
+
+#[test]
+fn a_trace_in_memory_next_to_a_servlet_response_is_exposed() {
+    check(
+        "INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE",
+        "package e;
+
+import java.io.*;
+import javax.servlet.http.HttpServletResponse;
+
+class Lab {
+  void sends(Exception failure, HttpServletResponse response) throws IOException {
+    StringWriter text = new StringWriter();
+    failure.printStackTrace(new PrintWriter(text)); // kept
+    response.getWriter().write(text.toString());
+  }
+
+  String keeps(Exception failure) {
+    StringWriter text = new StringWriter();
+    failure.printStackTrace(new PrintWriter(text)); // exact
+    return text.toString();
+  }
+}
+",
+    );
+}
+
+#[test]
+fn input_that_was_cleaned_stays_clean_in_a_longer_text() {
+    check(
+        "HTTP_RESPONSE_SPLITTING",
+        "package e;
+
+import javax.servlet.http.*;
+
+class Lab {
+  void encoded(HttpServletRequest request, HttpServletResponse response) {
+    String name = request.getParameter(\"a\").replace(\"\\n\", \"\").replace(\"\\r\", \"\");
+    response.setHeader(\"x\", \"a\" + name);
+  }
+}
+",
+    );
+}

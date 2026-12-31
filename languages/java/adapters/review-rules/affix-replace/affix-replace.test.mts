@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { AFFIX_REPLACE_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { sourceRunners } from '../test-support/source-runners.mts';
-import { findAffixReplaces } from './affix-replace.mts';
 
 const { java, kotlin } = sourceRunners({
-  find: findAffixReplaces,
-  pick: ({ kind }) => kind,
+  rule: AFFIX_REPLACE_RULE,
+  pick: (data) => data['kind'],
   java: {
     file: 'Names.java',
     wrap: (body) =>

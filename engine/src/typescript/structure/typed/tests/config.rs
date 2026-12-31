@@ -1,7 +1,24 @@
 //! The compiler config the checks write from the one of a project.
 use super::super::config::Config;
+use super::super::program::root_configs;
 use super::{Case, PRIVATE, case};
 use serde_json::{Value, json};
+
+#[test]
+fn the_configs_of_a_project_leave_out_those_that_running_checks_keep_there() {
+    let case = case(
+        "",
+        &[
+            ("package.json", PRIVATE),
+            ("vite.config.ts", ""),
+            (".nitpicker-diff-graph-1.config.mjs", ""),
+            (".hidden.config.mjs", ""),
+        ],
+        &json!({}),
+    );
+    let found = root_configs(&case.path("package.json").replace("/package.json", "")).expect("the configs");
+    assert_eq!(case.below(&found), [".hidden.config.mjs", "vite.config.ts"]);
+}
 
 fn with_config(options: &Value) -> Case {
     let config = json!({ "compilerOptions": options, "include": ["src"] }).to_string();

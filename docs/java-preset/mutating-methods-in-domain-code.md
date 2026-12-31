@@ -2,7 +2,7 @@
 
 A class in a package with a `domain` segment (not an adapter, infrastructure or infra package: the scope of the
 `domain-imports-*` rules) that calls a mutating method on a parameter is an enforceable
-`pmd/MutatingMethodInDomain` finding (`languages/java/adapters/review-rules/mutating-methods/`), in the Java
+`pmd/MutatingMethodInDomain` finding (`engine/src/java/review/mutating_methods.rs`), in the Java
 and Kotlin presets alike. Domain code builds new values instead of changing the ones it is given, so a caller
 never finds its list, map or date changed by a call. The rule is read from the main sources of every module and
 printed as a PMD rule, so it runs the same on Gradle and Maven builds. The finding is on the call line.
@@ -25,5 +25,5 @@ printed as a PMD rule, so it runs the same on Gradle and Maven builds. The findi
 The message names the parameter, its type and the building form of the language, and ends with the exception
 sentence for `{ "rule": "pmd/MutatingMethodInDomain", "paths": ["<file>"], "reason": "..." }`. There is no
 automatic fix: the replacement depends on what the method returns. Tests:
-`adapters/review-rules/mutating-methods/mutating-methods.test.mts`. The TypeScript counterpart is
+`languages/java/adapters/review-rules/mutating-methods/mutating-methods.test.mts`. The TypeScript counterpart is
 `nitpicker/no-mutating-method-in-domain`; the Python and Go counterparts are listed in their presets.

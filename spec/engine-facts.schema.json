@@ -301,7 +301,6 @@
             },
             "data": {
               "type": "object",
-              "required": ["name"],
               "description": "What the message of the rule names."
             }
           },
@@ -927,7 +926,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "`java-design-facts`: the modules (one per listed file, `entry` when a type in it declares `main`), the types (kind, visibility, fields, supertypes and enum constants) and the callables (signature, calls, parameter uses, field reads and decisions) of the Java design rules' facts."
+      "description": "`java-design-facts`: the modules (one per file that was read, `entry` when a type in it declares `main`), the types (kind, visibility, fields, supertypes and enum constants) and the callables (signature, calls, parameter uses, field reads and decisions) of the Java design rules' facts."
     },
     "stateValue": {
       "type": "object",
