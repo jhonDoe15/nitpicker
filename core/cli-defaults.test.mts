@@ -43,12 +43,15 @@ describe('runCli', () => {
   it.each([
     [['changelog', '--no-cache'], 'off'],
     [['changelog'], 'on'],
-  ])('turns the Java result store off only without a cache: %j', (arguments_, expected) => {
+  ])('turns the Java result store off only without a cache: %j', async (arguments_, expected) => {
     const environment = { NITPICKER_JAVA_RESULT_STORE: 'on' };
 
-    runCli({ arguments_, environment, stdout: output(), stderr: output() });
+    const exitCode = runCli({ arguments_, environment, stdout: output(), stderr: output() });
 
-    expect(environment.NITPICKER_JAVA_RESULT_STORE).toBe(expected);
+    expect([await exitCode, environment.NITPICKER_JAVA_RESULT_STORE]).toEqual([
+      expect.any(Number),
+      expected,
+    ]);
   });
 
   it('names a failure without a message as an unknown error', () => {

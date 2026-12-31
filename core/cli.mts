@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { runAggregateCli } from './diff/sharding/aggregate-shards.mts';
-import { withCliDefaults } from './cli-defaults.mts';
+import { turnOffStores, withCliDefaults } from './cli-defaults.mts';
 import { selectAnalyzers } from './diff/execution/run-analyzers.mts';
 import { runChangelogCommand } from './command/changelog/changelog.mts';
 import { missingPathHint, parseArguments } from './command/arguments.mts';
@@ -60,12 +60,6 @@ import { typescriptRuntime } from './languages/typescript-runtime.mts';
 import { assertEnvironmentSettings } from './configuration/environment/environment-settings.mts';
 import { misnamedConfigNotes } from './configuration/environment/misnamed-config.mts';
 import { runMemoryEnvironment } from '../shared/processes/memory/available-memory.mts';
-
-function turnOffStores(arguments_: readonly string[], environment: object): void {
-  if (arguments_.includes('--no-cache')) {
-    Object.assign(environment, { NITPICKER_JAVA_RESULT_STORE: 'off' });
-  }
-}
 
 export function runCli(options: CliInput = {}): ExitCode {
   const detached = detachLocalGitVariables(process.env);
