@@ -56,9 +56,24 @@ fn asks(context: &Context, condition: Node, name: &str) -> bool {
     }
 }
 
+/// Whether a value is added to a local by `+=`.
+fn appended(context: &Context, value: Node) -> bool {
+    value.parent().is_some_and(|holder| {
+        holder
+            .child_by_field_name("operator")
+            .is_some_and(|operator| context.text(operator) == "+=")
+    })
+}
+
 /// The constants a content type may be, when nothing else reaches it.
 fn types(context: &Context, node: Node) -> Option<Vec<String>> {
     let node = unwrap(node);
+    if node.kind() == "cast_expression" {
+        return types(context, node.child_by_field_name("value")?);
+    }
+    if node.kind() == "null_literal" {
+        return Some(vec![String::new()]);
+    }
     if let Some(text) = context.resolver.constant_string(node) {
         return Some(vec![text]);
     }
@@ -73,7 +88,11 @@ fn types(context: &Context, node: Node) -> Option<Vec<String>> {
                 Some(Binding::Local(_))
             ) =>
         {
-            observed::local_values(context, node, context.text(node))
+            let values = observed::local_values(context, node, context.text(node));
+            if values.iter().any(|value| appended(context, *value)) {
+                return None;
+            }
+            values
         }
         _ => return None,
     };

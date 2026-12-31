@@ -1,6 +1,7 @@
 //! FindSecBugs' detector of a text changed after it was validated, as measured: in the order of the code of one
 //! method, whatever the branches, a `replace`, `replaceAll` or `replaceFirst` of a `String` whose value
-//! `Pattern.matcher` was handed before. The two are matched by what is written, and storing to it ends that.
+//! `Pattern.matcher` was handed before. The two are matched by what is written, and storing to a local or parameter
+//! ends that.
 use super::super::Context;
 use super::super::idioms::Compiled;
 use super::super::taint::lines::line as invoke_line;
@@ -16,20 +17,31 @@ const CHANGES: &[&str] = &["replace", "replaceAll", "replaceFirst"];
 const MESSAGE: &str = "String is modified after validation and not before it. Tricky attackers may pass \
                        malicious strings which bypass validation.";
 
-/// The text of a value, and whether it names a field: one of the class itself read by its name, after `this.` or
-/// after the class's name is the same value, and a local or parameter of that name is another.
+/// The text of a value. A field is the same value read by its name, after `this.` or after the class's name, and a
+/// local or parameter of that name is another.
 fn written(context: &Context, own: &str, node: Node) -> String {
     let value = unwrap(node);
     let text = context.text(value).split_whitespace().collect::<String>();
     let class = own.rsplit(['.', '$']).next().unwrap_or(own);
-    let short = ["this", class]
-        .iter()
-        .find_map(|prefix| text.strip_prefix(prefix)?.strip_prefix('.'));
-    if let Some(field) = short {
+    let outer = text.split_once(".this.").map(|(_, field)| field);
+    let prefixes = ["this.".to_string(), format!("{class}.")];
+    let own_field = prefixes.iter().find_map(|prefix| text.strip_prefix(prefix.as_str()));
+    if let Some(field) = outer.or(own_field) {
         return format!("field {field}");
     }
-    let bare = value.kind() == "identifier";
-    match bare && matches!(context.resolver.binding(value, &text), Some(Binding::Field(..))) {
+    let mut head = value;
+    while let Some(object) = head
+        .child_by_field_name("object")
+        .filter(|_| head.kind() == "field_access")
+    {
+        head = object;
+    }
+    let field = head.kind() == "identifier"
+        && matches!(
+            context.resolver.binding(head, context.text(head)),
+            Some(Binding::Field(..))
+        );
+    match field {
         true => format!("field {text}"),
         false => text,
     }
@@ -53,16 +65,10 @@ pub fn check<'a>(context: &Context<'a>, own: &str, method: &Compiled<'a>, found:
         if stores {
             let target = node
                 .child_by_field_name("left")
-                .or_else(|| node.child_by_field_name("name"));
-            if let Some(target) = target {
-                let target = match node.kind() {
-                    "variable_declarator" if method.member.kind() != "class_declaration" => {
-                        context.text(target).to_string()
-                    }
-                    _ => written(context, own, target),
-                };
-                validated.retain(|value| *value != target);
-            }
+                .or_else(|| node.child_by_field_name("name"))
+                .filter(|target| target.kind() == "identifier")
+                .map(|target| context.text(target));
+            validated.retain(|value| Some(value.as_str()) != target);
             continue;
         }
         let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else {

@@ -200,7 +200,13 @@ fn annotated(context: &Context, field: Node) {
             .and_then(|name| context.resolver.class_name(field, context.text(name)))
             .is_some_and(|name| VALIDATIONS.contains(&name.as_str()))
     };
-    if listed.iter().filter(|annotation| validates(annotation)).count() > 1 {
+    let names: Vec<&str> = listed
+        .iter()
+        .filter(|annotation| validates(annotation))
+        .filter_map(|annotation| annotation.child_by_field_name("name"))
+        .map(|name| context.text(name))
+        .collect();
+    if names.iter().enumerate().any(|(at, name)| names[..at].contains(name)) {
         return;
     }
     for annotation in listed {
@@ -238,6 +244,7 @@ fn annotated(context: &Context, field: Node) {
             let (message, _) = said(&listed, None);
             context.report_listed("REDOS", name, 0, message, place, 3, vec![listed.clone()]);
         }
+        return;
     }
 }
 

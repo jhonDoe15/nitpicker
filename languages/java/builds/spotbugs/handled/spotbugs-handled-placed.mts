@@ -27,7 +27,10 @@ export const HANDLED_PLACED: Readonly<Record<string, Placed>> = {
   ENTITY_LEAK: { text: 'Unexpected property leak', levels: WARNED },
   ENTITY_MASS_ASSIGNMENT: { text: 'Mass assignment', levels: WARNED },
   FILE_UPLOAD_FILENAME: { text: 'Tainted filename read', levels: WARNED },
-  MODIFICATION_AFTER_VALIDATION: { text: 'String is modified after validation and not before it', levels: { 3: 'note' } },
+  MODIFICATION_AFTER_VALIDATION: {
+    text: 'String is modified after validation and not before it',
+    levels: { 3: 'note' },
+  },
   [PERMISSION]: { text: 'Overly permissive file permission', levels: WARNED },
   SPRING_UNVALIDATED_REDIRECT: { text: 'Spring Unvalidated Redirect', levels: WARNED },
   TEMPLATE_INJECTION_FREEMARKER: {
@@ -56,4 +59,11 @@ export const HANDLED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   SpringEntityLeakDetector: ['ENTITY_LEAK', 'ENTITY_MASS_ASSIGNMENT'],
   OverlyPermissiveFilePermissionDetector: [PERMISSION],
   SuspiciousCommandDetector: [PERMISSION],
+  RedosAnnotationDetector: ['REDOS'],
+  SpelViewDetector: ['SPEL_INJECTION'],
+  SslDisablerDetector: ['WEAK_TRUST_MANAGER', 'WEAK_HOSTNAME_VERIFIER'],
+  XssMvcApiDetector: ['SCALA_XSS_MVC_API'],
+  GoogleApiKeyDetector: ['HARD_CODE_PASSWORD'],
+  KotlinHardcodedPasswordEqualsDetector: ['HARD_CODE_PASSWORD'],
+  KotlinHardcodePasswordInMapDetector: ['HARD_CODE_PASSWORD'],
 };

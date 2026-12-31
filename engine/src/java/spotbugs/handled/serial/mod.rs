@@ -6,8 +6,10 @@
 use super::super::Context;
 use super::super::classes::lines::class_first;
 use super::calls::owner;
+use super::constants::compile_time;
 use crate::engine::source::{children, named_children};
 use crate::java::helpers::class_body;
+use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -26,13 +28,43 @@ fn text_of(context: &Context, node: Node) -> bool {
     matches!(context.resolver.type_of(node), Some(ref kind) if kind.name() == "java.lang.String")
 }
 
+/// Whether javac folds a value: a literal, a constant, or a `+` of such.
+fn folded(context: &Context, node: Node) -> bool {
+    let node = unwrap(node);
+    if node.kind() == "binary_expression" {
+        return ["left", "right"]
+            .iter()
+            .all(|side| node.child_by_field_name(side).is_some_and(|part| folded(context, part)));
+    }
+    node.kind().ends_with("_literal") || compile_time(context, node).is_some()
+}
+
 fn joins(context: &Context, node: Node) -> bool {
     node.kind() == "binary_expression"
-        && context.resolver.constant_string(node).is_none()
+        && !folded(context, node)
         && node
             .child_by_field_name("operator")
             .is_some_and(|operator| context.text(operator) == "+")
         && text_of(context, node)
+}
+
+/// Whether the text a `+` gives goes into another `+` or `+=`, which javac writes as one concatenation.
+fn joined(context: &Context, node: Node) -> bool {
+    let mut outer = node.parent();
+    while let Some(holder) = outer.filter(|holder| holder.kind() == "parenthesized_expression") {
+        outer = holder.parent();
+    }
+    outer.is_some_and(|holder| joins(context, holder) || appends(context, holder))
+}
+
+fn appends(context: &Context, node: Node) -> bool {
+    node.kind() == "assignment_expression"
+        && node
+            .child_by_field_name("operator")
+            .is_some_and(|operator| context.text(operator) == "+=")
+        && node
+            .child_by_field_name("left")
+            .is_some_and(|left| text_of(context, left))
 }
 
 fn count<'a>(context: &Context<'a>, own: &str, node: Node<'a>, calls: &mut Calls) {
@@ -47,6 +79,9 @@ fn count<'a>(context: &Context<'a>, own: &str, node: Node<'a>, calls: &mut Calls
                 !matches!(receiver.kind(), "this" | "super") && context.resolver.type_of(receiver).is_some()
             });
             calls.count += 1 + usize::from(bound);
+            if let Some(receiver) = node.named_child(0) {
+                self::count(context, own, receiver, calls);
+            }
             return;
         }
         "explicit_constructor_invocation" | "assert_statement" => calls.count += 1,
@@ -54,17 +89,15 @@ fn count<'a>(context: &Context<'a>, own: &str, node: Node<'a>, calls: &mut Calls
             let outer = node.child(0).is_some_and(|first| first.kind() != "new");
             calls.count += 1 + usize::from(outer);
         }
-        "assignment_expression"
-            if node
-                .child_by_field_name("operator")
-                .is_some_and(|operator| context.text(operator) == "+=")
-                && node
-                    .child_by_field_name("left")
-                    .is_some_and(|left| text_of(context, left)) =>
-        {
-            calls.count += 1;
-        }
+        "assignment_expression" if appends(context, node) => calls.count += 1,
         "finally_clause" => {
+            let tried = node.parent().map(named_children).unwrap_or_default();
+            let catches = tried.iter().filter(|part| part.kind() == "catch_clause").count();
+            for _ in 0..catches {
+                for part in children(node) {
+                    self::count(context, own, part, calls);
+                }
+            }
             for part in children(node) {
                 self::count(context, own, part, calls);
             }
@@ -75,7 +108,7 @@ fn count<'a>(context: &Context<'a>, own: &str, node: Node<'a>, calls: &mut Calls
                 .is_some_and(|value| !matches!(context.resolver.type_of(value), Some(Type::Array(_))));
             calls.count += if listed { 3 } else { 0 };
         }
-        "binary_expression" if joins(context, node) && !node.parent().is_some_and(|outer| joins(context, outer)) => {
+        "binary_expression" if joins(context, node) && !joined(context, node) => {
             calls.count += 1;
         }
         "method_invocation" => {

@@ -97,8 +97,14 @@ export const TAINT_PLACED: Readonly<Record<string, Placed>> = {
     text: 'Potential code injection when using Expression Language (EL)',
     levels: INJECTION_LEVELS,
   },
-  OGNL_INJECTION: { text: 'Potential code injection when using OGNL expression', levels: INJECTION_LEVELS },
-  SEAM_LOG_INJECTION: { text: 'Potential code injection in Seam logging call', levels: INJECTION_LEVELS },
+  OGNL_INJECTION: {
+    text: 'Potential code injection when using OGNL expression',
+    levels: INJECTION_LEVELS,
+  },
+  SEAM_LOG_INJECTION: {
+    text: 'Potential code injection in Seam logging call',
+    levels: INJECTION_LEVELS,
+  },
   SCALA_XSS_MVC_API: { text: 'Potential XSS in Scala MVC API engine', levels: INJECTION_LEVELS },
   SCRIPT_ENGINE_INJECTION: {
     text: 'Potential code injection when using Script Engine',
