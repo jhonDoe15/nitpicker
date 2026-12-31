@@ -1,59 +1,61 @@
-def toolchains = project.extensions.getByType(JavaToolchainService)
-def minimumToolJdk = 21
-def currentJdk = JavaVersion.current().majorVersion as int
-def compilerJdk = { JavaCompile compile ->
-    compile.javaCompiler.orNull?.metadata?.languageVersion?.asInt() ?: currentJdk
-}
-def launcherOf = { int wanted ->
-    toolchains.launcherFor { languageVersion = JavaLanguageVersion.of(wanted) }
-}
-def checkstyleJdk = Math.max(minimumToolJdk, currentJdk)
-def sourceJdk = project.provider {
-    ([currentJdk] + tasks.withType(JavaCompile).collect { compilerJdk(it) }).max()
-}
-def formatterJdk = sourceJdk.map { Math.max(minimumToolJdk, it) }
+gradle.ext.nitpickerProjectScript = { Project project ->
+    def toolchains = project.extensions.getByType(JavaToolchainService)
+    def minimumToolJdk = 21
+    def currentJdk = JavaVersion.current().majorVersion as int
+    def compilerJdk = { JavaCompile compile ->
+        compile.javaCompiler.orNull?.metadata?.languageVersion?.asInt() ?: currentJdk
+    }
+    def launcherOf = { int wanted ->
+        toolchains.launcherFor { languageVersion = JavaLanguageVersion.of(wanted) }
+    }
+    def checkstyleJdk = Math.max(minimumToolJdk, currentJdk)
+    def sourceJdk = project.provider {
+        ([currentJdk] + tasks.withType(JavaCompile).collect { compilerJdk(it) }).max()
+    }
+    def formatterJdk = sourceJdk.map { Math.max(minimumToolJdk, it) }
 
-project.ext.nitpickerSourceJava = {
-    def wanted = sourceJdk.get()
-    [feature: wanted, java: wanted == currentJdk
-        ? new File(System.getProperty('java.home'), 'bin/java').absolutePath
-        : launcherOf(wanted).get().executablePath.asFile.absolutePath]
-}
+    project.ext.nitpickerSourceJava = {
+        def wanted = sourceJdk.get()
+        [feature: wanted, java: wanted == currentJdk
+            ? new File(System.getProperty('java.home'), 'bin/java').absolutePath
+            : launcherOf(wanted).get().executablePath.asFile.absolutePath]
+    }
 
-def noLauncher = { String tool, int wanted, Exception cause ->
-    ("${tool} needs JDK ${wanted} or newer to run, and Gradle runs on JDK ${currentJdk}. Gradle found no " +
-        "JDK ${wanted}: run Gradle on JDK ${wanted} or newer, install one where Gradle looks for toolchains, " +
-        "or let Gradle download it (the org.gradle.toolchains.foojay-resolver-convention plugin). The " +
-        "project keeps compiling for its own release. ${cause.message ?: ''}").replaceAll(/\s+/, ' ').trim()
-}
-def skipWithoutLauncher = { Task task, String tool, Provider<Integer> wanted, String skipFile, Closure placeholder ->
-    task.onlyIf {
-        try {
-            launcherOf(wanted.get()).get()
-            return true
-        } catch (Exception e) {
-            def directory = project.ext.nitpickerReportDir.get().asFile
-            directory.mkdirs()
-            new File(directory, skipFile).text = noLauncher(tool, wanted.get(), e) + '\n'
-            placeholder(directory)
-            return false
+    def noLauncher = { String tool, int wanted, Exception cause ->
+        ("${tool} needs JDK ${wanted} or newer to run, and Gradle runs on JDK ${currentJdk}. Gradle found no " +
+            "JDK ${wanted}: run Gradle on JDK ${wanted} or newer, install one where Gradle looks for toolchains, " +
+            "or let Gradle download it (the org.gradle.toolchains.foojay-resolver-convention plugin). The " +
+            "project keeps compiling for its own release. ${cause.message ?: ''}").replaceAll(/\s+/, ' ').trim()
+    }
+    def skipWithoutLauncher = { Task task, String tool, Provider<Integer> wanted, String skipFile, Closure placeholder ->
+        task.onlyIf {
+            try {
+                launcherOf(wanted.get()).get()
+                return true
+            } catch (Exception e) {
+                def directory = project.ext.nitpickerReportDir.get().asFile
+                directory.mkdirs()
+                new File(directory, skipFile).text = noLauncher(tool, wanted.get(), e) + '\n'
+                placeholder(directory)
+                return false
+            }
         }
     }
-}
 
-project.ext.nitpickerFormatterJava = { launcherOf(formatterJdk.get()).get().executablePath.asFile.absolutePath }
+    project.ext.nitpickerFormatterJava = { launcherOf(formatterJdk.get()).get().executablePath.asFile.absolutePath }
 
-tasks.withType(Checkstyle).configureEach { task ->
-    task.javaLauncher.set(project.provider { checkstyleJdk }.flatMap { launcherOf(it) })
-    skipWithoutLauncher(task, 'Checkstyle', project.provider { checkstyleJdk }, 'checkstyle-skipped.txt') { directory ->
-        def report = task.reports.xml.outputLocation.get().asFile
-        report.parentFile.mkdirs()
-        report.text = "<checkstyle version=\"${project.extensions.checkstyle.toolVersion}\"></checkstyle>"
+    tasks.withType(Checkstyle).configureEach { task ->
+        task.javaLauncher.set(project.provider { checkstyleJdk }.flatMap { launcherOf(it) })
+        skipWithoutLauncher(task, 'Checkstyle', project.provider { checkstyleJdk }, 'checkstyle-skipped.txt') { directory ->
+            def report = task.reports.xml.outputLocation.get().asFile
+            report.parentFile.mkdirs()
+            report.text = "<checkstyle version=\"${project.extensions.checkstyle.toolVersion}\"></checkstyle>"
+        }
     }
-}
-tasks.matching { it.name == 'nitpickerFormat' }.configureEach { task ->
-    skipWithoutLauncher(task, 'The formatter', formatterJdk, 'format-skipped.txt') { directory ->
-        new File(directory, 'format.txt').text = ''
-        new File(directory, 'format-files.txt').text = '0'
+    tasks.matching { it.name == 'nitpickerFormat' }.configureEach { task ->
+        skipWithoutLauncher(task, 'The formatter', formatterJdk, 'format-skipped.txt') { directory ->
+            new File(directory, 'format.txt').text = ''
+            new File(directory, 'format-files.txt').text = '0'
+        }
     }
 }

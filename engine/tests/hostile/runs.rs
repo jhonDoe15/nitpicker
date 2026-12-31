@@ -221,6 +221,7 @@ pub fn kept_ordinary(subcommand: &Subcommand, ran: &Ran) -> bool {
                 && !handed_back_line(ran, "ok.ts")
         }
         "java" => ran.output.contains("Ok.java") && !unparsed_java(ran, "Ok.java"),
+        "java-design-facts" => ran.output.contains("src/Ok.java#Ok") && !handed_back_file(ran, "Ok.java"),
         _ => true,
     }
 }
@@ -234,7 +235,8 @@ pub fn handed_back(subcommand: &Subcommand, ran: &Ran) -> bool {
         "typescript-reuse" => handed_back_line(ran, "d.ts"),
         "typescript-imports" => ran.output.lines().any(|line| line.contains("\"d.ts\"")),
         "java" => unparsed_java(ran, "A.java"),
-        "java-structure" | "java-design-facts" => ran.status == Some(LEAVE_TO_JVM),
+        "java-structure" => ran.status == Some(LEAVE_TO_JVM),
+        "java-design-facts" => handed_back_file(ran, "A.java"),
         _ => true,
     }
 }

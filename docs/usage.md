@@ -2752,17 +2752,19 @@ jobs:
 ### Projects at once
 
 The selected projects run at the same time, sized by how many files each holds, since each project
-already runs its own analyzers in parallel: a project of up to 100 files takes one CPU, one of up to
-500 files two, and a larger one four, so a workspace of small packages keeps every CPU busy while large
-projects still run about a quarter of the CPUs at once. When no two projects fit together, they run one
+already runs its own analyzers in parallel: a project of up to 100 files takes one CPU, one of up to 500
+files two, and a larger one four, so a workspace of small packages keeps every CPU busy while large
+projects still run about a quarter of the CPUs at once. No project takes more CPUs than the machine has.
+On 3 or 4 CPUs, a project that would take them all leaves one free when the run also holds a project of
+up to 100 files, so a small project can run beside it. When no two projects fit together, they run one
 after another. `--jobs <n>` instead runs up to `n` at once whatever their size; `--jobs 1` runs them one
-after another. While they run, stderr shows one progress line per step, labelled with
-the project (`nitpicker: [web] head: running 6 analyzers`). Each project's console output is printed
-as one block when it finishes, in the order of the plan, so the console reads the same as a run one
-project at a time, and the summary and exit code are the same. A project runs in its own process
-with its own run lock, report folder and head checkout; the shared Maven and Gradle tool caches are
-filled through a staging folder, so two projects filling them at once do not clash. A
-programmatic run that passes its own analyzers runs its projects one after another.
+after another. While they run, stderr shows one progress line per step, labelled with the project
+(`nitpicker: [web] head: running 6 analyzers`). Each project's console output is printed as one block
+when it finishes, in the order of the plan, so the console reads the same as a run one project at a
+time, and the summary and exit code are the same. A project runs in its own process with its own run
+lock, report folder and head checkout; the shared Maven and Gradle tool caches are filled through a
+staging folder, so two projects filling them at once do not clash. A programmatic run that passes its
+own analyzers runs its projects one after another.
 
 The selected projects share one checkout of the base: nitpicker adds one git worktree at the merge
 base for the run, and each project reads its base from its own folder inside it. When the base needs

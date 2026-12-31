@@ -1,0 +1,134 @@
+def pathOf = { String task -> "${project.path == ':' ? '' : project.path}:${task}".toString() }
+def build
+def isOwner = false
+synchronized (gradle) {
+    if (!gradle.ext.has('nitpickerKtlintModules')) {
+        isOwner = true
+        gradle.ext.nitpickerKtlintModules = [
+            copies : java.util.Collections.synchronizedList([]),
+            modules: java.util.Collections.synchronizedMap([:]),
+            runner : pathOf('nitpickerKtlintBuild'),
+            answer : null,
+        ]
+    }
+    build = gradle.ext.nitpickerKtlintModules
+}
+build.copies << pathOf('nitpickerKotlinStyleWorkspace')
+
+def uriOf = { Map result -> result.locations[0].physicalLocation.artifactLocation.uri }
+def hasPlainFolders = { Map module ->
+    module.folders.every { String folder ->
+        !folder.isEmpty() && !folder.startsWith('..') && !new File(folder).absolute && !(folder =~ /[*?\[\]{}!\\]/)
+    }
+}
+def isCrash = { Map result -> !result.ruleId && result.message.text.startsWith('Internal Error') }
+def refuse = { String reason -> throw new GradleException(reason) }
+
+def tailOf = { File log -> log.getText('UTF-8').trim().takeRight(2000) }
+
+def ktlintOver = { Map style, File report, Map settings, int files, File log ->
+    def command = [settings.executable] + settings.jvmArgs +
+        ['-cp', settings.classpath, 'com.pinterest.ktlint.Main'] + style.arguments(report) + ['**/*.kt']
+    def builder = new ProcessBuilder(command*.toString()).directory(style.folder)
+        .redirectErrorStream(true).redirectOutput(log)
+    builder.environment().clear()
+    settings.environment.each { name, value -> builder.environment().put(name.toString(), value.toString()) }
+    def process = builder.start()
+    def stop = new Thread({
+        process.destroyForcibly().waitFor()
+        report.parentFile.deleteDir()
+    } as Runnable)
+    Runtime.runtime.addShutdownHook(stop)
+    try {
+        process.outputStream.close()
+        def deadline = 60_000L + 250L * files
+        if (!process.waitFor(deadline, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            refuse("no end after ${deadline} ms")
+        }
+        if (process.exitValue() > 1) {
+            refuse("exit code ${process.exitValue()}: ${tailOf(log)}")
+        }
+    } finally {
+        process.destroyForcibly()
+        try {
+            Runtime.runtime.removeShutdownHook(stop)
+        } catch (IllegalStateException shuttingDown) {
+            logger.info("nitpicker: Gradle stops while ktlint runs: ${shuttingDown}")
+        }
+    }
+}
+
+def answerFor = { Map<String, Map> modules, File directory ->
+    def first = modules.values().first()
+    def style = first.prepare(directory)
+    modules.values().each { it.copy(style.folder) }
+    def known = modules.values().collectMany { it.files } as Set
+    def report = new File(directory, 'ktlint.sarif')
+    def log = new File(directory, 'ktlint.log')
+    ktlintOver(style, report, first.settings, known.size(), log)
+    if (report.length() == 0 || log.getText('UTF-8').contains('No files matched')) {
+        refuse("no report on the files: ${tailOf(log)}")
+    }
+    if (report.length() > Runtime.runtime.maxMemory().intdiv(16)) {
+        refuse("a report of ${report.length()} bytes")
+    }
+    def found = new groovy.json.JsonSlurper().parse(report, 'UTF-8')
+    def results = found.runs[0].results
+    if (results.any(isCrash) || !results.every { known.contains(uriOf(it)) }) {
+        refuse('a crashed rule or a file of no module')
+    }
+    [report: found, results: results.groupBy(uriOf), modules: modules.keySet()]
+}
+
+if (isOwner) {
+    tasks.register('nitpickerKtlintBuild') {
+        group = 'nitpicker'
+        mustRunAfter { build.copies }
+        onlyIf { !build.modules.isEmpty() }
+        doLast {
+            def waiting = [:]
+            synchronized (build.modules) {
+                waiting.putAll(build.modules)
+            }
+            def alike = waiting.groupBy { path, module -> module.settings }.values().max { it.size() }
+            if (alike.size() < 2) {
+                return
+            }
+            def directory = null
+            try {
+                directory = java.nio.file.Files.createTempDirectory('nitpicker-ktlint-').toRealPath().toFile()
+                build.answer = answerFor(alike, directory)
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt()
+                throw new GradleException('ktlint was stopped', stopped)
+            } catch (Throwable failed) {
+                logger.warn("nitpicker: every module runs ktlint itself, the run for the build failed: ${failed}")
+            } finally {
+                directory?.deleteDir()
+            }
+        }
+    }
+}
+
+project.ext.nitpickerKtlintBuild = [
+    runner: { build.runner },
+    offer : { Map module ->
+        def isShared = gradle.taskGraph.allTasks.count { it.name == 'nitpickerKtlint' } > 1
+        if (!isShared || !hasPlainFolders(module)) {
+            return false
+        }
+        build.modules[project.path] = module
+        true
+    },
+    take  : { File target ->
+        def answer = build.answer
+        if (answer == null || !answer.modules.contains(project.path)) {
+            return false
+        }
+        def files = build.modules[project.path].files
+        def results = answer.results.findAll { files.contains(it.key) }.collectMany { it.value }
+        def run = answer.report.runs[0] + [results: results]
+        target.setText(groovy.json.JsonOutput.toJson(answer.report + [runs: [run]]), 'UTF-8')
+        true
+    },
+]

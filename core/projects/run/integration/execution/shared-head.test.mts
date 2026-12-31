@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { writeFiles } from '../../../../diff/git/test-support/fixture-files.mts';
 import {
@@ -65,5 +67,20 @@ describe('one head worktree for the projects of a monorepo run', () => {
     expect(headWorktrees()).toHaveLength(1);
     expect(shared.exitCode).toBe(1);
     expect(shared.json('web/new-findings.json')).toEqual(alone.json('web/new-findings.json'));
+  });
+
+  it('captures the same head again when the reports of the last run are still there', async () => {
+    const root = services();
+    writeFiles(root, { 'web/src/a.ts': violation('web-finding') });
+    const headWorktrees = traced();
+    const command = ['--all', '--jobs', '1'];
+
+    await run(root, [], { command, environment: emptyCache() });
+    await run(root, [], { command, environment: emptyCache() });
+
+    expect(existsSync(path.join(root, 'reports/quality/snapshot/web/findings.json'))).toBe(true);
+    const heads = headWorktrees().map((line) => line.slice(line.lastIndexOf(' ')));
+    expect(heads).toHaveLength(2);
+    expect(new Set(heads).size).toBe(1);
   });
 });
