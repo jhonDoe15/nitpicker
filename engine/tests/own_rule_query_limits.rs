@@ -57,15 +57,15 @@ fn a_list_in_a_query_is_limited_where_it_comes_from() {
 #[test]
 fn a_page_of_rows_needs_an_order_in_mongodb_mybatis_and_built_texts() {
     let expected = [
-        "BuiltEdges.java:15",
-        "BuiltEdges.java:21",
-        "BuiltEdges.java:47",
-        "BuiltEdges.java:54",
-        "BuiltEdges.java:58",
+        "BuiltEdges.java:16",
+        "BuiltEdges.java:22",
+        "BuiltEdges.java:48",
+        "BuiltEdges.java:55",
+        "BuiltEdges.java:59",
+        "BuiltEdges.java:63",
         "BuiltPages.java:12",
         "BuiltPages.java:26",
         "BuiltPages.java:45",
-        "BuiltPages.java:69",
     ];
     assert_eq!(locations("UnorderedQuery", "row-pages"), expected);
 }

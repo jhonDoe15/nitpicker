@@ -197,8 +197,8 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
     and empty($scope//MethodCall[@MethodName = 'with'][$receiver(.)/self::VariableAccess[@Name = $held]])
     and empty($scope//MethodCall[matches(@MethodName, 'sort|order', 'i')]/ArgumentList/VariableAccess[@Name = $held])
 }
-return let $literals := //StringLiteral return (
-  $literals[not(parent::InfixExpression[@Operator = '+'])][$unorderedSql(string(@ConstValue))][not($countedSql(.))]
+return (
+  //StringLiteral[not(parent::InfixExpression[@Operator = '+'])][$unorderedSql(string(@ConstValue))][not($countedSql(.))]
   | //InfixExpression[@Operator = '+'][not(parent::InfixExpression[@Operator = '+'])][descendant::StringLiteral]
       [$unorderedSql($text(.))][not($countedSql(.))]
   | //MethodCall[@MethodName = ('setMaxResults', 'setFirstResult')][$unorderedPage(.)]/ArgumentList
@@ -207,8 +207,8 @@ return let $literals := //StringLiteral return (
   | //MethodCall[@MethodName = 'ofSize']
       [*[1][self::TypeExpression/ClassType[@SimpleName = ('PageRequest', 'Pageable')]]][$toFindAll(.)]
   | //MethodCall[@MethodName = 'toString'][count(ArgumentList/*) = 0]
-      [$unorderedSql($built(.))][not(some $text in $literals satisfies
-         ($text/ancestor::MethodDeclaration is ancestor::MethodDeclaration and $unorderedSql(string($text/@ConstValue))))]
+      [$unorderedSql($built(.))]
+      [not(ancestor::MethodDeclaration[1]//StringLiteral[$unorderedSql(string(@ConstValue))])]
   | //MethodCall[@MethodName = 'skip'][$mongo(.)]
       /ancestor::*[self::ExpressionStatement or self::ReturnStatement or self::LocalVariableDeclaration][1]
   | //Annotation[@SimpleName = 'Select']//MemberValueArrayInitializer[count(StringLiteral) > 1]

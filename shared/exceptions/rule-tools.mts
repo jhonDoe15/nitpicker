@@ -107,6 +107,7 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.listItemFetch, [STRUCTURE_TOOL]],
   [RULE_IDS.undefinedClientEnv, [STRUCTURE_TOOL]],
   [RULE_IDS.serverActionWithoutAuth, [STRUCTURE_TOOL]],
+  [RULE_IDS.requestWithoutRoute, [STRUCTURE_TOOL]],
   [RULE_IDS.stalePropCopy, [STRUCTURE_TOOL]],
   [RULE_IDS.lossyJsonType, [STRUCTURE_TOOL]],
   [RULE_IDS.failedReadAsEmpty, [STRUCTURE_TOOL]],

@@ -1,0 +1,142 @@
+=== every_way_to_name_a_folder
+--- app/api/(shop)/orders/[id]/route.ts
+export async function GET() { return Response.json({}); }
+--- app/api/@panel/stats/route.tsx
+export async function GET() { return Response.json({}); }
+--- app/api/%5Fhealth/route.ts
+export async function GET() { return Response.json({}); }
+--- app/api/files/[...path]/route.ts
+export async function GET() { return new Response(); }
+--- app/api/pages/[[...path]]/route.ts
+export async function GET() { return new Response(); }
+--- lib/all.ts
+export const all = (id: string, path: string) => [
+  fetch(`/api/orders/${id}`),
+  fetch('/api/stats/'),
+  fetch('/api/_health'),
+  fetch('/api/files/a/b.png'),
+  fetch(`/api/files/${path}`),
+  fetch('/api/pages'),
+  fetch('/api/pages/a/b'),
+];
+=== every_kind_of_page_handler_file
+--- pages/api/index.ts
+export default (req, res) => res.json({});
+--- pages/api/users/index.js
+export default (req, res) => res.json({});
+--- pages/api/users/[id].ts
+export default (req, res) => res.json({});
+--- pages/api/_jobs/run.ts
+export default (req, res) => res.json({});
+--- pages/api/auth/[...nextauth].ts
+import NextAuth from 'next-auth';
+export default NextAuth({ providers: [] });
+--- lib/all.ts
+export const all = (id: string) => [
+  fetch('/api'),
+  fetch('/api/users', { method: 'POST' }),
+  fetch(`/api/users/${id}`, { method: 'DELETE' }),
+  fetch('/api/_jobs/run'),
+  fetch('/api/auth/session'),
+];
+=== routes_in_the_app_and_the_pages_folder_side_by_side
+--- src/app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- src/pages/api/teams.ts
+export default (req, res) => res.json([]);
+--- src/lib/all.ts
+export const all = () => [fetch('/api/users'), fetch('/api/teams', { method: 'POST' })];
+=== a_route_further_on_that_the_fixed_one_does_not_hide
+--- app/api/posts/new/route.ts
+export async function POST() { return Response.json({}); }
+--- app/api/posts/[id]/comments/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/posts.ts
+export const comments = () => fetch('/api/posts/new/comments');
+=== endings_that_the_config_sets
+--- next.config.mjs
+export default { pageExtensions: ['page.tsx', 'api.ts'] };
+--- pages/api/users/index.api.ts
+export default (req, res) => res.json([]);
+--- app/api/teams/route.api.ts
+export async function GET() { return Response.json([]); }
+--- lib/all.ts
+export const all = () => [fetch('/api/users'), fetch('/api/teams')];
+=== a_page_or_a_public_file_at_the_address
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- app/api/reference/page.tsx
+export default function Page() { return <p>reference</p>; }
+--- public/api/icons
+[]
+--- lib/all.ts
+export const all = () => [fetch('/api/reference'), fetch('/api/icons'), fetch('/api/generated/icons-full.json')];
+=== images_that_next_makes_from_other_files
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- app/api/cards/opengraph-image.tsx
+export default function Image() { return new Response(); }
+--- lib/card.ts
+export const card = () => fetch('/api/cards/opengraph-image');
+=== functions_that_vercel_serves_beside_the_app
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- api/convert.ts
+export default function handler(req, res) { res.json({}); }
+--- lib/convert.ts
+export const convert = () => fetch('/api/convert', { method: 'POST' });
+=== a_base_path_that_the_address_carries
+--- next.config.js
+module.exports = { basePath: '/docs' };
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/users.ts
+export const users = () => fetch('/docs/api/users');
+=== an_address_without_the_base_path_may_belong_to_another_app
+--- next.config.js
+module.exports = { basePath: '/docs' };
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/users.ts
+export const teams = () => fetch('/api/teams');
+export const add = () => fetch('/api/users', { method: 'POST' });
+=== a_base_path_that_is_worked_out
+--- next.config.js
+module.exports = { basePath: process.env.BASE_PATH };
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/users.ts
+export const teams = () => fetch('/api/teams');
+=== a_page_with_values_in_its_address_answers_too
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- app/[locale]/[slug]/page.tsx
+export default function Page() { return <p>page</p>; }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams');
+=== a_page_for_every_other_address_answers_too
+--- pages/api/users.ts
+export default (req, res) => res.json([]);
+--- pages/[[...slug]].tsx
+export default function Page() { return <p>page</p>; }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams/all');
+=== routes_in_folders_that_look_like_build_output_or_tests
+--- app/api/graph/[id]/build/route.ts
+export async function POST() { return Response.json({}); }
+--- app/api/dist/route.ts
+export async function GET() { return Response.json([]); }
+--- app/api/test/route.ts
+export async function GET() { return Response.json([]); }
+--- app/api/e2e/mocks/route.ts
+export async function GET() { return Response.json([]); }
+--- pages/api/examples/coverage.ts
+export default (req, res) => res.json([]);
+--- lib/all.ts
+export const all = (id: string) => [
+  fetch(`/api/graph/${id}/build`, { method: 'POST' }),
+  fetch('/api/dist'),
+  fetch('/api/test'),
+  fetch('/api/e2e/mocks'),
+  fetch('/api/examples/coverage'),
+];

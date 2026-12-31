@@ -1,0 +1,64 @@
+=== a_helper_that_hands_the_address_on
+--- app/api/tasks/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/http.ts
+export async function getJson<T>(address: string): Promise<T> {
+  const answer = await fetch(address);
+  if (!answer.ok) throw new Error(answer.statusText);
+  return answer.json();
+}
+export const postJson = (address: string, body: unknown) =>
+  fetch(address, { method: 'POST', body: JSON.stringify(body) }).then((answer) => answer.json());
+--- lib/tasks.ts
+import { getJson, postJson } from './http';
+export const tasks = () => getJson('/api/tasks');
+export const teams = () => getJson<string[]>('/api/teams'); //~ /api/teams
+export const add = (title: string) => postJson('/api/tasks', { title }); //~ POST /api/tasks
+=== a_helper_that_puts_a_folder_in_front
+--- app/api/admin/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/http.ts
+const send = (path: string, method: string) => fetch(`/api${path}`, { method });
+export const get = (path: string) => fetch(`/api/admin/${path}`);
+export const drop = () => send('/admin/users', 'DELETE'); //~ DELETE /api/admin/users
+--- lib/users.ts
+import { get } from './http';
+export const users = () => get('users');
+export const teams = () => get('teams'); //~ /api/admin/teams
+=== the_method_in_the_options_that_a_helper_hands_on
+--- app/api/tasks/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/http.ts
+export async function request(address: string, options: RequestInit = {}) {
+  return fetch(address, { credentials: 'include', ...options });
+}
+--- lib/tasks.ts
+import { request } from './http';
+export const add = () => request('/api/tasks', { method: 'POST' }); //~ POST /api/tasks
+export const tasks = () => request('/api/tasks');
+=== the_fetcher_of_swr_gets_the_key_as_its_address
+--- app/api/tasks/route.ts
+export async function POST() { return Response.json([]); }
+--- lib/fetcher.ts
+export const fetcher = (url: string) => fetch(url).then((answer) => answer.json());
+--- hooks/use-tasks.ts
+import useSWR from 'swr';
+import { fetcher } from '../lib/fetcher';
+export const useTasks = () => useSWR('/api/tasks', fetcher); //~ GET /api/tasks
+export const useTeams = (id?: string) => useSWR(id ? `/api/teams/${id}` : null, fetcher); //~ /api/teams/*
+=== the_helpers_that_hand_on_everything_or_have_a_usual_method
+--- app/api/tasks/route.ts
+export async function POST() { return Response.json({}); }
+--- lib/http.ts
+export const fetcher = (...args: Parameters<typeof fetch>) => fetch(...args).then((answer) => answer.json());
+export const api = (path: string, method = 'GET', body?: unknown) =>
+  fetch(path, { method, body: JSON.stringify(body) });
+export const call = (path: string, options?: RequestInit) =>
+  fetch(path, { ...options, method: options?.method ?? 'GET' });
+--- hooks/use-tasks.ts
+import useSWR from 'swr';
+import { api, call, fetcher } from '../lib/http';
+export const useTeams = () => useSWR('/api/teams', fetcher); //~ /api/teams
+export const tasks = () => api('/api/tasks'); //~ GET /api/tasks
+export const add = () => api('/api/tasks', 'POST', {});
+export const drop = () => call('/api/tasks', { method: 'DELETE' }); //~ DELETE /api/tasks
