@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 export const UNDECLARED_PROJECTS_FILE = 'undeclared-projects.txt';
 
 const REV_PARSE = 'rev-parse';
-const OWN_LIST = `:(top,exclude,glob)**/${UNDECLARED_PROJECTS_FILE}`;
+const OWN_LIST = `:(top,exclude,glob)**/reports/quality/*/${UNDECLARED_PROJECTS_FILE}`;
 const NANOSECONDS_PER_SECOND = 1_000_000_000n;
 
 export type Comparison = {

@@ -58,13 +58,12 @@ describe('captureWorkingTree', () => {
     const folder = path.join(root, 'reports', 'quality', 'diff');
     mkdirSync(folder, { recursive: true });
     writeFileSync(path.join(folder, 'undeclared-projects.txt'), 'svc/a (Gradle build)\n');
-    writeFileSync(path.join(root, 'undeclared-projects.txt'), 'svc/a (Gradle build)\n');
 
     expect(captureWorkingTree(root, headSha)).toBe(headSha);
-    writeFileSync(path.join(folder, 'own.txt'), 'own\n');
+    writeFileSync(path.join(root, 'undeclared-projects.txt'), 'own\n');
     expect(
       fixtureGit(root, ['diff', '--name-only', headSha, captureWorkingTree(root, headSha)]),
-    ).toBe('reports/quality/diff/own.txt\n');
+    ).toBe('undeclared-projects.txt\n');
   });
 
   it('produces the same commit SHA for an unchanged dirty working tree', () => {
