@@ -1,0 +1,452 @@
+{
+  "id": "not-found-never-returned-rust",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 37,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "a-read-turned-into-execute",
+      "kind": "seeded",
+      "total": 21,
+      "findings": [
+        {
+          "key": "1810eb8adfec",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 134,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "9e8c8dd9d3b6",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 169,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "ebd9b7c3fa3f",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 200,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "11cffd801e0d",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 250,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "6baaa4e78bc1",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 265,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "9c2bb76e974d",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 310,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "dddf27ebd8b1",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 328,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "b2fe8e1b73f2",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 386,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "80e491c935e6",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 407,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "214acb3e6885",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 545,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "b702d8f54519",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 561,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "9d9226f72d46",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 659,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "b64b6394f9c1",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 786,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "e9dc10b551b6",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 848,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "9251e89fdc86",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 864,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "f274807319f3",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 879,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "13700c194796",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 894,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "d2701086ef7d",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 990,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "ae9070d3b08f",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 1066,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "9b77e496057a",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 1206,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "5a6cce6a2e88",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 1267,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "account-updates",
+      "kind": "sample",
+      "total": 40,
+      "findings": [
+        {
+          "key": "1b81f2ba9163",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 134,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "1a65d95d15bb",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 189,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "5ab7893c6d5c",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 239,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "559ca0890dc6",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 254,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "6cb69d49cea3",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 299,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "a6e15348acfb",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 317,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "3bd3d1ac4d59",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 396,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "54e5a8584848",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 541,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "31141894339d",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 731,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "62d80f2747db",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 793,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "4651957666ff",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 809,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "4b9ed0b7a3aa",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 824,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "88bdabe35042",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 935,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "a3d9bb2533d5",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 1010,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "097655907782",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 1149,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "3e3ee44a2ec8",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-maria/src/lib.rs",
+          "line": 1209,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "1810eb8adfec",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 134,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "11cffd801e0d",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 251,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "6baaa4e78bc1",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 266,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "9c2bb76e974d",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 311,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "b2fe8e1b73f2",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 387,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "80e491c935e6",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 408,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "214acb3e6885",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 546,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "9d9226f72d46",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 660,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "b64b6394f9c1",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 787,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "9251e89fdc86",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 865,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "13700c194796",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 895,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "ae9070d3b08f",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 1067,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "9b77e496057a",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 1207,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        },
+        {
+          "key": "5a6cce6a2e88",
+          "rule": "not-found-never-returned",
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "line": 1268,
+          "message": "`execute` never fails with `sqlx::Error::RowNotFound`, so this \"not found\" answer is never given: an update or delete that matches no row succeeds with `rows_affected() == 0`. Check `rows_affected()`, or use `fetch_one`, with `RETURNING` for a write where the database has it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

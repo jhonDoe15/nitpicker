@@ -1,0 +1,29 @@
+{
+  "issue": 6202,
+  "language": "rust",
+  "rules": ["not-found-never-returned"],
+  "expect": "Reports the error of a sqlx execute that a helper of another file checks for RowNotFound, and stays silent where the same helper gets the error of fetch_one.",
+  "cases": [
+    {
+      "name": "a-read-turned-into-execute",
+      "kind": "seeded",
+      "repo": "https://github.com/mCaptcha/mCaptcha",
+      "commit": "b215a411ed3e53e3c5d77465f73b40d35986ec93",
+      "files": ["db/db-sqlx-postgres", "Cargo.toml"],
+      "patch": "execute-instead-of-fetch.patch",
+      "at": [
+        {
+          "file": "db/db-sqlx-postgres/src/lib.rs",
+          "lines": [169, 169]
+        }
+      ]
+    },
+    {
+      "name": "account-updates",
+      "kind": "sample",
+      "repo": "https://github.com/mCaptcha/mCaptcha",
+      "commit": "b215a411ed3e53e3c5d77465f73b40d35986ec93",
+      "files": ["db/db-sqlx-maria", "db/db-sqlx-postgres", "Cargo.toml"]
+    }
+  ]
+}

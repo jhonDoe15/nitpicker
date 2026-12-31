@@ -80,6 +80,7 @@ export type LostUpdateFact = Method & {
     | { readonly reason: 'ownCall'; readonly level: string }
     | { readonly reason: 'joined'; readonly level: string; readonly outer: string }
   );
+export type NotFoundFact = Method & { readonly repository: string };
 export type LeftOutDayFact = Method & {
   readonly value: string;
   readonly reason: 'picked' | 'lastDay' | 'sameDay';

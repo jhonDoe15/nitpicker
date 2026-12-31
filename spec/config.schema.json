@@ -3171,6 +3171,7 @@
                             "effects/SwallowedRollback",
                             "effects/LostUpdate",
                             "effects/LastDayLeftOut",
+                            "effects/NotFoundNeverThrown",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
