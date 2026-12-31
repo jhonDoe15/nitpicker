@@ -1448,7 +1448,7 @@ nitpicker-engine typescript-typed-serve
 loaded once and types both checks ask about are computed once.
 
 A parallel run starts one `typescript-typed-serve` and keeps a compiler in it for the whole run, so a file that
-several packages' programs hold is parsed once when their calls run one after another. `typescript-typed --server <address>` and `typescript-lint
+several packages' programs hold is parsed once when their calls run beside or right after each other. `typescript-typed --server <address>` and `typescript-lint
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
 alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, or on which an untyped rule asked for a type, and gets
 their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
@@ -1526,7 +1526,14 @@ The served calls run at once. `typescript-typed-serve` reads one job line after 
 server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. A compiler
 answers one call at a time over the MessagePack pipe, the same one a call outside the server uses: a call takes the
 idle compiler, or starts another when none is idle, and one compiler stays idle for the next call. The others stop
-with their call, so a call that runs beside another parses its program from nothing. The compiler's JSON-RPC mode
+with their call. Compilers of the linked release that are open at once ask one session, whatever their projects are, so
+a program that loads beside others reuses the files they hold parsed, such as the library and dependency files of a
+monorepo's packages; each still has a program, checkers and a snapshot of its own, released when it stops. A session one
+of them failed in takes no new compilers. A project whose configs extend each other in a circle loads in a session of its own. A
+snapshot is released only while no program loads in the session (`types/loads.rs`): a load holds the config it extends
+but not yet the configs above that one, and fails when the last program that holds those goes. Once two
+snapshots wait for that, further loads wait until they are gone. A compiler over a pipe shares nothing and parses its program from nothing. The
+compiler's JSON-RPC mode
 (`--api --async`) takes several callers, but tsrs starts a thread for every question there, which made a question
 cost about four times as much. A call that leaves its compiler unfit (a type check that failed part way) stops it. A
 compiler, in the server or in a call of its own, that sends nothing for 10 minutes while a question waits is
