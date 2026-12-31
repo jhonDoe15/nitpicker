@@ -1269,7 +1269,7 @@ impl<'a> Resolver<'a> {
             generic_supers: parent.into_iter().chain(above).collect(),
             package: self.scope.package.clone(),
             type_parameters: self.declared_parameters(declaration),
-            unbounded_parameters: self.unbounded_parameters(declaration),
+            source_bounds: self.source_bounds(declaration),
             is_interface: matches!(kind, "interface_declaration" | "annotation_type_declaration"),
             enum_constants: (kind == "enum_declaration").then(|| constant_count(declaration)),
             permitted: self.permitted(declaration, &own_name, &self.listed(declaration, "permits")),
@@ -1359,13 +1359,28 @@ impl<'a> Resolver<'a> {
             .collect()
     }
 
-    fn unbounded_parameters(&self, declaration: Node) -> Vec<bool> {
+    fn source_bounds(&self, declaration: Node) -> Vec<Option<String>> {
         children(declaration)
             .into_iter()
             .filter(|child| child.kind() == "type_parameters")
             .flat_map(children)
             .filter(|child| child.kind() == "type_parameter")
-            .map(|parameter| children(parameter).iter().all(|part| part.kind() != "type_bound"))
+            .map(|parameter| {
+                let Some(bound) = children(parameter).into_iter().find(|part| part.kind() == "type_bound") else {
+                    return Some(OBJECT.to_string());
+                };
+                let variable = crate::engine::source::named_children(bound)
+                    .into_iter()
+                    .map(unannotated)
+                    .any(|written| type_parameter(self.file, parameter, self.file.text_of(written)).is_some());
+                if variable {
+                    return None;
+                }
+                match self.bound(parameter) {
+                    Type::Class(name, given) if given.is_empty() && !name.contains('&') => Some(name),
+                    _ => None,
+                }
+            })
             .collect()
     }
 

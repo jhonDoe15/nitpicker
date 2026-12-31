@@ -233,7 +233,9 @@ fn function(context: &Context, node: Node) -> Option<(String, Vec<Argument>)> {
         context.resolver.expected(node)
     }?;
     let Type::Class(name, given) = &target else { return None };
-    context.resolver.index.get(name)?;
+    if context.resolver.index.get(name)?.immutable_parameters.is_empty() {
+        return Some((name.clone(), Vec::new()));
+    }
     let scope = scope_of(context, node);
     let mut arguments = Vec::new();
     for part in given {
