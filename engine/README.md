@@ -100,7 +100,7 @@ The settings that differ between the source sets of one build are values of the 
 (`src/engine/request/`, `PER_REQUEST`): `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-only`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`,
 `--xpath-only`, `--main-roots`, `--main-classpath`, `--checkreturnvalue-packages`, `--nullaway-packages`,
-`--errorprone-quiet-generated`, `--xpath-rules` and `--suppress-marker` (a rule file is read for every
+`--errorprone-quiet-generated`, `--xpath-rules`, `--suppress-marker` and `--synthetic-parameter-names` (a rule file is read for every
 request, and parsed only when its text is new), with the group members `--rules` names and the
 custom Java rules (`--custom-rules-root` is an argument of the call, not a setting). The command line fills them from the same flags; they travel in `Options::request` and the
 project keeps them, so one process can answer several Java requests, each with its own values. `settings` refuses
@@ -280,8 +280,7 @@ again (`buildCallLaunch` and `moduleLaunch` in `shared/engine/module/`). The run
 folder, waits for `session.json` to go, and removes the folder. A step with a deadline of its own (the Spring
 architecture rules of a Maven run) goes to the session too: its caller is stopped at the deadline, which stops the unit. A call that is no
 `java-module` family (`forbidden-apis`, ...; effects have requests of their own, below) and a session that does not come up run as before;
-`NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ (`--synthetic-parameter-names`,
-#4478) get their own session until that setting is per request.
+`NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off.
 
 **Effects.** An `effects-module` request is one module of an `effects` request and `needs`. It waits, without being
 counted against the budget, until every module it needs is answered, then writes the module's `effects.json` (and
@@ -595,9 +594,9 @@ engine is found.
 | forbiddenapis                                                                | the whole check of the signature file (`forbidden-apis.txt`), read from the class files                                                                                             | the engine is off, has no binary or no JDK it can read, hands the module back (exit status 3: a glob class pattern, `@includeBundled`, or a signature class or member it cannot find) or fails; the reason is written to `forbidden-apis-engine-log.txt`                    | none left                                                                           |
 | jdeps (class dependency graph)                                               | `java-class-edges`: the edges of `jdeps -verbose:class -filter:none`, read from the class files                                                                                     | the engine is off, has no binary, hands a class file or a missing folder back (exit status 3) or fails; the reason goes to stderr                                                                                                                                           | none left                                                                           |
 | nitpicker's source rules for Java and Kotlin                                 | `java-review`: the ten rules listed in `ENGINE_REVIEW_RULES` (`languages/java/adapters/review-rules/engine-rows/review-rows.mts`)                                                   | never: no other tool has them; with the engine off they leave a notice                                                                                                                                                                                                      |
-| repeated definitions, colliding names and copied neighbours in Java and Kotlin | `java-reuse-rules`: `duplicate-definition`, `exported-name-collision`, `sibling-copy-edit` and what `shared-used-by-one-feature` and `public-alternative-bypass` read | never: no other tool has them; with the engine off they leave a notice |  |
+| repeated definitions, colliding names, copied neighbours and near duplicates in Java and Kotlin | `java-reuse-rules`: `duplicate-definition`, `exported-name-collision`, `sibling-copy-edit`, `near-duplicate`, the rules of `condition-rules` and what `shared-used-by-one-feature` and `public-alternative-bypass` read | never: no other tool has them; with the engine off they leave a notice |  |
 | the annotations that silence PMD, SpotBugs or Error Prone                    | `java-suppressions`: reported as `InlineSuppression`                                                                                                                                | never: with the engine off they leave a notice                                                                                                                                                                                                                              |
-| `decided-condition` and `shorter-condition` for Java, Kotlin, Python, Go and Rust, `integer-slip` for Java, Kotlin and Go, `result-slip` and `duplicate-branch` for every language but Rust | `condition-rules`: conditions that are decided or have a shorter form, numbers that are misread and branches that do the same                                                                                                              | never: no other tool has it; with the engine off it leaves a notice                                                                                                                                                                                                         |
+| `decided-condition` and `shorter-condition` for Java, Kotlin, Python, Go and Rust, `integer-slip` for Java, Kotlin and Go, `result-slip` and `duplicate-branch` for every language but Rust | `condition-rules` (for Java and Kotlin inside `java-reuse-rules`): conditions that are decided or have a shorter form, numbers that are misread and branches that do the same                                                                                                              | never: no other tool has it; with the engine off it leaves a notice                                                                                                                                                                                                         |
 | annotation facts of class path jars (test-only classes, unbound Spring keys) | `java-jar-annotations`: meta-annotations and the Spring property keys, read from the class files                                                                                    | the engine is off, has no binary, leaves a jar out (it cannot read the archive or a class) or fails                                                                                                                                                                         | none left                                                                           |
 | the formatter, detekt, Kotlin PSI                                            | nothing                                                                                                                                                                             | always                                                                                                                                                                                                                                                                      | not moved                                                                           |
 
@@ -691,7 +690,7 @@ sources only, with `--nullaway-packages` set to the packages of the module's own
 its own classes (for a test set they hold the main output), as the Error Prone run sets `CheckReturnValue:Packages`;
 without the flag the engine checks the packages of the sources it reads. The source sets of a module go to one
 `java-module` process as its families (`shared/engine/module/module-launch.mts`), when they share the build-wide
-settings (`--jdk`, `--synthetic-parameter-names`, ...); sets that do not, a request the engine cannot read and an
+settings (`--jdk`, ...); sets that do not, a request the engine cannot read and an
 engine without `java-module` run one call per set, as does every set of a request whose process was killed; no more
 processes run at once than the pool allows (`poolWidth`). A set the engine hands back ends as its own call would have,
 with the reason it stopped with. The tool ceiling then covers the module's request as a whole, and a request that does
@@ -1292,7 +1291,7 @@ lambda fields as language-neutral trees, in the shape the Java analyzer builds w
 definitions and imports (`packageName`, `imports`, `tokens`, `headerEnd`, `declaredTypes`, `memberNames`,
 `definitions`), read in `src/java/reuse/definitions/` on the tokenizer in `src/java/tokens/`. Nitpicker itself asks
 `java-reuse-rules` (`src/java/reuse/whole/`, docs/internals/engine/java.md), which reads the Java and Kotlin files of a
-project once, runs the rules over their definitions and gives the same units. There is no JavaScript copy of it.
+project once and runs the rules over their definitions and functions. There is no JavaScript copy of it.
 
 ### Unused code reports (`src/typescript/knip/`)
 
@@ -1380,7 +1379,8 @@ name;` (or one with `#[path]`) declares in a listed file, also inside an inline 
 - `condition-rules --in <jsonl> --out <jsonl>`: finds the conditions that the code before them decides or
   that have a shorter form, the whole-number operations that go wrong, the results that are misread and
   the branches that do the same, for the rules each unit names, in the units `nearDuplicateUnits` lists. Each unit
-  is a line with its fields and a line with its tree; each output line is a finding, or the reason why the rule crashed on a unit.
+  is a line with its fields and a line with its tree; each output line is a finding, or the reason why the rule crashed on a unit. Java and Kotlin functions
+  are checked by `java-reuse-rules` instead.
 - `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` questions (`conditions`, `query`, `options`
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
   settle it. With `"explain": true` the result is a counterexample, the values of the named unknowns that break

@@ -37,10 +37,7 @@ import {
   conditionAnswer,
   type ConditionAnswer,
 } from '../conditions/condition-rows.mts';
-import { decidedConditionReports } from '../conditions/findings/decided-conditions.mts';
-import { duplicateBranchReports } from '../conditions/findings/duplicate-branches.mts';
-import { shorterConditionReports } from '../conditions/findings/shorter-conditions.mts';
-import { slipReports } from '../conditions/findings/slips.mts';
+import { CONDITION_REPORTS } from '../conditions/findings/condition-reports.mts';
 import { testOnlyFactFindings } from '../test-only/test-only-uses.mts';
 import { baselineFromFacts, baselinePathsOf } from './baseline.mts';
 import {
@@ -92,6 +89,12 @@ function namedUnits(facts: Facts): DecidedUnit[] {
   }));
 }
 
+const CONDITION_EVALUATORS: Readonly<Record<string, FactEvaluator>> = Object.fromEntries(
+  Object.entries(CONDITION_REPORTS).map(([rule, report]) => [
+    rule,
+    ({ conditions, context }) => report(conditions(), context.analyzerName),
+  ]),
+);
 const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
   'duplicate-definition': ({ modules, context, options }) =>
     duplicateDefinitionFindings(
@@ -116,16 +119,7 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
         ? options.reportedNearDuplicates
         : undefined,
     }),
-  'decided-condition': ({ conditions, context }) =>
-    decidedConditionReports(conditions(), context.analyzerName),
-  'duplicate-branch': ({ conditions, context }) =>
-    duplicateBranchReports(conditions(), context.analyzerName),
-  'result-slip': ({ conditions, context }) =>
-    slipReports(conditions(), 'result-slip', context.analyzerName),
-  'integer-slip': ({ conditions, context }) =>
-    slipReports(conditions(), 'integer-slip', context.analyzerName),
-  'shorter-condition': ({ conditions, context }) =>
-    shorterConditionReports(conditions(), context.analyzerName),
+  ...CONDITION_EVALUATORS,
   'public-alternative-bypass': ({ facts, context }) =>
     publicAlternativeFindings(publicAlternativeBypasses(moduleGraph(facts)), context),
   'test-only-export': ({ facts, context }) => testOnlyFactFindings(facts, context),

@@ -1,25 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fieldOf, optionalText, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import type { Finding } from '../../../../shared/values/findings.mts';
 import type { JavaFinding, JavaPolicy } from '../typed/java-values.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
-import { uniqueFindings } from '../../../../shared/rules/reuse/reuse-finding.mts';
 import { jvmStatedValueFindings } from './jvm-stated-values.mts';
 import { pathInside, projectSourceFiles as sourceFilesOf } from '../review-rules/java-sources.mts';
-import {
-  engineReuse,
-  SHARED_USAGE_RULES,
-  UNIT_RULES,
-  type EngineReuse,
-  type ListedSource,
-} from './units/engine-reuse.mts';
-import { javaUnitFacts } from './units/java-units.mts';
+import { engineReuse, type ListedSource } from './units/engine-reuse.mts';
 import { isGeneratedJvm } from '../generated/generated-sources.mts';
 import { entryPointFindings } from './kotlin/entry-points.mts';
 import type { ReuseOptions, ReusePart, ReuseProject } from './jvm-reuse-types.mts';
 
-const REUSE_TOOL = 'structure';
 const COUPLING_TOOL = 'coupling';
+const SHARED_USAGE_RULES = ['shared-used-by-one-feature'];
 
 function listedSources(
   projectRoot: string,
@@ -60,23 +51,6 @@ function baselineOf({ baseline, baselineRoot, baselineMovesFile }: JavaPolicy) {
     : undefined;
 }
 
-function unitFindings(
-  projectRoot: string,
-  files: readonly string[],
-  { answer, options }: { readonly answer: EngineReuse; readonly options: ReuseOptions },
-): Finding[] {
-  const nearDuplicateUnits = javaUnitFacts(projectRoot, files, answer);
-  return sharedFactFindings(
-    { nearDuplicateUnits },
-    {
-      language: options.kotlin === true ? 'kotlin' : 'java',
-      analyzerName: REUSE_TOOL,
-      rules: UNIT_RULES,
-      policy: { exceptions: options.policy?.exceptions ?? [] },
-    },
-  );
-}
-
 /**
  * The findings about reuse in the project's Java and Kotlin files, and what the rules about shared
  * code need of them. The engine reads the files; without its answer only the stated values are checked.
@@ -104,10 +78,8 @@ export function readReusePart(projectRoot: string, options: ReuseOptions): Reuse
     };
   }
   const usage = { modules: answer.modules, packages, imports: answer.imports };
-  const files = sources.map(({ file }) => file);
-  const ofUnits = unitFindings(projectRoot, files, { answer, options });
   return {
-    findings: [...stated, ...uniqueFindings([...answer.findings, ...ofUnits])],
+    findings: [...stated, ...answer.findings],
     entryFindings: kotlin ? entryPointFindings(usage, exceptions) : [],
     usage,
   };

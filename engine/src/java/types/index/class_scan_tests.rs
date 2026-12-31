@@ -152,7 +152,7 @@ fn marks_alone(index: &TypeIndex) -> Marked {
         .filter_map(|stored| read_bytes(&stored.origin))
         .filter(|bytes| mentions_marks(bytes))
     {
-        found.add(&classfile::parse(&bytes).expect("parsed"));
+        found.add(&classfile::parse(&bytes, classfile::ParameterNames::Written).expect("parsed"));
     }
     found
 }

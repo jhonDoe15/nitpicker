@@ -89,7 +89,7 @@ impl<'a> ClassReader<'a> {
             ..Detail::default()
         };
         let mut parts = method_parts(input, &member, (types, &found), (written, detail));
-        if self.synthetic_names {
+        if self.parameter_names == super::super::ParameterNames::Synthetic {
             parts.names = (0..parts.parameters.len()).map(|at| format!("arg{at}")).collect();
         }
         self.method_marks.push(MethodMarks {

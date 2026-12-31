@@ -12,8 +12,9 @@ The findings have tool `structure` and are lifted with the top-level `exceptions
   `preset: "kotlin"`) under the main source roots the build reports for each module, leaving out
   roots under `build/` and files matched by `exclude`. The engine's `java-reuse-rules` command
   reads them all in one call (`engine/src/java/reuse/whole/`), finds the copied definitions, the
-  names that collide and the copies edited apart, and gives the near-duplicate units of the `.java`
-  files and what the files take from each other. One tokenizer serves both languages: each string,
+  names that collide and the copies edited apart, checks the functions of the files (near duplicates,
+  conditions, branches), and gives what the files take from each other. Node parses the functions of
+  the `.kt` files for it. One tokenizer serves both languages: each string,
   text block, raw string or character literal is one token, comments are dropped, Kotlin block
   comments nest and Kotlin string templates are read for the names they use. There is no JavaScript
   copy: when the engine is off or fails, the report says which rules were not checked. A source file
@@ -66,7 +67,7 @@ object`. Instance methods are left to the duplicates check, as class methods are
 - **`sibling-copy-edit`.** On the head run of a change the runner reads each changed file of the
   base checkout (`--baseline-root`) again, following renames from `--baseline-moves-file`, and
   compares the edited definition with its base copy and its same-named siblings in the module.
-- **`result-slip`.** The same trees feed the engine's `condition-rules` command: an `indexOf` or `lastIndexOf` on a
+- **`result-slip`.** The same trees feed the engine's condition rules: an `indexOf` or `lastIndexOf` on a
   list or set whose declared type is known, tested with `> 0` (or `>= 1`, `<= 0`, `< 1`), misses a
   match at position 0. Use `>= 0`, `!= -1` or `contains`. SpotBugs `RV_CHECK_FOR_POSITIVE_INDEXOF`
   keeps the `String` case and Error Prone `CompareToZero` keeps `compareTo`/`compare` results
@@ -78,7 +79,7 @@ object`. Instance methods are left to the duplicates check, as class methods are
   it (and sizes, which are bounded) rule a case out. Use `Integer.compare`, `Math.floorMod`, or mask
   with `& Integer.MAX_VALUE`. The remainder slip `x % 2 == 1` is left to SpotBugs
   `IM_BAD_CHECK_FOR_ODD` on Java.
-- **`decided-condition`.** The same trees feed the engine's `condition-rules` command, which walks each method body
+- **`decided-condition`.** The same trees feed the engine's condition rules, which walk each method body
   with what the guards before a condition tell (enclosing `if`s and their `else`, guard clauses that
   return, throw, break or continue, earlier `when` arms, the arms of a `switch` or `when (subject)` (the label in its arm, the earlier
   labels excluded in `default`, nothing for fall-through or pattern arms) and a `case` label the
@@ -134,8 +135,7 @@ object`. Instance methods are left to the duplicates check, as class methods are
   that reads no local declared earlier in the arm).
 - **`near-duplicate`.** The engine reads the `.java` files with
   tree-sitter-java into one tree per method, constructor, accessor and field lambda;
-  `adapters/near-duplicates/jvm-trees.mts` does the same for `.kt` files and for `.java` files the
-  engine hands back, with tree-sitter
+  `adapters/near-duplicates/jvm-trees.mts` does the same for `.kt` files, with tree-sitter
   (`web-tree-sitter` and the vendored `tree-sitter-java` and `tree-sitter-kotlin` grammars in
   `core/tooling/tree-sitter/grammar/`, in a child process; the `--fix` modes always use it). The engine (`engine/src/near/`)
   proves which pairs of those trees are copies,

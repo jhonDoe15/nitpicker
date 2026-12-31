@@ -65,6 +65,7 @@ impl Function {
             end: self.end.unwrap_or_default(),
             tokens: i64::try_from(self.tokens).unwrap_or(i64::MAX),
             is_final: self.is_final,
+            is_test: false,
             tree: self.tree.clone(),
         }
     }
