@@ -143,8 +143,17 @@ describe.skipIf(findEngine({}) === undefined)('stored Java check results', () =>
     );
   });
 
+  it('stores a result whose engine log only says the engine answered', () => {
+    const root = projectWith(INPUTS);
+    const stored = storedModule(root);
+    const said = 'the engine wrote these reports';
+    checked(root, stored, 'structure-engine-log.txt', 'a', said);
+    expect(checked(root, stored, 'structure-engine-log.txt', 'a', said).ran).toBe(false);
+  });
+
   it.each([
-    ['structure-engine-log.txt', 'a rule crashed'],
+    ['structure-engine-log.txt', 'not measured: out of memory'],
+    ['pmd-engine-log.txt', 'a rule crashed'],
     ['custom-rules-run.json', '{"rules":[],"failure":"out of memory"}'],
     ['javac-lint-failed.txt', 'result'],
     ['errorprone-skipped.txt', 'result'],

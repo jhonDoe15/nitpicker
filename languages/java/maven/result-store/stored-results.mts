@@ -23,7 +23,9 @@ const KEPT_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const INCOMPLETE = /-(?:skipped|failed)\b/u;
 const NOTICE = /^engine-notice-.*\.json$/u;
-const CRASH_LOG = /-engine-log\.txt$/u;
+const ENGINE_LOG = /-engine-log\.txt$/u;
+const CRASH_LOG = 'pmd-engine-log.txt';
+const NOT_DONE = 'not ';
 const CUSTOM_RUN = 'custom-rules-run.json';
 
 type Output = { readonly name: string; readonly content: Buffer };
@@ -48,7 +50,10 @@ function written(folder: string, outputs: readonly Output[]): void {
 
 function isIncomplete({ name, content }: Output): boolean {
   const file = path.basename(name);
-  if (INCOMPLETE.test(name) || (CRASH_LOG.test(file) && content.length > 0)) {
+  if (INCOMPLETE.test(name) || (file === CRASH_LOG && content.length > 0)) {
+    return true;
+  }
+  if (ENGINE_LOG.test(file) && content.toString('utf8').startsWith(NOT_DONE)) {
     return true;
   }
   if (file === CUSTOM_RUN) {
