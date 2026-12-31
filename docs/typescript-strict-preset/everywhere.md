@@ -1554,6 +1554,24 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   other state does not exempt the call, and inside a transaction it never does. Every waiter queues
   behind the remote latency: make the remote call before taking the lock or after releasing it and
   keep only the shared-state change under it. Broker publishes are `nitpicker/no-dual-write`'s.
+- `nitpicker/no-ignored-cloud-batch-failure`: an AWS SDK v3 batch call whose response is discarded,
+  left unread in a local, or read only for HTTP metadata is reported. A successful request can still
+  lose some items: inspect the failure list or count, retry those items, or report their failure.
+  It covers DynamoDB `BatchWriteItemCommand` and document-client `BatchWriteCommand`
+  (`UnprocessedItems`), S3 `DeleteObjectsCommand` (`Errors`), SQS batch send, delete and visibility
+  changes (`Failed`), Kinesis `PutRecordsCommand` (`FailedRecordCount` or `Records`), and Firehose
+  `PutRecordBatchCommand` (`FailedPutCount` or `RequestResponses`). These are service contracts,
+  independent of SDK retry counts. A request-level `catch`, including `.catch(...)`, does not read
+  a successful response's partial failures.
+  - Imports and constant aliases must identify both the SDK client and the command. Clients can also
+    be parameters with an imported SDK type; document clients can be built with `from`.
+  - Returned or forwarded responses, callbacks, unknown `.then` or `.finally` handlers, dynamic
+    property reads, and non-metadata field reads stay silent. A success-count check can prove the
+    operation complete without reading the failure list, so these reads are left to the caller.
+  - Customized middleware, overwritten methods or prototypes, and clients or constructors passed
+    to unknown code stay silent. This also preserves SDK waiters that verify deletion afterward.
+    Imported client instances, fields of a class, SDK v2 and CommonJS bindings are not followed.
+    Java and Rust SDK contracts and proofs are tracked in #7139.
 - `nitpicker/no-nested-client-retry`: a retry around a client call that the client already retries is
   reported, since a service that is failing then gets the product of both counts.
   - The clients are `openai` (`OpenAI`, `AzureOpenAI`) and `@anthropic-ai/sdk`, which retry twice by

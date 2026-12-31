@@ -8,6 +8,7 @@ mod browser_tests;
 mod btoa_text;
 mod chunks;
 mod client_retries;
+mod cloud_batches;
 mod collection_joins;
 mod collection_merges;
 mod collections;
@@ -396,6 +397,7 @@ pub type Rule = fn(&mut Context);
 /// Rules written against the ESTree-shaped view.
 const ON_VIEW: &[&str] = &[
     "no-nested-client-retry",
+    "no-ignored-cloud-batch-failure",
     "require-atomic-updates",
     "no-undefined-orm-filter",
     "no-misplaced-middleware",
@@ -736,6 +738,7 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-non-latin1-header-value", header_values::check),
     ("no-route-without-auth", route_auth::check),
     ("no-nested-client-retry", client_retries::check),
+    ("no-ignored-cloud-batch-failure", cloud_batches::check),
     ("require-client-timeout", timeouts::clients::check),
     ("require-http-timeout", timeouts::http::check),
     ("require-test-process-timeout", test_timeouts::process::check),

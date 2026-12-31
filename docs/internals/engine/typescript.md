@@ -999,3 +999,29 @@ one item of many within a job, a queue that is filled on a schedule, an acknowle
 is read (`waitUntilFinished`, `returnvalue`, a `completed` listener), names such as analytics, metrics or cache, and
 `noAck`. Polling with `ReceiveMessageCommand`, `finally` without a `catch`, processors given as a file path, handlers
 that a base class calls, `Promise.allSettled` and Inngest, Trigger.dev, Temporal or Graphile Worker are not followed.
+
+## Partial cloud batch failures (`engine/src/typescript/rules/cloud_batches/`)
+
+`no-ignored-cloud-batch-failure` uses the operation table in `sdk.rs`: package, client export, command export
+and failure fields. The AWS SDK v3 services return item failures in a successful response. This service-level
+contract does not need a client-version range; the SDK operations and their output shapes are fixed by the named
+exports. The TypeScript and JavaScript production presets share the same engine rule.
+
+`imported` resolves ESM named and namespace bindings through scopes and constant aliases, so a shadowed name or
+an unrelated `send` is not an SDK operation. Receivers are local constructions, imported SDK parameter types, or
+`DynamoDBDocumentClient.from` with a known DynamoDB client. `stable.rs` traces at most 64 bindings and rejects
+writes, custom middleware, unknown escapes and constructor/prototype customizations. These can turn partial
+failures into thrown errors; inspecting only the original constructor would reject correct wrappers. A client
+passed to SDK deletion waiters also escapes, so independent postcondition checks stay silent.
+
+`responses.rs` follows discarded values, local aliases, awaits and request-error-only `catch` results. At most
+32 aliases and 128 steps are followed; exceeding either budget leaves the call unknown. Only no reads or HTTP
+`$metadata` reads prove the failure output was ignored. Every other property read is unknown: a caller might
+compare successful-item counts against the input. Returned values, calls that receive the response, rest patterns,
+callbacks, and `then` or `finally` handlers also stay silent. A `finally` handler can verify the postcondition
+independently even though it receives no response. No fix is offered because retry policy and failure reporting
+belong to the application.
+
+The proof pins two real discarded DynamoDB responses, a real forwarding wrapper whose response is dropped by a
+seeded patch, and an S3 example that waits for deletion. No project code is executed. SDK-specific Java and Rust
+ports need separate identity and exception evidence (#7139), particularly Java S3 aggregate exceptions.

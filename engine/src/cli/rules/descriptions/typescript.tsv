@@ -527,3 +527,4 @@ react-web-api/no-leaked-intersection-observer	eslint/react-web-api/no-leaked-int
 react-web-api/no-leaked-interval	eslint/react-web-api/no-leaked-interval	Enforces that every 'setInterval' in a component or custom hook has a corresponding 'clearInterval'.
 react-web-api/no-leaked-resize-observer	eslint/react-web-api/no-leaked-resize-observer	Enforces that every 'ResizeObserver' created in a component or custom hook has a corresponding 'ResizeObserver.disconnect()'.
 react-web-api/no-leaked-timeout	eslint/react-web-api/no-leaked-timeout	Enforces that every 'setTimeout' in a component or custom hook has a corresponding 'clearTimeout'.
+no-ignored-cloud-batch-failure	eslint/nitpicker/no-ignored-cloud-batch-failure	Read partial item failures returned by cloud batch calls.
