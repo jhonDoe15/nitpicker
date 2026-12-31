@@ -128,7 +128,7 @@ fn every_mongoose_version_that_was_tried_is_reported() {
 fn every_sequelize_version_that_was_tried_is_reported() {
     for version in ["4.0.0", "4.44.4", "5.1.0", "5.22.5", "6.1.0", "6.37.8"] {
         let found = count(
-            version,
+            &format!("sequelize-{version}"),
             &format!("sequelize {version}"),
             SEQUELIZE,
             "findByPk(req.params.id)",

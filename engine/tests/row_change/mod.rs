@@ -1,3 +1,4 @@
+#![allow(dead_code, reason = "each test target uses only some of these helpers")]
 use serde_json::{Value, json};
 use std::path::Path;
 use std::process::Command;
