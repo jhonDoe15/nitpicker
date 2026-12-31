@@ -170,7 +170,10 @@ Node works out so far, such as the installed React version, setup files and HTTP
 searches them for near duplicates in one process. Each input line is a file, its path in the project as a JSON string.
 A name the file imports stands for the module it leads to (`Links::names`, see below). The output holds only what Node still judges, as JSON lines: a `{"unit"}` for each kept function in input order, then a
 line for each tree the search read of them (`of` is the place of its function, `variant` marks the tree with the code
-of its helpers in place of their calls), then the two lists of the search, whose pairs name places in `members`.
+of its helpers in place of their calls), then the two lists of the search, whose pairs name places in `members`. With
+`--excepted <file>`, a file name per line as a JSON string, a `{"report"}` line follows for each near-duplicate finding
+over all the functions (`near::report::report_of`), with the fields of a `near-duplicate-report` line. The functions of an
+excepted file get no finding of their own.
 
 - `near/judge/` looks at each pair the search proposes and drops the ones that cannot be copies, so that Node gets only
   the trees of the others. It lays the canonical trees over each other as `align/` in `shared/near-duplicates/` does, looks

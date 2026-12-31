@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { writeLines } from '../../../../../shared/filesystem.mts';
 import {
   linesQuestion,
   type EngineQuestion,
@@ -19,9 +21,14 @@ type ProjectUnit = Omit<UnitFact, 'id'>;
 export type ProjectFunctions = {
   readonly units: readonly ProjectUnit[];
   readonly nearDuplicates?: SearchedSets;
+  readonly reported?: readonly unknown[];
 };
 
-type Line = { readonly unit?: FactUnit & ProjectUnit } & Partial<KeptTree> & Partial<SearchedList>;
+type Line = {
+  readonly unit?: FactUnit & ProjectUnit;
+  readonly report?: unknown;
+} & Partial<KeptTree> &
+  Partial<SearchedList>;
 
 /** The step in the notices of the checks that read the functions. */
 export const FUNCTIONS_STEP = {
@@ -32,7 +39,7 @@ export const FUNCTIONS_STEP = {
 };
 
 function isLine(value: unknown): value is Line {
-  return ['unit', 'of', 'members'].some((field) => fieldOf(value, field) !== undefined);
+  return ['unit', 'of', 'members', 'report'].some((field) => fieldOf(value, field) !== undefined);
 }
 
 function isTree(line: Line): line is KeptTree {
@@ -43,12 +50,23 @@ function isList(line: Line): line is SearchedList {
   return line.members !== undefined;
 }
 
-/** Asks for the functions of the files that may be copies or repeat a branch. */
-export function functionsQuestion(files: {
-  readonly projectRoot: string;
-  readonly files: readonly string[];
-}): EngineQuestion {
-  return linesQuestion([FUNCTIONS_STEP.step], files);
+/** Asks for the functions of the files that may be copies or repeat a branch, and their copies. */
+export function functionsQuestion(
+  files: { readonly projectRoot: string; readonly files: readonly string[] },
+  excepted?: readonly string[],
+): EngineQuestion {
+  const question = linesQuestion([FUNCTIONS_STEP.step], files);
+  if (excepted === undefined) {
+    return question;
+  }
+  return {
+    ...question,
+    argumentsIn: (folder) => {
+      const listed = path.join(folder, 'excepted');
+      writeLines(listed, excepted, (file) => JSON.stringify(file));
+      return [...question.argumentsIn(folder), '--excepted', listed];
+    },
+  };
 }
 
 /** The functions in the answer to `functionsQuestion`. */
@@ -61,5 +79,6 @@ export function functionsIn(answer: unknown, environment: Environment): ProjectF
     trees: kept.filter((line) => isTree(line)),
     lists: kept.filter((line) => isList(line)),
   };
-  return { units, nearDuplicates: keptSets(found, environment) };
+  const reported = kept.flatMap(({ report }) => (report === undefined ? [] : [report]));
+  return { units, nearDuplicates: keptSets(found, environment), reported };
 }

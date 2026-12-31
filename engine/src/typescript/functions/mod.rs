@@ -7,10 +7,11 @@ use crate::near::inline::Helpers;
 use crate::near::search::{self, Listed, Prepared};
 use crate::near::text::compare_text;
 use crate::near::tree::Tree;
-use crate::near::{judge, kept, search::list_pairs};
+use crate::near::{judge, kept, report, search::list_pairs};
 use crate::pass::{Kept, Opened, Step};
 use rayon::prelude::*;
 use read::Function;
+use std::collections::HashSet;
 use std::io::Write;
 use std::path::PathBuf;
 
@@ -83,10 +84,13 @@ fn places(written: &[bool]) -> Vec<Option<usize>> {
         .collect()
 }
 
+/// With the excepted files of the near-duplicate rule, a `{"report"}` line follows for each of its findings over all
+/// functions.
+///
 /// The output has a line for each kept function, in the order of the
 /// files, then one for each tree the search read of those that may be copies, with the place of its function, then the
 /// two lists of the search over those trees.
-fn answer(functions: &[Function], out: &str) {
+fn answer(functions: &[Function], out: &str, excepted: Option<&HashSet<String>>) {
     let searched = searched(functions);
     let mut prepared: Vec<Prepared> = searched
         .par_iter()
@@ -124,8 +128,18 @@ fn answer(functions: &[Function], out: &str) {
         .collect();
     let of_tree = places(&is_read);
     let list_lines = found.iter().map(|list| written_list(list, &of_tree));
+    let report_lines = excepted.map_or_else(Vec::new, |excepted| {
+        let all = functions.iter().map(Function::reportable).collect();
+        let lines = report::report_of(all, excepted);
+        lines.iter().map(|line| format!("{{\"report\":{line}}}")).collect()
+    });
     let mut sink = crate::cli::args::sink(Some(out));
-    for line in kept_lines.into_iter().chain(read_lines).chain(list_lines) {
+    for line in kept_lines
+        .into_iter()
+        .chain(read_lines)
+        .chain(list_lines)
+        .chain(report_lines)
+    {
         writeln!(sink, "{line}").expect("write");
     }
     sink.flush().expect("write");
@@ -134,6 +148,7 @@ fn answer(functions: &[Function], out: &str) {
 struct Functions {
     modules: ProjectModules,
     read: Kept<Result<Vec<Function>, String>>,
+    excepted: Option<HashSet<String>>,
 }
 
 impl Step for Functions {
@@ -151,13 +166,28 @@ impl Step for Functions {
         let read: Result<Vec<Vec<Function>>, String> = self.read.into_files().collect();
         let read = read.unwrap_or_else(|problem| crate::cli::fail(&format!("{COMMAND}: {problem}")));
         let functions: Vec<Function> = read.into_iter().flatten().collect();
-        answer(&functions, &self.modules.out);
+        answer(&functions, &self.modules.out, self.excepted.as_ref());
     }
 }
 
-/// Reads its arguments as `ProjectModules` does.
+/// Reads its arguments as `ProjectModules` does, and `--excepted <file>`, a file name per line as JSON.
 pub fn step(args: &[String]) -> Box<dyn Step> {
-    let modules = ProjectModules::read(COMMAND, args);
+    let mut rest = args.to_vec();
+    let excepted = rest.iter().position(|argument| argument == "--excepted").map(|at| {
+        let list: Vec<String> = rest.drain(at..(at + 2).min(rest.len())).skip(1).collect();
+        let list = list
+            .first()
+            .unwrap_or_else(|| crate::cli::fail(&format!("{COMMAND}: --excepted needs a file")));
+        crate::cli::args::read(list)
+            .lines()
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .collect()
+    });
+    let modules = ProjectModules::read(COMMAND, &rest);
     let read = Kept::of(modules.files.len());
-    Box::new(Functions { modules, read })
+    Box::new(Functions {
+        modules,
+        read,
+        excepted,
+    })
 }
