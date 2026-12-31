@@ -2,7 +2,7 @@
 //! methods, the body of a method of the run, or nothing known.
 use super::flow::{Flow, Mode, Shared, State};
 use super::kinds::{self, is_safe, unwrap_casts};
-use super::{CARRIAGE_RETURN, LINE_FEED, Value, injection, jdk};
+use super::{CARRIAGE_RETURN, LINE_FEED, Value, injection, jdk, markup};
 use crate::engine::source::{ancestor, children};
 use crate::java::helpers::arguments;
 use crate::java::spotbugs::Context;
@@ -229,6 +229,16 @@ fn invoked<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, state: 
             .result
             .at(this, &values)
             .tagged(line_breaks_taken_out(flow, &call, &given));
+        let builds = markup::builds(&owner);
+        let taken = if adds_number(&name, &parameters) {
+            &[][..]
+        } else {
+            &values[..]
+        };
+        let result = Value {
+            markup: builds && markup::after(this, taken),
+            ..result
+        };
         if row.mutates
             && let Some(target) = object.and_then(|object| flow.target(object))
         {
@@ -238,6 +248,7 @@ fn invoked<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, state: 
                 target,
                 Value {
                     made,
+                    markup: builds && markup::after(held, taken),
                     ..held.merge(result)
                 },
             );
@@ -249,7 +260,13 @@ fn invoked<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, state: 
         for (position, after) in &summary.mutated {
             if let Some(target) = given.get(*position).and_then(|argument| flow.target(*argument)) {
                 let held = state.get(&target).copied().unwrap_or(Value::UNKNOWN);
-                state.insert(target, held.merge(after.at(this, &values)));
+                state.insert(
+                    target,
+                    Value {
+                        markup: held.markup,
+                        ..held.merge(after.at(this, &values))
+                    },
+                );
             }
         }
         if flow.mode == Mode::Report {
@@ -275,7 +292,11 @@ fn invoked<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, state: 
 /// What `new` makes: an object of a known class.
 pub fn create<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, state: &mut State) -> Value {
     let made = built(flow, node, copy, state);
-    Value { made: true, ..made }
+    Value {
+        made: true,
+        markup: false,
+        ..made
+    }
 }
 
 fn built<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, state: &mut State) -> Value {

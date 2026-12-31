@@ -303,7 +303,7 @@ pub fn literal(image: &str, integral: bool) -> Literal {
     }
 }
 
-/// The value of a character literal from its image, where unicode escapes are already replaced.
+/// The value of a character literal from its image, one unicode escape included.
 pub fn char_value(image: &str) -> Option<u32> {
     let inner = image.strip_prefix('\'')?.strip_suffix('\'')?;
     let Some(escape) = inner.strip_prefix('\\') else {
@@ -316,6 +316,7 @@ pub fn char_value(image: &str) -> Option<u32> {
         'b' => 8,
         'f' => 12,
         's' => 32,
+        'u' => u32::from_str_radix(escape.trim_start_matches('u'), 16).ok()?,
         digit if digit.is_digit(8) => u32::from_str_radix(escape, 8).ok()?,
         other => other as u32,
     })

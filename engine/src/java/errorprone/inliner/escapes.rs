@@ -58,7 +58,9 @@ mod tests {
         assert!(!unsafe_in("/** caf\\u00e9 */ class A {}"));
         assert!(!unsafe_in("class A { // caf\\u00e9 and \\u002a\\u002f\n}"));
         assert!(!unsafe_in("class A { String s = \"caf\\u00e9\"; }"));
-        assert!(!unsafe_in("class A { String s = \"\\uD83D\\uDCA9\"; char c = '\\uDBFF'; }"));
+        assert!(!unsafe_in(
+            "class A { String s = \"\\uD83D\\uDCA9\"; char c = '\\uDBFF'; }"
+        ));
         assert!(!unsafe_in("class A { // \\uD83D\n}"));
     }
 
