@@ -637,8 +637,8 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   on the parameters of a bean that is not `@Validated`.
   `ValidationProviderMissing` (`pmd/ValidationProviderMissing`) reports a Spring Boot application whose
   class path (`--main-classpath`, the module's compile and runtime class path, which the plan gives as
-  `mainClasspath`) has no Bean Validation provider. When the engine does not run,
-  none of them runs: PMD has no
+  `mainClasspath`) has no Bean Validation provider. When a project ruleset sends every rule to PMD, these rules and
+  the four above run in an engine call of their own. When the engine does not run, none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,

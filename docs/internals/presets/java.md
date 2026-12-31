@@ -94,7 +94,7 @@ and `unchecked` the checks that did not run. A step clears its notice when the e
 failed). `javaRunNotes` turns the ones with `failed: false` into run notes, and `javaEngineFailures` turns the
 failed ones into one `tool-error` finding per step (rule `engine-unavailable`, path `.`), so the run exits with
 code 2. A module the engine hands back on purpose (exit status 3, a project's own ruleset or configuration, files
-it cannot parse) still runs the original tool and writes no notice, except for SpotBugs: a module that SpotBugs
+it cannot parse) still runs the original tool and writes no notice, except for PMD (a `pmd-engine-only` notice when the rules PMD lacks cannot run, see `docs/internals/core.md`) and SpotBugs: a module that SpotBugs
 runs on in the engine's place writes a notice with `ranInstead: true` that says why (handed back, Kotlin preset,
 SpotBugs settings of the project, class folders `compileJava` does not write when it wrote none itself, when
 their compiler also compiled Java files or when `NITPICKER_SPOTBUGS_JVM` is set, processor arguments). Those are read

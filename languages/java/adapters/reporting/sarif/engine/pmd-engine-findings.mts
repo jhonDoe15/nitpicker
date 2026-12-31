@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { ENGINE_SARIF } from '../../../../builds/rulesets/engine/pmd-engine.mts';
+import { ENGINE_SARIF } from '../../../../builds/rulesets/engine/report/engine-reports.mts';
 import { isRuleCrashText } from '../processing/pmd-rule-crashes.mts';
 import type { SarifLog, SarifResult, SarifRun } from '../../../jpa/jpa-types.mts';
 import { fieldOf, listOf, optionalText } from '../../../../../../shared/values/readers.mts';
