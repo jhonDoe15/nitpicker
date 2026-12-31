@@ -49,6 +49,16 @@ describe('droppedByEngine', () => {
   });
 });
 
+describe('findings that cannot be back references', () => {
+  it('are handed back without reading any source', () => {
+    const other = { tool: 'pmd', rule: 'UnusedLocalVariable', path: 'Rule.java' };
+
+    expect(withoutBackReferences([other], { projectRoot: '/missing', sourceRoots: ['.'] })).toEqual(
+      [other],
+    );
+  });
+});
+
 describe('white space and escapes as JavaScript reads them', () => {
   const files = (service: string): { root: string } => ({
     root: trees.tree({ 'Rule.java': RULE, 'Owner.java': OWNER, 'Service.java': service }),
