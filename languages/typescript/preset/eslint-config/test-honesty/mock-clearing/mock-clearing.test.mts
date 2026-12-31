@@ -5,6 +5,7 @@ import { lintFixture } from '../../../failure-messages/test-support/harness.mts'
 import { policyPart } from '../../../test-support/policy-part.mts';
 import { useTemporaryProjects } from '../../../test-support/temporary-projects.mts';
 import { mockClearingScopes } from './mock-clearing.mts';
+import { runnerReferences } from './runner-references.mts';
 
 const { projectWith } = useTemporaryProjects('nitpicker-mock-clearing-');
 const CLEARS = 'export default { test: { clearMocks: true } };';
@@ -113,6 +114,84 @@ describe('folders whose runner clears mocks between tests', () => {
       [{ scope: '.', clearing: 'clears' }],
     ],
     [
+      'nothing behind a folder that only an alias or a test folder names',
+      {
+        'vitest.config.ts':
+          "const alias = { '~': './src' };\nexport default { resolve: { alias: { '@': './src' } }, test: { dir: './src' } };",
+        'src/index.ts': 'export const reset = (send) => send.mockClear();',
+      },
+      [],
+    ],
+    [
+      'nothing behind the sources of an inline project',
+      {
+        'vitest.config.ts':
+          "export default { test: { projects: [{ test: { include: ['./src/a.ts'] } }] } };",
+        'src/a.ts': 'export const reset = (send) => send.mockClear();',
+      },
+      [],
+    ],
+    [
+      'a setup file that a shared module lists',
+      {
+        'vitest.config.ts':
+          "import { files } from './shared';\nexport default { test: { setupFiles: files } };",
+        'shared.ts': "export const files = ['./clear.ts'];",
+        'clear.ts': 'afterEach(() => { vi.clearAllMocks(); });',
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
+      'a custom test environment that clears',
+      {
+        'jest.config.json': '{ "testEnvironment": "./env.js" }',
+        'env.js': 'this.moduleMocker.clearAllMocks();',
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
+      'a config that a workspace list names',
+      {
+        'vitest.workspace.ts': "export default ['./unit.ts'] satisfies string[];",
+        'unit.ts': CLEARS,
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
+      'a config that a JSON workspace names',
+      { 'vitest.workspace.json': '["./unit.ts"]', 'unit.ts': CLEARS },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
+      'a setup file after an empty string and an apostrophe',
+      {
+        'vitest.config.ts':
+          "export default { define: { BASE: '' }, test: { name: \"team's\", setupFiles: './clear.ts' } };",
+        'clear.ts': 'afterEach(() => { vi.clearAllMocks(); });',
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
+      'a file required after a regular expression with a backtick',
+      {
+        'jest.config.js': "const re = /`/;\nrequire('./jest.hooks');\nmodule.exports = {};",
+        'jest.hooks.js': 'beforeEach(() => jest.clearAllMocks());',
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    ['nothing for a setup file that is missing', { 'vitest.config.ts': "setup('./gone.ts');" }, []],
+    [
+      'nothing four files away from the config',
+      {
+        'vitest.config.ts': "import './a';",
+        'a.ts': "import './b';",
+        'b.ts': "import './c';",
+        'c.ts': "import './d';",
+        'd.ts': 'mock.mockClear();',
+      },
+      [],
+    ],
+    [
       'tooling imports and ts-jest only',
       {
         'vitest.config.ts':
@@ -123,6 +202,12 @@ describe('folders whose runner clears mocks between tests', () => {
     ],
   ])('finds %s', (_name, files, expected) => {
     expect(mockClearingScopes(projectWith(files))).toEqual(expected);
+  });
+
+  it('reads nothing from a file that is gone', () => {
+    const file = `${projectWith({})}/gone.ts`;
+
+    expect(runnerReferences(file)).toEqual({ text: '', specifiers: [], paths: [] });
   });
 
   it('turn the shared mock check off in those folders only', async () => {

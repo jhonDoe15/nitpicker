@@ -2,8 +2,8 @@
 //! HE_EQUALS_NO_HASHCODE (it declares `equals(Object)` and inherits `hashCode` from a superclass) and
 //! HE_INHERITS_EQUALS_USE_HASHCODE (a concrete class inherits `equals` from an abstract class and `hashCode` from
 //! `Object`).
-mod falsy;
-mod trivial;
+pub mod falsy;
+pub mod trivial;
 
 use super::super::classes::{Shape, lines};
 use super::super::{Context, lombok, names, place};

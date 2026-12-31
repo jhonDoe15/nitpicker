@@ -190,3 +190,102 @@ fn both_ways_find_the_same_nodes() {
         assert!(some > 300, "{some} queries found something");
     });
 }
+
+/// Methods `m0` to `m39`, each of the first ten twice with other parameters, and calls of some, one of them missing.
+fn many_methods() -> String {
+    let method = |at: usize| format!("  void m{at}(int a) {{ m{}(a); m{}(); }}\n", at + 1, at % 10);
+    let methods: String = (0..40).map(method).collect();
+    let overloads: String = (0..10).map(|at| format!("  void m{at}() {{ m{at}(1); }}\n")).collect();
+    format!("class A {{\n  int m1;\n{methods}{overloads}  class B {{ void m1() {{ }} }}\n}}\n")
+}
+
+#[test]
+fn children_are_the_same_by_an_attribute_as_one_by_one() {
+    let conditions = [
+        "[@Name = 'm3']",
+        "[@Name = ('m12', 'm3', 'gone', 'm3')]",
+        "[@Name = $name]",
+        "[@Name = $call/@MethodName][FormalParameters/@Size = 1]",
+        "[@Name = $call/@MethodName and @Arity = 0]",
+        "[@Name = $call/ancestor::ClassBody/FieldDeclaration/VariableDeclarator/VariableId/@Name]",
+        "[@Name = $none]",
+        "[@Name = 'm3'][@Name != $name]",
+        "[@Arity = 1]",
+        "[@Name = 'm3' or @Name = 'm4']",
+    ];
+    with_machine(&many_methods(), |machine| {
+        let mut some = 0;
+        for condition in conditions {
+            for test in ["MethodDeclaration", "*"] {
+                let step = format!("ancestor::ClassBody[1]/{test}{condition}");
+                for body in [step.clone(), format!("(.)[{step}]"), format!("(.)[count({step}) = 1]")] {
+                    let query = parsed(&format!(
+                        "//MethodCall/(let $call := ., $name := @MethodName, $none := () return {body})"
+                    ));
+                    let quick = nodes(machine, &query);
+                    machine.seen.replace(Some(Seen::default()));
+                    let long = nodes(machine, &query);
+                    machine.seen.replace(None);
+                    assert_eq!(quick, long, "{query:?}");
+                    some += usize::from(!quick.is_empty());
+                }
+            }
+        }
+        assert!(some > 30, "{some} queries found something");
+    });
+}
+
+#[test]
+fn a_name_asked_for_again_does_not_visit_every_child() {
+    let query = parsed(
+        "//MethodCall[let $call := . return exists(ancestor::ClassBody[1]/MethodDeclaration[@Name = $call/@MethodName])]",
+    );
+    with_machine(&many_methods(), |machine| {
+        let calls = nodes(machine, &parsed("//MethodCall")).len();
+        nodes(machine, &query);
+        let (found, made) = allocations(|| nodes(machine, &query).len());
+        assert_eq!(found, calls - 1);
+        assert!(made.count < calls * 20, "{made:?} for {calls} calls");
+    });
+}
+
+#[test]
+fn a_step_is_narrowed_only_where_that_leaves_few_children() {
+    with_machine(&many_methods(), |machine| {
+        let body = Item::Node(nodes(machine, &parsed("//ClassBody"))[0]);
+        let likely = |step: &str| {
+            let Expr::Step(axis, test, predicates) = parsed(step) else {
+                panic!("a step");
+            };
+            let found = machine.likely(&body, (axis, &test), &predicates, &mut Vec::new());
+            found.map(|found| found.len())
+        };
+        assert_eq!(
+            likely("MethodDeclaration[@Name = ('m3', 'm12', 'gone', 'm3')]"),
+            Some(3)
+        );
+        assert_eq!(likely("MethodDeclaration[@Name = 'gone']"), Some(0));
+        assert_eq!(likely("ClassDeclaration[@SimpleName = 'm3']"), Some(0));
+        assert_eq!(likely("MethodDeclaration[@Visibility = 'package']"), None);
+        assert_eq!(likely("MethodDeclaration[@Arity = 1]"), None);
+        assert_eq!(likely("MethodDeclaration[@Image = 'm3']"), None);
+        assert_eq!(likely("*[@Name = 'm3']"), None);
+    });
+}
+
+#[test]
+fn a_name_that_is_no_text_is_still_an_error() {
+    with_machine(&many_methods(), |machine| {
+        for value in ["1", "(1, 'm3')", "true()"] {
+            nodes(
+                machine,
+                &parsed(&format!("//ClassBody/MethodDeclaration[@Name = {value}]")),
+            );
+            let trouble = machine.trouble.take();
+            assert!(
+                trouble.is_some_and(|text| text.starts_with("cannot compare a string")),
+                "{value}"
+            );
+        }
+    });
+}
