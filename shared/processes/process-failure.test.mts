@@ -99,6 +99,8 @@ describe('wasInterrupted', () => {
   it.each([
     { status: null, signal: 'SIGINT', expected: true },
     { status: null, signal: 'SIGTERM', expected: true },
+    { status: null, signal: 'SIGHUP', expected: true },
+    { status: 129, signal: null, expected: true },
     { status: 130, signal: null, expected: true },
     { status: 143, signal: undefined, expected: true },
     { status: null, signal: 'SIGKILL', expected: false },
