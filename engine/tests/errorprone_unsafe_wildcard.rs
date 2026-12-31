@@ -200,7 +200,10 @@ fn unsafe_wildcard_keeps_recovered_source_bounds_conservative() {
     let sources = [
         ("Box.java", "class Box<T \\u0065xtends Number> {}\n"),
         ("Api.java", "interface Api<U> { void set7248(Box<? super U> value); }\n"),
-        ("Use.java", "class Use<U> { void use(Api<U> api) { api.set7248(null); } }\n"),
+        (
+            "Use.java",
+            "class Use<U> { void use(Api<U> api) { api.set7248(null); } }\n",
+        ),
     ];
     let (_, handed) = run_files("source-recovered-bound", &sources);
     assert!(handed.contains(&"Use.java".to_string()), "{handed:?}");
