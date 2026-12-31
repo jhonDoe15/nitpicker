@@ -943,7 +943,13 @@ forms.
 are not tests, and of those only the ones that name a payment call or import, also indirectly, a file that does. A
 handler runs only when the names in it lead to a payment call or provider package. It
 starts at each server handler (any function that takes `(req, res)` or a `Request`, Next.js route handlers, pages API routes and server actions, Express, Fastify, Hono,
-SvelteKit and Nitro handlers, NestJS methods with `@Body`, `@Query` or `@Param`, tRPC procedures), follows what the
+SvelteKit and Nitro handlers, NestJS methods with `@Body`, `@Query` or `@Param`, tRPC procedures, and Netlify or AWS
+Lambda handlers exported as `handler` on `exports`, `module.exports` or an ES export — including wrapped handlers such
+as Middy — whose first parameter is `event`, destructures an HTTP event field, or carries an HTTP Lambda/Netlify
+event or handler type, with `event.body`, `event.queryStringParameters`, `event.multiValueQueryStringParameters`,
+`event.pathParameters`, `event.rawQuery`, `event.rawQueryString` and `event.rawUrl` as request data and
+`event.requestContext` as platform data; handlers typed with non-HTTP events such as `SQSRecord` or generic
+`aws-lambda` `Handler<T>` are left alone), follows what the
 handler takes from the request through the project, and records each amount that reaches a payment of Stripe, PayPal,
 Razorpay or Mercado Pago.
 
@@ -977,8 +983,7 @@ Java and Kotlin are not covered: the rule runs on the TypeScript engine.
 
 Known limits:
 
-- Remix `action` and `loader` functions are not read, and neither are Netlify and AWS Lambda handlers
-  (`exports.handler = async (event) => ...`, #6673).
+- Remix `action` and `loader` functions are not read.
 - A price that another service is asked about with `fetch`, answering yes or no, is still reported.
 - A seller who charges on their own account (`stripeAccount`), or who is let in by a comparison of the user's type, is
   still reported.
