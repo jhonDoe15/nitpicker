@@ -118,8 +118,18 @@ fn read(given: &Given, rules: &Rules) -> Read {
     let mut options = engine::Options::default();
     options.language_mut::<Settings>().tests = tests.clone();
     let only = rules.only();
-    let result = engine::runner::run_read(&paths, &Rust, only, duplicates, &options, |at| files[at].file());
+    let mut result = engine::runner::run_read(&paths, &Rust, only, duplicates, &options, |at| files[at].file());
+    withhold_partial(&mut result);
     Read { files, tests, result }
+}
+
+/// With a file unread, a rule that concludes from all files together may miss the fact that would have kept it
+/// quiet, so none of its findings stand.
+fn withhold_partial(result: &mut RunResult) {
+    if !result.broken_files.is_empty() {
+        let concluded = &result.concluded;
+        result.findings.retain(|found| !concluded.contains(&found.rule));
+    }
 }
 
 /// `rust <folder or file>... [--files <list>] [--custom-rules <path>]... [--rules <id>|custom/<id>,...] [--duplicates
