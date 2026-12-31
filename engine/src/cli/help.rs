@@ -225,7 +225,7 @@ nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\
 nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] \
 [--release <n>]"),
-    internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
+    internal("java-design-facts", "the modules, types and callables of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
     internal("typescript-functions", "the functions that may be copies or repeat a branch, as JSON lines", "\
 nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>"),
@@ -251,6 +251,8 @@ nitpicker-engine files-with-words --request <file> [--out <file>]"),
 nitpicker-engine near-duplicate-search --in <file> --out <file>"),
     internal("near-duplicate-findings", "the near-duplicate findings of some functions", "\
 nitpicker-engine near-duplicate-findings --in <file> --out <file>"),
+    internal("near-duplicate-report", "the findings of the near-duplicate rule", "\
+nitpicker-engine near-duplicate-report --in <file> --out <file>"),
     internal("logic-decide", "answer shared/logic questions with the engine solver, one JSON line each", "\
 nitpicker-engine logic-decide --in <jsonl> --out <jsonl>"),
     internal("bytecode-dump", "class files as ASM's tree API shows them", "\

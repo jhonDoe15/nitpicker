@@ -26,6 +26,7 @@ import { startGradleIndex } from '../../../builds/build-index/gradle-index.mts';
 import { INDEX_REPORT } from '../../../builds/build-index/index-run.mts';
 import { settledByIndex } from '../../../builds/build-index/settle.mts';
 import { buildIndexFindings } from '../../../builds/build-index/rows/index-rows.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { once } from '../../../../../shared/values/caching/memoized.mts';
 import { startGradleEffects } from '../../../builds/effects/gradle-effects.mts';
 import { javaEngineFailures, javaRunNotes } from '../../../builds/paths/outside-roots.mts';
@@ -68,7 +69,9 @@ function startReportParts(
     projects: reportModuleProjects(modules, 'root'),
     unseenModules,
   });
-  const spring = { manifest, options: readOptions(options.policy), modules };
+  const read = readOptions(options.policy);
+  const spring = { manifest, options: read, modules };
+  const errorProne = { projectRoot, modules, javaStyle: textOf(read['javaStyle']) };
   const design = {
     projectRoot,
     policy: options.policy,
@@ -76,7 +79,11 @@ function startReportParts(
     reportBase,
   };
   return {
-    joins: { ...joins, springFindings: startSpringFindings(projectRoot, spring, run) },
+    joins: {
+      ...joins,
+      springFindings: startSpringFindings(projectRoot, spring, run),
+      errorProne: startAfterBuild('error-prone', errorProne, run),
+    },
     design: startAfterBuild('gradle-design', design, run),
   };
 }

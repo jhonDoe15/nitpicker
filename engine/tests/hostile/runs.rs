@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 const JAVA_PASSES: &str =
     "Checkstyle,MagicNumber,VisibilityModifier,_XPath,_PmdTree,_JavacLint,_JavacNames,_ErrorProne,_SpotBugs";
 
-/// Exit status with which `cpd`, `java-structure` and `java-design-facts` leave a project to the old tool.
+/// Exit status with which `cpd`, `java-structure` and `java-design-facts` refuse a project they cannot read.
 const LEAVE_TO_JVM: i32 = 3;
 
 #[derive(Clone, Copy, PartialEq, Debug)]

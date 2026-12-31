@@ -1,7 +1,6 @@
 //! The conditions of one expression checked on their own, and the `Boolean(x)` and `!!x` coercions with the tests
 //! around them.
 use crate::typescript::rules::decided::facts::Fact;
-use crate::typescript::rules::decided::places::Places;
 use crate::typescript::rules::decided::scan::Scan;
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
@@ -35,12 +34,6 @@ fn is_chain_head(node: Node) -> bool {
 
 fn is_negation(node: Node) -> bool {
     node.is("UnaryExpression") && node.text("operator").as_deref() == Some("!")
-}
-
-/// The reference that a `Boolean(x)` or `!!x` coerces.
-pub fn coercion_of(node: Node) -> Option<Node> {
-    coerced_operand(node)
-        .filter(|operand| matches!(operand.kind(), "Identifier" | "MemberExpression" | "ChainExpression"))
 }
 
 fn coerced_operand(node: Node) -> Option<Node> {
@@ -107,17 +100,16 @@ fn guarded_children(node: Node) -> Vec<(Node, Option<Guard>)> {
 }
 
 /// `coercionSites`: the coercions of a reference inside `root`, outside nested functions.
-pub fn coercion_sites<'s>(places: &Places, root: Node<'s>) -> Vec<CoercionSite<'s>> {
-    if !places.coercion_in(root) {
-        return Vec::new();
-    }
+pub fn coercion_sites(root: Node) -> Vec<CoercionSite> {
     let mut sites = Vec::new();
     let mut pending: Vec<(Node, Vec<Guard>)> = vec![(root, Vec::new())];
     let mut at = 0;
     while at < pending.len() {
         let (node, guards) = pending[at].clone();
         at += 1;
-        if let Some(operand) = coercion_of(node) {
+        let operand = coerced_operand(node)
+            .filter(|operand| matches!(operand.kind(), "Identifier" | "MemberExpression" | "ChainExpression"));
+        if let Some(operand) = operand {
             sites.push(CoercionSite {
                 node,
                 operand,
@@ -125,8 +117,7 @@ pub fn coercion_sites<'s>(places: &Places, root: Node<'s>) -> Vec<CoercionSite<'
             });
         }
         if !is_function(node) {
-            let children = guarded_children(node).into_iter();
-            for (child, guard) in children.filter(|(child, _)| places.coercion_in(*child)) {
+            for (child, guard) in guarded_children(node) {
                 let mut inner = guards.clone();
                 inner.extend(guard);
                 pending.push((child, inner));
@@ -226,9 +217,6 @@ impl<'s> Scan<'s, '_> {
     /// `sitesIn`: the test of each conditional and each `&&`/`||` chain, outside nested functions.
     pub fn sites_in(&self, expression: Node<'s>) -> Vec<Site<'s>> {
         let mut sites = Vec::new();
-        if !self.places().choice_in(expression) {
-            return sites;
-        }
         let mut pending = vec![Site {
             node: expression,
             extra: Rc::new(Vec::new()),
@@ -254,8 +242,8 @@ impl<'s> Scan<'s, '_> {
                     extra: Rc::clone(&extra),
                 });
             }
-            let children = self.child_sites(node, &extra).into_iter();
-            pending.extend(children.filter(|site| self.places().choice_in(site.node)));
+            let children = self.child_sites(node, &extra);
+            pending.extend(children);
         }
         sites
     }

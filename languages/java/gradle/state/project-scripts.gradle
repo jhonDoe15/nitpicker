@@ -1,0 +1,22 @@
+def gradleDirectory = buildscript.sourceFile.parentFile.parentFile
+def bodies = [:]
+def bodyOf = { String name ->
+    synchronized (bodies) {
+        if (!bodies.containsKey(name)) {
+            gradle.ext.nitpickerProjectScript = null
+            gradle.apply(from: new File(gradleDirectory, name))
+            if (gradle.ext.nitpickerProjectScript == null) {
+                throw new GradleException("${name} sets no nitpickerProjectScript")
+            }
+            bodies[name] = gradle.ext.nitpickerProjectScript
+        }
+        bodies[name]
+    }
+}
+
+gradle.ext.nitpickerConfigure = { Project project, String name ->
+    def body = bodyOf(name).clone()
+    body.delegate = project
+    body.resolveStrategy = Closure.DELEGATE_FIRST
+    body.call(project)
+}

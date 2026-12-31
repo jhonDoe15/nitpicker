@@ -279,14 +279,23 @@ shorter.
 
 ## Formatted scripts (`engine/src/typescript/settled/`)
 
-`nitpicker-engine settled-files --files <list> --options <json> --out <file>` lists the scripts and JSON files that
-Prettier would leave as they are, so that it only has to read the others. A script is settled when oxfmt's formatter
+`nitpicker-engine settled-files --files <list> --options <json> --out <file>` lists the scripts, JSON and YAML
+files that Prettier would leave as they are, so that it only has to read the others. A script is settled when oxfmt's formatter
 prints it as it stands. `adapters/prettier/prefilter/settled-files.mts` is the only caller.
 
 - JSON is not judged with the formatter, because oxfmt keeps arrays that Prettier joins. `json/` prints it as Prettier's
   `json` printer does, and `package.json`, `package-lock.json` and `composer.json` as `JSON.stringify` does. Anything
   else in the file (a comment, a number written another way, a wide character near the line end, an array index as a key
   of a package file, more than 200 levels) leaves it to Prettier.
+- A script is also left to Prettier when a full semantic check reports anything or it holds a legacy octal or `<!--`,
+  since Prettier may refuse to parse it (`parses.rs`), and under `objectWrap: collapse`.
+- Known upstream bug: Prettier does not print some deeply indented JSX the same way twice (a blank line appears between
+  `<br />` and a following `(` at tab width 8). The formatter keeps the text as written, so such a script is settled.
+- YAML is judged in `yaml/`, which knows one strict block style: mappings and sequences indented by two, keys and
+  scalars of one line in the quotes Prettier gives them, `|` block scalars and comments on lines of their own, no key or item
+  line over the width, and a text that parses. Anything else (flow collections other than `[]` and `{}`, `>`, anchors, tags,
+  `---`, a comment after a value) leaves it to Prettier. Check a change to it against Prettier on real YAML files with
+  random edits.
 
 - The formatter is `oxc_formatter` 0.83.0, unmodified. It is not on crates.io, so Cargo takes it from the tag
   `oxfmt_v0.83.0`; `[patch]` in `Cargo.toml` gives it the published crates of its release, oxc 0.163.0. The engine's rules
@@ -389,7 +398,8 @@ Nuxt, Wasp and similar) have their own rules for names and are not read.
 `nitpicker-engine request-without-route --out <file> --project <folder> --files <list>` reads the requests of the
 listed files and the routes of the repository's Next.js apps. It reads the folders from the disk, from the nearest
 folder above `--project` that holds `.git`, because the list leaves out folders such as `build`, in which routes can
-live.
+live. It reads them only when a `package.json` at or above a listed file, inside that folder, lists `next`: without
+one, no listed file belongs to an app, so it reports nothing and reads no listed file either.
 
 An app is a package that depends on `next` and has a `next.config.*`, a script that runs Next.js, or an `app` or
 `pages` folder. Only requests in the files of an app are judged, and calls there to a function that hands its argument
