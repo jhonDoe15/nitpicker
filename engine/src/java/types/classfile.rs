@@ -72,17 +72,37 @@ impl<'a> Input<'a> {
     }
 }
 
+/// How a class file's parameters are named.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum ParameterNames {
+    /// As the class file gives them.
+    #[default]
+    Written,
+    /// `arg0`, `arg1`, ... (`--synthetic-parameter-names`).
+    Synthetic,
+}
+
+impl ParameterNames {
+    pub fn of(request: &crate::engine::request::Request) -> ParameterNames {
+        if request.on("--synthetic-parameter-names") {
+            ParameterNames::Synthetic
+        } else {
+            ParameterNames::Written
+        }
+    }
+}
+
 /// A class being built, with what has to wait until its own attributes are read.
 struct ClassReader<'a> {
     class: ClassInfo,
     internal: &'a str,
-    synthetic_names: bool,
+    parameter_names: ParameterNames,
     field_marks: Vec<FieldMarks<'a>>,
     method_marks: Vec<MethodMarks<'a>>,
 }
 
 impl<'a> ClassReader<'a> {
-    fn header(input: &mut Input<'a>, access: u16) -> Option<ClassReader<'a>> {
+    fn header(input: &mut Input<'a>, access: u16, names: ParameterNames) -> Option<ClassReader<'a>> {
         let own = input.reader.u2()?;
         let internal = std::str::from_utf8(input.pool.internal(own)?).ok()?;
         let superclass = input.pool.class(input.reader.u2()?);
@@ -102,7 +122,7 @@ impl<'a> ClassReader<'a> {
         Some(ClassReader {
             class,
             internal,
-            synthetic_names: crate::engine::settings::on("--synthetic-parameter-names"),
+            parameter_names: names,
             field_marks: Vec::new(),
             method_marks: Vec::new(),
         })
@@ -186,10 +206,10 @@ fn inner_classes(input: &Input, listed: &[(u16, u16)]) -> Inner {
         .collect()
 }
 
-pub fn parse(data: &[u8]) -> Option<ClassInfo> {
+pub fn parse(data: &[u8], names: ParameterNames) -> Option<ClassInfo> {
     let mut input = Input::open(data)?;
     let access = input.reader.u2()?;
-    let mut reader = ClassReader::header(&mut input, access)?;
+    let mut reader = ClassReader::header(&mut input, access, names)?;
     let enum_constants = reader.read_fields(&mut input)?;
     reader.class.enum_constants = (access & ACC_ENUM != 0).then_some(enum_constants);
     reader.read_methods(&mut input)?;
