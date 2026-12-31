@@ -57,13 +57,17 @@ function relationsIn({ file, text, declarations }: ProjectSource): EntityRelatio
   });
 }
 
+export function modelFiles(projectRoot: string, sourceRoots: readonly string[]): string[] {
+  return [...new Set(sourceRoots)].flatMap((root) =>
+    sourceFilesUnder(pathInside(projectRoot, root), ['.java', '.kt']),
+  );
+}
+
 export function entityModel(projectRoot: string, sourceRoots: readonly string[]): EntityModel {
-  const sources = [...new Set(sourceRoots)]
-    .flatMap((root) => sourceFilesUnder(pathInside(projectRoot, root), ['.java', '.kt']))
-    .map((file) => ({
-      file,
-      text: blankComments(readFileSync(file, 'utf8')),
-      declarations: file.endsWith('.java') ? declarationsIn(file) : [],
-    }));
+  const sources = modelFiles(projectRoot, sourceRoots).map((file) => ({
+    file,
+    text: blankComments(readFileSync(file, 'utf8')),
+    declarations: file.endsWith('.java') ? declarationsIn(file) : [],
+  }));
   return { sources, relations: sources.flatMap(relationsIn) };
 }

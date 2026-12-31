@@ -33,7 +33,7 @@ export type AnsweredDependency = {
 export type AnsweredParts = {
   /** The checked folder, from which the reports of an answered module name its files. */
   readonly projectRoot: string;
-  /** The build folders of every project of the build. */
+  /** The build folders of every project inside the checked folder. */
   readonly buildFolders: readonly string[];
   readonly sets: readonly AnsweredSet[];
   readonly otherSets: readonly SourceFolders[];

@@ -45,6 +45,11 @@ export function holdsCargoWorkspace(directory: string): boolean {
   return workspaceTable(readCargoManifest(directory)) !== undefined;
 }
 
+export function declaresCargoProject(directory: string): boolean {
+  const manifest = readCargoManifest(directory);
+  return workspaceTable(manifest) !== undefined || isPlainObject(fieldOf(manifest, 'package'));
+}
+
 export function declaresCargoWorkspace(text: string): boolean {
   return workspaceTable(parsedManifest(text).value) !== undefined;
 }

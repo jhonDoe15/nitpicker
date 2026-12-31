@@ -31,6 +31,13 @@ export function wantedTools(policy: JavaPolicy): Record<string, readonly string[
   );
 }
 
+function uncovered({ modules }: GradleAnswer): string | undefined {
+  const second = modules.find(
+    ({ directory }, index) => modules.findIndex((module) => module.directory === directory) < index,
+  );
+  return second === undefined ? undefined : `${second.path} shares its folder with another project`;
+}
+
 export function leftToGradle(reason: string): { readonly tool: string; readonly message: string } {
   return {
     tool: 'java',
@@ -47,7 +54,9 @@ export function coveredAnswer(
   ask: typeof askGradle = askGradle,
 ): Covered {
   try {
-    return { answer: ask(projectRoot, { ...options, tools: wantedTools(options.policy ?? {}) }) };
+    const answer = ask(projectRoot, { ...options, tools: wantedTools(options.policy ?? {}) });
+    const left = uncovered(answer);
+    return left === undefined ? { answer } : { left };
   } catch (error) {
     if (fieldOf(error, 'timedOut') !== undefined) {
       throw error;

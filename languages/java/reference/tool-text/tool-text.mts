@@ -5,10 +5,12 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readPinnedTools } from '../../catalog/java-build.mts';
 import { TOOL_TIMEOUT_MS } from '../../../../shared/processes/deadlines.mts';
+import { PROPERTY_TABLE_FILE } from '../../builds/rulesets/engine/load/sure/property-table.mts';
 import type { ToolText, ToolTextRules, ToolTextTool } from '../typed/tool-text-types.mts';
 import { required } from '../../../../shared/logic/typed/term-parts.mts';
 
-const EXTRACTOR = fileURLToPath(new URL('./ToolText.java', import.meta.url));
+const EXTRACTOR = 'ToolText.java';
+const PROPERTY_EXTRACTOR = 'PmdProperties.java';
 const MAXIMUM_OUTPUT = 64 * 1024 * 1024;
 const SPOTBUGS = 'spotbugs';
 const CHECKSTYLE = 'checkstyle';
@@ -25,6 +27,8 @@ type ToolSpec = {
   artifacts: (pins: Pins) => [Artifact, ...Artifact[]];
   jarArgument?: Optional<boolean>;
   transitive?: Optional<boolean>;
+  extractor?: Optional<string>;
+  file?: Optional<URL>;
 };
 type Optional<Value> = Value | undefined;
 type Extractor = { maven: string; java: string };
@@ -40,6 +44,13 @@ const TOOLS: Record<string, ToolSpec> = {
   pmd: {
     version: (pins) => pin(pins, 'pmd'),
     artifacts: (pins) => [['net.sourceforge.pmd', 'pmd-java', pin(pins, 'pmd')]],
+  },
+  'pmd-properties': {
+    version: (pins) => pin(pins, 'pmd'),
+    artifacts: (pins) => [['net.sourceforge.pmd', 'pmd-java', pin(pins, 'pmd')]],
+    transitive: true,
+    extractor: PROPERTY_EXTRACTOR,
+    file: PROPERTY_TABLE_FILE,
   },
   spotbugs: {
     version: (pins) => pin(pins, SPOTBUGS),
@@ -69,7 +80,7 @@ const TOOLS: Record<string, ToolSpec> = {
 export const TOOL_TEXT_TOOLS = Object.keys(TOOLS);
 
 export function toolTextFile(tool: string): URL {
-  return new URL(`./${tool}.json`, import.meta.url);
+  return TOOLS[tool]?.file ?? new URL(`./${tool}.json`, import.meta.url);
 }
 
 export function readToolText<Tool extends ToolTextTool>(tool: Tool): ToolText<ToolTextRules[Tool]>;
@@ -120,7 +131,12 @@ function run(command: string, commandArguments: string[]): string {
 }
 
 function extract(tool: string, work: string, { maven, java }: Extractor): unknown {
-  const { artifacts, transitive = false, jarArgument = false } = specOf(tool);
+  const {
+    artifacts,
+    transitive = false,
+    jarArgument = false,
+    extractor = EXTRACTOR,
+  } = specOf(tool);
   const pinned = readPinnedTools();
   const pom = path.join(work, 'pom.xml');
   const library = path.join(work, 'lib');
@@ -142,7 +158,7 @@ function extract(tool: string, work: string, { maven, java }: Extractor): unknow
       '-Dstdout.encoding=UTF-8',
       '-cp',
       jars.join(path.delimiter),
-      EXTRACTOR,
+      fileURLToPath(new URL(`./${extractor}`, import.meta.url)),
       tool,
       ...(jarArgument && main !== undefined ? [main] : []),
     ]),

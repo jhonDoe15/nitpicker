@@ -199,7 +199,8 @@ impl Bodies<'_> {
             }
         }
         let (mut current, mut bound) = (class.to_string(), scope);
-        while self.project(&current) {
+        let mut walked = HashSet::new();
+        while self.project(&current) && walked.insert(current.clone()) {
             self.members(&current, &bound, handler, depth);
             let Some(superclass) = self.classes.supertypes(&current).0 else {
                 return;

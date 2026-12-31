@@ -70,6 +70,15 @@ describe('coveredAnswer', () => {
     expect(coveredAnswer(root, {}, () => answer)).toEqual({ answer });
   });
 
+  it('leaves two projects in one folder to the Gradle tasks', () => {
+    const { modules, ...answer } = answerOf('/p/app');
+    const twice = modules.flatMap((module) => [module, { ...module, path: ':second' }]);
+
+    expect(coveredAnswer('/p', {}, () => ({ ...answer, modules: twice }))).toEqual({
+      left: ':second shares its folder with another project',
+    });
+  });
+
   it('leaves a project that does not compile to the Gradle tasks, which report why', () => {
     const covered = coveredAnswer('/p', {}, () => {
       throw new Error('Compilation failed');
