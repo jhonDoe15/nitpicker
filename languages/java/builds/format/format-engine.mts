@@ -76,10 +76,11 @@ function linesOf(file: string): string[] {
     .filter((line) => line !== '');
 }
 
+type PortedPlan = JavaFormatPlan & { readonly version: string };
 type Lists = { readonly files: string; readonly out: string; readonly left: string };
 
 function argumentsOf(
-  { style, version, flags, task }: JavaFormatPlan,
+  { style, version, flags, task }: PortedPlan,
   jdk: number | undefined,
   lists: Lists,
 ): string[] {
@@ -88,7 +89,7 @@ function argumentsOf(
     ...['--files', lists.files],
     ...['--out', lists.out],
     ...['--left', lists.left],
-    ...(version === undefined ? [] : ['--formatter-version', version]),
+    ...['--formatter-version', version],
     ...(jdk === undefined ? [] : ['--formatter-jdk', String(jdk)]),
     ...textsOf(fieldOf(JAVA_FORMATTERS[style], 'flags')),
     ...flags,
@@ -97,7 +98,7 @@ function argumentsOf(
 }
 
 function* engineAnswer(
-  plan: JavaFormatPlan,
+  plan: PortedPlan,
   { binary, environment }: { readonly binary: string; readonly environment: EngineEnvironment },
   jdk: number | undefined,
 ): EngineSteps<JavaFormatAnswer | string> {
@@ -124,7 +125,8 @@ function* engineAnswer(
   }
 }
 
-function isPorted({ style, version, files }: JavaFormatPlan, jdk: number | undefined): boolean {
+function isPorted(plan: JavaFormatPlan, jdk: number | undefined): plan is PortedPlan {
+  const { style, version, files } = plan;
   const ported: unknown = JSON.parse(readFileSync(ENGINE_FORMATTER, 'utf8'));
   return (
     version !== undefined &&
