@@ -147,6 +147,7 @@ fn run(command: &str, rest: &[String]) {
         "java-class-edges" => java::class_graph::run(rest),
         "java-back-references" => java::back_references::run(rest),
         "java-class-usage" => java::class_usage::run(rest),
+        "java-doc-comments" => java::doc_comments::run(rest),
         "java-jar-annotations" => java::jar_annotations::run(rest),
         "typescript-knip-report" => typescript::knip::report::run(rest),
         "typescript-loaded-folders" => typescript::knip::loaded_folders::run(rest),

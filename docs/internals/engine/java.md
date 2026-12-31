@@ -307,3 +307,6 @@ types such a call as the receiver's type in one case: a method of a class `C<B e
 chain that starts at a method declared to return `C<?>`, whose result is only called on.
 
 - **Back references** (`adapters/jpa/back-references/`, `engine/src/java/back_references/`). The engine command `java-back-references --request <list> --out <json>` judges the `JpaLazyFetching` findings of a module (#7367): the list has `source\t<file>` lines, the entity model's files in Node's order, then `finding\t<line>\t<file>` lines, and the answer is `{ "dropped": [finding index] }`, or `{}` where Node has to judge them (a source that is not UTF-8, a pattern that gives up). Java and Kotlin text is read with JavaScript's idea of white space (U+FEFF is one, U+0085 is not) and of what an escape in a string may cover, so both versions answer alike. Node's version stays for that and for `NITPICKER_ENGINE=off`; `back-references.test.mts` runs both.
+
+- **Doc comments** (`adapters/doc-comments/`, `engine/src/java/doc_comments/`). `java-doc-comments --files <list> --out <json>` answers `{ "<file>": [comment] }`, each comment as `javaDocComments` writes it, for the Java main sources (#7367). Node reads a file the answer leaves out, Kotlin files, and every file without an engine. The Node reader stays: the fix recipes and two Checkstyle stand-ins use its scanner.
+

@@ -3,6 +3,10 @@ import path from 'node:path';
 import { pathInside } from '../../../../shared/filesystem.mts';
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
+import {
+  answeredByEngine,
+  type EngineAnnotationOptions,
+} from '../../builds/jar-annotations/engine/engine-annotations.mts';
 import { javaDocComments } from './java-doc-comments.mts';
 import { kotlinDocComments } from './kotlin-doc-comments.mts';
 import { fieldOf, fieldsOf, listOf, textsOf } from '../../../../shared/values/readers.mts';
@@ -37,18 +41,34 @@ function mainSourceFiles({ projectRoot, manifest, kotlin }: DocCommentRequest): 
   return [...new Set(files)].sort();
 }
 
-function docCommentsIn(absolute: string): unknown {
-  const text = readFileSync(absolute, 'utf8');
-  return path.extname(absolute) === '.kt' ? kotlinDocComments(text) : javaDocComments(text);
+function docCommentsIn(absolute: string, answered: ReadonlyMap<string, unknown>): unknown {
+  if (path.extname(absolute) === '.kt') {
+    return kotlinDocComments(readFileSync(absolute, 'utf8'));
+  }
+  return answered.get(absolute) ?? javaDocComments(readFileSync(absolute, 'utf8'));
+}
+
+export function javaDocCommentsByEngine(
+  files: readonly string[],
+  hooks?: EngineAnnotationOptions,
+): ReadonlyMap<string, unknown> {
+  const items = files.filter((file) => file.endsWith('.java'));
+  const request = { command: 'java-doc-comments', flag: '--files', items };
+  return answeredByEngine({ ...request, unread: 'the doc comments' }, hooks);
 }
 
 export function readDocCommentFindings(
   request: DocCommentRequest,
 ): ReturnType<typeof sharedFactFindings> {
   const { projectRoot, kotlin } = request;
-  const docComments = mainSourceFiles(request).flatMap((absolute) => {
+  const files = mainSourceFiles(request);
+  const answered = javaDocCommentsByEngine(files);
+  const docComments = files.flatMap((absolute) => {
     const file = path.relative(projectRoot, absolute).replaceAll('\\', '/');
-    return listOf(docCommentsIn(absolute)).map((comment) => ({ file, ...fieldsOf(comment) }));
+    return listOf(docCommentsIn(absolute, answered)).map((comment) => ({
+      file,
+      ...fieldsOf(comment),
+    }));
   });
   return sharedFactFindings(
     { docComments },

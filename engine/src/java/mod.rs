@@ -10,6 +10,7 @@ pub mod class_usage;
 pub mod context;
 pub mod cpd;
 pub mod design_facts;
+pub mod doc_comments;
 pub mod effects;
 pub mod errorprone;
 mod facts;
