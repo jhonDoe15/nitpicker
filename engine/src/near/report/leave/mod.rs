@@ -25,8 +25,7 @@ fn is_jvm_file(file: &str) -> bool {
 fn has_clone_tokens(found: &Match) -> bool {
     let normalized = |node: &crate::near::tree::Node| {
         node.children.is_empty()
-            && (node.is("name")
-                || (node.is("literal") && matches!(node.literal.as_deref(), Some("string" | "number" | "char"))))
+            && (node.is("name") || (node.is("literal") && matches!(node.literal, Some("string" | "number" | "char"))))
     };
     let finding = &found.finding;
     finding.verdict == "same"
