@@ -1,5 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { analyzerDeadlineMs } from '../../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
+import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { engineCrashedOn } from '../../../../shared/engine/notices/crashes/crash-log.mts';
 import { isEngineReport } from '../../../../shared/engine/report/engine-report.mts';
@@ -54,13 +56,16 @@ function readReport(out: string): unknown {
   if (!isEngineReport(report)) {
     throw failure('the Rust rules did not run: the engine report has no schemaVersion');
   }
-  const handedBack = listOf(fieldOf(report, 'handBacks'))
-    .filter((entry) => !engineCrashedOn(textOf(fieldOf(entry, 'file'))))
-    .map((entry) => `${textOf(fieldOf(entry, 'file'))} (${textOf(fieldOf(entry, 'reason'))})`);
-  if (handedBack.length > 0) {
-    throw failure(`the Rust rules could not check ${handedBack.join(', ')}`);
-  }
   return report;
+}
+
+/** The files of a report that the engine left unread, without those whose crash is reported already. */
+function unreadFiles(report: unknown): ReadonlyMap<string, string> {
+  return new Map(
+    listOf(fieldOf(report, 'handBacks'))
+      .map((entry) => [textOf(fieldOf(entry, 'file')), textOf(fieldOf(entry, 'reason'))] as const)
+      .filter(([file]) => !engineCrashedOn(file)),
+  );
 }
 
 function engineFindings(report: unknown): EngineFinding[] {
@@ -168,14 +173,17 @@ function holdsTests(source: RustSource): boolean {
   return (source.test || source.testLines.length > 0) && TEST_RULE_SUBJECT.test(source.text);
 }
 
-/** How the engine is started: in the project, and for no longer than the run allows. */
+/**
+ * How the engine is started: in the project. One run answers every check, so without a deadline of
+ * its own it gets the ceiling of a tool run, not the time of one check.
+ */
 export function ruleHooks(context: RustContext, run: EngineRun = runEngineSync): EngineHooks {
   return {
     run: (argumentList, options) => {
       const ran = run(argumentList, {
         ...options,
         cwd: context.projectRoot,
-        timeoutMs: context.timeoutMs,
+        timeoutMs: analyzerDeadlineMs(context.environment) ?? TOOL_RUN_CEILING_MS,
       });
       return { stdout: '', ...ran };
     },
@@ -190,7 +198,7 @@ export function ruleHooks(context: RustContext, run: EngineRun = runEngineSync):
 export function rustRuleCheck(
   context: RustContext,
   sources: readonly RustSource[],
-  policy: RustPolicy = {},
+  { policy = {}, onUnchecked }: { policy?: RustPolicy; onUnchecked: (error: Error) => void },
 ): {
   readonly questions: readonly EngineQuestion[];
   readonly findings: (answers: readonly EngineAnswer[]) => FindingRow[];
@@ -209,16 +217,22 @@ export function rustRuleCheck(
   return {
     questions: [...testQuestions, ...productionQuestions],
     findings: (answers) => {
+      const reports = answers.map(answeredReport);
+      const unread = new Map(reports.flatMap((report) => [...unreadFiles(report)]));
+      if (unread.size > 0) {
+        const named = [...unread].map(([file, reason]) => `${file} (${reason})`).join(', ');
+        onUnchecked(failure(`the Rust rules and function limits could not check ${named}`));
+      }
+      const read = (report: unknown): EngineFinding[] =>
+        engineFindings(report).filter(({ file }) => !unread.has(file));
       const inTests =
-        testQuestions.length === 0
-          ? []
-          : rows(engineFindings(answeredReport(answers[0])), byPath, { inTests: true });
+        testQuestions.length === 0 ? [] : rows(read(reports[0]), byPath, { inTests: true });
       if (productionQuestions.length === 0) {
         return inTests;
       }
-      const report = answeredReport(answers[testQuestions.length]);
+      const report = reports[testQuestions.length];
       return [
-        ...rows(engineFindings(report), byPath, { inTests: false }),
+        ...rows(read(report), byPath, { inTests: false }),
         ...rustDepthFindings(report, checked, policy),
         ...rustBoundaryFindings(report, checked, policy),
         ...inTests,
@@ -231,9 +245,15 @@ export function rustRuleCheck(
 export function rustRuleFindings(
   context: RustContext,
   sources: readonly RustSource[],
-  { policy = {}, run }: { policy?: RustPolicy; run?: EngineRun },
+  {
+    policy = {},
+    run,
+    onUnchecked = (error) => {
+      throw error;
+    },
+  }: { policy?: RustPolicy; run?: EngineRun; onUnchecked?: (error: Error) => void },
 ): FindingRow[] {
-  const check = rustRuleCheck(context, sources, policy);
+  const check = rustRuleCheck(context, sources, { policy, onUnchecked });
   return check.findings(
     engineAnswers(check.questions, context.environment, ruleHooks(context, run)),
   );

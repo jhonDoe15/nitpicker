@@ -22,6 +22,7 @@ import {
   textOf,
   textsOf,
 } from '../../../../../shared/values/readers.mts';
+import { FORCE_KILL_DELAY_MS } from '../../../../diff/execution/processes/children.mts';
 import {
   type RunningTask,
   endIdleHosts,
@@ -125,11 +126,18 @@ function serve(socket: Socket, line: string, pools: Pools): void {
 
 export function withPackageSlot(socket: Socket, slots: Semaphore, launchCheck: () => void): void {
   const stop = new AbortController();
+  function cancel(): void {
+    stop.abort();
+    socket.end();
+  }
+  socket.once('end', cancel);
   socket.once('close', () => stop.abort());
   void slots.acquire(1, stop.signal).then(
     (release) => {
-      if (socket.destroyed) {
+      socket.off('end', cancel);
+      if (socket.destroyed || socket.readableEnded) {
         release();
+        socket.end();
         return;
       }
       socket.once('close', release);
@@ -147,17 +155,31 @@ function launch(socket: Socket, request: Request, pool: Keeping): void {
   }
   const stderr: string[] = [];
   let done = false;
+  let forceKill: NodeJS.Timeout | undefined;
+  function finish(reply: Answer): void {
+    done = true;
+    clearTimeout(forceKill);
+    answer(socket, reply);
+  }
   run.stderr?.on('data', (chunk: Buffer) => stderr.push(chunk.toString('utf8')));
   run.events.once('close', (status: number | undefined, signal: NodeJS.Signals | undefined) => {
-    done = true;
-    answer(socket, { status, stderr: stderr.join(''), signal });
+    finish({ status, stderr: stderr.join(''), signal });
   });
   run.events.once('error', (error: Error) => {
-    done = true;
-    answer(socket, { stderr: error.message });
+    finish({ stderr: error.message });
+  });
+  socket.once('end', () => {
+    if (!done) {
+      run.signal('SIGTERM');
+      forceKill = setTimeout(() => {
+        run.signal('SIGKILL');
+      }, FORCE_KILL_DELAY_MS);
+      forceKill.unref();
+    }
   });
   socket.once('close', () => {
     if (!done) {
+      clearTimeout(forceKill);
       run.signal('SIGKILL');
     }
   });
@@ -165,14 +187,19 @@ function launch(socket: Socket, request: Request, pool: Keeping): void {
 
 function accept(socket: Socket, pools: Pools): void {
   const received: string[] = [];
+  function endEarly(): void {
+    socket.end();
+  }
   socket.setEncoding('utf8');
   socket.on('error', () => undefined);
+  socket.once('end', endEarly);
   socket.on('data', (chunk: string) => {
     const end = chunk.indexOf('\n');
     if (end < 0) {
       received.push(chunk);
       return;
     }
+    socket.off('end', endEarly);
     socket.removeAllListeners('data');
     serve(socket, [...received, chunk.slice(0, end)].join(''), pools);
   });
@@ -210,7 +237,7 @@ export async function startRunHosts(
     slots: createWeightedSemaphore(slots),
   };
   const sockets = new Set<Socket>();
-  const server = createServer((socket) => {
+  const server = createServer({ allowHalfOpen: true }, (socket) => {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     accept(socket, pools);

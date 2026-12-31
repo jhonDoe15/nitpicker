@@ -183,4 +183,7 @@ the project returns an error by itself; `to_string()` and `format!` panic there 
 
 The Rust checks ask `rust-structure`, `rust-reuse`, `stated-values` and `rust` in one `project-checks` run. While such a
 run has a step whose name starts with `rust`, `keeping()` holds every parse, found again by the file's listed path, so
-each file is read and parsed once. The project outlines of the `rust` command come from the same parses.
+the commands of that run parse each file once. The project outlines of the `rust` command come from the same parses.
+The search for test modules (`rust-structure --test-files`) is a run of its own before it. A command that stops fails
+only its own check; when the process dies or runs out of time, every check of the run reports a failure. The run gets
+the analyzer's deadline, or else the ceiling of a tool run.
