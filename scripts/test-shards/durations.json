@@ -492,7 +492,6 @@
   "languages/java/builds/java-modules-manifests.test.mts": 3,
   "languages/java/adapters/collect/module-report-startup.test.mts": 3,
   "languages/java/adapters/collect/module-report.test.mts": 3,
-  "languages/java/builds/lint/capture/capture-lint.test.mts": 15,
   "languages/java/builds/lint/engine/engine-lint.integration.test.mts": 6,
   "languages/java/builds/lint/javac-lint-runner.test.mts": 28,
   "languages/java/builds/lint/lint-baseline.test.mts": 20,

@@ -5,7 +5,7 @@ use super::fixes::Fix;
 use super::shape::{arguments, constant_text, preferred, qualify_type};
 use super::values::value_name;
 use crate::engine::nodes::java_kinds::Tag;
-use crate::engine::source::{parent, walk};
+use crate::engine::source::parent;
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_types;
 use tree_sitter::Node;
@@ -29,29 +29,17 @@ fn static_import_conflicts(context: &Context, at: Node, name: &str) -> bool {
             return true;
         }
     }
-    let mut conflict = false;
-    walk(context.file.tree.root_node(), |node| {
-        if conflict {
-            return;
-        }
-        match node.kind() {
-            "identifier" if context.text(node) == name => {
-                let method_name = parent(node).is_some_and(|holder| {
+    let scopes = context.scopes();
+    !scopes.methods(name).is_empty()
+        || !imported
+            && scopes.uses(name).iter().any(|node| {
+                let method_name = parent(*node).is_some_and(|holder| {
                     holder.kind() == "method_invocation"
                         && holder.child_by_field_name("object").is_none()
-                        && holder.child_by_field_name("name") == Some(node)
+                        && holder.child_by_field_name("name") == Some(*node)
                 });
-                conflict = (value_name(node) || method_name) && !imported;
-            }
-            "method_declaration" => {
-                conflict = node
-                    .child_by_field_name("name")
-                    .is_some_and(|found| context.text(found) == name);
-            }
-            _ => {}
-        }
-    });
-    conflict
+                node.kind() == "identifier" && (value_name(*node) || method_name)
+            })
 }
 
 fn charset_fix(context: &Context, arg: Node, constant: &str) -> Fix {

@@ -26,15 +26,13 @@ fn stripped(node: Node) -> Node {
 
 /// Whether the field's declaration in this file carries `@LazyInit`.
 fn lazy_init(context: &Context, declaring: &str, name: &str) -> bool {
-    super::lookup::field_declarator(context, context.file.tree.root_node(), declaring, name).is_some_and(
-        |(declaration, _)| {
-            context
-                .resolver
-                .annotation_names(declaration)
-                .iter()
-                .any(|annotation| annotation == LAZY_INIT)
-        },
-    )
+    super::lookup::field_declarator(context, declaring, name).is_some_and(|(declaration, _)| {
+        context
+            .resolver
+            .annotation_names(declaration)
+            .iter()
+            .any(|annotation| annotation == LAZY_INIT)
+    })
 }
 
 pub fn synchronize_on_non_final_field(context: &Context, node: Node) {

@@ -4,7 +4,7 @@ use super::boxed::effectively_private;
 use super::fix_helpers::{add_modifiers, qualify_type};
 use super::fixes::Fix;
 use crate::engine::nodes::java_kinds::Tag;
-use crate::engine::source::{children, named_children, parent, walk};
+use crate::engine::source::{children, named_children, parent};
 use crate::java::errorprone::parts::class_of;
 use crate::java::helpers::{has_modifier, modifiers};
 use crate::java::types::expr::Receiver;
@@ -94,16 +94,16 @@ fn mutates<'t>(context: &Context<'t>, inner: Node<'t>, declarator: Node<'t>, nam
 /// Whether the field is assigned in a `@BeforeAll` method, and whether it is assigned anywhere else.
 fn mutations<'t>(context: &Context<'t>, declarator: Node<'t>, name: &str) -> (bool, bool) {
     let (mut before, mut other) = (false, false);
-    walk(context.file.tree.root_node(), |inner| {
+    for inner in context.scopes().uses(name).iter().filter_map(|used| parent(*used)) {
         if !mutates(context, inner, declarator, name) {
-            return;
+            continue;
         }
         if std::iter::successors(parent(inner), |at| parent(*at)).any(|at| is_before_all(context, at)) {
             before = true;
         } else {
             other = true;
         }
-    });
+    }
     (before, other)
 }
 
