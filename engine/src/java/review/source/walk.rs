@@ -1,5 +1,6 @@
 //! Steps over tokens that take a bracketed group as one.
 use super::{At, Source, Span};
+use crate::java::members::angle_step;
 
 /// A token, or a group from bracket to bracket.
 #[derive(Clone, Copy)]
@@ -9,15 +10,6 @@ pub struct Step {
     /// One past its last token.
     pub end: At,
     pub group: bool,
-}
-
-/// What a token changes about the depth of `<` and `>`.
-pub fn angle_step(text: &str) -> i32 {
-    match text {
-        "<" => 1,
-        ">" => -1,
-        _ => 0,
-    }
 }
 
 impl Source<'_> {

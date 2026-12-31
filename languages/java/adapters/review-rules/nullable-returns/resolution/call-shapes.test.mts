@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { documentedNullable } from '../javadoc-tags.mts';
 import { MARK, flaggedReport, peers, reported, sample } from '../test-support/samples.mts';
 
 const FIND = `  String find(String key) {
@@ -92,20 +91,23 @@ ${peers('keep', 1)}`),
 });
 
 describe('documented null results', () => {
-  it('ignores a javadoc comment that is never closed', () => {
-    expect([...documentedNullable('/** @return null if absent\nString find() {}')]).toEqual([]);
+  function documented(comment: string): string[] {
+    const body = `${comment}\n  String find(String key) { return key; }\n  int use() { return find("a").length(); }`;
+    return reported({ 'Sample.java': sample(body) });
+  }
+
+  it('reads the return tag of a comment', () => {
+    expect(documented('/** @return null if absent */')).toHaveLength(1);
   });
 
-  it('ends the return tag at a following tag written with a doubled asterisk', () => {
-    const text = `/**
- * @return the name
- ** @param key null if absent
- */
-String find(String key) {}`;
-    expect([...documentedNullable(text)]).toEqual([]);
-  });
-
-  it('finds nothing in a comment without a return tag', () => {
-    expect([...documentedNullable('/** Null if absent. */\nString find() {}')]).toEqual([]);
+  it.each([
+    ['a javadoc comment that is never closed', '/** @return null if absent'],
+    [
+      'a tag after the return tag, written with a doubled asterisk',
+      '/**\n * @return the name\n ** @param key null if absent\n */',
+    ],
+    ['a comment without a return tag', '/** Null if absent. */'],
+  ])('finds nothing in %s', (_, comment) => {
+    expect(documented(comment)).toEqual([]);
   });
 });

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
-import { SPRING_CONTEXT_RULE, readSpringContextFindings } from './spring-contexts.mts';
+import { SPRING_CONTEXT_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import { readSpringContextFindings } from './spring-contexts.mts';
 
 const { temporaryRoot } = useGitFixtures();
 const PROJECT = { sourceRoots: ['src/main/java'], testSourceRoots: ['src/test/java'] };
@@ -51,7 +52,7 @@ function expectedMessage(starts: string, sharing: number, file: string): string 
 function found(...classes: Record<string, string>[]) {
   const root = temporaryRoot('nitpicker-spring-contexts-');
   writeFiles(root, Object.fromEntries(classes.flatMap((files) => Object.entries(files))));
-  return readSpringContextFindings(root, { projects: [PROJECT] });
+  return readSpringContextFindings(root, { projects: [PROJECT], kotlin: false });
 }
 
 function reported(...classes: Record<string, string>[]): string[] {
@@ -273,6 +274,24 @@ describe('Spring test contexts that differ only in their mock beans', () => {
     expect(reported(application, ...classes)).toEqual([]);
   });
 
+  it('compares the classes of one package beside an application class of the tests', () => {
+    const application = {
+      'src/test/java/shop/TestApplication.java':
+        'package shop;\n@SpringBootApplication\nclass TestApplication {}\n',
+    };
+    expect(
+      reported(
+        application,
+        testClass('OrderTest'),
+        testClass('MailTest', mocking('MailClient')),
+        testClass('PaymentTest', mocking('PaymentClient')),
+      ),
+    ).toEqual([
+      `${SPRING_CONTEXT_RULE} src/test/java/shop/MailTest.java:3`,
+      `${SPRING_CONTEXT_RULE} src/test/java/shop/PaymentTest.java:3`,
+    ]);
+  });
+
   it('skips sources the policy excludes and projects without Spring Boot tests', () => {
     const classes = [
       testClass('OrderTest'),
@@ -284,10 +303,67 @@ describe('Spring test contexts that differ only in their mock beans', () => {
     expect(
       readSpringContextFindings(root, {
         projects: [PROJECT],
+        kotlin: false,
         policy: { exclude: ['**/MailTest.java'] },
       }),
     ).toEqual([]);
     expect(reported(testClass('PlainTest', { annotations: '' }))).toEqual([]);
+  });
+});
+
+describe('Spring test contexts of several modules', () => {
+  const application = (module: string, name: string) => ({
+    [`${module}/src/main/java/${name}/App.java`]: `package ${name};\n@SpringBootApplication\nclass App {}\n`,
+  });
+  const inModule = (module: string, files: Record<string, string>) =>
+    Object.fromEntries(Object.entries(files).map(([file, text]) => [`${module}/${file}`, text]));
+  const project = (module: string) => ({
+    sourceRoots: [`${module}/src/main/java`],
+    testSourceRoots: [`${module}/src/test/java`],
+  });
+  const contexts = (packages: readonly [string, string, string]) =>
+    Object.assign(
+      {},
+      testClass('OrderTest', { packageName: packages[0] }),
+      testClass('MailTest', { ...mocking('MailClient'), packageName: packages[1] }),
+      testClass('PaymentTest', { ...mocking('PaymentClient'), packageName: packages[2] }),
+    );
+
+  it('counts the applications of each module alone and reads a shared test folder once', () => {
+    const root = temporaryRoot('nitpicker-spring-contexts-');
+    writeFiles(root, {
+      ...application('many', 'mail'),
+      ...application('many', 'pay'),
+      ...inModule('many', contexts(['shop', 'shop', 'shop'])),
+      ...application('split', 'mail'),
+      ...application('split', 'pay'),
+      ...inModule('split', contexts(['shop', 'mail', 'pay'])),
+      ...application('single', 'shop'),
+      ...inModule('single', contexts(['shop', 'mail', 'pay'])),
+    });
+    const findings = readSpringContextFindings(root, {
+      projects: ['empty', 'many', 'split', 'single', 'single'].map(project),
+      kotlin: false,
+    });
+    expect(findings.map(({ path, identity }) => `${path} ${identity}`)).toEqual([
+      `many/src/test/java/shop/MailTest.java ${SPRING_CONTEXT_RULE}:MailTest`,
+      `many/src/test/java/shop/PaymentTest.java ${SPRING_CONTEXT_RULE}:PaymentTest`,
+      `single/src/test/java/mail/MailTest.java ${SPRING_CONTEXT_RULE}:MailTest#2`,
+      `single/src/test/java/pay/PaymentTest.java ${SPRING_CONTEXT_RULE}:PaymentTest#2`,
+    ]);
+  });
+
+  it('refuses a module that the build does not have', () => {
+    const row = {
+      rule: SPRING_CONTEXT_RULE,
+      file: 'A.java',
+      line: 1,
+      kotlin: false,
+      data: { module: 1 },
+    };
+    expect(() =>
+      readSpringContextFindings('.', { projects: [PROJECT], kotlin: false }, [row]),
+    ).toThrow('module 1');
   });
 });
 

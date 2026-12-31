@@ -1,9 +1,6 @@
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { FIXED_DELAY_RULE } from '../../../catalog/rules/review-rule-names.mts';
-import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
-import { reviewRows } from '../engine-rows/review-rows.mts';
-import type { MainSourceOptions } from '../java-sources.mts';
+import { ruleReader } from '../engine-rows/rule-reader.mts';
 
 function fixedDelayMessage(parts: {
   timer: string;
@@ -23,33 +20,21 @@ function fixedDelayMessage(parts: {
   );
 }
 
-export function readFixedDelayFindings(
-  projectRoot: string,
-  options: MainSourceOptions,
-  rows = reviewRows(projectRoot, options, [FIXED_DELAY_RULE]),
-): ReviewFinding[] {
-  const finding = findingFactory();
-  return rows
-    .filter(({ rule }) => rule === FIXED_DELAY_RULE)
-    .map(({ rule, file, kotlin, line, data }) => {
-      const name = textOf(data['name']);
-      const owner = textOf(data['method']);
-      return finding({
-        rule,
-        file,
-        line,
-        symbol: name,
-        key: `${file}:${owner}:${name}`,
-        message: fixedDelayMessage({
-          timer: textOf(data['timer']),
-          name,
-          millis: String(data['millis']),
-          owner,
-          kotlin,
-        }),
-      });
-    });
-}
+export const readFixedDelayFindings = ruleReader(FIXED_DELAY_RULE, ({ file, kotlin, data }) => {
+  const name = textOf(data['name']);
+  const owner = textOf(data['method']);
+  return {
+    symbol: name,
+    key: `${file}:${owner}:${name}`,
+    message: fixedDelayMessage({
+      timer: textOf(data['timer']),
+      name,
+      millis: String(data['millis']),
+      owner,
+      kotlin,
+    }),
+  };
+});
 
 export const FIXED_DELAY_ALLOWED = fixedDelayMessage({
   timer: '<timer>',

@@ -1,7 +1,7 @@
 //! Parameter signatures, entry points and name lookups for the definitions: a port of the Java half of
 //! `languages/java/adapters/reuse/source/signature/jvm-signature.mts` and `definitions/definition-lookups.mts`.
-use super::layout::{Layout, Range, angle_step};
-use super::lexer::Token;
+use crate::java::members::{Layout, Range, angle_step};
+use crate::java::tokens::{Kind, Token};
 use std::collections::HashMap;
 
 const TYPE_KEYWORDS: [&str; 5] = ["class", "interface", "enum", "record", "object"];
@@ -61,10 +61,7 @@ pub fn signature(layout: &Layout, paren: Option<usize>) -> String {
             let start = parameter_start(layout, range.from);
             let end = range.to - 1;
             if start < end {
-                layout.tokens[start..end]
-                    .iter()
-                    .map(|token| token.text.as_str())
-                    .collect()
+                layout.tokens[start..end].iter().map(|token| token.text).collect()
             } else {
                 String::new()
             }
@@ -74,18 +71,18 @@ pub fn signature(layout: &Layout, paren: Option<usize>) -> String {
 }
 
 /// The indexes of the tokens after the header that name each identifier.
-pub fn name_positions(tokens: &[Token], header_end: usize) -> HashMap<&str, Vec<usize>> {
+pub fn name_positions<'a>(tokens: &[Token<'a>], header_end: usize) -> HashMap<&'a str, Vec<usize>> {
     let mut positions: HashMap<&str, Vec<usize>> = HashMap::new();
     for (index, token) in tokens.iter().enumerate().skip(header_end) {
-        if token.kind == "identifier" {
-            positions.entry(token.text.as_str()).or_default().push(index);
+        if token.kind == Kind::Identifier {
+            positions.entry(token.text).or_default().push(index);
         }
     }
     positions
 }
 
-fn text(tokens: &[Token], index: usize) -> &str {
-    tokens.get(index).map_or("", |token| token.text.as_str())
+fn text<'a>(tokens: &[Token<'a>], index: usize) -> &'a str {
+    tokens.get(index).map_or("", |token| token.text)
 }
 
 fn name_at(tokens: &[Token], at: usize) -> usize {
@@ -144,13 +141,13 @@ pub fn declared_types(tokens: &[Token]) -> Vec<String> {
         let accessed = index
             .checked_sub(1)
             .is_some_and(|before| matches!(text(tokens, before), "." | "::"));
-        let named = tokens.get(index + 1).filter(|next| next.kind == "identifier");
+        let named = tokens.get(index + 1).filter(|next| next.kind == Kind::Identifier);
         if let Some(next) = named
-            && TYPE_KEYWORDS.contains(&token.text.as_str())
+            && TYPE_KEYWORDS.contains(&token.text)
             && !accessed
-            && !found.contains(&next.text)
+            && !found.iter().any(|name| name == next.text)
         {
-            found.push(next.text.clone());
+            found.push(next.text.to_string());
         }
     }
     found
