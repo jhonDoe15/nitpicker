@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { argumentFileToken } from '../../builds/javac/javac-options.mts';
 import { processorTool } from '../errorprone/maven-errorprone.mts';
-import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { lintPlan, runGuards } from './maven-guards.mts';
 
 const roots: string[] = [];
@@ -308,37 +308,40 @@ describe('lintPlan processor path', () => {
       testCompile: ['/m2/a.jar', '/m2/junit.jar'],
       dependencies: [],
     };
-    const { test } = lintPlan({
+    const { tests } = lintPlan({
       module: { ...module, compiler: compilerOf(compiler), testOutputDirectory },
       classpaths: lintClasspaths,
       tools: {},
       project: projectAt(root),
     });
 
-    expect(test).toEqual({
-      classDirectory: testOutputDirectory,
-      classpath: [module.outputDirectory, '/m2/a.jar', '/m2/junit.jar'],
-      compiler: { release: '21', args: ['--add-reads', 'app=ALL-UNNAMED'] },
-      generatedSources: [
-        path.join(module.basedir, 'target/generated-test-sources/test-annotations'),
-      ],
-      processorPath: ['/m2/a.jar', '/m2/junit.jar'],
-      sources: [],
-    });
+    expect(tests).toEqual([
+      {
+        name: 'test',
+        classDirectory: testOutputDirectory,
+        classpath: [module.outputDirectory, '/m2/a.jar', '/m2/junit.jar'],
+        compiler: { release: '21', args: ['--add-reads', 'app=ALL-UNNAMED'] },
+        generatedSources: [
+          path.join(module.basedir, 'target/generated-test-sources/test-annotations'),
+        ],
+        processorPath: ['/m2/a.jar', '/m2/junit.jar'],
+        sources: [],
+      },
+    ]);
   });
 
   it('lints the tests at the level of the main code when the test compiler names none', () => {
     const root = workspace();
     const { module } = moduleOf(root, []);
     const compiler = compilerOf({ release: '17', test: { source: '8', target: '8' } });
-    const { test: compiled } = lintPlan({
+    const { tests } = lintPlan({
       module: { ...module, compiler },
       classpaths: { mainCompile: [], testCompile: [], dependencies: [] },
       tools: {},
       project: projectAt(root),
     });
 
-    expect(fieldOf(compiled, 'compiler')).toEqual({
+    expect(fieldOf(listOf(tests)[0], 'compiler')).toEqual({
       release: '17',
       source: '8',
       target: '8',

@@ -357,6 +357,7 @@ describe('runJavacLint', () => {
     compileClasses(plan);
     const reportDir = path.join(head, 'target/nitpicker');
     const test = {
+      name: 'test',
       sources: [path.join(head, 'src/test/java/demo/BoxTest.java')],
       generatedSources: [],
       classDirectory: path.join(head, 'target/test-classes'),
@@ -365,7 +366,10 @@ describe('runJavacLint', () => {
       compiler: plan.compiler,
     };
 
-    expect(lint({ ...plan, test }, undefined)).toEqual({ report: [''], failure: undefined });
+    expect(lint({ ...plan, tests: [test] }, undefined)).toEqual({
+      report: [''],
+      failure: undefined,
+    });
     expect(
       warningHeaders(readFileSync(path.join(reportDir, 'javac-lint-test.txt'), 'utf8').split('\n')),
     ).toEqual([
@@ -385,6 +389,7 @@ describe('runJavacLint', () => {
     const reportDir = path.join(head, 'target/nitpicker');
     writeFiles(reportDir, { 'javac-lint-test.txt': 'stale' });
     const test = {
+      name: 'test',
       sources: [path.join(head, 'src/test/java/demo/ATest.java')],
       generatedSources: [],
       classDirectory: path.join(head, 'target/test-classes'),
@@ -392,7 +397,7 @@ describe('runJavacLint', () => {
       processorPath: [],
       compiler: plan.compiler,
     };
-    lint({ ...plan, test }, undefined);
+    lint({ ...plan, tests: [test] }, undefined);
 
     expect({
       report: existsSync(path.join(reportDir, 'javac-lint-test.txt')),
@@ -439,6 +444,7 @@ describe('runJavacLint', () => {
     compileClasses(plan);
     const testFiles = names.map((rule) => path.join(head, file.replace('Holder', `${rule}Holder`)));
     const test = {
+      name: 'test',
       sources: testFiles,
       generatedSources: [],
       classDirectory: path.join(head, 'target/test-classes'),
@@ -448,8 +454,8 @@ describe('runJavacLint', () => {
     };
     lint(
       file.includes('/test/')
-        ? { ...plan, test }
-        : { ...plan, sources: [...plan.sources, ...testFiles], test: undefined },
+        ? { ...plan, tests: [test] }
+        : { ...plan, sources: [...plan.sources, ...testFiles] },
       undefined,
     );
 
@@ -481,6 +487,7 @@ describe('runJavacLint', () => {
     const plan = javaPlan(head);
     compileClasses(plan);
     const test = {
+      name: 'test',
       sources: [path.join(head, 'src/test/java/demo/Old.java')],
       generatedSources: [],
       classDirectory: path.join(head, 'target/test-classes'),
@@ -488,7 +495,7 @@ describe('runJavacLint', () => {
       processorPath: [],
       compiler: plan.compiler,
     };
-    lint({ ...plan, test }, undefined);
+    lint({ ...plan, tests: [test] }, undefined);
     const rules = warningHeaders(
       readFileSync(path.join(head, 'target/nitpicker/javac-lint-test.txt'), 'utf8').split('\n'),
     ).map((header) => /\[(\w+)\]/u.exec(header)?.[1]);

@@ -1,9 +1,10 @@
-package captured;
+package silenced;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public final class Names {
+@SuppressWarnings("rawtypes")
+public final class Quiet {
   public List all() {
     return new ArrayList<String>();
   }
