@@ -81,5 +81,6 @@ pub fn check() -> Check<String> {
         considered,
         concerned: |text| text.contains("useState"),
         found: |file| Some(sites(file)),
+        messages: std::marker::PhantomData,
     }
 }

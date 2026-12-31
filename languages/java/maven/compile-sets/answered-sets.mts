@@ -1,3 +1,4 @@
+import { classFiles } from '../../builds/class-file/class-file.mts';
 import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import type { CompileSet, Modular } from './compile-sets.mts';
 import type { CompilerSettings } from './compiler-types.mts';
@@ -9,6 +10,8 @@ export type AnsweredSet = {
   /** The Java files of its folders that its filters keep, compiled or not. */
   readonly listed: readonly string[];
   readonly sourceRoots: readonly string[];
+  /** Its source folders outside the checked folder, whose files are not checked. */
+  readonly outsideFolders: readonly string[];
   readonly resourceRoots: readonly string[];
   readonly classFolders: readonly string[];
   readonly classDirectory: string;
@@ -33,6 +36,29 @@ export function mainSet({ answered }: WithAnsweredSets): AnsweredSet | undefined
   return answered?.sets.find((set) => !set.test);
 }
 
+function classFoldersOf({ classFolders, classDirectory }: AnsweredSet): string[] {
+  const others = classFolders.filter(
+    (folder) => folder !== classDirectory && classFiles(folder).length > 0,
+  );
+  return [classDirectory, ...others];
+}
+
+export function mainClassFolders(
+  module: WithAnsweredSets & { readonly outputDirectory: string },
+): string[] {
+  const main = mainSet(module);
+  return main === undefined ? [module.outputDirectory] : classFoldersOf(main);
+}
+
+export function testClassFolders(
+  { answered, testOutputDirectory }: WithAnsweredSets & { readonly testOutputDirectory: string },
+  kept: (set: AnsweredSet) => boolean = () => true,
+): string[] {
+  return answered === undefined
+    ? [testOutputDirectory]
+    : answered.sets.filter((set) => set.test && kept(set)).flatMap(classFoldersOf);
+}
+
 export function answeredCompileSet(
   set: AnsweredSet,
   main: AnsweredSet | undefined,
@@ -41,7 +67,7 @@ export function answeredCompileSet(
   readonly files: readonly string[];
   readonly modular: Modular;
 } {
-  const own = set.test && main !== undefined ? [main.classDirectory] : [];
+  const own = set.test && main !== undefined ? classFoldersOf(main) : [];
   return {
     name: set.name,
     roots: set.sourceRoots,
@@ -49,7 +75,7 @@ export function answeredCompileSet(
     compiler: set.compiler,
     classpath: set.test ? set.classpath : [...set.classpath, set.classDirectory],
     ...(set.test ? { compiled: [set.classDirectory] } : {}),
-    own: [...own, set.classDirectory],
+    own: [...own, ...classFoldersOf(set)],
     test: set.test,
     modular: set.test ? false : modular,
     processorPath: set.processorPath,

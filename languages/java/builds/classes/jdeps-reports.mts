@@ -46,6 +46,7 @@ type JdepsReports = {
   readonly cwd: string | undefined;
   readonly mainDirectories: readonly string[];
   readonly testDirectories: readonly string[];
+  readonly isLeftOut?: (className: string) => boolean;
   readonly reportDir: string;
   readonly spawn?: ToolSpawn | undefined;
   readonly environment?: EngineEnvironment;
@@ -190,11 +191,12 @@ export function writeJdepsReports({
   cwd,
   mainDirectories,
   testDirectories,
+  isLeftOut = () => false,
   reportDir,
   spawn = hostedToolSpawn,
   environment = process.env,
 }: JdepsReports): void {
-  const mainClasses = mainDirectories.flatMap(classNamesIn);
+  const mainClasses = mainDirectories.flatMap(classNamesIn).filter((name) => !isLeftOut(name));
   const testClasses = testDirectories.flatMap(classNamesIn);
   const directories = [...mainDirectories, ...testDirectories].filter(
     (directory) => classNamesIn(directory).length > 0,

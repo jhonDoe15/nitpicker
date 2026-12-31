@@ -124,5 +124,6 @@ pub fn check() -> Check<String> {
         considered,
         concerned,
         found: |file| Some(rows(file)),
+        messages: std::marker::PhantomData,
     }
 }

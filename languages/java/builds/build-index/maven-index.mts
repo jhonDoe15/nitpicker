@@ -18,19 +18,31 @@ import {
   type PlannedModule,
 } from './index-run.mts';
 
+type PlacedModule = Pick<MavenModule, 'coordinates' | 'requires'> & { readonly basedir?: string };
+
 export type MavenBuild = {
   readonly mavenRoot: string;
   readonly reactor: readonly MavenModule[];
   readonly built: readonly MavenModule[];
   readonly checked: readonly MavenModule[];
+  /** Projects with code that no check reads, so what they use counts as used. */
+  readonly unread?: readonly PlacedModule[];
 };
 
-function idOf(mavenRoot: string, { basedir }: MavenModule): string {
-  return path.relative(mavenRoot, basedir).replaceAll('\\', '/') || '.';
+function idOf(mavenRoot: string, { basedir, coordinates }: PlacedModule): string {
+  return basedir === undefined
+    ? `unread:${coordinates}`
+    : path.relative(mavenRoot, basedir).replaceAll('\\', '/') || '.';
 }
 
-function plannedOf({ mavenRoot, built }: MavenBuild): (module: MavenModule) => PlannedModule {
-  const ids = new Map(built.map((module) => [module.coordinates, idOf(mavenRoot, module)]));
+function plannedOf({
+  mavenRoot,
+  built,
+  unread = [],
+}: MavenBuild): (module: PlacedModule) => PlannedModule {
+  const ids = new Map(
+    [...built, ...unread].map((module) => [module.coordinates, idOf(mavenRoot, module)]),
+  );
   return (module) => ({
     id: idOf(mavenRoot, module),
     needs: module.requires.flatMap((required) => {
@@ -151,7 +163,7 @@ function sendMavenBuild(build: MavenBuild, { report, environment, launch }: Send
   }));
   return startIndexBuild(
     {
-      planned: [...build.built.map(planned), ...inactive],
+      planned: [...[...build.built, ...(build.unread ?? [])].map(planned), ...inactive],
       modules: build.checked.map((module) => moduleOf(module, planned(module))),
       report,
     },
