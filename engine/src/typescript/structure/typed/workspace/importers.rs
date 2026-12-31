@@ -2,7 +2,7 @@
 use super::Workspace;
 use super::places::{Places, is_below};
 use crate::typescript::sibling_files::text::dirname;
-use crate::typescript::sibling_files::walk::is_package_report_folder;
+use crate::typescript::sibling_files::walk::{is_package_report_folder, is_run_file};
 use rayon::prelude::*;
 use regex::Regex;
 use std::collections::HashSet;
@@ -42,7 +42,7 @@ impl Written {
         let names = std::fs::read_dir(folder).into_iter().flatten().filter_map(Result::ok);
         names
             .filter_map(|entry| entry.file_name().into_string().ok())
-            .any(|name| CONFIG.is_match(&name) && self.is_in(&format!("{folder}/{name}")))
+            .any(|name| CONFIG.is_match(&name) && !is_run_file(&name) && self.is_in(&format!("{folder}/{name}")))
     }
 }
 

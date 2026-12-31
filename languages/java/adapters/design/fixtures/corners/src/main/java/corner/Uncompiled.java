@@ -16,7 +16,7 @@ record Half(int size) {
 }
 
 record Hollow(int size) {
-  Hollow();
+  Hollow {}
 }
 
 class Mixed {

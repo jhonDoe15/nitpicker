@@ -1,4 +1,3 @@
-import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { buildViews } from '../kotlin/review-rules/build-view.mts';
 import { coveredByCpd } from '../../guards/cpd-duplicates.mts';
@@ -11,7 +10,7 @@ import {
   withModuleIdentity,
   withoutExcludedFiles,
 } from '../gradle-reports/report-modules.mts';
-import { readErrorProneFindings } from '../errorprone/java-errorprone.mts';
+import { errorProneFindings } from '../errorprone/java-errorprone.mts';
 import { readCommentFindings } from '../comments/comment-findings.mts';
 import { readInlineSuppressionFindings } from '../suppressions/java-suppressions.mts';
 import { readGuardFindings } from '../../guards/index.mts';
@@ -56,7 +55,8 @@ import {
   startSpringFindings,
 } from './spring-config/spring-config-findings.mts';
 import { findingsOf, type JavaFinding } from '../typed/java-values.mts';
-import { textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { lintedRoots, projectRoots } from './typed/module-roots.mts';
+import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { JavaManifest, ModuleReport } from '../../builds/typed/java-manifest.mts';
 import type {
   ModuleContext,
@@ -76,18 +76,13 @@ type JavaReadout = { readonly findings: JavaFinding[]; readonly imports: unknown
 
 const KOTLIN = 'kotlin';
 
-function lintedRoots(manifest: JavaManifest): string[] {
-  return [...new Set(listsOf(manifest, SOURCE_ROOTS, 'testSourceRoots'))];
-}
-
-function projectRoots(projectRoot: string): string[] {
-  const roots = [path.resolve(projectRoot), realpathSync(projectRoot)];
-  return [...new Set([...roots, realpathSync.native(projectRoot)])];
-}
-
 type ModuleFinish = () => JavaFinding[];
 
-type LazyFacts = { readonly nullFacts: () => NullFacts; readonly startup: () => StartupFacts };
+type LazyFacts = {
+  readonly nullFacts: () => NullFacts;
+  readonly startup: () => StartupFacts;
+  readonly errorProne: (context: ModuleContext) => JavaFinding[];
+};
 
 function structureFindings(context: ModuleContext): JavaFinding[] {
   const { reportRoot, projectRoot, reactorRoot, classLimits } = context;
@@ -100,7 +95,7 @@ function structureFindings(context: ModuleContext): JavaFinding[] {
 function readModuleFindings(
   context: ModuleContext,
   crapLimit: number | undefined,
-  { nullFacts, startup }: LazyFacts,
+  { nullFacts, startup, errorProne }: LazyFacts,
 ): ModuleFinish {
   const { reportRoot, projectRoot, kotlin, manifest } = context;
   const testRoots = listsOf(manifest, 'testSourceRoots', 'kotlinTestSourceRoots');
@@ -112,7 +107,7 @@ function readModuleFindings(
     const seen = withoutOutsideAccess(log, { ...sources, published });
     return withoutSourceBackedSpotbugs(seen, sources, nullFacts);
   }
-  const findings = [
+  const beforeErrorProne = [
     ...skippedToolFindings({
       reportRoot,
       javaStyle: context.javaStyle,
@@ -120,7 +115,8 @@ function readModuleFindings(
     }),
     ...sarifFindings({ ...context, spotbugsFilter }),
     ...readCustomRuleFindings(context),
-    ...readErrorProneFindings(context),
+  ];
+  const afterErrorProne = [
     ...formatFindings(context),
     ...(skipped.has(CHECKSTYLE_SKIPPED) ? [] : checkstyleFindings(context)),
     ...coverageFindings(context, { crapLimit, structureSkipped }),
@@ -135,6 +131,7 @@ function readModuleFindings(
     ...testRunFindings(context, { reportRoot, projectRoot, testRoots }),
   ];
   return () => {
+    const findings = [...beforeErrorProne, ...errorProne(context), ...afterErrorProne];
     const reported = withoutSettledCharset(findings, manifest['compiler']);
     const effects = withEffectsFindings(context, reported);
     return withoutStartupOnlyState(withoutBoundFields(effects, sources), startup);
@@ -196,6 +193,7 @@ function moduleContextFindings(
   const finish = readModuleFindings(context, options.crapLimit, {
     nullFacts: all.nullFacts,
     startup,
+    errorProne: (of) => errorProneFindings(joinedPart(options, 'errorProne'), of),
   });
   const readSource = sourceTextReader(projectRoot);
   return () => withModuleIdentity(withoutMainMethodFindings(finish(), readSource), module);

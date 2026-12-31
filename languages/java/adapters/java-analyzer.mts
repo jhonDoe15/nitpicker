@@ -54,7 +54,6 @@ const ENTRY_FILES = [
 const PROGRAMS_ROOT = 'languages/java/gradle';
 const PROGRAM_DIRECTORIES = [
   'languages/java/gradle/kotlin-psi',
-  'languages/java/gradle/design',
   'languages/java/gradle/host',
   'languages/java/gradle/structure',
   'languages/java/gradle/errorprone/report',
@@ -106,11 +105,13 @@ const RESOURCE_FILES = [
   'languages/java/gradle/pit/pit-scope.gradle',
   'languages/java/gradle/pit/pit-process.gradle',
   'languages/java/gradle/affected/affected-projects.gradle',
+  'languages/java/gradle/state/build-logic-tests.gradle',
   'languages/java/gradle/state/untracked-tasks.gradle',
   'languages/java/gradle/pit/pit-retry.gradle',
   'languages/java/gradle/pit/pit-task.gradle',
   'languages/java/gradle/kotlin/kotlin-detekt.gradle',
   'languages/java/gradle/kotlin/kotlin-format.gradle',
+  'languages/java/gradle/kotlin/ktlint-build.gradle',
   'languages/java/gradle/kotlin/kotlin-lint.gradle',
   'languages/java/gradle/kotlin/kotlin-multiplatform-tests.gradle',
   'languages/java/gradle/kotlin/kotlin-source-modules.gradle',
