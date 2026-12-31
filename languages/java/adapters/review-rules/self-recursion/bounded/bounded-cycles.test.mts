@@ -131,6 +131,16 @@ describe('SelfRecursion that stops at a fixed depth in Java', () => {
     expect(java(cycle(''))).toBe(1);
   });
 
+  it('reports a cycle in which a method gets the depth and another number', () => {
+    expect(
+      java(`  int first(Node node, int depth, int other) {
+    if (depth > DEEPEST) return 0;
+    return second(depth, node) + second(other, node);
+  }
+  int second(int level, Node node) { return first(node.next(), level + 1, 0); }`),
+    ).toBe(1);
+  });
+
   it.each([
     ['drops the depth', 'return first(node, 0);'],
     ['hands on another number', 'return first(node, node.size());'],

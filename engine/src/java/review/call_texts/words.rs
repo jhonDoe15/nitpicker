@@ -1,4 +1,4 @@
-//! The words of a name, as `shared/naming/name-words.mts` and `name-matching.mts` split it.
+//! The words of a name, as `shared/naming/name-words.mts` splits it.
 
 /// The parts between capitals, `_`, `-` and spaces. A separator at an end leaves an empty part there.
 fn parts(name: &str) -> Vec<String> {

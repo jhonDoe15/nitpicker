@@ -9,7 +9,7 @@ mod walk;
 pub use frames::Frame;
 pub use member_calls::{MemberCall, is_dot};
 pub use statements::{Assignment, Branch, is_relation};
-pub use walk::{Step, angle_step};
+pub use walk::Step;
 
 use crate::java::tokens::{self, Kind, Token};
 

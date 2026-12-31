@@ -2,7 +2,7 @@
 
 SQL (and Lua script) text built from literal parts is checked once the parts are joined. A malformed result is an
 enforceable `pmd/MalformedQueryText` finding (`engine/src/java/review/call_texts/queries/`), in the Java and
-Kotlin presets alike; the text rules live in `shared/rules/query-text/`. The statement fails only on the path
+Kotlin presets alike; the text rules live in `engine/src/query_text.rs`. The statement fails only on the path
 that uses the fragment, which is often an optional filter that tests never take. Merged fixes in open-source
 projects (a configuration server, a distributed transaction manager, a Redis client, a vector store) added the
 missing placeholder, value or space.

@@ -20,7 +20,7 @@ export type SourceLocation = {
 
 export type DepthChanges = Readonly<Record<string, number | undefined>>;
 
-export type MinedData = Readonly<Record<string, unknown>>;
+type MinedData = Readonly<Record<string, unknown>>;
 
 export type MinedRule = {
   readonly id: string;

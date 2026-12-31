@@ -235,6 +235,7 @@ mod tests {
             "SELECT * FROM t WHERE a = \u{1}",
             "SELECT a >= 1 FROM t",
             "hello world =",
+            "where criteria is being ignored as this version of the library is too old =",
         ] {
             assert_eq!(problem(text, true), None, "{text}");
         }

@@ -172,7 +172,7 @@ pub fn rows(display: &str, source: &Source) -> Vec<Row> {
     let mut seen = HashSet::new();
     for (index, token) in marked {
         if let Some(value) = Some(token)
-            .filter(|_| source.kotlin)
+            .filter(|token| !token.template_names(source.kotlin).is_empty())
             .and_then(|token| unsafe_template(token, &safe))
         {
             add(index, value);

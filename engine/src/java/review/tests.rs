@@ -1,6 +1,7 @@
 //! The rules as the command runs them. The TypeScript tests beside the messages of each rule hold the cases of the
 //! rule; these hold what only the engine side decides: the order of the rows, and which files a rule reads.
 use super::{Check, Listed, Part, review};
+use serde::Deserialize;
 use std::sync::Arc;
 
 fn listed(display: &str, text: &str, part: Part) -> (Listed, Arc<str>) {
@@ -98,4 +99,66 @@ fn uses_a_variable_after_a_null_branch_in_a_block_left_open() {
 fn reads_a_top_level_kotlin_expression_body_without_failing_on_it() {
     let text = "fun guard(i: Int) = if (i > items.size) throw Bad()\n";
     assert!(found(&[listed("A.kt", text, Part::Main)], &[Check::IndexBoundOffByOne]).is_empty());
+}
+
+const CONSTANT: &str = "package shop;\npublic class Limits { public static final String CODE = \"KR-77\"; }";
+const COPY: &str = "package shop;\nclass LimitsTest { @Test void a() { eq(Limits.of(), \"KR-77\"); } }";
+
+#[test]
+fn reads_copied_constants_from_their_own_parts() {
+    let copied = |constants: Part, tests: Part| {
+        let files = [
+            listed("Limits.java", CONSTANT, constants),
+            listed("LimitsTest.java", COPY, tests),
+        ];
+        review(&files, &[Check::CopiedConstantInTest]).len()
+    };
+    assert_eq!(copied(Part::Constants, Part::ConstantTests), 1);
+    assert_eq!(copied(Part::Main, Part::ConstantTests), 0);
+    assert_eq!(copied(Part::Constants, Part::Test), 0);
+}
+
+const EVERY_CHECK: [&str; 22] = [
+    "CopiedConstantInTest",
+    "CopyPastedTest",
+    "MaxValueOverflow",
+    "UninjectableDelay",
+    "NullBranchFallThrough",
+    "UncheckedResponseBody",
+    "NanOnlyGuard",
+    "NegativeCountArgument",
+    "IndexBoundOffByOne",
+    "BackoffShiftOverflow",
+    "WallClockElapsed",
+    "SelfRecursion",
+    "PatternTranslation",
+    "ExpandingReplacement",
+    "UnescapedHtmlValue",
+    "NullableReturnUse",
+    "AffixWithoutBoundary",
+    "AffixRemovedByReplace",
+    "CaseMismatchedLookup",
+    "PreconditionMessageNamesOtherValue",
+    "MalformedQueryText",
+    "UnpagedListing",
+];
+
+const DENSE: &str = "package a; class A<T> extends B { /** @return null if none */ String f(String path, int n) { \
+    if (path == null) return null; String q = \"SELECT a FROM t WHERE a = \" + n; q = null; \
+    Objects.requireNonNull(path, \"\u{212A}ind must not be null\"); \
+    for (var e : List.of(\"\u{e9}\", 'c')) { s.replaceAll(\"<b>\" + e, f(path.toLowerCase(), n + 1).trim()); } \
+    return path.startsWith(this.root) ? x.get(p.toLowerCase()) : \"\"\"\n <p>%s\"\"\".formatted(q); } }";
+
+#[test]
+fn reads_a_file_cut_off_anywhere() {
+    let checks = EVERY_CHECK.map(|name| Check::deserialize(serde_json::json!(name)).expect("a rule"));
+    for (end, _) in DENSE.char_indices() {
+        let cut = &DENSE[..end];
+        let parts = [Part::Main, Part::Test, Part::Constants, Part::ConstantTests];
+        let files: Vec<_> = ["A.java", "A.kt"]
+            .iter()
+            .flat_map(|name| parts.map(|part| listed(name, cut, part)))
+            .collect();
+        review(&files, &checks);
+    }
 }

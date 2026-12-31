@@ -91,7 +91,8 @@ fn named_in(message: &str) -> Option<[String; 2]> {
         return None;
     }
     let word = &subject.captures(message.trim())?[1];
-    let small = word[..1].to_ascii_lowercase() + &word[1..];
+    let mut rest = word.chars();
+    let small = rest.next()?.to_lowercase().chain(rest).collect();
     Some([word.to_string(), small])
 }
 

@@ -2,7 +2,6 @@
 mod constants;
 mod literals;
 mod scopes;
-mod sight;
 #[cfg(test)]
 mod tests;
 mod values;
@@ -10,13 +9,12 @@ mod values;
 use super::{Row, row};
 use crate::java::members::{Layout, read_header};
 use crate::java::tokens::tokenize;
-use constants::{Constant, constants_of};
+use constants::{Constant, Viewer, constants_of};
 use literals::TestFile;
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 use scopes::Names;
 use serde_json::{Value, json};
-use sight::Viewer;
 use values::{Key, Literal};
 
 const STATEMENT_WINDOW: usize = 400;

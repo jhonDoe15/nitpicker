@@ -96,3 +96,15 @@ fn takes_names_of_an_enum_type_unless_it_writes_its_own_text() {
         assert_eq!(sorted(enum_values(&Source::read(text, kotlin))), expected, "{text}");
     }
 }
+
+#[test]
+fn reports_only_templates_that_name_a_value() {
+    let count = |code: &str| {
+        let text = format!("fun cell(name: String) = \"<td>{code}</td>\"");
+        super::rows("A.kt", &Source::read(&text, true)).len()
+    };
+    assert_eq!(count("${name}"), 1);
+    assert_eq!(count("$name"), 1);
+    assert_eq!(count("${\"&nbsp;\"}"), 0);
+    assert_eq!(count("${1 + 2}"), 0);
+}

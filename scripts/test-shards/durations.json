@@ -453,7 +453,7 @@
   "languages/java/adapters/review-rules/null-fall-through/project-wide.test.mts": 3,
   "languages/java/adapters/review-rules/nullable-returns/resolution/resolution.test.mts": 3,
   "languages/java/adapters/review-rules/string-calls/project-wide.test.mts": 2,
-  "languages/java/adapters/review-rules/token-calls/mined-rules.test.mts": 3,
+  "languages/java/adapters/review-rules/mined/mined-rules.test.mts": 3,
   "languages/java/adapters/review-rules/value-checks/project-wide.test.mts": 3,
   "languages/java/adapters/security/security-reports.test.mts": 2,
   "languages/java/adapters/size/class-limits-report.test.mts": 2,
