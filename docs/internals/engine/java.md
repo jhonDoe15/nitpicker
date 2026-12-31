@@ -301,3 +301,10 @@ checks those arguments for deprecated classes, unless the lambda is an argument 
 type that the functional interface hands to the parameter, and none of the dropped arguments it records
 (`Detail::outer_arguments`) is deprecated or a type variable. The interface must extend nothing and declare that
 parameter as one of its own type variables, as `Consumer` does.
+
+## Sources of the build modules
+
+`java-sources` picks the Java and Kotlin files of a build's modules as `projectSourceFiles` and `isGeneratedJvm` do in Node, and `java-reuse-ahead` starts from it. The files come from the engine's own listing (`engine/src/listing/`), which answers as `projectFilePaths` does: tracked and untracked files git does not ignore, registered submodules, nothing of nested repositories, and a walk outside a repository. The listing keeps no cache and takes no patterns.
+
+- Change both sides together: the generator annotations, the generated and vendored folders and the generator configurations are written once in Node (`languages/java/adapters/generated/`, `shared/conventions/generated/`) and once in `engine/src/java/sources/`.
+- `java-reuse-ahead` runs the computation in a second process of itself, so that a crash writes `status.json` with `passed: false` at once instead of looking like a slow run.
