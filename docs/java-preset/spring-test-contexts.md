@@ -4,7 +4,7 @@ Spring keeps the application context of a test class and gives it to the next cl
 configuration. Every distinct set of `@MockBean`, `@MockitoBean`, `@SpyBean` and `@MockitoSpyBean`
 fields is part of that configuration, so a `@SpringBootTest` class that mocks one more bean than its
 neighbours starts the whole application again. `pmd/SpringContextPerMockSet`
-(`languages/java/adapters/review-rules/spring-contexts/`) reports those classes. It is a descriptive
+(`engine/src/java/review/spring_contexts/`) reports those classes. It is a descriptive
 finding: it shows where test time goes and never fails the gate. The rule prints as a PMD rule like
 the other test rules, but nitpicker computes it over the test sources of every module.
 

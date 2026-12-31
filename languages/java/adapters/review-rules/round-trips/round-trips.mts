@@ -1,95 +1,87 @@
-import { ROUND_TRIP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import {
-  ROUND_TRIP_DIRECTIONS,
   isTestedPair,
   memberCall,
   roundTripMessage,
   shownMember,
 } from '../../../../../shared/rules/round-trips/round-trips.mts';
-import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
-import type { TripOptions, TripPair, TripProject, TripSource } from './trip-types.mts';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
+import { ROUND_TRIP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-import { pathInside, projectSourceFiles } from '../java-sources.mts';
-import { mainPairs } from './main-pairs.mts';
-import { javaTestNames, kotlinTestNames } from './test-names.mts';
+import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
+import { type ReviewRow, reviewRows } from '../engine-rows/review-rows.mts';
+import { type MainSourceOptions, pathInside, projectSourceFiles } from '../java-sources.mts';
+import { kotlinTestNames } from './kotlin-tests.mts';
 
-const OPEN_ENDED = new Set(['to', 'from']);
+type Half = { readonly name: string };
+type Call = Half & { readonly isStatic: boolean };
+type Pair = {
+  readonly row: ReviewRow;
+  readonly owner: string | undefined;
+  readonly earlier: Half;
+  readonly later: Half;
+  readonly inner: Call;
+  readonly outer: Call;
+};
 
-function spellings(verb: string): string[] {
-  return [verb, `${verb.charAt(0).toUpperCase()}${verb.slice(1)}`];
+function callOf(value: unknown): Call {
+  return { name: textOf(fieldOf(value, 'name')), isStatic: fieldOf(value, 'static') === true };
 }
 
-const PAIR_WORD = new RegExp(
-  ROUND_TRIP_DIRECTIONS.flat()
-    .flatMap(spellings)
-    .map((verb) =>
-      OPEN_ENDED.has(verb.toLowerCase()) ? `\\b${verb}[A-Z_]` : `\\b${verb}(?![a-z0-9])`,
-    )
-    .join('|'),
-  'u',
-);
-
-function sourcesOf(projectRoot: string, options: TripOptions): TripSource[] {
-  return [...projectSourceFiles(projectRoot, options).keys()].map((file) => ({
-    file,
-    kotlin: file.endsWith('.kt'),
-    text: readFileSync(pathInside(projectRoot, file), 'utf8'),
-  }));
+function pairOf(row: ReviewRow): Pair {
+  const { owner, earlier, later, inner, outer } = row.data;
+  return {
+    row,
+    owner: textOf(owner) === '' ? undefined : textOf(owner),
+    earlier: { name: textOf(earlier) },
+    later: { name: textOf(later) },
+    inner: callOf(inner),
+    outer: callOf(outer),
+  };
 }
 
-function example({ owner, inner, outer }: TripPair): string {
-  return `assertEquals(value, ${memberCall(owner, outer, memberCall(owner, inner, 'value'))})`;
-}
-
-export function roundTripFindings(
-  mainSources: readonly TripSource[],
-  readTests: () => readonly Pick<TripSource, 'kotlin' | 'text'>[],
-): ReviewFinding[] {
-  const pairs = mainSources.flatMap((source) =>
-    PAIR_WORD.test(source.text)
-      ? mainPairs(source.text, { kotlin: source.kotlin }).map((pair) => ({ ...pair, source }))
-      : [],
-  );
-  if (pairs.length === 0) {
-    return [];
+function withoutKotlinTests(
+  projectRoot: string,
+  { projects, kotlin, policy }: MainSourceOptions,
+  pairs: readonly Pair[],
+): readonly Pair[] {
+  if (!kotlin || pairs.length === 0) {
+    return pairs;
   }
-  const finding = findingFactory();
-  const tests = readTests().flatMap(({ text, kotlin }) =>
-    kotlin ? kotlinTestNames(text) : javaTestNames(text),
-  );
-  return pairs
-    .filter((pair) => !isTestedPair(tests, pair))
-    .map((pair) =>
-      finding({
-        rule: ROUND_TRIP_RULE,
-        file: pair.source.file,
-        line: pair.later.line,
-        symbol: shownMember(pair.owner, pair.later),
-        key: `${shownMember(pair.owner, pair.earlier)}:${pair.later.name}`,
-        message: roundTripMessage({
-          first: shownMember(pair.owner, pair.earlier),
-          second: shownMember(pair.owner, pair.later),
-          example: example(pair),
-        }),
-      }),
-    );
+  const files = projectSourceFiles(projectRoot, {
+    projects,
+    kotlin,
+    exclude: policy?.exclude,
+    test: true,
+  });
+  const tests = [...files.keys()]
+    .filter((file) => file.endsWith('.kt'))
+    .flatMap((file) => kotlinTestNames(readFileSync(pathInside(projectRoot, file), 'utf8')));
+  return pairs.filter((pair) => !isTestedPair(tests, pair));
+}
+
+function example({ owner, inner, outer }: Pair): string {
+  return `assertEquals(value, ${memberCall(owner, outer, memberCall(owner, inner, 'value'))})`;
 }
 
 export function readRoundTripFindings(
   projectRoot: string,
-  {
-    projects,
-    kotlin,
-    policy = {},
-  }: {
-    projects: readonly TripProject[];
-    kotlin: boolean;
-    policy?: { readonly exclude?: readonly string[] | undefined };
-  },
+  options: MainSourceOptions,
+  rows = reviewRows(projectRoot, options, [ROUND_TRIP_RULE]),
 ): ReviewFinding[] {
-  const options: TripOptions = { projects, kotlin, exclude: policy.exclude ?? [], test: false };
-  return roundTripFindings(sourcesOf(projectRoot, options), () =>
-    sourcesOf(projectRoot, { ...options, test: true }),
-  );
+  const finding = findingFactory();
+  const pairs = rows.filter(({ rule }) => rule === ROUND_TRIP_RULE).map(pairOf);
+  return withoutKotlinTests(projectRoot, options, pairs).map((pair) => {
+    const { rule, file, line } = pair.row;
+    const first = shownMember(pair.owner, pair.earlier);
+    const second = shownMember(pair.owner, pair.later);
+    return finding({
+      rule,
+      file,
+      line,
+      symbol: second,
+      key: `${first}:${pair.later.name}`,
+      message: roundTripMessage({ first, second, example: example(pair) }),
+    });
+  });
 }

@@ -1,4 +1,7 @@
-//! `roundTripPairs` of `shared/rules/round-trips/round-trips.mts`: exported names that turn values into each other.
+//! Names of functions that turn values into each other, such as `encode` and `decode`, for the rules on TypeScript and
+//! on Java and Kotlin.
+#[cfg(test)]
+mod tests;
 
 const DIRECTIONS: [[&str; 2]; 12] = [
     ["to", "from"],
@@ -15,6 +18,7 @@ const DIRECTIONS: [[&str; 2]; 12] = [
     ["escape", "unescape"],
 ];
 
+#[derive(Clone)]
 pub struct Member<T> {
     pub name: String,
     pub line: u32,

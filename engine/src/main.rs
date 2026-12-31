@@ -19,6 +19,7 @@ mod persisted;
 mod project;
 mod query_text;
 mod repeated;
+mod round_trip_names;
 mod rust;
 mod solver;
 mod stated;

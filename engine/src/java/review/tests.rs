@@ -7,7 +7,13 @@ use std::sync::Arc;
 fn listed(display: &str, text: &str, part: Part) -> (Listed, Arc<str>) {
     let path = format!("/project/{display}");
     let display = display.to_string();
-    (Listed { path, display, part }, Arc::from(text))
+    let listed = Listed {
+        path,
+        display,
+        part,
+        module: 0,
+    };
+    (listed, Arc::from(text))
 }
 
 fn found(files: &[(Listed, Arc<str>)], checks: &[Check]) -> Vec<String> {
@@ -118,7 +124,7 @@ fn reads_copied_constants_from_their_own_parts() {
     assert_eq!(copied(Part::Constants, Part::Test), 0);
 }
 
-const EVERY_CHECK: [&str; 22] = [
+const EVERY_CHECK: [&str; 27] = [
     "CopiedConstantInTest",
     "CopyPastedTest",
     "MaxValueOverflow",
@@ -141,6 +147,11 @@ const EVERY_CHECK: [&str; 22] = [
     "PreconditionMessageNamesOtherValue",
     "MalformedQueryText",
     "UnpagedListing",
+    "UntestedRoundTrip",
+    "SpringContextPerMockSet",
+    "MutatingMethodInDomain",
+    "DelegateSkipsDefaultMethod",
+    "HiddenInheritedField",
 ];
 
 const DENSE: &str = "package a; class A<T> extends B { /** @return null if none */ String f(String path, int n) { \
@@ -154,7 +165,14 @@ fn reads_a_file_cut_off_anywhere() {
     let checks = EVERY_CHECK.map(|name| Check::deserialize(serde_json::json!(name)).expect("a rule"));
     for (end, _) in DENSE.char_indices() {
         let cut = &DENSE[..end];
-        let parts = [Part::Main, Part::Test, Part::Constants, Part::ConstantTests];
+        let parts = [
+            Part::Main,
+            Part::Test,
+            Part::Constants,
+            Part::ConstantTests,
+            Part::RoundTripTests,
+            Part::ContextTests,
+        ];
         let files: Vec<_> = ["A.java", "A.kt"]
             .iter()
             .flat_map(|name| parts.map(|part| listed(name, cut, part)))

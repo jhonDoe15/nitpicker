@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
-import { SPRING_CONTEXT_RULE, readSpringContextFindings } from './spring-contexts.mts';
+import { SPRING_CONTEXT_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import { readSpringContextFindings } from './spring-contexts.mts';
 
 const { temporaryRoot } = useGitFixtures();
 const PROJECT = { sourceRoots: ['src/main/java'], testSourceRoots: ['src/test/java'] };
@@ -51,7 +52,7 @@ function expectedMessage(starts: string, sharing: number, file: string): string 
 function found(...classes: Record<string, string>[]) {
   const root = temporaryRoot('nitpicker-spring-contexts-');
   writeFiles(root, Object.fromEntries(classes.flatMap((files) => Object.entries(files))));
-  return readSpringContextFindings(root, { projects: [PROJECT] });
+  return readSpringContextFindings(root, { projects: [PROJECT], kotlin: false });
 }
 
 function reported(...classes: Record<string, string>[]): string[] {
@@ -284,6 +285,7 @@ describe('Spring test contexts that differ only in their mock beans', () => {
     expect(
       readSpringContextFindings(root, {
         projects: [PROJECT],
+        kotlin: false,
         policy: { exclude: ['**/MailTest.java'] },
       }),
     ).toEqual([]);

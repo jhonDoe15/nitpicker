@@ -1,5 +1,7 @@
 export const ROUND_TRIP_RULE = 'UntestedRoundTrip';
 export const ROUND_TRIP_EXCEPTION_RULE = `pmd/${ROUND_TRIP_RULE}`;
+export const SPRING_CONTEXT_RULE = 'SpringContextPerMockSet';
+export const SPRING_CONTEXT_EXCEPTION_RULE = `pmd/${SPRING_CONTEXT_RULE}`;
 export const COPIED_CONSTANT_RULE = 'CopiedConstantInTest';
 export const COPIED_CONSTANT_EXCEPTION_RULE = `pmd/${COPIED_CONSTANT_RULE}`;
 export const COPY_PASTED_TEST_RULE = 'CopyPastedTest';
