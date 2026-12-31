@@ -32,8 +32,8 @@ impl Machine<'_> {
         nodes.iter().map(|node| self.eval(frame, node)).collect()
     }
 
-    pub(super) fn call(&mut self, frame: &mut Frame, callee: &Node, nodes: &[Node], at: u32) -> Value {
-        if let Some(found) = self.framework(frame, callee, nodes, at) {
+    pub(super) fn call(&mut self, frame: &mut Frame, callee: &Node, nodes: &[Node]) -> Value {
+        if let Some(found) = self.framework(frame, callee, nodes) {
             return found;
         }
         if let Kind::Member(object, name) = &callee.kind {
@@ -49,7 +49,7 @@ impl Machine<'_> {
             }
             let arguments = self.arguments(frame, nodes);
             let query = written(callee);
-            if let Some(found) = self.array_method(frame, &receiver, name, &arguments) {
+            if let Some(found) = self.array_method(&receiver, name, &arguments) {
                 return found;
             }
             if let Some(found) = self.library_method(frame, &receiver, name, &arguments, &query) {
@@ -138,7 +138,7 @@ impl Machine<'_> {
     }
 
     /// Methods of lists and promises that hand their callback what the receiver holds.
-    fn array_method(&mut self, frame: &mut Frame, receiver: &Value, name: &str, arguments: &[Value]) -> Option<Value> {
+    fn array_method(&mut self, receiver: &Value, name: &str, arguments: &[Value]) -> Option<Value> {
         let callback = arguments.first();
         let is_list = |machine: &Self| match receiver {
             Value::Ref(id) => matches!(machine.heap.get(*id), Object::List(_) | Object::Tuple(_)),
@@ -161,7 +161,6 @@ impl Machine<'_> {
                 let second = matches!(name, "sort").then(|| item.clone()).unwrap_or(Value::Unknown);
                 let found = match callback {
                     Some(Value::Function(closure)) => {
-                        let _ = frame;
                         self.invoke(&closure.clone(), &[item.clone(), second, receiver.clone()], false)
                     }
                     _ => Value::Unknown,
@@ -244,7 +243,7 @@ impl Machine<'_> {
             Value::Model(model) => {
                 let name = self.named.get(model).cloned().unwrap_or_else(|| model.clone());
                 match self.models.find(Library::Mongoose, &name).cloned() {
-                    Some(model) => self.created(&model, arguments.first(), &written(callee), frame.module),
+                    Some(model) => self.created(&model, &written(callee), frame.module),
                     None => Value::Unknown,
                 }
             }

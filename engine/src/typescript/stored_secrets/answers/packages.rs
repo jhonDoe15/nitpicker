@@ -32,7 +32,7 @@ impl Machine<'_> {
             (_, "omit") if source.starts_with("lodash") => self.omitted(&first, arguments.get(1..).unwrap_or_default()),
             (_, "pick") if source.starts_with("lodash") => self.picked(&first, arguments.get(1..).unwrap_or_default()),
             ("class-transformer", "plainToInstance" | "plainToClass" | "instanceToPlain" | "classToPlain") => {
-                self.transformed(frame, name, arguments)
+                self.transformed(name, arguments)
             }
             ("zod", _) => self.zod_builder(name, arguments),
             ("http" | "node:http" | "https" | "node:https", "createServer") => {

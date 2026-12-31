@@ -91,7 +91,7 @@ impl Machine<'_> {
                 let index = self.eval(frame, index);
                 self.index(&object, &index)
             }
-            Kind::Call(callee, arguments) => self.call(frame, callee, arguments, node.at),
+            Kind::Call(callee, arguments) => self.call(frame, callee, arguments),
             Kind::New(callee, arguments) => self.construct(frame, callee, arguments),
             Kind::Number(number) if *number == 0.0 => Value::Empty,
             Kind::Number(_) => Value::Unknown,

@@ -66,7 +66,7 @@ impl Machine<'_> {
                 })
             }
             "save" => Some(first.cloned().unwrap_or(Value::Unknown)),
-            "create" | "merge" | "preload" => Some(self.created(&model, first, query, frame.module)),
+            "create" | "merge" | "preload" => Some(self.created(&model, query, frame.module)),
             "createQueryBuilder" => {
                 let row = self.fetch(&model, &Selection::default(), query, frame.module, 0);
                 Some(self.heap.list(row))
@@ -76,14 +76,13 @@ impl Machine<'_> {
     }
 
     /// A new object of the model, which has the hidden columns too.
-    pub fn created(&mut self, model: &Model, data: Option<&Value>, query: &str, module: usize) -> Value {
+    pub fn created(&mut self, model: &Model, query: &str, module: usize) -> Value {
         let hidden = model.columns.iter().filter(|column| column.hidden);
         let selection = Selection {
             added: hidden.map(|column| column.name.clone()).collect(),
             ..Selection::default()
         };
         let row = self.fetch(model, &selection, query, module, 0);
-        let _ = data;
         row
     }
 
@@ -128,7 +127,7 @@ impl Machine<'_> {
                     _ => row,
                 })
             }
-            "create" | "build" => Some(self.created(&model, arguments.first(), query, frame.module)),
+            "create" | "build" => Some(self.created(&model, query, frame.module)),
             _ => Some(Value::Unknown),
         }
     }

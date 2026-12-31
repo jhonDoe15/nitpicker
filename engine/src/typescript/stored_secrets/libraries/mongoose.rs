@@ -73,7 +73,7 @@ impl Machine<'_> {
             "findByIdAndUpdate" | "findOneAndUpdate" | "findByIdAndDelete" | "findOneAndDelete" => {
                 (options(self), false)
             }
-            "create" => return Some(self.created(&model, arguments.first(), query, frame.module)),
+            "create" => return Some(self.created(&model, query, frame.module)),
             "aggregate" => return Some(self.aggregated(&model, arguments.first(), query, frame.module)),
             "countDocuments" | "exists" | "updateOne" | "updateMany" | "deleteOne" | "deleteMany" | "count" => {
                 return Some(Value::Unknown);

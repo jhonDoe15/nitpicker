@@ -1,5 +1,5 @@
 //! Zod schemas, the helpers that pick and omit, `class-transformer` and SQL.
-use crate::typescript::stored_secrets::eval::{Frame, Machine};
+use crate::typescript::stored_secrets::eval::Machine;
 use crate::typescript::stored_secrets::names::may_be_secret;
 use crate::typescript::stored_secrets::value::{Flavour, Library, Object, Schema, Value};
 
@@ -184,8 +184,7 @@ impl Machine<'_> {
     }
 
     /// `plainToInstance(View, row, options)` and `instanceToPlain(row)`.
-    pub fn transformed(&mut self, frame: &Frame, name: &str, arguments: &[Value]) -> Value {
-        let _ = frame;
+    pub fn transformed(&mut self, name: &str, arguments: &[Value]) -> Value {
         match name {
             "plainToInstance" | "plainToClass" => {
                 let strict = arguments

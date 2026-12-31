@@ -45,8 +45,7 @@ fn is_function(node: &Node) -> bool {
 
 impl Machine<'_> {
     /// The call, if it hands a handler to a framework.
-    pub fn framework(&mut self, frame: &mut Frame, callee: &Node, nodes: &[Node], at: u32) -> Option<Value> {
-        let _ = at;
+    pub fn framework(&mut self, frame: &mut Frame, callee: &Node, nodes: &[Node]) -> Option<Value> {
         match &callee.kind {
             Kind::Name(name) if matches!(name.as_str(), "defineEventHandler" | "eventHandler") => {
                 Some(self.handled(frame, nodes.first()?, Answering::default()))
