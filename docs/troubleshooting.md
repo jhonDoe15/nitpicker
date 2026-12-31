@@ -1102,10 +1102,10 @@ but drops tests and coverage too.
 Checkstyle checks, its Java and Kotlin source rules, the structure metrics, the Spring architecture rules or the engine's SpotBugs
 patterns, the check for annotations that silence PMD, SpotBugs or Error Prone, the Java design rules, the shallow-module rule, conditions and conversions written again, or restated formats, lists and
 settings, and on TypeScript the lint rules that run on the engine, the coding-standards rules, the typed fact checks
-(unused API, design signals, public contract use), the structure metrics and the reuse checks, or the near-duplicate
-check. When the note names `The parts of decided-condition, shorter-condition, integer-slip and near-duplicate that need
-a solver`, those rules still report what a truth table settles, such as `a && !a`, but not what follows from comparing
-numbers, such as `n > 5` after `n > 10`.
+(unused API, design signals, public contract use), the structure metrics and the reuse checks, the near-duplicate
+check, `result-slip` or, outside TypeScript, `decided-condition`, `integer-slip` and `shorter-condition`. When the note names
+`The proofs of near-duplicate that need a solver`, that rule still reports copies whose code lines up, but not copies that only a
+proof shows to be the same.
 
 When the engine is off, the console and the GitHub step summary name all of these checks in one line that starts
 with `Not checked:`. The report files hold the full notes.

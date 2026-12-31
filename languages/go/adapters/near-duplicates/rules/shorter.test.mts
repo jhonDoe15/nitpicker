@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shorterConditionFindings } from '../../../../../shared/rules/shorter/shorter-conditions.mts';
+import { shorterConditionFindings } from '../../../../../shared/rules/conditions/test-support/condition-findings.mts';
 import { ruleLines } from '../test-support/rule-lines.mts';
 
 const shorter = ruleLines(shorterConditionFindings, 'structure');

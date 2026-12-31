@@ -3008,7 +3008,8 @@ names in place of the condition, in Java and Kotlin functions, and puts it in pa
 operator wraps it. It leaves a condition that holds a comment, a condition whose text appears twice
 on its line, and generated sources. It is a `review` recipe: the shorter form evaluates fewer
 operands, so a dropped operand that could throw (unboxing a `null` `Boolean`, a call with a side
-effect) no longer runs.
+effect) no longer runs. The engine finds the conditions, so with the engine off or failing
+the recipe fixes nothing and says so.
 
 Switch labels. `jvm-merge-switch-labels` handles the `structure/duplicate-branch` findings on
 switch cases with the same body. It adds the labels of the later cases to the first one and removes

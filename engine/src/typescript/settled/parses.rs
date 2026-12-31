@@ -96,7 +96,12 @@ mod tests {
 
     #[test]
     fn a_comment_start_in_code_is_left_to_prettier() {
-        for code in ["const a = 1; <!-- b\n", "<!-- b\nconst a = \"<!--\";\n", "const a = 1 <!--a;\n", "// <!--\n--> a\n"] {
+        for code in [
+            "const a = 1; <!-- b\n",
+            "<!-- b\nconst a = \"<!--\";\n",
+            "const a = 1 <!--a;\n",
+            "// <!--\n--> a\n",
+        ] {
             for source in [SourceType::cjs(), SourceType::mjs(), SourceType::ts()] {
                 assert!(!surely_parses(code, source), "{code}");
             }

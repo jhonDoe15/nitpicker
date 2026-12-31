@@ -90,7 +90,8 @@ impl Document {
         }
         indent % 2 == 0
             && line::parsed(rest, layout.single_quote).is_some_and(|line| {
-                (!line.breaks_when_long() || text.is_ascii() && text.len() <= layout.width) && self.content(indent, &line)
+                (!line.breaks_when_long() || text.is_ascii() && text.len() <= layout.width)
+                    && self.content(indent, &line)
             })
     }
 }

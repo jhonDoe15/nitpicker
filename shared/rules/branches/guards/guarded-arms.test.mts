@@ -7,7 +7,7 @@ import {
   member,
   node,
   num,
-} from '../../decided/test-support/flow-nodes.mts';
+} from '../../conditions/test-support/flow-nodes.mts';
 import { make, present } from '../../../near-duplicates/tree/nodes.mts';
 import type { Arm } from '../arm-types.mts';
 import { unguardedRuns } from './guarded-arms.mts';

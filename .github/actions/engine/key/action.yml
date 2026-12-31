@@ -30,6 +30,7 @@ runs:
           'shared/limits/**/*.json', 'shared/unused-api/*.json', 'shared/rules/facts/fixtures/reuse-cases.json',
           'shared/rules/design/fixtures/design-cases.json',
           'languages/python/rules/environment/roots.py',
+          'languages/python/rules/honesty/round_trips/pairs.py',
           'languages/typescript/preset/layout/test-support/layout-cases.json') }}
         OPTIMIZATIONS: ${{ hashFiles('.github/actions/optimized-engine/action.yml') }}
         CRATES: ${{ hashFiles('.github/actions/engine/**', 'engine/Cargo.lock', 'engine/rust-toolchain.toml') }}

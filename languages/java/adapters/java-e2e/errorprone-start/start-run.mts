@@ -119,18 +119,22 @@ export function withoutEngineDepartures(rows: readonly string[]): string[] {
   return rows.filter((row) => !ENGINE_DEPARTURES.some((departure) => departure.test(row)));
 }
 
-export function engineOffNotice(unchecked: string, label: string): string {
+export function engineOffNotice(unchecked: string, label = ''): string {
   return engineNoticeMessage({
     step: '',
     tool: '',
     unchecked,
     label,
+    ...(label === '' ? { advice: 'Install or fix the engine to check them.' } : {}),
     reason: NO_ENGINE_REASON,
     failed: false,
   });
 }
 
 export const DESIGN_ENGINE_NOTICES: readonly string[] = [
+  engineOffNotice('The design rules'),
+  engineOffNotice("nitpicker's Java and Kotlin source rules that run on the engine"),
+  engineOffNotice('The check for copied code', 'jscpd'),
   engineOffNotice(
     'One condition on a Java type, or one conversion between two types, written again',
     'the check for conditions and conversions written again',

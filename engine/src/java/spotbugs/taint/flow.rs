@@ -2,7 +2,7 @@
 //! a local holds the worst of what the paths into a block give it.
 use super::calls::{self, Site};
 use super::kinds::{self, is_fixed, opaque_array, unwrap_casts};
-use super::{Level, THIS, Value, statics};
+use super::{Level, THIS, Value, markup, statics};
 use crate::engine::source::{ancestor, children, named_children, parent};
 use crate::java::flow::cfg::{self, Cfg, Exit, unwrap};
 use crate::java::spotbugs::Context;
@@ -28,6 +28,8 @@ pub struct Shared<'c, 'a> {
     pub context: &'c Context<'a>,
     /// `None` while a class is being worked out.
     pub statics: RefCell<HashMap<String, Option<Rc<super::statics::Fields>>>>,
+    /// Whether a string of the file holds a tag, worked out once.
+    tagged: std::cell::OnceCell<bool>,
 }
 
 impl<'c, 'a> Shared<'c, 'a> {
@@ -35,7 +37,12 @@ impl<'c, 'a> Shared<'c, 'a> {
         Shared {
             context,
             statics: RefCell::default(),
+            tagged: std::cell::OnceCell::new(),
         }
+    }
+
+    pub fn tagged(&self) -> bool {
+        *self.tagged.get_or_init(|| markup::anywhere(self.context))
     }
 }
 
@@ -164,6 +171,7 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
                     params: 1 << listed.len().min(62),
                     tags: 0,
                     made: false,
+                    markup: false,
                 },
             ));
         }
@@ -176,6 +184,7 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
             params: THIS,
             tags: 0,
             made: false,
+            markup: false,
         };
         Flow {
             shared,
@@ -392,7 +401,8 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
             Some(Binding::Field(_, _, field)) if kinds::is_safe(&field.kind) => Value::SAFE,
             Some(Binding::Field(_, info, field)) => {
                 let fixed = constant(context, node, field);
-                self.field(&info.name, fixed, field.flags, context.text(node), state)
+                let value = self.field(&info.name, fixed, field.flags, context.text(node), state);
+                markup::held(value, field.constant.as_deref().filter(|_| fixed))
             }
             None if kinds::pattern_safe(context.resolver, node) => Value::SAFE,
             None => state.get(context.text(node)).copied().unwrap_or(Value::UNKNOWN),
@@ -436,7 +446,8 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
                 Some((_, found)) if kinds::is_safe(&found.kind) => Value::SAFE,
                 Some((info, found)) => {
                     let fixed = constant(context, node, found);
-                    self.field(&info.name, fixed, found.flags, name, state)
+                    let value = self.field(&info.name, fixed, found.flags, name, state);
+                    markup::held(value, found.constant.as_deref().filter(|_| fixed))
                 }
                 None => Value::UNKNOWN,
             },
@@ -445,7 +456,7 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
     }
 
     /// Whether the compiler folds an expression into a constant: literals, constant fields and operators on them.
-    fn folded(&self, node: Node<'a>) -> bool {
+    pub fn folded(&self, node: Node<'a>) -> bool {
         let node = unwrap(node);
         match node.kind() {
             "string_literal" | "character_literal" | "true" | "false" => true,
@@ -491,10 +502,7 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
     }
 
     fn string_plus(&self, node: Node) -> bool {
-        self.context()
-            .resolver
-            .type_of(node)
-            .is_some_and(|kind| kind.name() == "java.lang.String")
+        markup::is_text(self.context(), node)
     }
 
     fn step(&mut self, node: Node<'a>, copy: usize, state: &mut State) {
@@ -548,8 +556,8 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
             "identifier" => self.name(node, state),
             "this" | "super" => self.this,
             "field_access" => self.access(node, state),
-            "string_literal" | "text_block" | "character_literal" | "null_literal" | "class_literal" | "true"
-            | "false" => Value::SAFE,
+            "string_literal" | "text_block" => markup::constant(context.text(node)),
+            "character_literal" | "null_literal" | "class_literal" | "true" | "false" => Value::SAFE,
             kind if kind.ends_with("_literal") => Value::SAFE,
             "parenthesized_expression" => named_children(node)
                 .into_iter()
@@ -572,7 +580,7 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
                 .filter_map(|arm| node.child_by_field_name(arm))
                 .map(|arm| self.branch(node, arm, copy))
                 .reduce(Value::merge)
-                .unwrap_or(Value::SAFE),
+                .map_or(Value::SAFE, |value| Value { markup: false, ..value }),
             "switch_expression" => {
                 let results = self.cfg.results.get(&node.id()).cloned().unwrap_or_default();
                 results.into_iter().fold(Value::SAFE, |value, result| {
@@ -580,7 +588,9 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
                 })
             }
             "binary_expression" => match operator.as_str() {
-                "+" if self.string_plus(node) && self.folded(node) => Value::SAFE,
+                "+" if self.string_plus(node) && self.folded(node) => {
+                    markup::constant(&markup::folded_text(context, node))
+                }
                 "+" if self.string_plus(node) && self.context().resolver.index.source_level >= 9 => {
                     self.joined(node, copy)
                 }

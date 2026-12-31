@@ -2,9 +2,8 @@
 use regex::Regex;
 use std::sync::LazyLock;
 
-static KEY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[A-Za-z0-9_$./][^\s\p{Cc}:#]*(?: [^\s\p{Cc}:#]+)*:(?: |$)").expect("a pattern")
-});
+static KEY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_$./][^\s\p{Cc}:#]*(?: [^\s\p{Cc}:#]+)*:(?: |$)").expect("a pattern"));
 
 /// What a line allows on the line below it, besides a return to an open level.
 #[derive(Default, Clone, Copy)]
@@ -126,9 +125,7 @@ pub fn parsed(rest: &str, single_quote: bool) -> Option<Line> {
     let value = &body[key.unwrap_or(0)..];
     let is_block = matches!(value, "|" | "|-" | ">" | ">-");
     let fits = match key {
-        Some(length) => {
-            body[..length].ends_with(':') && value.is_empty() || is_block || is_value(value, single_quote)
-        }
+        Some(length) => body[..length].ends_with(':') && value.is_empty() || is_block || is_value(value, single_quote),
         None => item.is_some() && (is_block || is_value(value, single_quote)),
     };
     fits.then_some(Line {
