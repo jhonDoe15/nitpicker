@@ -189,7 +189,7 @@ describe('graph entry steps', () => {
 
 describe('transpileProfile', () => {
   const profile = (options: Readonly<Record<string, unknown>>): string | undefined =>
-    transpileProfile({ tsConfig: { options } });
+    transpileProfile({ tsConfig: { options: { module: 99, ...options } } });
 
   it('tells the engine when a decorator can change what a file imports', () => {
     expect(profile({ experimentalDecorators: true })).toBe('mts-fields,legacy-decorators');
