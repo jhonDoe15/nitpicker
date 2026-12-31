@@ -185,6 +185,7 @@ describe('overlaps on the probe project', () => {
         'Hiding.java:8',
         ['checkstyle/VisibilityModifier', 'spotbugs/URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD'],
       ],
+      ['Itself.java:7', ['errorprone/ModifyingCollectionWithItself', 'pmd/ParameterMutation']],
       ['Misc.java:23', ['errorprone/SynchronizeOnNonFinalField', 'pmd/AvoidSynchronizedStatement']],
       ['Numbers.java:10', ['checkstyle/MagicNumber', 'errorprone/ComparisonOutOfRange']],
       ['Numbers.java:12', ['errorprone/MathAbsoluteNegative', 'spotbugs/PREDICTABLE_RANDOM']],
