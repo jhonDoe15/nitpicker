@@ -282,3 +282,9 @@ Solving gives no answer for anything it does not model, and the simpler inferenc
   give its result;
 - a variable that a captured wildcard fills, or a captured type argument of the receiver that a parameter names;
 - the choice of an overload, which is made before solving.
+
+A type read from a class file drops the arguments written on a class around a member class
+(`Outer<String>.Inner` is read as `Outer.Inner`). The lint leaves a lambda parameter of such a type to javac, which
+checks those arguments for deprecated classes, unless the lambda is an argument of a method whose class file writes the
+parameter's type itself and none of the dropped arguments it records (`Detail::outer_arguments`) is deprecated or a type
+variable.

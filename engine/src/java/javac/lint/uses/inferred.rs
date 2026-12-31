@@ -26,6 +26,7 @@ pub fn lambda(lint: &Lint, lambda: Node) {
                 at: written,
             },
             &|resolver| resolver.inferred_parameter(lambda, 0),
+            &|kind| outer_arguments_cleared(lint, lambda, kind),
         );
     }
     let listed = children(written)
@@ -42,7 +43,12 @@ pub fn lambda(lint: &Lint, lambda: Node) {
                 from: parameter,
                 at: parameter.field("name").unwrap_or(parameter),
             };
-            classes(lint, written, &|resolver| resolver.inferred_parameter(lambda, position));
+            classes(
+                lint,
+                written,
+                &|resolver| resolver.inferred_parameter(lambda, position),
+                &|kind| outer_arguments_cleared(lint, lambda, kind),
+            );
         }
     }
 }
@@ -79,6 +85,7 @@ pub fn enhanced_for(lint: &Lint, statement: Node) {
             Some(Binding::Local(element)) => element,
             _ => None,
         },
+        &|_| false,
     );
 }
 
@@ -150,11 +157,16 @@ struct Written<'t> {
 
 /// Reports the deprecated classes of a type javac writes at `at`. It writes none for a type variable, a captured one
 /// included, where the engine works with its bound: a type that differs once wildcards are kept is left to javac.
-fn classes(lint: &Lint, Written { from, at }: Written, inferred: &dyn Fn(&Resolver) -> Option<Type>) {
+fn classes(
+    lint: &Lint,
+    Written { from, at }: Written,
+    inferred: &dyn Fn(&Resolver) -> Option<Type>,
+    cleared: &dyn Fn(&Type) -> bool,
+) {
     let Some(kind) = inferred(lint.resolver) else {
         return lint.hand_back(BOTH, at, "a variable whose inferred type the engine does not know");
     };
-    if inside_generic(lint, &kind) {
+    if inside_generic(lint, &kind) && !cleared(&kind) {
         return lint.hand_back(
             BOTH,
             at,
@@ -202,6 +214,45 @@ fn inside_generic(lint: &Lint, kind: &Type) -> bool {
     let mut found = false;
     named(kind, &mut |class| found |= generic_outer(lint, &Type::class(class)));
     found
+}
+
+/// Whether the outer type arguments of a lambda parameter are known to hold no deprecated class: the method of a class
+/// file that the lambda is an argument of writes the parameter's type itself, and none of what it writes on a class
+/// around a member class is deprecated or a type variable.
+fn outer_arguments_cleared(lint: &Lint, lambda: Node, kind: &Type) -> bool {
+    let Some(list) = lambda.parent().filter(|list| list.kind() == "argument_list") else {
+        return false;
+    };
+    let Some(call) = list
+        .parent()
+        .filter(|call| call.kind() == "method_invocation")
+        .and_then(|call| lint.resolver.resolve_call(call))
+    else {
+        return false;
+    };
+    let position = call_arguments_before(list, lambda);
+    let written = match call.method.generic_parameters.get(position) {
+        Some(Type::Class(_, arguments)) => arguments.iter().any(|argument| match argument {
+            Type::Bounded(_, bound) => **bound == *kind,
+            other => other == kind,
+        }),
+        _ => false,
+    };
+    written
+        && !call.method.varargs
+        && call.method.detail.outer_arguments.as_ref().is_some_and(|dropped| {
+            dropped
+                .iter()
+                .all(|argument| !argument.mentions_variable() && !deprecated(lint, argument))
+        })
+}
+
+fn call_arguments_before(list: Node, argument: Node) -> usize {
+    children(list)
+        .into_iter()
+        .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
+        .take_while(|part| part.id() != argument.id())
+        .count()
 }
 
 fn named(kind: &Type, visit: &mut dyn FnMut(&str)) {

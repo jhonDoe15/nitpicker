@@ -1072,6 +1072,7 @@ impl<'a> Resolver<'a> {
         }
         super::model::Detail {
             linked_bounds: self.linked_bounds(member),
+            outer_arguments: None,
             access,
             annotations,
             parameter_annotations,
