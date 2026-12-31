@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { INLINE_SUPPRESSION_RULE, fileFindings } from '../java-suppressions.mts';
+import { ERROR_PRONE_MESSAGE, INLINE_SUPPRESSION_RULE } from '../java-suppressions.mts';
+import { fileFindings } from '../test-support/file-findings.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { exceptionRoute } from '../../../../../shared/exceptions/rule-names.mts';
-import { ERROR_PRONE_MESSAGE } from './errorprone-escapes.mts';
 
 const ROUTE = textOf(exceptionRoute({ rule: 'errorprone/InlineSuppression', path: 'A.java' }));
 

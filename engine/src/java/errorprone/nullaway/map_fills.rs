@@ -4,6 +4,7 @@
 use super::super::Context;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::errorprone::exposed_fixes::declaration_named;
+use crate::java::helpers::{constructor_call, is_this_call};
 use crate::java::types::expr::{Binding, Call, Receiver};
 use crate::java::types::model::{Field, Type, flag};
 use crate::java::types::scope::enclosing_type;
@@ -159,9 +160,7 @@ fn constructor_fills(context: &Context, constructor: Node, key: &str, field: &Fi
         return false;
     };
     let steps = named_children(body);
-    if steps.first().is_some_and(|first| {
-        first.kind() == "explicit_constructor_invocation" && context.text(*first).starts_with("this")
-    }) {
+    if constructor_call(body).is_some_and(is_this_call) {
         return true;
     }
     let at = steps.iter().position(|step| fills(context, *step, key, field));

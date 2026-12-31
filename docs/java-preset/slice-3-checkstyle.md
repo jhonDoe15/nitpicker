@@ -171,3 +171,6 @@ differs from the original tool's:
   constructor, in Checkstyle and on the engine (#4256). A call inside a lambda or a class body of the initializer
   does not run there and does not count. Moving such a declaration next to its use would change the
   value.
+- **Layout checks on code split or joined in odd places.** With no formatter, a few `Indentation`, `UnusedImports`,
+  `WhitespaceAround` and `WhitespaceAfter` findings differ on code such as `import java.util/* c */.List;`. These are
+  not hardened on purpose; #7252 lists them.

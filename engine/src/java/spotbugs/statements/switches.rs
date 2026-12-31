@@ -5,6 +5,7 @@
 use super::super::{Context, names, place};
 use super::layout::{Last, Layout, State, final_break, is_default, statements};
 use crate::engine::source::{children, named_children, parent};
+use crate::java::helpers::{constructor_call, is_this_call};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use std::cell::RefCell;
@@ -439,9 +440,9 @@ fn preceding_line_gap(context: &Context, member: Node, switch: Node, start_line:
         if matches!(
             member.kind(),
             "constructor_declaration" | "compact_constructor_declaration"
-        ) && !delegates_to_this(context, body)
+        ) && !constructor_call(body).is_some_and(is_this_call)
         {
-            if !has_explicit_ctor_invocation(body) {
+            if constructor_call(body).is_none() {
                 let header = member.child_by_field_name("name").unwrap_or(member);
                 record(context.line(header));
             }
@@ -456,21 +457,6 @@ fn preceding_line_gap(context: &Context, member: Node, switch: Node, start_line:
         collect_code_lines(context, body, switch.start_byte(), &mut record);
     }
     prev.is_some_and(|line| start_line - line > 5)
-}
-
-fn has_explicit_ctor_invocation(body: Node) -> bool {
-    statements(body)
-        .first()
-        .is_some_and(|first| first.kind() == "explicit_constructor_invocation")
-}
-
-fn delegates_to_this(context: &Context, body: Node) -> bool {
-    statements(body).first().is_some_and(|first| {
-        first.kind() == "explicit_constructor_invocation"
-            && first
-                .child_by_field_name("constructor")
-                .is_some_and(|ctor| context.text(ctor) == "this")
-    })
 }
 
 fn has_modifier(context: &Context, node: Node, wanted: &str) -> bool {

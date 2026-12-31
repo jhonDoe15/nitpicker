@@ -119,6 +119,7 @@ fn is_value(node: Node) -> bool {
                 | "class_declaration"
                 | "interface_declaration"
                 | "import_declaration"
+                | "module_import_declaration"
                 | "package_declaration"
                 | "inferred_parameters"
                 | "catch_formal_parameter"

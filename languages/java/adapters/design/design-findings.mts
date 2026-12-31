@@ -48,7 +48,9 @@ function unreadError(analyzerName: string, unread: readonly string[]): JavaFindi
   const more = unread.length - MAX_NAMED_FILES;
   const rest = more > 0 ? ` and ${String(more)} more` : '';
   const named = `${unread.slice(0, MAX_NAMED_FILES).join(', ')}${rest}`;
-  return [toolError(analyzerName, new Error(`these files were left out: ${named}`))];
+  const skipped = [...NEEDS_EVERY_FILE].join(', ');
+  const message = `these files were left out: ${named}; ${skipped} was skipped, as it needs every file`;
+  return [toolError(analyzerName, new Error(message))];
 }
 
 export function designPolicy(

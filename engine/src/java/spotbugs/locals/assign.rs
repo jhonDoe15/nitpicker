@@ -15,6 +15,7 @@ use super::super::{Context, folds, names, nulls::redundant::line_before, place, 
 use super::{lambdas, nested};
 use crate::engine::source::{ancestor, children, named_children, parent};
 use crate::java::flow::cfg::unwrap;
+use crate::java::helpers::calls_this;
 use crate::java::helpers::has_modifier;
 pub(super) use crate::java::helpers::parameter_name;
 use crate::java::types::expr::Binding;
@@ -458,21 +459,9 @@ fn constructors(context: &Context, own: &str, class: Node) -> Vec<String> {
         let outer = crate::java::javac::instance_around(context.resolver, class);
         return vec![names::method(context, own, class, outer.as_deref())];
     }
-    let delegates = |constructor: &Node| {
-        let body = constructor.child_by_field_name("body");
-        let first = body.and_then(|body| {
-            named_children(body)
-                .into_iter()
-                .find(|part| !part.kind().ends_with("comment"))
-        });
-        first.is_some_and(|first| {
-            first.kind() == "explicit_constructor_invocation"
-                && first.child(0).is_some_and(|call| context.text(call) == "this")
-        })
-    };
     declared
         .iter()
-        .filter(|constructor| !delegates(constructor))
+        .filter(|constructor| !calls_this(**constructor))
         .map(|constructor| label(context, own, class, *constructor))
         .collect()
 }

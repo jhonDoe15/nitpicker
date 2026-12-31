@@ -6,6 +6,7 @@ use super::mutable::mutable;
 use super::{Context, names};
 use crate::engine::finding::Finding;
 use crate::engine::source::{children, named_children, parent};
+use crate::java::helpers::calls_this;
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::{Type, flag};
@@ -267,20 +268,7 @@ fn inner_constructors(context: &Context, class: Node, own: &str, nest: &[String]
         );
     }
     for constructor in explicit {
-        let delegates = constructor
-            .child_by_field_name("body")
-            .and_then(|body| {
-                named_children(body)
-                    .into_iter()
-                    .find(|part| !part.kind().ends_with("comment"))
-            })
-            .is_some_and(|first| {
-                first.kind() == "explicit_constructor_invocation"
-                    && first
-                        .child_by_field_name("constructor")
-                        .is_some_and(|called| called.kind() == "this")
-            });
-        if has_modifier(constructor, "public") && !delegates {
+        if has_modifier(constructor, "public") && !calls_this(constructor) {
             let line = constructor
                 .child_by_field_name("body")
                 .map_or(context.line(constructor), |body| context.line(body));
