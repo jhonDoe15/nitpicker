@@ -11,9 +11,16 @@ export type NearRun = { readonly start: number; readonly end: number };
 
 export type NearFinding = {
   readonly verdict: string;
+  readonly identity: string;
+  readonly templateHash: string;
   readonly units: readonly string[];
-  readonly proof?: string | undefined;
-  readonly parameters: readonly NearHole[];
+  readonly proof?: 'logic' | 'inlined' | undefined;
+  readonly parameters: readonly (NearHole & {
+    readonly kind: 'type' | 'value';
+    readonly deferred: boolean;
+  })[];
+  readonly renames: readonly { readonly a: TreeNode; readonly b: TreeNode }[];
+  readonly sharedNodes: number;
   readonly template: TreeNode;
   readonly run?: readonly NearRun[];
   readonly rewritten: boolean;

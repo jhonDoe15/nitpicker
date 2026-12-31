@@ -43,63 +43,28 @@ const FILES = {
   'src/plain.ts': 'export const plain = (a: number) => a;\n',
 };
 
-function pairNames(functions: ProjectFunctions): string[] {
-  const sets = functions.nearDuplicates;
-  return [...(sets?.originalPairs ?? []), ...(sets?.mixedPairs ?? [])].map((pair) =>
-    pair.map(({ unit }) => unit.name).join(' = '),
-  );
-}
-
 function functionsOf(
   files: Readonly<Record<string, string>>,
-  excepted?: readonly string[],
+  excepted: readonly string[] = [],
 ): ProjectFunctions {
   const request = { projectRoot: projectWith(files), files: Object.keys(files) };
   const question = functionsQuestion(request, excepted);
   const [answer] = engineAnswers([question], process.env);
-  return functionsIn(answer?.value, process.env);
+  return functionsIn(answer?.value);
 }
 
 describe.runIf(hasEngine)('the functions the engine compares', () => {
-  it('names an import by the module it resolves to, whatever its local name', () => {
-    const functions = functionsOf(FILES);
-    const called = functions.units.map(({ name, tree }) => [
-      name,
-      /(?:path|file):[\w/.]+#rate/u.exec(JSON.stringify(tree))?.[0],
-    ]);
+  it('reports the copies and hands back only the functions judged alone', () => {
+    const { units, reported } = functionsOf(FILES);
 
-    expect(pairNames(functions)).toEqual(['total = summed', 'total = other', 'summed = other']);
-    expect(called).toEqual([
-      ['total', 'path:src/rates#rate'],
-      ['summed', 'path:src/rates#rate'],
-      ['other', 'path:src/taxes#rate'],
-      ['sameEitherWay', undefined],
+    expect(units.map(({ name }) => name)).toEqual(['sameEitherWay']);
+    expect(reported.map(({ symbol, values }) => [symbol, values['difference']])).toEqual([
+      ['other', expect.stringContaining('value')],
     ]);
   });
 
-  it('reports the copies over all functions when it is given the excepted files', () => {
-    expect(functionsOf(FILES, []).reported).toEqual([expect.objectContaining({ symbol: 'other' })]);
+  it('names no function of an excepted file', () => {
     expect(functionsOf(FILES, ['src/a.ts', 'src/b.ts']).reported).toEqual([]);
-    expect(functionsOf(FILES).reported).toEqual([]);
-  });
-
-  it('gives no report when two functions share a name', () => {
-    const clash = [
-      'export const box = {',
-      "  'run#2'(a: number) {",
-      '    return a;',
-      '  },',
-      '  run(a: number) {',
-      '    return a + 1;',
-      '  },',
-      '  run(a: number) {',
-      '    return a + 2;',
-      '  },',
-      '};',
-      '',
-    ].join('\n');
-
-    expect(functionsOf({ 'src/box.ts': clash }, []).reported).toBeUndefined();
   });
 
   it('reads a function with very many names', () => {

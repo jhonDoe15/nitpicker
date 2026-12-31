@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { make } from '../../near-duplicates/tree/nodes.mts';
 import { troubleshootingSentence } from '../../messages/troubleshooting.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import type { Finding } from '../../values/findings.mts';
+import { withEngineNoticesSync } from '../../engine/notices/notice-scope.mts';
 import { sharedFactFindings } from '../facts/evaluate.mts';
 
 const FILE = 'src/Checks.java';
@@ -77,21 +78,23 @@ describe('a rule that crashes on one function', () => {
     ]);
   });
 
-  it('reports a rule that cannot run at all, and runs the other rules', () => {
-    vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+  it('reports a near-duplicate run the engine cannot finish, and runs the other rules', () => {
     const units = [functionUnit('Checks.odd(0)', SHAPELESS, 10), sound];
     const facts = { modules: [{ file: FILE, role: 'production' }], nearDuplicateUnits: units };
-    const findings = sharedFactFindings(facts, {
-      language: 'java',
-      analyzerName: 'structure',
-      rules: ['near-duplicate', 'shorter-condition'],
-    });
+    const { value, failures } = withEngineNoticesSync(() =>
+      sharedFactFindings(facts, {
+        language: 'java',
+        analyzerName: 'structure',
+        rules: ['near-duplicate', 'shorter-condition'],
+      }),
+    );
 
-    expect(findings.map(({ rule, path }) => [rule, path])).toEqual([
-      ['rule-crashed', '.'],
+    expect(value.map(({ rule, path }) => [rule, path])).toEqual([
       ['rule-crashed', FILE],
       ['shorter-condition', FILE],
     ]);
-    vi.restoreAllMocks();
+    expect(failures.map(({ identity }) => identity)).toEqual([
+      'engine-unavailable:near-duplicate-report',
+    ]);
   });
 });

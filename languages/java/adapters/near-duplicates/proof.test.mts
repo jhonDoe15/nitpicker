@@ -1,32 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { findNearDuplicates } from '../../../../shared/near-duplicates/engine.mts';
+import { judgedPairs } from '../../../../shared/near-duplicates/test-support/prove.mts';
 import { nearDuplicateFindings } from '../../../../shared/rules/near-duplicates/near-duplicates.mts';
-import type { Refusal } from './test-support/engine-views.mts';
 import { useRuleViews } from './test-support/rule-views.mts';
 
 const { unitsOf } = useRuleViews();
 
-function found(
-  text: string,
-  file: string,
-): {
-  findings: { verdict: string; proof: string | undefined; units: string[] }[];
-  refusals: Refusal[];
-} {
-  const refuted: Refusal[] = [];
-  const findings = findNearDuplicates(unitsOf(text, file), { refuted }).map(
-    ({ verdict, proof, units }) => ({
-      verdict,
-      proof,
-      units: units.map((id) => id.slice(id.lastIndexOf('.') + 1)),
-    }),
-  );
-  const refusals = refuted.map(({ units, subject, counterexample }) => ({
+function found(text: string, file: string) {
+  return judgedPairs(unitsOf(text, file)).map(({ verdict, proof, units }) => ({
+    verdict,
+    proof,
     units: units.map((id) => id.slice(id.lastIndexOf('.') + 1)),
-    subject,
-    counterexample,
   }));
-  return { findings, refusals };
 }
 
 function messages(text: string, file: string): string[] {
@@ -188,14 +172,14 @@ function same(
 
 describe('JVM copies proved equal by library models', () => {
   it('matches Java loops with the stream calls that replace them, and not a look-alike', () => {
-    expect(found(STREAMS, 'Checks.java').findings).toEqual([
+    expect(found(STREAMS, 'Checks.java')).toEqual([
       same(undefined, 'allValidLoop(List<Item>,int)', 'allValidStream(List<Item>,int)'),
       same(undefined, 'hasDigitLoop(String,int)', 'hasDigitStream(String,int)'),
     ]);
   });
 
   it('matches a Kotlin loop with the any call that replaces it', () => {
-    expect(found(KOTLIN_ANY, 'Checks.kt').findings).toEqual([
+    expect(found(KOTLIN_ANY, 'Checks.kt')).toEqual([
       same(undefined, 'hasNegativeAny(List<Int>,String)', 'hasNegativeLoop(List<Int>,String)'),
     ]);
   });
@@ -203,26 +187,9 @@ describe('JVM copies proved equal by library models', () => {
 
 describe('JVM copies proved equal by the solver', () => {
   it('proves reordered integer guards, but not a Math.min clamp whose size - 1 can overflow', () => {
-    expect(found(SIZES, 'Sizes.java')).toEqual({
-      findings: [same('logic', 'sizeName(int,int)', 'sizeLabel(int,int)')],
-      refusals: [
-        {
-          units: ['clampedIndex(int,int,int[])', 'clampedMin(int,int,int[])'],
-          subject: 'local 1',
-          counterexample: '(size - 1) = 0, start = -1, size = -1',
-        },
-        {
-          units: ['sizeLabel(int,int)', 'sizeSwapped(int,int)'],
-          subject: 'outcome 1',
-          counterexample: '(limit * 2) = 0, count = -1, limit = -2',
-        },
-        {
-          units: ['sizeName(int,int)', 'sizeSwapped(int,int)'],
-          subject: 'outcome 1',
-          counterexample: '(max * 2) = 0, amount = -1, max = -2',
-        },
-      ],
-    });
+    expect(found(SIZES, 'Sizes.java')).toEqual([
+      same('logic', 'sizeName(int,int)', 'sizeLabel(int,int)'),
+    ]);
   });
 
   it('says in the finding that a solver proved the logic the same', () => {
@@ -247,7 +214,7 @@ describe('JVM copies proved equal after inlining same-file helpers', () => {
     ['a static helper', 'public static', inlined],
     ['a helper a subclass can override', 'public', []],
   ])('handles %s', (_case, modifiers, expected) => {
-    expect(found(helpers(modifiers), 'Labels.java').findings).toEqual(expected);
+    expect(found(helpers(modifiers), 'Labels.java')).toEqual(expected);
   });
 
   it('inlines a Kotlin helper unless it is open', () => {
@@ -285,9 +252,7 @@ open class Labels {
 `;
     }
 
-    const kotlinFindings = ['', 'open'].map(
-      (modifier) => found(kotlin(modifier), 'Labels.kt').findings,
-    );
+    const kotlinFindings = ['', 'open'].map((modifier) => found(kotlin(modifier), 'Labels.kt'));
 
     expect(kotlinFindings).toEqual([
       [same('inlined', 'spelledOut(String?,Int)', 'viaHelper(String?,Int)')],

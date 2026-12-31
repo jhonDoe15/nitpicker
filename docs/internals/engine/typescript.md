@@ -173,29 +173,22 @@ Node works out so far, such as the installed React version, setup files and HTTP
 
 ## Functions that may be copies (`engine/src/typescript/functions/`)
 
-`nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>` reads the functions of a project and
-searches them for near duplicates in one process. Each input line is a file, its path in the project as a JSON string.
-A name the file imports stands for the module it leads to (`Links::names`, see below). The output holds, as JSON lines,
-what Node still judges: a `{"unit"}` for each kept function in input order, then a
-line for each tree the search read of them (`of` is the place of its function, `variant` marks the tree with the code
-of its helpers in place of their calls), then the two lists of the search, whose pairs name places in `members`. With
-`--excepted <file>`, a file name per line as a JSON string, a `{"report"}` line follows for each near-duplicate finding
-over all the functions (`near::report::report_of`), with the fields of a `near-duplicate-report` line. No finding
-names a function
-of an excepted file. When two functions share an identity, one `{"report":null}` line stands for the report, and Node
-judges the kept pairs itself.
+`nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>` reads the functions of a project in
+one process. Each input line is a file, its path in the project as a JSON string. A name the file imports stands for the
+module it leads to (`Links::names`, see below). The output is JSON lines: a `{"unit"}` for each function that Node
+judges alone, in input order, then a `{"report"}` line for each near-duplicate finding over all the functions
+(`near::report::report_of`), with the fields of a `near-duplicate-report` line. With `--excepted <file>`, a file name per
+line as a JSON string, no finding names a function of those files.
 
-- `near/judge/` looks at each pair the search proposes and drops the ones that cannot be copies, so that Node gets only
-  the trees of the others. It lays the canonical trees over each other as `align/` in `shared/near-duplicates/` does, looks
-  for a shared run of statements as `verdict/runs.mts` does, and compares what a proof would need both sides to have
-  (`logic.rs`). Where Node judges them, it judges every kept pair again: a pair kept too much costs time, one dropped too much loses a
-  finding. The limits stand in `judge/mod.rs`, `judge/runs.rs` and `shared/near-duplicates/thresholds/thresholds.mts`: a change
-  to one goes into the others. `near-duplicate-search` drops pairs the same way for the other languages.
-- A function is kept when one of its pairs is, or when `near/kept/` says that Node may find something in it alone:
-  a comparison of a call with a number (`result-slip`), or branches that may do the same, start alike or end alike
-  (`duplicate-branch`). That filter may keep too much and never drops a function with a finding.
+- A function is handed back when `near/kept/` says that Node may find something in it alone: a comparison of a call with a
+  number (`result-slip`), or branches that may do the same, start alike or end alike (`duplicate-branch`). That filter may
+  keep too much and never drops a function with a finding.
+- `near/judge/` looks at each pair the search of `near-duplicate-search` proposes and drops the ones that cannot be
+  copies. It lays the canonical trees over each other as `findings/align.rs` does, looks for a shared run of statements
+  as `findings/verdict.rs` does, and compares what a proof would need both sides to have (`logic.rs`). The limits stand
+  in `judge/mod.rs`, `judge/runs.rs` and `findings/`: a change to one goes into the others.
 - `near/inline.rs` puts the code of a small helper of the same file in place of a call to it, as
-  `shared/near-duplicates/proof/inline.mts` does for the other languages; a change to one goes into the other.
+  `shared/near-duplicates/proof/inline.mts` does for the rules that still inline in Node; a change to one goes into the other.
 - A file whose strings may hold half of a surrogate pair is read through JSON first, so that its texts compare as
   JavaScript compares them.
 

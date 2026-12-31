@@ -1,12 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
-import { withJavascriptOracle } from '../../../engine/notices/javascript-oracle.mts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { withEngineNoticesSync } from '../../../engine/notices/notice-scope.mts';
 import { COPIES } from '../../../near-duplicates/test-support/copies.mts';
 import { javascriptUnits } from '../../../near-duplicates/test-support/javascript.mts';
 import type { FactUnit } from '../../facts/typed/fact-types.mts';
 import { nearDuplicateFindings, nearDuplicateMatches } from '../near-duplicates.mts';
-import { engineReport } from './engine-report.mts';
 
 const context = { analyzerName: 'reuse', isExcepted: () => false };
+const NOT_RUN = 'The near-duplicate check did not run';
 
 function unitsIn(file: string): FactUnit[] {
   return javascriptUnits(COPIES, { file }).map(({ name, start, end, tree }) => ({
@@ -20,50 +20,65 @@ function unitsIn(file: string): FactUnit[] {
   }));
 }
 
-describe('the near-duplicate findings from the engine', () => {
-  const units = [...unitsIn('src/rows.js'), ...unitsIn('src/orders.js')];
+const units = [...unitsIn('src/rows.js'), ...unitsIn('src/orders.js')];
 
-  it('match the JavaScript ones, message for message', () => {
-    const expected = withJavascriptOracle(() => nearDuplicateFindings(units, context));
+function run(variables: Readonly<Record<string, string>>) {
+  for (const [name, value] of Object.entries(variables)) {
+    vi.stubEnv(name, value);
+  }
+  return withEngineNoticesSync(() => nearDuplicateFindings(units, context));
+}
 
-    expect(expected.length).toBeGreaterThan(0);
-    expect(engineReport(units, context, false)).toEqual(expected);
+describe('near-duplicate without a working engine', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
-  it.each(['left-to-duplicate-clone', 'reported'] as const)(
-    'give the extraction fixes the pairs that JavaScript gives them, with exact copies %s',
-    (exactCopies) => {
-      const options = { isExcepted: context.isExcepted, exactCopies };
-      const expected = withJavascriptOracle(() => nearDuplicateMatches(units, options));
-      vi.stubEnv('NITPICKER_NEAR_DUPLICATE_ENGINE', 'required');
-      const found = nearDuplicateMatches(units, options);
-      vi.unstubAllEnvs();
+  it('reports the copies with one', () => {
+    const { value, runNotes, failures } = run({});
 
-      expect(expected.some(({ finding }) => finding.run !== undefined)).toBe(true);
-      expect(JSON.parse(JSON.stringify(found))).toEqual(JSON.parse(JSON.stringify(expected)));
-    },
-  );
+    expect(value.length).toBeGreaterThan(0);
+    expect([runNotes, failures]).toEqual([[], []]);
+  });
 
-  it('leave the fixes no pair of an excepted file', () => {
-    vi.stubEnv('NITPICKER_NEAR_DUPLICATE_ENGINE', 'required');
+  it.each([
+    ['the engine', { NITPICKER_ENGINE: 'off' }],
+    ['the near-duplicate engine', { NITPICKER_NEAR_DUPLICATE_ENGINE: 'off' }],
+  ])('says it did not run when %s is off', (_name, variables) => {
+    const { value, runNotes, failures } = run(variables);
+
+    expect([value, failures]).toEqual([[], []]);
+    expect(runNotes.map(({ message }) => message.split(':')[0])).toEqual([NOT_RUN]);
+  });
+
+  it('reports a tool error, once, when the call fails', () => {
+    const { value, failures } = run({ NITPICKER_ENGINE: process.execPath });
+
+    expect(value).toEqual([]);
+    expect(failures.map(({ identity, classification }) => [identity, classification])).toEqual([
+      ['engine-unavailable:near-duplicate-report', 'tool-error'],
+    ]);
+  });
+
+  it('fails loudly when the engine is required and its call fails', () => {
+    expect(() =>
+      run({ NITPICKER_ENGINE: process.execPath, NITPICKER_NEAR_DUPLICATE_ENGINE: 'required' }),
+    ).toThrow('near-duplicate-report ended');
+  });
+
+  it('keeps two functions of one identity apart', () => {
+    const twice = [...units, ...units];
+
+    expect(run({}).value.length).toBeGreaterThan(0);
+    expect(nearDuplicateFindings(twice, context).length).toBeGreaterThan(0);
+  });
+
+  it('leaves the extraction fixes no pair of an excepted file', () => {
     const found = nearDuplicateMatches(units, {
       isExcepted: (_rule, file) => file === 'src/rows.js',
     });
-    vi.unstubAllEnvs();
 
     const files = found.flatMap(({ pair }) => pair.map(({ file }) => file));
     expect(new Set(files)).toEqual(new Set(['src/orders.js']));
-  });
-
-  it('fail loudly when the engine is required and its call fails', () => {
-    vi.stubEnv('NITPICKER_ENGINE', process.execPath);
-    vi.stubEnv('NITPICKER_NEAR_DUPLICATE_ENGINE', 'required');
-
-    expect(() => engineReport(units, context, false)).toThrow('near-duplicate-report ended');
-    vi.unstubAllEnvs();
-  });
-
-  it('are left to JavaScript when two functions have one identity', () => {
-    expect(engineReport([...units, ...units], context, false)).toBeUndefined();
   });
 });

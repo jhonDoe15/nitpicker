@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
-import { findNearDuplicates } from '../../../../../../shared/near-duplicates/engine.mts';
+import { judgedPairs } from '../../../../../../shared/near-duplicates/test-support/prove.mts';
 import type { TreeNode } from '../../../../../../shared/near-duplicates/tree/tree-types.mts';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { outline, unitsOf } from './test-support/outline.mts';
@@ -12,7 +12,7 @@ import { FORMAT_COPY, JSX_COPIES, TYPESCRIPT_COPIES, UNIT_FORMS } from './test-s
 const ts = typescriptApi();
 
 type Unit = ReturnType<typeof nearDuplicateUnits>[number];
-type NearFinding = ReturnType<typeof findNearDuplicates>[number];
+type NearFinding = ReturnType<typeof judgedPairs>[number];
 
 function isTree(value: unknown): value is TreeNode {
   const children = fieldOf(value, 'children');
@@ -22,7 +22,7 @@ function isTree(value: unknown): value is TreeNode {
 }
 
 function nearFindings(units: readonly Unit[]): NearFinding[] {
-  return findNearDuplicates(
+  return judgedPairs(
     units.map((unit) => {
       if (!isTree(unit.tree)) {
         throw new TypeError(`The tree of ${unit.id} holds a list in place of a node`);
@@ -63,7 +63,7 @@ function findingFor(findings: readonly NearFinding[], name: string): NearFinding
 
 describe('TypeScript and JavaScript trees for near-duplicate detection', () => {
   it('gives the verdicts of the reference JavaScript trees on plain JavaScript', () => {
-    const expected = verdicts(findNearDuplicates(javascriptUnits(COPIES, { file: 'copies.js' })));
+    const expected = verdicts(judgedPairs(javascriptUnits(COPIES, { file: 'copies.js' })));
 
     expect(verdicts(nearFindings(unitsOf(COPIES, 'copies.js')))).toEqual(expected);
   });

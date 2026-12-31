@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ShapeNode, Unit } from '../jvm-types.mts';
-import { findNearDuplicates } from '../../../../../shared/near-duplicates/engine.mts';
+import { judgedPairs } from '../../../../../shared/near-duplicates/test-support/prove.mts';
 import { javaTree, type JavaTree } from '../extraction/java/test-support/java-tree.mts';
 import { descendants } from '../extract/syntax.mts';
 import { javaParser, type JvmParser } from '../test-support/parse-jvm.mts';
@@ -91,7 +91,7 @@ describe('Java varargs parameters with an annotation before the ellipsis', () =>
       methodWith(NULLABLE_REST, 'buildVersionedUrl'),
     );
 
-    expect(findNearDuplicates(units).map(({ verdict, units: pair }) => [verdict, pair])).toEqual([
+    expect(judgedPairs(units).map(({ verdict, units: pair }) => [verdict, pair])).toEqual([
       [
         'same',
         [

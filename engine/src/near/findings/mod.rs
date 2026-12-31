@@ -60,6 +60,18 @@ pub(crate) fn prepared(unit: &RawUnit, tree: Tree) -> Prepared {
     }
 }
 
+/// Gives a repeated identity its count, so that each function stays its own. Node reads them the same way.
+pub(crate) fn unique_ids(units: &mut [RawUnit]) {
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    for unit in units {
+        let count = seen.entry(unit.id.clone()).or_default();
+        *count += 1;
+        if *count > 1 {
+            unit.id = format!("{}\u{1}{count}", unit.id);
+        }
+    }
+}
+
 pub(crate) fn input_problem(problem: impl std::fmt::Display) -> ! {
     crate::cli::fail(&format!("near-duplicate input: {problem}"))
 }

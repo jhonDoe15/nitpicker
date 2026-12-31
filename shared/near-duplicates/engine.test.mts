@@ -4,8 +4,8 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { findNearDuplicates } from './engine.mts';
-import type { NearFinding } from './engine.mts';
+import { judgedPairs } from './test-support/prove.mts';
+import type { NearFinding } from '../rules/near-duplicates/near-types.mts';
 import { normalizeTree } from './tree/shape.mts';
 import { COPIES as FIXTURE } from './test-support/copies.mts';
 import { javascriptUnits } from './test-support/javascript.mts';
@@ -48,7 +48,7 @@ describe('finding near-duplicate functions', () => {
   });
 
   it('gives the same verdicts and template hashes on every machine', () => {
-    const findings = findNearDuplicates(javascriptUnits(FIXTURE, { file: 'copies.js' }));
+    const findings = judgedPairs(javascriptUnits(FIXTURE, { file: 'copies.js' }));
 
     expect(summary(findings)).toEqual([
       {
@@ -74,24 +74,20 @@ describe('finding near-duplicate functions', () => {
     ]);
   });
 
-  it('keeps identities when functions move within or across files', () => {
-    const before = findNearDuplicates(javascriptUnits(FIXTURE, { file: 'copies.js' }));
+  it('keeps identities when functions move within a file', () => {
+    const before = judgedPairs(javascriptUnits(FIXTURE, { file: 'copies.js' }));
     const moved = functionsOf(FIXTURE).reverse().join('\n\n\n');
-    const units = javascriptUnits(moved, { file: 'copies.js' }).map((unit, index) => ({
-      ...unit,
-      file: index % 2 === 0 ? 'copies.js' : 'other/copies.js',
-    }));
-    const after = findNearDuplicates(units);
+    const after = judgedPairs(javascriptUnits(moved, { file: 'copies.js' }));
 
     expect(after.map(({ identity }) => identity)).toEqual(before.map(({ identity }) => identity));
   });
 
   it('keeps the template hash when locals are renamed or a copy is renamed', () => {
-    const base = findNearDuplicates(javascriptUnits(FIXTURE, { file: 'copies.js' }));
+    const base = judgedPairs(javascriptUnits(FIXTURE, { file: 'copies.js' }));
     const renamed = FIXTURE.replaceAll('selected', 'chosen')
       .replaceAll('alignTop', 'zAlignTop')
       .replaceAll('sumWeights', 'aSumWeights');
-    const after = findNearDuplicates(javascriptUnits(renamed, { file: 'copies.js' }));
+    const after = judgedPairs(javascriptUnits(renamed, { file: 'copies.js' }));
 
     expect(after.map(({ templateHash }) => templateHash).sort()).toEqual(
       base.map(({ templateHash }) => templateHash).sort(),
@@ -101,22 +97,13 @@ describe('finding near-duplicate functions', () => {
   it('gives the same findings whatever order the functions arrive in', () => {
     const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
 
-    expect(findNearDuplicates([...units].reverse())).toEqual(findNearDuplicates(units));
-  });
-
-  it('compares only pairs that involve a changed function in a change-scoped run', () => {
-    const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
-    const findings = findNearDuplicates(units, { changed: ['copies.js#readUri'] });
-
-    expect(summary(findings).map(({ units: pair }) => pair)).toEqual([
-      ['copies.js#readUri', 'copies.js#readUrl'],
-    ]);
+    expect(judgedPairs([...units].reverse())).toEqual(judgedPairs(units));
   });
 
   it('describes the parameters a fix would need, with the source lines of both sides', () => {
-    const [finding] = findNearDuplicates(javascriptUnits(FIXTURE, { file: 'copies.js' }), {
-      changed: ['copies.js#readUri'],
-    });
+    const finding = judgedPairs(javascriptUnits(FIXTURE, { file: 'copies.js' })).find(
+      ({ units }) => units[0] === 'copies.js#readUri',
+    );
 
     expect(
       finding?.parameters.map(({ kind, a, b }) => [kind, a.value, b.value, a.start, b.start]),
@@ -128,14 +115,12 @@ describe('finding near-duplicate functions', () => {
     ['a lone surrogate', LONE],
     ['the last character of Unicode', LAST_CHARACTER],
     ['the last character after a lone surrogate', `${LONE}${LAST_CHARACTER}`],
-  ])('finds the same pairs whether or not the engine searches, with %s', (_name, mark) => {
+  ])('finds the pairs with %s in the text', (_name, mark) => {
     const marked = MARKED.replaceAll(LONE, mark);
     const source = `${FIXTURE}\n\n${marked}\n\n${marked.replace('markLeft', 'markRight')}`;
     const units = javascriptUnits(source, { file: 'copies.js' });
-    const found = findNearDuplicates(units);
-    const inNode = withJavascriptOracle(() => findNearDuplicates(units));
+    const found = judgedPairs(units);
 
-    expect(found).toEqual(inNode);
     expect(found.map(({ units: pair }) => pair)).toEqual([
       ['copies.js#addWeights', 'copies.js#sumWeights'],
       ['copies.js#alignBottom', 'copies.js#alignTop'],
@@ -143,78 +128,5 @@ describe('finding near-duplicate functions', () => {
       ['copies.js#markLeft', 'copies.js#markRight'],
       ['copies.js#readUri', 'copies.js#readUrl'],
     ]);
-  });
-
-  it('finds nothing and leaves a notice without the engine when the caller takes notices', async () => {
-    const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
-    const environment = { NITPICKER_ENGINE: 'off' };
-    const { value, runNotes } = await withEngineNotices(() =>
-      Promise.resolve(findNearDuplicates(units, { environment, withoutEngine: 'notice' })),
-    );
-
-    expect([value, runNotes.map(({ message }) => message.split(':')[0])]).toEqual([
-      [],
-      ['The near-duplicate check did not run'],
-    ]);
-  });
-
-  it('finds nothing and leaves a notice when the near-duplicate engine is switched off', async () => {
-    const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
-    const environment = { ...process.env, NITPICKER_NEAR_DUPLICATE_ENGINE: 'off' };
-    const { value, runNotes } = await withEngineNotices(() =>
-      Promise.resolve(findNearDuplicates(units, { environment, withoutEngine: 'notice' })),
-    );
-
-    expect([value, runNotes.map(({ message }) => message.split(': ')[1])]).toEqual([
-      [],
-      [
-        'the near-duplicate engine is off (NITPICKER_NEAR_DUPLICATE_ENGINE=off). nitpicker does not start the JavaScript near-duplicate search in their place; install or fix the engine to check them.',
-      ],
-    ]);
-  });
-
-  it('turns an engine that fails into a failure notice when the caller takes notices', async () => {
-    const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
-    const environment = { NITPICKER_ENGINE: process.execPath };
-    const { value, failures } = await withEngineNotices(() =>
-      Promise.resolve(findNearDuplicates(units, { environment, withoutEngine: 'notice' })),
-    );
-
-    expect([value, failures.map(({ rule, identity }) => [rule, identity])]).toEqual([
-      [],
-      [['engine-unavailable', 'engine-unavailable:near-duplicate-search']],
-    ]);
-  });
-
-  it('keeps the JavaScript search without the engine for a caller that takes no notices', () => {
-    const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
-
-    expect(findNearDuplicates(units, { environment: { NITPICKER_ENGINE: 'off' } })).toEqual(
-      withJavascriptOracle(() => findNearDuplicates(units)),
-    );
-  });
-
-  describe('with an engine that answers the search', () => {
-    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-near-test-'));
-    const binary = path.join(folder, 'engine');
-
-    beforeAll(() => {
-      writeFileSync(binary, `#!${process.execPath}\n${ENGINE_SCRIPT}\n`);
-      chmodSync(binary, 0o755);
-    });
-
-    afterAll(() => {
-      rmSync(folder, { recursive: true, force: true });
-    });
-
-    it('proves the pairs the answer lists, on the trees the answer carries', () => {
-      const units = javascriptUnits(FIXTURE, { file: 'copies.js' });
-      const found = findNearDuplicates(units, { environment: { NITPICKER_ENGINE: binary } });
-
-      expect(summary(found).map(({ verdict, units: pair }) => [verdict, ...pair])).toEqual([
-        ['parameterizable', 'copies.js#alignBottom', 'copies.js#alignTop'],
-        ['partial-run', 'copies.js#jwkMiddleware', 'copies.js#jwtMiddleware'],
-      ]);
-    });
   });
 });
