@@ -9,8 +9,9 @@ pub static SUPERTYPES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?-u:\b)interface\s+([A-Za-z0-9_]+)(?-u:\b)[^{;]+?(?-u:\b)extends\s+([^\s{][^{]*)\{")
         .expect("a valid pattern")
 });
-static LITERAL: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#""""(?s:.*?)"""|"(?:[^"\\\n]|\\.)*""#).expect("a valid pattern"));
+static LITERAL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#""""(?s:.*?)"""|"(?:[^"\\\n]|\\[^\n\r\x{2028}\x{2029}])*""#).expect("a valid pattern")
+});
 static NATIVE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"(?-u:\b)nativeQuery\s*=\s*true(?-u:\b)|@(?:[A-Za-z0-9_.]*\.)?NativeQuery(?-u:\b)",

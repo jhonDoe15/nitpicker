@@ -15,7 +15,7 @@ macro_rules! pattern {
 
 pattern!(
     LITERALS,
-    r#""""(?s:.*?)"""|//[^\n]*|/\*(?s:.*?)\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"#
+    r#""""(?s:.*?)"""|//[^\n]*|/\*(?s:.*?)\*/|"(?:\\[^\n\r\x{2028}\x{2029}]|[^"\\\n])*"|'(?:\\[^\n\r\x{2028}\x{2029}]|[^'\\\n])*'"#
 );
 pattern!(CLASS, r"(?-u:\b)class\s+([A-Za-z0-9_$]+)");
 pattern!(EXTENDS, r"(?-u:\b)extends\s+([A-Za-z0-9_$.]+)");
@@ -167,8 +167,14 @@ fn declarations(raw: &str) -> Vec<Declaration> {
     found
 }
 
+/// JavaScript counts U+FEFF as white space and U+0085 not, the other way round from the patterns here. Each is
+/// replaced by a character of the same length that the patterns class the right way.
+fn spaced_as_javascript(text: &str) -> String {
+    text.replace('\u{feff}', "\u{3000}").replace('\u{85}', "\u{a4}")
+}
+
 pub fn read(path: &Path, file: &str) -> Option<Source> {
-    let raw = String::from_utf8(std::fs::read(path).ok()?).ok()?;
+    let raw = spaced_as_javascript(&String::from_utf8(std::fs::read(path).ok()?).ok()?);
     let declarations = if file.ends_with(".java") {
         declarations(&raw)
     } else {

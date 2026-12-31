@@ -158,7 +158,7 @@ fn methods_are_filtered(repository: &Repository, target: &Target, query: &Query)
     if text.contains("RepositoryRestResource") {
         return Some(false);
     }
-    let annotations = r#"(?:^|[;{}])((?:\s*@(?>[A-Za-z0-9_.]+)(?:\s*\((?:[^()"]|"(?:[^"\\]|\\.)*"|\([^()]*\))*\))?)*)"#;
+    let annotations = r#"(?:^|[;{}])((?:\s*@(?>[A-Za-z0-9_.]+)(?:\s*\((?:[^()"]|"(?:[^"\\]|\\[^\n\r\x{2028}\x{2029}])*"|\([^()]*\))*\))?)*)"#;
     let signature = r"[^;{}()=@]+?(?<![A-Za-z0-9_])([A-Za-z0-9_]+)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)[^;{}]*;";
     let method = Backtracking::new(&format!("{annotations}{signature}")).ok()?;
     for found in method.captures_iter(&text[header.end() - 1..]) {

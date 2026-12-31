@@ -5,7 +5,6 @@ mod uses;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashSet;
 use std::path::Path;
 
 use rayon::prelude::*;
@@ -81,8 +80,7 @@ fn dropped(request: &Request) -> Option<Vec<usize>> {
         .map(|file| source::read(Path::new(file), file))
         .collect::<Option<_>>()?;
     let model = Model::of(sources)?;
-    let asked: HashSet<usize> = (0..request.findings.len()).collect();
-    let judged: Vec<(usize, bool)> = asked
+    let judged: Vec<(usize, bool)> = (0..request.findings.len())
         .into_par_iter()
         .map(|index| {
             let (line, file) = &request.findings[index];
