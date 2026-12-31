@@ -142,6 +142,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A stored number is changed by the database, `{ increment: 1 }`, `$inc` or `balance = balance - ?`, and not read,
   computed in the code and written back, unless the row is locked first or the write compares a version or the old
   number (`structure/lost-update`, report-only).
+- A stored record goes to the client only without its secrets: leave the password hash, reset token, second-factor
+  secret and refresh token out of the query, or send only the fields that the client needs
+  (`structure/stored-secret-in-response`, report-only).
 - A value a caller sends is tested for being missing, `!== undefined` or `??`, never for being truthy, where `0`,
   `false` or empty text can be meant (`structure/ignored-falsy-value`, report-only).
 - `JSON.parse` of text read from a file, `localStorage`, a response body or a message runs inside `try { ... } catch {

@@ -115,6 +115,7 @@
   "structure/unrounded-cents": ["bug"],
   "structure/skipped-month": ["bug"],
   "structure/lost-update": ["bug", "persistence"],
+  "structure/stored-secret-in-response": ["security"],
   "structure/ignored-falsy-value": ["bug"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],

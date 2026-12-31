@@ -847,3 +847,22 @@ attempts that are not against a person, and the rows of jobs, queues and imports
 
 Two limits are known. A lock that was already released before the read still counts as held, and a queue processor that
 runs one job at a time is still reported.
+
+## Stored secrets in answers (`engine/src/typescript/stored_secrets/`)
+
+`nitpicker-engine stored-secret-in-response --out <file> --project <folder> --files <list>` runs every function, method
+and module of a project with a small interpreter over the owned tree of `engine/src/typescript/syntax/`, which the lost
+update check reads too. Objects live in a heap, so that `delete`, an assignment and a spread act as they do when the
+code runs (`value.rs`, `eval/`). A query of a database library gives a row that holds the secret columns of its model:
+`models/` reads `*.prisma` files, Drizzle tables, TypeORM entities and Mongoose and Sequelize definitions, and
+`libraries/` applies what each query selects, omits or joins. Where no model is declared, a column counts once the code
+writes it into the row or reads it off it.
+
+`answers/` finds what is sent: route handlers, procedures, controllers, server actions, loaders, props of client
+components, the NextAuth session, signed tokens, cookies and sockets. Which names are secrets is in `names.rs`; a plain
+`password` counts only for a record that signs somebody in. A finding is placed on the part of the written expression
+that holds the row, and where a helper sends what it is given, on the argument of the caller.
+
+The rule is silent where the code does not show what is sent: options of a query from elsewhere, a function, middleware
+or interceptor that cannot be read and gets the row, keys that are worked out, a schema from a package, a route for
+development or other servers, and tests.

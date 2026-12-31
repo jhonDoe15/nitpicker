@@ -612,7 +612,9 @@
                         "payment-amount-from-request",
                         "structure/payment-amount-from-request",
                         "lost-update",
-                        "structure/lost-update"
+                        "structure/lost-update",
+                        "stored-secret-in-response",
+                        "structure/stored-secret-in-response"
                       ]
                     }
                   }
@@ -1888,7 +1890,8 @@
                     "ignored-falsy-value",
                     "skipped-month",
                     "payment-amount-from-request",
-                    "lost-update"
+                    "lost-update",
+                    "stored-secret-in-response"
                   ]
                 }
               }
@@ -2210,7 +2213,8 @@
                     "ignored-falsy-value",
                     "skipped-month",
                     "payment-amount-from-request",
-                    "lost-update"
+                    "lost-update",
+                    "stored-secret-in-response"
                   ]
                 }
               }
@@ -2394,7 +2398,9 @@
                           "payment-amount-from-request",
                           "structure/payment-amount-from-request",
                           "lost-update",
-                          "structure/lost-update"
+                          "structure/lost-update",
+                          "stored-secret-in-response",
+                          "structure/stored-secret-in-response"
                         ]
                       },
                       "anyOf": [
@@ -2838,7 +2844,9 @@
                           "payment-amount-from-request",
                           "structure/payment-amount-from-request",
                           "lost-update",
-                          "structure/lost-update"
+                          "structure/lost-update",
+                          "stored-secret-in-response",
+                          "structure/stored-secret-in-response"
                         ]
                       },
                       "anyOf": [
@@ -4435,7 +4443,9 @@
         "payment-amount-from-request",
         "structure/payment-amount-from-request",
         "lost-update",
-        "structure/lost-update"
+        "structure/lost-update",
+        "stored-secret-in-response",
+        "structure/stored-secret-in-response"
       ]
     }
   }

@@ -31,6 +31,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Both requests start from the same number, so one of the two changes is lost: money, stock, a quota or a count of failed sign-ins. Tests send one request at a time and never show it.',
     'Let the database do the sum (`{ increment: n }`, `$inc`, `balance = balance - ?`), or lock the row in a transaction before reading it, or compare a version or the old number in the write.',
   ],
+  'stored-secret-in-response': [
+    'A stored record that goes to the client with its password hash, reset token, second-factor secret or refresh token still in it: the query did not leave the column out, and nothing on the way to the answer removes it.',
+    'The page shows only the name, so nobody notices, but everyone who opens the network tab can read the rest. A hash can be cracked and a reset token takes over the account.',
+    'Leave the column out of the query (`omit`, `columns`, `select`, `attributes`), or send only the fields that the client needs.',
+  ],
   'stale-prop-copy': [
     'A component that copies a prop into `useState`, rendered without a `key` where its parent can hand it another value while it stays on screen, such as an edit form beside a list of records.',
     'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',

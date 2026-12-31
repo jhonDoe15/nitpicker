@@ -116,6 +116,12 @@ const CHECKS = [
     unchecked: 'Stored numbers that are read, changed and written back',
     reads: SCRIPTS,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.storedSecretInResponse,
+    label: 'the check for stored secrets that are sent to the client',
+    unchecked: 'Password hashes and other stored secrets that are sent to the client',
+    reads: SCRIPTS,
+  },
 ];
 
 export function scriptCheckFindings(

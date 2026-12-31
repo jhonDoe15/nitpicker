@@ -20,6 +20,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   paymentAmountFromRequest: 'payment-amount-from-request',
   skippedMonth: 'skipped-month',
   lostStoredUpdate: 'lost-update',
+  storedSecretInResponse: 'stored-secret-in-response',
 };
 
 const SCRIPTS = {
@@ -157,6 +158,15 @@ function lostUpdateRule(id: string): RuleEntry {
   };
 }
 
+function storedSecretRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a stored record that is sent to the client, in an answer, page props, a signed token, a cookie or a socket message, with its password hash, reset token, second-factor secret or refresh token still in it, for Prisma, Drizzle, TypeORM, Mongoose, Sequelize and SQL drivers; records whose secret the query leaves out, code removes or something strips while the answer is written, and code that does not show the columns or cannot be read on the way are left alone',
+  };
+}
+
 export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
   return [
     {
@@ -202,5 +212,6 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
     ...changedValueRules(ids),
     paymentAmountRule(ids.paymentAmountFromRequest),
     lostUpdateRule(ids.lostStoredUpdate),
+    storedSecretRule(ids.storedSecretInResponse),
   ];
 }

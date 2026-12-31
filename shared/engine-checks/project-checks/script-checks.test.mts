@@ -42,6 +42,7 @@ describe('scriptCheckFindings', () => {
     'request-without-route',
     'skipped-month',
     'lost-update',
+    'stored-secret-in-response',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
@@ -115,6 +116,7 @@ describe('scriptCheckFindings', () => {
         'request-without-route',
         'skipped-month',
         'lost-update',
+        'stored-secret-in-response',
       ],
     ],
     [
@@ -136,6 +138,7 @@ describe('scriptCheckFindings', () => {
         'request-without-route',
         'skipped-month',
         'lost-update',
+        'stored-secret-in-response',
       ],
     ],
     [
@@ -158,6 +161,7 @@ describe('scriptCheckFindings', () => {
         'request-without-route',
         'skipped-month',
         'lost-update',
+        'stored-secret-in-response',
       ],
     ],
   ])('starts the engine for %j only with the checks that read them', (files, commands) => {
