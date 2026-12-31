@@ -157,7 +157,8 @@ impl<'a> Flows<'a> {
         }
         let version = |class: &str| known(&format!("{class}.{}{}", target.name, target.desc), class);
         let own = Some(&*target.owner);
-        let mut chain = std::iter::successors(own, |class| self.superclass.get(*class).map(String::as_str));
+        let above = std::iter::successors(own, |class| self.superclass.get(*class).map(String::as_str));
+        let mut chain = above.take(self.superclass.len() + 1);
         let mut found: Vec<T> = chain.find_map(version).into_iter().collect();
         if target.dispatch {
             let below = self.subclasses.get(&*target.owner).into_iter().flatten();

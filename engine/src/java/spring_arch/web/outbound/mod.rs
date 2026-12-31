@@ -77,7 +77,9 @@ fn sends_above(classes: &Classes, name: &str, method: &CompiledMethod, kind: Sen
     if let Some(class) = classes.main.get(name) {
         calls.retain(|call| !world::code_units(class).any(|own| is_target(call, own)));
     }
+    let mut walked = HashSet::new();
     while let Some((owner, class)) = above
+        .filter(|owner| walked.insert(*owner))
         .and_then(|owner| Some((owner, classes.main.get(owner)?)))
         .filter(|_| !calls.is_empty())
     {
