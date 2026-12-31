@@ -38,3 +38,9 @@ or lower threshold the build declares for SpotBugs apply to this Java-only run (
 `tools.errorprone` likewise lays the Error Prone and NullAway flags the build declares over nitpicker's
 for the Java sources Error Prone compiles, and `tools.pit` passes the `pitest { }` settings to the PIT
 run of the Java and Kotlin classes (see [Mutation](mutation.md)).
+
+The restriction to `compileJava`'s output holds for Kotlin modules: in Gradle those that apply
+`org.jetbrains.kotlin.jvm` or `org.jetbrains.kotlin.multiplatform`, in Maven those that run
+`kotlin-maven-plugin`. Every other module of the build follows the Java preset's rules for what SpotBugs
+reads and when it starts (see [How it works](../java-preset/how-it-works.md)), so where the engine covers
+the module no SpotBugs JVM starts.

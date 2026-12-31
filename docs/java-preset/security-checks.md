@@ -89,8 +89,8 @@ exactly one `SQL_INJECTION_JPA` for a Jakarta `createQuery` built from a paramet
 `SQL_INJECTION_SPRING_JDBC` for each Spring JDBC call whose query text a helper builds from a
 parameter, nothing for the bound query, and no servlet cookie marker.
 
-**Limits.** SpotBugs sees the project's classes without the dependency jars (the Kotlin preset
-passes them), because giving SpotBugs the classpath adds core `EI_EXPOSE_REP` reports on every
+**Limits.** SpotBugs sees the project's classes without the dependency jars (under the Kotlin
+preset a Kotlin module passes them), because giving SpotBugs the classpath adds core `EI_EXPOSE_REP` reports on every
 injected bean. Taint through Spring and Jakarta types is therefore tracked by method signature
 only, and find-sec-bugs 1.14.0 knows the `javax.persistence` sinks but not `jakarta.persistence`,
 so `languages/java/gradle/security/jakarta-sinks.txt` adds the Jakarta `EntityManager` query
