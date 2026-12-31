@@ -92,11 +92,10 @@ export function requireUnchangedSince(
       const limit = own !== undefined && Number.isFinite(own) ? own : oldest;
       const live = liveOf(request, file);
       const status = statSync(live);
+      demand(Math.max(status.mtimeMs, status.ctimeMs) <= limit);
       if (entry.isDirectory()) {
         pending.push(file);
-        demand(status.mtimeMs <= limit);
       } else {
-        demand(Math.max(status.mtimeMs, status.ctimeMs) <= limit);
         demand(readFileSync(live).equals(readFileSync(file)));
       }
     }
