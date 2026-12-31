@@ -63,7 +63,7 @@ describe('sessionLaunch', () => {
 
     hand(['--jdk', 'j', 'java-module', 'one.json'], options)();
     hand(['--jdk', 'j', 'java-module', 'two.json'], options)();
-    hand(['--jdk', 'j', '--synthetic-parameter-names', 'java-module', 'three.json'], options)();
+    hand(['--jdk', 'j', '--spotbugs-exact', 'java-module', 'three.json'], options)();
     hand(['cpd', '--report', 'r'], options)();
 
     const folders = calls.map((call) => call[call.indexOf('--session') + 1]);
@@ -74,7 +74,7 @@ describe('sessionLaunch', () => {
     ).toEqual([
       ['--jdk', 'j', 'java-module', '--session', 'one.json'],
       ['--jdk', 'j', 'java-module', '--session', 'two.json'],
-      ['--jdk', 'j', '--synthetic-parameter-names', 'java-module', '--session', 'three.json'],
+      ['--jdk', 'j', '--spotbugs-exact', 'java-module', '--session', 'three.json'],
       ['cpd', '--report', 'r'],
     ]);
     expect(lines(log).filter((line) => line.includes('session --inbox'))).toHaveLength(2);

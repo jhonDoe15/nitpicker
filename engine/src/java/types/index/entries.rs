@@ -1,26 +1,27 @@
 //! The class path entries a process has listed. A process that answers one Java request lists each entry for it and
 //! drops the listing with the request's index. A process that answers several (a visit of Java lenses, a build
 //! session) keeps each listing, keyed by the entry's canonical path, size and modification time, and so lists, reads,
-//! parses and scans each class file of an entry once for all its requests. Each request still looks names up in the
+//! parses and scans each class file of an entry once for all its requests (it parses once for each way requests name
+//! parameters). Each request still looks names up in the
 //! order of its own class path (`layer`), so two requests whose class paths hold a class in a different order each find
 //! their own.
 //! A build session (`engine::session`) keeps the listings between its units and drops the ones used longest ago,
 //! outside the JDK and not named by a unit running or waiting, when its memory budget runs short (`evict`).
 mod looked;
+mod stored;
 
-use super::super::model::ClassInfo;
-use super::Origin;
 use super::noted::Noted;
 use super::{anonymous, layer};
 use rustc_hash::FxHashMap;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
 pub use looked::Looked;
+pub(super) use stored::Stored;
+pub use stored::parsed;
 
 /// What a class path entry holds: its classes, the class files under `META-INF/versions` of a multi-release jar,
 /// and whether its manifest names more entries with `Class-Path`. No name stands for one of the last two.
@@ -74,56 +75,6 @@ impl Archived {
     pub(super) fn get(&self, name: &str) -> Option<&Arc<Stored>> {
         Some(&self.classes[*self.names().by_name.get(name)?].1)
     }
-}
-
-/// A class file of an entry, with what was learned from its bytes. Shared by every request whose class path names
-/// the entry: the class file's bytes do not depend on the request.
-pub(super) struct Stored {
-    pub(super) origin: Origin,
-    pub(super) parsed: OnceLock<Option<ClassInfo>>,
-    /// The size of the class file once it was parsed, for the bytes the store holds.
-    read: AtomicUsize,
-}
-
-/// The class files the process has parsed, and their bytes.
-static PARSED: (AtomicU64, AtomicU64) = (AtomicU64::new(0), AtomicU64::new(0));
-
-impl Stored {
-    pub(super) fn new(origin: Origin) -> Arc<Stored> {
-        Arc::new(Stored {
-            origin,
-            parsed: OnceLock::new(),
-            read: AtomicUsize::new(0),
-        })
-    }
-
-    /// The class parsed from the bytes `bytes` gives, the first time it is asked for.
-    pub(super) fn parse(&self, bytes: impl FnOnce() -> Option<Vec<u8>>) -> Option<&ClassInfo> {
-        let parse = || {
-            let bytes = bytes()?;
-            self.read.store(bytes.len(), Ordering::Relaxed);
-            PARSED.0.fetch_add(1, Ordering::Relaxed);
-            PARSED.1.fetch_add(bytes.len() as u64, Ordering::Relaxed);
-            super::classfile::parse(&bytes)
-        };
-        self.parsed.get_or_init(parse).as_ref()
-    }
-
-    /// About what the class takes in memory: its name and slot, and its decoded class once parsed. What the scan noted
-    /// is left out: a few positions per entry.
-    fn held(&self, name: &str) -> u64 {
-        (name.len() + SLOT) as u64 + DECODED * self.read.load(Ordering::Relaxed) as u64
-    }
-}
-
-/// About what a listed class takes before it is parsed, in bytes, its places in the look-ups by name included.
-const SLOT: usize = 200;
-/// About how many times its class file a decoded class takes.
-const DECODED: u64 = 4;
-
-/// The class files the process has parsed and their bytes, so far.
-pub fn parsed() -> (u64, u64) {
-    (PARSED.0.load(Ordering::Relaxed), PARSED.1.load(Ordering::Relaxed))
 }
 
 /// How an entry is listed: a folder of class files, a jar or jmod, a JDK's `lib/modules`, or `ct.sym` for a release.

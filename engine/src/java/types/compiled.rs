@@ -1,6 +1,7 @@
 //! The members of the run's own classes as javac wrote them into the build's class files: access bits, the methods
 //! Lombok wrote (`@lombok.Generated`), their first lines and the fields their code loads and stores. Read only for
 //! runs over code compiled with Lombok, from the class directories the build gives (`Options::classes`).
+use super::classfile::ParameterNames;
 use rayon::prelude::*;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -188,7 +189,7 @@ fn class_files(directory: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// Every class file under the directories, by binary name with dots. The first directory that holds a class wins.
-pub fn read(directories: &[PathBuf]) -> HashMap<String, CompiledClass> {
+pub fn read(directories: &[PathBuf], names: ParameterNames) -> HashMap<String, CompiledClass> {
     let mut files = Vec::new();
     for directory in directories {
         class_files(directory, &mut files);
@@ -199,7 +200,7 @@ pub fn read(directories: &[PathBuf]) -> HashMap<String, CompiledClass> {
             let data = std::fs::read(file).ok()?;
             let (name, mut class) = parse(&data)?;
             if class.generated || class.methods.iter().any(|method| method.generated) {
-                class.info = super::classfile::parse(&data);
+                class.info = super::classfile::parse(&data, names);
             }
             Some((name, class))
         })
