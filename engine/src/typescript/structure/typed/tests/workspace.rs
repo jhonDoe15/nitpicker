@@ -181,6 +181,15 @@ fn importers_are_the_scripts_components_and_pages_that_name_the_package_in_any_w
             ),
             ("packages/web/src/alias.ts", "import { deep } from '@deep/deep';\n"),
             (
+                "packages/checked/package.json",
+                r#"{ "name": "@x/checked", "private": true }"#,
+            ),
+            (
+                "packages/checked/.nitpicker-diff-graph-1.config.mjs",
+                "export default '@x/lib';\n",
+            ),
+            ("packages/checked/src/apart.ts", "export const apart = 1;\n"),
+            (
                 "scripts/build.ts",
                 "import { deep } from '../packages/lib/src/deep.js';\n",
             ),

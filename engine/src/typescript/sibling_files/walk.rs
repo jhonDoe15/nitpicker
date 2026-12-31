@@ -6,6 +6,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 const REPOSITORY_MARKER: &str = ".git";
+const RUN_FILE_PREFIX: &str = ".nitpicker-diff-";
 const REPORT_FOLDER: &str = "/reports/quality";
 const MANIFEST: &str = "package.json";
 const CODE_EXTENSIONS: &[&str] = &[".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
@@ -13,6 +14,11 @@ const CODE_EXTENSIONS: &[&str] = &[".ts", ".tsx", ".mts", ".cts", ".js", ".jsx",
 /// Whether the compiler reads the file as code that is no declaration.
 pub fn is_code_file(file: &str) -> bool {
     CODE_EXTENSIONS.iter().any(|extension| file.ends_with(extension)) && !file.ends_with(".d.ts")
+}
+
+/// Whether a check of this run keeps the file or folder in the project for as long as its tool needs it.
+pub fn is_run_file(name: &str) -> bool {
+    name.starts_with(RUN_FILE_PREFIX)
 }
 
 /// Whether nitpicker writes the reports of a package to the folder.
@@ -61,6 +67,9 @@ impl Listing<'_> {
                     files.truncate(first);
                     return Ok(());
                 }
+                continue;
+            }
+            if is_run_file(name) {
                 continue;
             }
             let kind = entry.file_type().map_err(failed)?;
