@@ -69,7 +69,7 @@ impl Machine<'_, '_> {
         }
     }
 
-    fn atomic<'s>(&self, seq: &'s Seq) -> Cow<'s, [Item]> {
+    pub fn atomic<'s>(&self, seq: &'s Seq) -> Cow<'s, [Item]> {
         let plain = |item: &Item| matches!(item, Item::Text(_) | Item::Flag(_) | Item::Whole(_) | Item::Real(_));
         if seq.items().iter().all(plain) {
             Cow::Borrowed(seq.items())

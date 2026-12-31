@@ -17,6 +17,7 @@ import {
   URL_PATTERNS,
 } from '../spotbugs-dumb-placed.mts';
 import { MUTABLE_STATIC_PATTERNS } from '../fields/spotbugs-fields-placed.mts';
+import { STATIC_DETECTORS } from '../statics/spotbugs-statics-placed.mts';
 import { PRACTICE_DETECTORS } from '../practice/spotbugs-practice-placed.mts';
 import { RETURN_DETECTORS } from '../returns/spotbugs-returns-placed.mts';
 import { TAIL_DETECTORS } from '../tail/spotbugs-tail-placed.mts';
@@ -229,6 +230,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   XmlInjectionDetector: ['POTENTIAL_XML_INJECTION'],
   TDesUsageDetector: ['TDES_USAGE'],
   ...PRACTICE_DETECTORS,
+  ...STATIC_DETECTORS,
   UnvalidatedRedirectDetector: ['UNVALIDATED_REDIRECT'],
   UrlRewritingDetector: ['URL_REWRITING'],
   FindPublicAttributes: [

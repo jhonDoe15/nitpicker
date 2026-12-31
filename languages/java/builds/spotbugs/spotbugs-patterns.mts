@@ -21,6 +21,9 @@ import { HASH_COMPARISONS } from './spotbugs-placed.mts';
 import { INJECTIONS } from './taint/spotbugs-taint-placed.mts';
 import { MISUSED_PATTERNS } from './misused/spotbugs-misused-placed.mts';
 import { PRACTICE_PATTERNS } from './practice/spotbugs-practice-placed.mts';
+import { EQUALS_PATTERNS } from './equality/spotbugs-equals-placed.mts';
+import { PUZZLER_PATTERNS } from './puzzlers/spotbugs-puzzlers-placed.mts';
+import { STATIC_PATTERNS } from './statics/spotbugs-statics-placed.mts';
 import { TLS_PATTERNS } from './tls/spotbugs-tls-placed.mts';
 import {
   DIVISION_PATTERNS,
@@ -220,6 +223,9 @@ export const ON_ENGINE: readonly string[] = [
   ...TLS_PATTERNS,
   ...MISUSED_PATTERNS,
   ...PRACTICE_PATTERNS,
+  ...PUZZLER_PATTERNS,
+  ...STATIC_PATTERNS,
+  ...EQUALS_PATTERNS,
   ...COOKIE_PATTERNS,
   ...XML_PATTERNS,
   ...UNTRUSTED_INPUT_PATTERNS,
@@ -238,7 +244,7 @@ export const LOMBOK_WITHOUT_CLASSES: readonly string[] = [
   'PA_',
   ...MUTABLE_STATIC_PATTERNS,
   'SS_',
-  'DLS_',
+  'DLS_DEAD_',
   'UG_',
   'IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN',
   ...HASHCODE_PATTERNS,

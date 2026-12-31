@@ -7,9 +7,11 @@ public class OddReader extends Odd {
         n += Odd.tableAsMap.size() + Odd.propsAsTable.size() + Odd.named.size() + Odd.namedVector.size() + Odd.mixedFirst.size() + Odd.mixedLast.size();
         n += Odd.filled.size() + Odd.variable.size() + Odd.hashSet.size() + Odd.view.size() + Odd.openObjStoredAbroad.size();
         n += Odd.objStoredAbroad.hashCode() + Odd.strStoredAbroad.length();
+        return n;
+    }
+    void write() {
         Odd.openObjStoredAbroad = new java.util.ArrayList<>();
         Odd.objStoredAbroad = "x";
         Odd.strStoredAbroad = "y";
-        return n;
     }
 }
