@@ -475,6 +475,11 @@ the base: `npm run check:coverage -- origin/integration <test files>`. Coverage 
 JavaScript only, and does not see what deleting tests leaves uncovered. Build the engine first, as
 for `npm run check`.
 
+`npm run check:coverage` skips the lint, structure and duplication checks, so also run the quick self-check, which judges what
+the change adds to their findings:
+`node core/cli.mts --base origin/integration --quick`. It takes about three minutes on four cores the first
+time and under a minute when repeated, because the base comes from the cache (#5603).
+
 The gate above judges only what a change adds. The `keep-clean` workflow, on pushes to `integration`,
 checks the whole checkout with `--all` and fails on a finding outside the folders that
 [`scripts/keep-clean/clean-areas.json`](scripts/keep-clean/clean-areas.json) lists as not yet clean.
