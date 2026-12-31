@@ -175,7 +175,7 @@ export const policyFailureMessageCases: FailureMessageCase[] = [
   adapterCase(
     'stale retry after a version conflict names the re-read',
     "import pRetry from 'p-retry';\nimport { OptimisticLockVersionMismatchError } from 'typeorm';\nexport async function rename(orderRepo, order) { await pRetry(() => orderRepo.save(order), { shouldRetry: (error) => error instanceof OptimisticLockVersionMismatchError }); }",
-    'findOneByOrFail',
+    're-read the row inside the retried scope',
   ),
   adapterCase(
     'a job loop names catching the failure per item',
