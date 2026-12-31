@@ -248,8 +248,17 @@ describe('moduleLaunch', () => {
       '/jdk',
       'java-module',
     ]);
-    expect(engine.calls[0]?.request).toMatchObject({
-      families: [{}, { arguments: plain }],
+    const handBack: unknown = expect.any(String);
+    expect(engine.calls[0]?.request).toStrictEqual({
+      handBack,
+      families: [
+        {
+          name: 'family-0',
+          command: 'java',
+          arguments: ['--files', 'a.txt', '--jdk', '/jdk', '--out', 'a'],
+        },
+        { name: 'family-1', command: 'java', arguments: plain },
+      ],
     });
   });
 

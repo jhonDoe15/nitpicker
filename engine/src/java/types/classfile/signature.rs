@@ -10,6 +10,8 @@ pub(super) struct Signature<'a> {
     pub(super) written_bounds: Vec<Type>,
     /// A bound of a type parameter read last names another type variable.
     pub(super) linked_bounds: bool,
+    /// The type arguments written on a class around a member class, which the type read for it does not keep.
+    pub(super) outer_arguments: Vec<Type>,
     /// Bounded wildcards keep their kind, for the supertypes kept in `ClassInfo::bounded_supers`.
     bounded: bool,
 }
@@ -21,6 +23,7 @@ impl<'a> Signature<'a> {
             at: 0,
             written_bounds: Vec::new(),
             linked_bounds: false,
+            outer_arguments: Vec::new(),
             bounded: false,
         }
     }
@@ -110,6 +113,7 @@ impl<'a> Signature<'a> {
                 while self.peek()? == b'.' {
                     self.at += 1;
                     name = format!("{name}.{}", dotted(self.word(b"<;.")?));
+                    self.outer_arguments.append(&mut arguments);
                     arguments = self.arguments()?;
                 }
                 self.at += 1;

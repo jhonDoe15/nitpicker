@@ -1,0 +1,42 @@
+[
+  {
+    "name": "LawOfDemeter",
+    "xpath": "",
+    "port": "net.sourceforge.pmd.lang.java.rule.design.LawOfDemeterRule",
+    "message": "Potential violation of the law of Demeter ({0})",
+    "suppress": "",
+    "properties": {},
+    "include": [],
+    "exclude": []
+  },
+  {
+    "name": "UnnecessaryCast",
+    "xpath": "",
+    "port": "net.sourceforge.pmd.lang.java.rule.codestyle.UnnecessaryCastRule",
+    "message": "Unnecessary cast ({0})",
+    "suppress": "",
+    "properties": {},
+    "include": [],
+    "exclude": []
+  },
+  {
+    "name": "UnnecessaryBoxing",
+    "xpath": "",
+    "port": "net.sourceforge.pmd.lang.java.rule.codestyle.UnnecessaryBoxingRule",
+    "message": "Unnecessary {0}",
+    "suppress": "",
+    "properties": {},
+    "include": [],
+    "exclude": []
+  },
+  {
+    "name": "UseDiamondOperator",
+    "xpath": "",
+    "port": "net.sourceforge.pmd.lang.java.rule.codestyle.UseDiamondOperatorRule",
+    "message": "Explicit type arguments can be replaced by a diamond: `{0}`",
+    "suppress": "",
+    "properties": {},
+    "include": [],
+    "exclude": []
+  }
+]

@@ -105,14 +105,14 @@ function keptWarnings(log: string, folder: string): string {
       const repeated = printed.has(text);
       printed.add(text);
       const file = posixPath(textOf(warning[1]));
-      return !repeated && file.startsWith(folder) && !lombokAnnotationAt(block, importsOf);
+      return !repeated && file.startsWith(`${folder}/`) && !lombokAnnotationAt(block, importsOf);
     })
     .flat()
     .join('');
 }
 
 export function lintedWarnings(log: string, context: Relocation): string {
-  return relocated(keptWarnings(log, `${posixPath(context.staged)}/`), context);
+  return relocated(keptWarnings(log, posixPath(context.staged)), context);
 }
 
 /** The log without one warning for each of the given header lines. */

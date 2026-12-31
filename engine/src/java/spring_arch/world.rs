@@ -5,6 +5,7 @@ use super::Classes;
 use super::signature::{self, JType, Parameter};
 use crate::java::types::compiled::{self, Annotation, CompiledClass, CompiledField, CompiledMethod, Value};
 use std::collections::HashSet;
+use std::rc::Rc;
 
 pub const ACC_STATIC: u16 = 0x0008;
 pub const ACC_SYNTHETIC: u16 = 0x1000;
@@ -71,12 +72,16 @@ impl Classes {
 
     /// ArchUnit's `isAssignableTo` by name: the class itself or one of its resolved supertypes.
     pub fn assignable(&self, name: &str, of: &str) -> bool {
+        self.ancestors_of(name).contains(of)
+    }
+
+    fn ancestors_of(&self, name: &str) -> Rc<HashSet<String>> {
+        if let Some(known) = self.ancestors.borrow().get(name) {
+            return Rc::clone(known);
+        }
         let mut pending = vec![name.to_string()];
         let mut seen = HashSet::new();
         while let Some(current) = pending.pop() {
-            if current == of {
-                return true;
-            }
             if !seen.insert(current.clone()) {
                 continue;
             }
@@ -84,7 +89,9 @@ impl Classes {
                 pending.extend(class.superclass.iter().chain(&class.interfaces).cloned());
             }
         }
-        false
+        let found = Rc::new(seen);
+        self.ancestors.borrow_mut().insert(name.to_string(), Rc::clone(&found));
+        found
     }
 
     /// The outermost class around a class of the run or of the class path.

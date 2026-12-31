@@ -2,6 +2,7 @@ import type { ConsoleOptions } from '../../test-times/console-findings.mts';
 import type { DeclarationCache } from '../../errorprone/fluent/fluent-returns.mts';
 import type { SourceLists } from '../../errorprone/lombok/source-text.mts';
 import type { buildViews } from '../../kotlin/review-rules/build-view.mts';
+import type { DependencyUsage } from '../../../builds/classes/usage/engine-usage.mts';
 import type { JavaManifest, ModuleReport } from '../../../builds/typed/java-manifest.mts';
 import type { JavaPolicy } from '../../typed/java-values.mts';
 import type { Fields } from '../../../../../shared/values/readers.mts';
@@ -55,4 +56,5 @@ export type ModuleContext = ReportRun &
     readonly buildIndex: unknown;
     readonly mutationOff: boolean;
     readonly mainCheckstyle: string | undefined;
+    readonly dependencyUsage: DependencyUsage;
   };

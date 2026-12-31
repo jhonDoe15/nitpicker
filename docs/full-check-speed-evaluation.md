@@ -79,6 +79,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Start the lint engine before its questions are known                                                         | it opens the project while the plan is still being made                                                        |
 | Build the rule reference's ESLint inventory in one child process                                             | a cold build 11 to 7 CPU s, same files; wall time unchanged; fresh clones and CI only                          |
 | Build the rule reference from the first finding of an `--all` run on (#7159)                                 | about 3.7 s of a 55 s quick full check, 10 pairs on 4 cores; source checkouts without the data only            |
+| Walk a class's supertypes once per run in the Spring architecture rules                                      | that command 2.70 to 1.77 s on 2,535 classes, same findings; Spring Boot under 0.3 % of CPU (a guess)          |
 | Let git write the checkout with four workers                                                                 | full run 42.3 to 40.7 s on 4 cores, four runs each, no earlier checkout, same findings                         |
 | Load the compute code of the JVM reuse helpers only where it computes                                        | each idle supervisor: 0.78 to 0.13 CPU s, 116 to 75 MB (#7175)                                                 |
 | Read each imported file once in `ignored-falsy-value`                                                        | that step: 0.79 to 0.56 CPU s here, 1.61 to 1.49 on Backstage (5 alternating runs, 4 cores); Spring Boot none  |
@@ -218,8 +219,8 @@ give that much.
 
 - A missing engine is an error with exit code 2. There is no silent fallback to a JavaScript original.
 - Checks move into the engine one runner at a time, and the TypeScript is deleted in the same change.
-- After structure and lint, the Rust program becomes the entry point for checks, and the rule that orchestration stays
-  in TypeScript changes with it.
+- All coordination moves into the Rust engine, for every language, in steps with the same findings after each one. The
+  main command moves last, and Node stays only for tools that can't run without it (#7423).
 - One process loads the TypeScript project once, and CI uses an optimized
   engine when one exists for exactly that source.
 - Windows on arm64 gets an engine. BSD and 32-bit arm stop with a clear message.

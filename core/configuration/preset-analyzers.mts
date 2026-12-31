@@ -8,7 +8,10 @@ import type { Environment } from '../../shared/processes/environment.mts';
 import { checkoutModuleUrl } from '../../shared/paths/checkout-module.mts';
 
 const entryPath = fileURLToPath(checkoutModuleUrl(new URL('../bin.mjs', import.meta.url)));
-const hygieneAnalyzers = analyzersOf(createHygieneAnalyzers(entryPath));
+const hygieneScript = fileURLToPath(
+  checkoutModuleUrl(new URL('../command/checks/hosted-hygiene.mjs', import.meta.url)),
+);
+const hygieneAnalyzers = analyzersOf(createHygieneAnalyzers(hygieneScript));
 const historyAnalyzers = analyzersOf(createHistoryAnalyzers(entryPath));
 
 export function presetAnalyzers(

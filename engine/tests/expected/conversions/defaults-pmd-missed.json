@@ -1,0 +1,12 @@
+[
+["Diamonds.java", "UseDiamondOperator", 20, 14, "Explicit type arguments can be replaced by a diamond: `new Ref<>()`"],
+["Diamonds.java", "UseDiamondOperator", 59, 20, "Explicit type arguments can be replaced by a diamond: `new Pair<>(Diamonds.this)`"],
+["Fluent.java", "LawOfDemeter", 90, 5, "Call to `isNotNull` on foreign value `check(c)` (degree 1)"],
+["Fluent.java", "LawOfDemeter", 180, 25, "Call to `addLast` on foreign value `context.getSettings().getSources()` (degree 2)"],
+["Fluent.java", "LawOfDemeter", 180, 25, "Call to `getSources` on foreign value `context.getSettings()` (degree 1)"],
+["Untyped.java", "UnnecessaryBoxing", 21, 39, "Unnecessary explicit unboxing"],
+["Untyped.java", "UnnecessaryCast", 29, 13, "Unnecessary cast (T)"],
+["Untyped.java", "UseDiamondOperator", 25, 40, "Explicit type arguments can be replaced by a diamond: `new TreeMap<>(...)`"],
+["Untyped.java", "UseDiamondOperator", 27, 20, "Raw type use may be avoided by using a diamond: `new Inn<>(\"a\")`"],
+["Untyped.java", "UseDiamondOperator", 28, 26, "Explicit type arguments can be replaced by a diamond: `new Rec<>()`"]
+]
