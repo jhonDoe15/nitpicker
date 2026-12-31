@@ -182,10 +182,12 @@ case_files! {
     jobs_of_bull_and_similar_queues_are_reported "reported/bull.txt"
     messages_of_brokers_are_reported "reported/brokers.txt"
     functions_that_hide_the_failure_from_the_job_are_reported "reported/helpers.txt"
+    failures_that_are_easy_to_miss_are_reported "reported/edges.txt"
     a_failure_that_reaches_the_queue_is_silent "silent/reaches_the_queue.txt"
     a_failure_that_is_recorded_elsewhere_is_silent "silent/recorded_elsewhere.txt"
     a_failure_beside_the_work_of_the_job_is_silent "silent/not_the_work.txt"
     code_that_does_not_show_enough_is_silent "silent/not_sure.txt"
+    failures_that_are_handled_in_less_common_ways_are_silent "silent/edges.txt"
     a_shop_mixes_right_and_wrong_jobs "realistic/shop.txt"
     a_search_service_mixes_right_and_wrong_consumers "realistic/events.txt"
 }

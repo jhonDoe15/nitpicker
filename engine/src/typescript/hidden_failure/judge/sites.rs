@@ -151,7 +151,8 @@ impl Helpers {
             .map(|_| answers(function));
         let found = own.or_else(|| {
             let [only] = body.units()[..] else { return None };
-            if !matches!(only.kind(), AstKind::CallExpression(_)) || !flows::ends_quietly(world, only) {
+            let is_call = matches!(only.kind(), AstKind::CallExpression(_));
+            if !is_call || body.is_one_of_many(only) || !flows::ends_quietly(world, only) {
                 return None;
             }
             let called = origin::function(world, only.callee()?)?;

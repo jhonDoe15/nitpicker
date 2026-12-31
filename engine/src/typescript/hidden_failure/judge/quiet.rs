@@ -55,9 +55,8 @@ const ELSEWHERE: &[&str] = &[
     "sentry",
     "track",
 ];
-const STORES: &[&str] = &[
-    "add", "create", "dispatch", "enqueue", "persist", "publish", "record", "update", "upsert",
-];
+const STORES: &[&str] = &["create", "dispatch", "enqueue", "persist", "publish", "upsert"];
+const QUEUES: &[&str] = &["dead", "dlq", "failed", "failures", "letter", "queue"];
 const COLLECTS: &[&str] = &["add", "push"];
 const MAX_DEPTH: usize = 3;
 
@@ -121,9 +120,10 @@ pub fn is_quiet_call<'w>(world: &World<'w>, call: At<'w>, depth: usize) -> bool 
 fn tells_elsewhere<'w>(world: &World<'w>, function: At<'w>, depth: usize) -> bool {
     function.all().filter(|inner| inner.callee().is_some()).any(|call| {
         let callee = call.callee().map_or("", At::text);
-        let stores = words(call.called())
-            .first()
-            .is_some_and(|word| STORES.contains(&word.as_str()));
+        let adds_to_a_queue =
+            call.called() == "add" && words(callee).iter().any(|word| QUEUES.contains(&word.as_str()));
+        let first = words(call.called()).into_iter().next();
+        let stores = adds_to_a_queue || first.is_some_and(|word| STORES.contains(&word.as_str()));
         let is_report = stores || words(callee).iter().any(|word| ELSEWHERE.contains(&word.as_str()));
         let inner = || call.callee().and_then(|callee| origin::function(world, callee));
         is_report

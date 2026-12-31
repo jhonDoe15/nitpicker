@@ -192,7 +192,7 @@ impl<'w, 'c> Body<'w, 'c> {
         }
     }
 
-    fn is_one_of_many(&self, region: At<'w>) -> bool {
+    pub fn is_one_of_many(&self, region: At<'w>) -> bool {
         region
             .ancestors()
             .take_while(|above| *above != self.function)
