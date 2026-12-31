@@ -20,9 +20,12 @@ describe('the config of the contract check', () => {
     expect(parsed({ checkers: 4 }).fileNames).toHaveLength(1);
   });
 
-  it('may include no file, such as the ones a build makes', () => {
+  it.each([
+    ['includes only files a build makes', { include: ['generated'] }],
+    ['lists no files', { files: [] }],
+  ])('may be one that %s', (_case, config) => {
     const root = temporaryDirectory('nitpicker-contract-config-');
-    writeFileTree(root, { 'tsconfig.json': JSON.stringify({ include: ['generated'] }) });
+    writeFileTree(root, { 'tsconfig.json': JSON.stringify(config) });
 
     expect(parsedConfig(path.join(root, 'tsconfig.json')).fileNames).toEqual([]);
   });
