@@ -33,7 +33,7 @@ impl FileRule for UnusedPublicItem {
     }
 
     fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
-        if in_test_folder(&file.path) || items::left_alone(&file.text) || !in_private_library(file) {
+        if in_test_folder(&file.path) || items::left_alone(&file.path, &file.text) || !in_private_library(file) {
             return;
         }
         let found = items::of(&View::of(file));

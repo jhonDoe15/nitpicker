@@ -124,7 +124,8 @@ For each snapshot (the merge base and head) the `rust` analyzer runs:
    run, so the code is checked once, not once for `cargo check` and again for clippy. When a lint
    error stops the build, clippy runs a second time with `--cap-lints warn`, so
    the packages and targets behind it are checked too.
-4. The file limits over every `.rs` file under the project root, except `target/`.
+4. The file limits over every hand-written `.rs` file under the project root, except `target/`
+   (generated files are left out; see [Generated files](#generated-files)).
 5. The function limits, near-duplicate functions and the condition rules, from the engine's
    `rust-structure` and `rust-reuse` commands on the production sources.
 6. nitpicker's own rules, `shallow-module`, `repeated-policy-decision`, `repeated-condition` and
@@ -185,6 +186,18 @@ member that a change touches has a folder of its own for mutation testing.
 | Advisories, bans, sources, licenses | cargo-deny                                          | `cargo-deny/<code>`                                                     |
 | Unused dependencies                 | cargo-machete                                       | `dependencies/unused-dependency`                                        |
 | nitpicker's own rules               | the nitpicker engine                                | `rust-rules/<rule>`                                                     |
+
+## Generated files
+
+A Rust source counts as generated when its leading comments carry a generator marker or a known
+generator header (`shared/conventions/generated/generator-marker.mts`), or when it lies in a folder
+named `generated` directly under `src` (`src/generated/`, including inside a workspace crate such as
+`crates/api/src/generated/pbjson.rs`). Generated files need no `exclude` and are left out of format
+checks and `nitpicker --fix`, preset clippy and rustc warnings, file and function limits,
+`near-duplicate`, conditions, stated-value checks, depth and design checks, feature boundaries,
+module cycles, `rust-rules/*`, coverage, CRAP and mutation testing. Compile errors
+(`build/compile-error`) and lints the project itself denies stay reported because they fail the
+build.
 
 ## Feature boundaries
 
@@ -374,7 +387,8 @@ or a macro is compared by its spelling, and so is a method of a trait. These pai
 - Functions that only hand their arguments on to another function, or only copy or convert the
   fields of one value.
 - Functions in `examples/` and in `build.rs`, which cannot share code with the crate, and in
-  generated files.
+  generated files (files carrying a generator marker or a known generator header from
+  `shared/conventions/generated/generator-marker.mts`, or lying in a `src/generated/` folder).
 
 ## Conditions
 
@@ -427,7 +441,8 @@ does not run.
   of its code regions the tests ran, and of its branch outcomes when measured) give its CRAP score;
   `crap/crap-score-limit` at 9 or more, or `thresholds.crapLimit`.
 
-Test code (`#[cfg(test)]` modules, `#[test]` functions, `tests/` and `benches/`) is not measured.
+Test code (`#[cfg(test)]` modules, `#[test]` functions, `tests/` and `benches/`) and generated files
+are not measured.
 A test build that does not compile adds nothing here: the `rust` analyzer reports the compile
 error.
 
@@ -479,7 +494,7 @@ does not show (a proc-macro dependency named in generated code, say) goes under
 
 The nitpicker engine reads the production sources with tree-sitter-rust and checks the rules below
 (`rust-rules/<rule>`). Test code (`#[cfg(test)]` modules, `#[test]` functions, files under `tests/`
-and `benches/`, and `test.rs`, `tests.rs`, `*_test.rs` files) is left out. The exceptions are
+and `benches/`, and `test.rs`, `tests.rs`, `*_test.rs` files) and generated files are left out. The exceptions are
 `no-moving-image-in-tests`, `no-shared-temp-path-in-tests`, `no-test-without-assertion`,
 `no-sleep-before-assertion-in-tests` and
 `no-inherited-git-environment-in-tests`, which read test code only. Some are the Rust forms of rules the

@@ -9,7 +9,7 @@ import {
   RUSTC_ON,
 } from '../../catalog/clippy-lints.mts';
 import { asksForCertain } from '../rules/certain-results/certain-results.mts';
-import { isTestLine } from '../structure/rust-sources.mts';
+import { isGeneratedRust, isTestLine } from '../structure/rust-sources.mts';
 import { projectDenials } from './denied-lints.mts';
 import type { Diagnostic, FindingRow, RustSource } from '../rust-types.mts';
 
@@ -61,13 +61,12 @@ function inLibrary(diagnostic: Diagnostic): boolean {
   return diagnostic.target?.kinds.some((kind) => LIBRARY_KINDS.has(kind)) === true;
 }
 
-function inScope(diagnostic: Diagnostic, { projectRoot, sources, certain }: Scope): boolean {
-  if (LIBRARY_ONLY.includes(diagnostic.rule)) {
-    return inLibrary(diagnostic);
-  }
-  if (diagnostic.tool !== CLIPPY) {
-    return true;
-  }
+function inGenerated(diagnostic: Diagnostic, sources: ReadonlyMap<string, RustSource>): boolean {
+  const source = sources.get(diagnostic.file);
+  return source !== undefined && isGeneratedRust(source);
+}
+
+function clippyInScope(diagnostic: Diagnostic, { projectRoot, sources, certain }: Scope): boolean {
   if (asksForCertain(diagnostic, certain)) {
     return false;
   }
@@ -75,6 +74,19 @@ function inScope(diagnostic: Diagnostic, { projectRoot, sources, certain }: Scop
     return false;
   }
   return !(OUTSIDE_ENTRY_POINTS.includes(diagnostic.rule) && isEntryPoint(diagnostic, projectRoot));
+}
+
+function inScope(diagnostic: Diagnostic, scope: Scope): boolean {
+  if (diagnostic.tool === 'build') {
+    return true;
+  }
+  if (inGenerated(diagnostic, scope.sources)) {
+    return false;
+  }
+  if (LIBRARY_ONLY.includes(diagnostic.rule)) {
+    return inLibrary(diagnostic);
+  }
+  return diagnostic.tool !== CLIPPY || clippyInScope(diagnostic, scope);
 }
 
 function lineText(sources: ReadonlyMap<string, RustSource>, file: string, line: number): string {
