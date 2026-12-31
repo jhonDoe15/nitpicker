@@ -1,43 +1,38 @@
 import { readJvmUnits } from '../../near-duplicates/jvm-trees.mts';
-import type { EngineJavaFile } from './engine-units.mts';
+import type { EngineReuse } from './engine-reuse.mts';
 
 type UnitRecord = Readonly<Record<string, unknown>>;
 
 function readUnits(projectRoot: string, files: readonly string[]): Map<unknown, UnitRecord[]> {
-  const read = new Map<unknown, UnitRecord[]>();
-  for (const unit of files.length === 0 ? [] : readJvmUnits(projectRoot, files)) {
-    const units = read.get(unit['file']) ?? [];
-    units.push(unit);
-    read.set(unit['file'], units);
-  }
-  return read;
+  const units = files.length === 0 ? [] : readJvmUnits(projectRoot, files);
+  return Map.groupBy<unknown, UnitRecord>(units, (unit) => unit['file']);
 }
 
 /**
- * The near-duplicate unit facts of the Java and Kotlin files: Java from what the engine read
- * (`fromEngine`), and web-tree-sitter for Kotlin, for a Java file the engine handed back, and for
- * every file when the engine is off or failed.
+ * The near-duplicate unit facts of the Java and Kotlin files: Java from the engine, and
+ * web-tree-sitter for Kotlin and for a Java file the engine handed back.
  */
 export function javaUnitFacts(
   projectRoot: string,
   files: readonly string[],
-  fromEngine: ReadonlyMap<string, EngineJavaFile> | undefined,
+  { units, testCode }: Pick<EngineReuse, 'units' | 'testCode'>,
 ): UnitRecord[] {
-  const sources = files.filter((file) => /\.(?:java|kt)$/u.test(file));
   const fallback = readUnits(
     projectRoot,
-    sources.filter((file) => fromEngine?.has(file) !== true),
+    files.filter((file) => !units.has(file)),
   );
-  return sources.flatMap((file) => {
-    const units: readonly UnitRecord[] = fromEngine?.get(file)?.units ?? fallback.get(file) ?? [];
-    return units.map(({ file: unitFile, name, start, end, tokens, final, tree }) => ({
-      file: unitFile,
+  const tests = new Set(testCode);
+  return files.flatMap((source) => {
+    const found: readonly UnitRecord[] = units.get(source) ?? fallback.get(source) ?? [];
+    return found.map(({ file, name, start, end, tokens, final, tree }) => ({
+      file,
       name,
       start,
       end,
       tokens,
       final,
       tree,
+      ...(tests.has(source) ? { test: true } : {}),
     }));
   });
 }

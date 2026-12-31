@@ -62,7 +62,7 @@ const HOOKS_READ_ONLY_IN_TYPESCRIPT = {
 };
 const KOTLIN_FILES_NOT_READ = {
   file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
-  evidence: /kotlin \? \[\] : facts\.modules/u,
+  evidence: /kotlin \? \[\] : sources/u,
 };
 const HELPERS_READ_ONLY_TYPESCRIPT = {
   file: 'shared/engine-checks/stated-values/stated-values.mts',
@@ -287,7 +287,7 @@ describe('the enforcedBy column of every catalogued rule', () => {
       ),
     ]).toEqual([
       ['languages/java/adapters/design/design-findings.mts'],
-      ['languages/java/adapters/reuse/jvm-reuse-facts.mts'],
+      ['languages/java/adapters/reuse/units/engine-reuse.mts'],
       true,
     ]);
     expect(emittedBy('kotlin', 'unused-option')).toEqual([

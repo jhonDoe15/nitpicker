@@ -1,0 +1,7 @@
+[
+["p/Annotated.java", 13, 28, "[ReferenceEquality] Comparison using reference equality instead of value equality\n  Did you mean 'return Objects.equals(elements.get(0), search);' or 'return elements.get(0).equals(search);'?"],
+["p/Annotated.java", 18, 17, "[ReferenceEquality] Comparison using reference equality instead of value equality\n  Did you mean 'return Objects.equals(next, search);' or 'return next.equals(search);'?"],
+["p/Looked.java", 8, 20, "[BoxedPrimitiveEquality] Comparison using reference equality instead of value equality. Reference equality of boxed primitive types is usually not useful, as they are value objects, and it is bug-prone, as instances are cached for some values but not others.\n  Did you mean 'return !Objects.equals(enabled, Boolean.FALSE);' or 'return !enabled.equals(Boolean.FALSE);'?"],
+["p/Looked.java", 8, 20, "[ReferenceEquality] Comparison using reference equality instead of value equality\n  Did you mean 'return !Objects.equals(enabled, Boolean.FALSE);' or 'return !enabled.equals(Boolean.FALSE);'?"],
+["p/Qualified.java", 9, 19, "[ReferenceEquality] Comparison using reference equality instead of value equality\n  Did you mean 'return Objects.equals(left, right);' or 'return left.equals(right);'?"]
+]

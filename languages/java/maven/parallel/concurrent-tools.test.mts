@@ -68,6 +68,16 @@ describe('runToolsConcurrently', () => {
     expect(markers(tasks.slice(0, 1))).toEqual(['tool 0']);
   });
 
+  it('runs the tools under a supervisor when the long-lived processes are off', () => {
+    vi.stubEnv('NITPICKER_NODE_CALLS_OFF', '1');
+    const tasks = markerTasks(3);
+
+    expect(() => {
+      callUntyped(runToolsConcurrently, [...tasks, failing('supervised failure')], {});
+    }).toThrow(new Error('supervised failure'));
+    expect(markers(tasks)).toEqual(['tool 0', 'tool 1', 'tool 2']);
+  });
+
   it('sizes the heap of the JVMs a tool starts by the number of tools at once', () => {
     const file = path.join(trees.tree(), 'java-options');
     const task = {

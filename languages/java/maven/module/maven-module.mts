@@ -8,7 +8,8 @@ import { ownSourceRoots } from '../../adapters/red-base/tests-failed.mts';
 import { runErrorProne } from '../errorprone/maven-errorprone.mts';
 import { type KotlinAnalysis, analyzeKotlinModule } from '../kotlin/kotlin-module.mts';
 import { KOTLIN_REASON } from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
-import { type ToolTask, runToolsConcurrently } from '../parallel/concurrent-tools.mts';
+import type { ToolTask } from '../parallel/concurrent-tools.mts';
+import { type ModuleAnalysis, runAnalyses, type Together } from '../parallel/module-analyses.mts';
 import { runJdeps, runStructure } from '../parallel/module-metrics.mts';
 import { runModuleChecks, runModuleCoverage } from '../parallel/module-tasks.mts';
 import {
@@ -24,6 +25,7 @@ import {
   type MavenModule,
   type ResolvedClasspaths,
 } from '../typed/maven-values.mts';
+import type { MavenRun } from '../typed/maven-build-types.mts';
 import type { GuardProject, JavaStyle, ModuleTools, SpawnSettings } from '../typed/module-run.mts';
 import type { KotlinOptions, ToolClasspaths } from '../typed/kotlin-types.mts';
 import type { PinnedTools } from '../../catalog/java-build.mts';
@@ -54,11 +56,12 @@ type ModuleRequest = SpawnSettings & {
   readonly pitHistory: PitHistory;
   readonly pitDeadline: number | undefined;
 };
-type SourceRun = ModuleRequest & {
-  readonly reportDir: string;
-  readonly springArch: boolean;
-  readonly coverage: Pick<CoverageRun, 'testsRan'> | undefined;
-};
+type SourceRun = ModuleRequest &
+  Together & {
+    readonly reportDir: string;
+    readonly springArch: boolean;
+    readonly coverage: Pick<CoverageRun, 'testsRan'> | undefined;
+  };
 type Kotlin = Omit<KotlinAnalysis<MavenModule>, 'manifest'>;
 type FamilyTasks = Omit<EngineFamiliesOptions, 'spawn'> & { readonly together: boolean };
 type SpotbugsRun = Pick<ModuleTools, 'reportDir' | 'tools' | 'configs' | 'timeoutMs'> & {
@@ -144,7 +147,7 @@ function coverageTasks(run: SourceRun, base: ModuleTools, module: MavenModule): 
       ];
 }
 
-function runSourceTools(run: SourceRun, { coverageModule, ...kotlin }: Kotlin): void {
+function sourceTools(run: SourceRun, { coverageModule, ...kotlin }: Kotlin): ToolTask[] {
   const { module, reportDir, tools, configs, timeoutMs, environment, classpaths, pinned } = run;
   const { style, projectRoot, project, springArch, springRoles, springRules } = run;
   const base = { module, reportDir, tools, configs, timeoutMs, environment };
@@ -158,14 +161,14 @@ function runSourceTools(run: SourceRun, { coverageModule, ...kotlin }: Kotlin): 
     structure: base,
     checkstyle: { ...base, pinned, style },
     checks,
-    errorProne: { ...base, classpaths },
+    errorProne: { ...base, classpaths, besideModules: run.besideModules },
     pmd: {
       ...{ ...base, classpaths, springRules },
       spring: run.spring === true,
       reactor: usesReactor(classpaths),
     },
   });
-  const tasks = [
+  return [
     ...coverageTasks(run, base, coverageModule),
     ...families,
     spotbugsTask({ ...base, kotlin, classpaths, projectRoot }),
@@ -178,7 +181,6 @@ function runSourceTools(run: SourceRun, { coverageModule, ...kotlin }: Kotlin): 
     }),
     sourceTask(runJdeps, METRICS_URL, base),
   ];
-  runToolsConcurrently(tasks, { spawn: run.spawn });
 }
 
 type ModuleFailure = NonNullable<ReturnType<typeof readTestRuns>['failure']> & {
@@ -194,7 +196,7 @@ export function staleOutputs(module: MavenModule): string[] {
   ];
 }
 
-export function analyzeModule(request: ModuleRequest): ModuleFailure | undefined {
+function moduleAnalysis(request: ModuleRequest & Together): ModuleAnalysis<ModuleFailure> {
   const { module, classpaths, pinned, quick, testsSkipped } = request;
   const reportDir = path.join(module.basedir, MAVEN_REPORT_DIRECTORY);
   const isArchunit = archunitMatcher(module.archunitIncludes);
@@ -209,7 +211,7 @@ export function analyzeModule(request: ModuleRequest): ModuleFailure | undefined
     testRuntime: classpaths.testRuntime,
   });
   const kotlin = analyzeKotlinModule({ ...request, reportDir, options: request.kotlinOptions });
-  runSourceTools(
+  const tasks = sourceTools(
     {
       ...request,
       reportDir,
@@ -220,10 +222,25 @@ export function analyzeModule(request: ModuleRequest): ModuleFailure | undefined
     kotlin,
   );
   const written = { ...manifest, ...kotlin.manifest };
-  writeManifest({
-    reportDir,
-    manifest: written,
-    testsFailed: failure !== undefined || testsSkipped,
-  });
-  return failure === undefined ? undefined : { ...failure, roots: ownSourceRoots(written) };
+  return {
+    tasks,
+    finish: () => {
+      writeManifest({
+        reportDir,
+        manifest: written,
+        testsFailed: failure !== undefined || testsSkipped,
+      });
+      return failure === undefined ? undefined : { ...failure, roots: ownSourceRoots(written) };
+    },
+  };
+}
+
+export function analyzeModules(
+  requests: readonly ModuleRequest[],
+  run: Pick<MavenRun, 'quick' | 'spawn'>,
+): ModuleFailure[] {
+  return runAnalyses(
+    requests.map((request) => (together) => moduleAnalysis({ ...request, ...together })),
+    run,
+  );
 }

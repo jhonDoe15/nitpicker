@@ -8,17 +8,16 @@ Part of the [Java preset guide](../java-preset.md).
 Maven alike, in the project-wide step (`builds/project-wide.mts`), so they need no build output.
 The findings have tool `structure` and are lifted with the top-level `exceptions`.
 
-- **Producer.** `adapters/reuse/jvm-reuse-facts.mts` reads every `.java` file (and `.kt` file with
+- **Producer.** `adapters/reuse/jvm-reuse-facts.mts` lists every `.java` file (and `.kt` file with
   `preset: "kotlin"`) under the main source roots the build reports for each module, leaving out
-  roots under `build/` and files matched by `exclude`. One tokenizer
-  (`adapters/reuse/source/tokens/jvm-tokens.mts`) serves both languages: each string, text block, raw string
-  or character literal is one token, comments are dropped, Kotlin block comments nest and Kotlin
-  string templates are read for the names they use. The engine's `java-reuse` command reads the
-  definitions and imports of `.java` files from a port of the same tokenizer and definition reader
-  (`engine/src/java/reuse/definitions/`), in the same run that gives their near-duplicate units;
-  Kotlin files, `.java` files the engine hands back, base-snapshot text and every file when the
-  engine is off or fails go through the TypeScript scanner. A source file is a module and a Gradle or Maven
-  module is a package, so copies are compared within one build module.
+  roots under `build/` and files matched by `exclude`. The engine's `java-reuse-rules` command
+  reads them all in one call (`engine/src/java/reuse/whole/`), finds the copied definitions, the
+  names that collide and the copies edited apart, and gives the near-duplicate units of the `.java`
+  files and what the files take from each other. One tokenizer serves both languages: each string,
+  text block, raw string or character literal is one token, comments are dropped, Kotlin block
+  comments nest and Kotlin string templates are read for the names they use. There is no JavaScript
+  copy: when the engine is off or fails, the report says which rules were not checked. A source file
+  is a module and a Gradle or Maven module is a package, so copies are compared within one build module.
 - **Definitions.** Top-level types (Java `class` and `record` as `class`, `interface`, `enum`,
   `@interface` as `type`; Kotlin classes and `object`s as `class`, `interface`, `enum class`,
   `annotation class` and `typealias` as `type`), and the members that need no instance: Java
@@ -133,10 +132,10 @@ object`. Instance methods are left to the duplicates check, as class methods are
   every arm of a complete `if` chain or `when` starts or ends with, when moving them before or after
   it keeps behaviour (pure conditions over locals that the moved statements do not write; a tail
   that reads no local declared earlier in the arm).
-- **`near-duplicate`.** The engine's `java-reuse` command reads the `.java` files with
+- **`near-duplicate`.** The engine reads the `.java` files with
   tree-sitter-java into one tree per method, constructor, accessor and field lambda;
-  `adapters/near-duplicates/jvm-trees.mts` does the same for `.kt` files, for `.java` files the
-  engine hands back, and for every file when the engine is off or fails, with tree-sitter
+  `adapters/near-duplicates/jvm-trees.mts` does the same for `.kt` files and for `.java` files the
+  engine hands back, with tree-sitter
   (`web-tree-sitter` and the vendored `tree-sitter-java` and `tree-sitter-kotlin` grammars in
   `core/tooling/tree-sitter/grammar/`, in a child process; the `--fix` modes always use it). The engine (`engine/src/near/`)
   proves which pairs of those trees are copies,
@@ -185,7 +184,7 @@ object`. Instance methods are left to the duplicates check, as class methods are
   parameter, when it has two or more branches or loops, when a value differs too, when one type is the box
   of the other or takes any object, and when they are constructors.
   Two files with tests or benchmarks that sit among the main sources are not compared with each other
-  (`languages/java/adapters/reuse/units/test-code.mts`): a file counts as one when it imports JMH, or when it
+  (`engine/src/java/reuse/whole/`): a file counts as one when it imports JMH, or when it
   imports a test library (JUnit, TestNG, Hamcrest, AssertJ, Mockito, Kotest) in a module named for tests or
   benchmarks, such as `testsuite` or `shop-test-support`. A helper there that uses no test library is still
   compared.

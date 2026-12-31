@@ -1,4 +1,3 @@
-import type { Language } from '../reuse/source/jvm-source-types.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createIdentityCounter } from '../../../../shared/ingest/report-records.mts';
@@ -14,7 +13,7 @@ import {
 } from '../../../../shared/values/readers.mts';
 import { type JavaFinding } from '../typed/java-values.mts';
 import { LAST_DAY_LEFT_OUT, LOST_UPDATE } from '../../catalog/rules/effects-rule-names.mts';
-import { EFFECTS_MESSAGES, effectsMessage } from './effects-messages.mts';
+import { EFFECTS_MESSAGES, effectsMessage, type Language } from './effects-messages.mts';
 import { EFFECTS_TOOL, noticesOf } from './effects-notices.mts';
 import { reportOf, type EffectsReport, type LocatedFact } from './effects-types.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';

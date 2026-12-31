@@ -59,8 +59,9 @@ pub fn groups<'s, K: Eq + Hash>(
     found
 }
 
-fn is_large_enough_for_clones(definition: &Definition) -> bool {
-    definition.lines.unwrap_or(1) >= CLONE_LINES && definition.size() >= CLONE_TOKENS
+/// Whether a definition of so many lines and tokens is left to `duplicate-clone`.
+pub fn is_large_enough_for_clones(lines: usize, tokens: usize) -> bool {
+    lines >= CLONE_LINES && tokens >= CLONE_TOKENS
 }
 
 /// A number without the letter that says its type.
@@ -113,7 +114,7 @@ fn is_comparable(definition: &Definition) -> bool {
         && !definition.tokens.is_empty()
         && (definition.kind == "function" || is_shared)
         && !is_tuning_knob(definition)
-        && !is_large_enough_for_clones(definition)
+        && !is_large_enough_for_clones(definition.lines.unwrap_or(1), definition.size())
 }
 
 fn same(kind: &str) -> &'static str {

@@ -48,10 +48,6 @@ const OPERATORS_IN_ORDER: &[&str] = &[
     "%",
 ];
 
-fn infix_with(ctx: &Ctx, id: u32, operators: &[&str]) -> bool {
-    ctx.is(id, "InfixExpression") && operators.contains(&ctx.text(id, "Operator").as_str())
-}
-
 fn negation(ctx: &Ctx, id: u32) -> bool {
     ctx.is(id, "UnaryExpression") && ctx.text(id, "Operator") == "!"
 }
@@ -64,12 +60,12 @@ fn needs_parens_negated(ctx: &Ctx, id: u32) -> bool {
     if PRIMARY.contains(&ctx.name(id))
         || ctx.is(id, "CastExpression")
         || ctx.flag(id, "Parenthesized")
-        || infix_with(ctx, id, NEGATABLE)
+        || ctx.is_infix_with(id, NEGATABLE)
         || negation(ctx, id)
     {
         return false;
     }
-    if infix_with(ctx, id, &["||", "&&"]) {
+    if ctx.is_infix_with(id, &["||", "&&"]) {
         return ctx.kids(id).iter().any(|operand| needs_parens_negated(ctx, *operand));
     }
     true
@@ -83,7 +79,7 @@ fn fine_under(ctx: &Ctx, id: u32, operator: &str) -> bool {
     PRIMARY.contains(&ctx.name(id))
         || matches!(ctx.name(id), "CastExpression" | "UnaryExpression")
         || ctx.flag(id, "Parenthesized")
-        || infix_with(ctx, id, &OPERATORS_IN_ORDER[from + 1..])
+        || ctx.is_infix_with(id, &OPERATORS_IN_ORDER[from + 1..])
 }
 
 fn token_texts<'f>(ctx: &'f Ctx, id: u32) -> Vec<&'f str> {
