@@ -17,7 +17,6 @@ export type ModuleLimits = {
 export type ReportPolicy = JavaPolicy & {
   readonly reportBase?: string;
   readonly report?: { readonly modules: readonly ModuleReport[]; readonly manifest: JavaManifest };
-  /** The projects of the rules that read the whole build; those of `report` when left out. */
   readonly projects?: readonly ReportProject[];
   readonly reactorRoot?: string;
   readonly modulePath?: string;

@@ -18,7 +18,7 @@ import {
   type PlannedModule,
 } from './index-run.mts';
 
-type PlacedModule = Pick<MavenModule, 'basedir' | 'coordinates' | 'requires'>;
+type PlacedModule = Pick<MavenModule, 'coordinates' | 'requires'> & { readonly basedir?: string };
 
 export type MavenBuild = {
   readonly mavenRoot: string;
@@ -29,8 +29,10 @@ export type MavenBuild = {
   readonly unread?: readonly PlacedModule[];
 };
 
-function idOf(mavenRoot: string, { basedir }: PlacedModule): string {
-  return path.relative(mavenRoot, basedir).replaceAll('\\', '/') || '.';
+function idOf(mavenRoot: string, { basedir, coordinates }: PlacedModule): string {
+  return basedir === undefined
+    ? `unread:${coordinates}`
+    : path.relative(mavenRoot, basedir).replaceAll('\\', '/') || '.';
 }
 
 function plannedOf({

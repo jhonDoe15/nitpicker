@@ -59,7 +59,7 @@ describe('affectedModules', () => {
       ...folders,
     });
     const sharing = [
-      module('.', { sourceFolders: ['.', 'common'] }),
+      module('.', { sourceFolders: ['.', 'common'], resourceFolders: [] }),
       module('core', { sourceFolders: ['core/src/main/java'] }),
       module('app', { sourceFolders: ['core/src/kit', 'common'], resourceFolders: ['files'] }),
       module('cli', { sourceFolders: ['core/src/main/java'], resourceFolders: ['.', 'core'] }),
@@ -73,6 +73,12 @@ describe('affectedModules', () => {
     it('takes the readers alone for a file that no module holds', () => {
       expect(affected(['common/Shared.java'], sharing)).toEqual(['.', 'app']);
       expect(affected(['files/a.properties'], sharing)).toEqual(['app']);
+    });
+
+    it('checks everything when the folders of the readers are not all known', () => {
+      const maven = sharing.map(({ resourceFolders: _, ...module }) => module);
+      expect(affected(['common/Shared.java'], maven)).toBeUndefined();
+      expect(affected(['core/src/kit/Kit.java'], maven)).toEqual(['.', 'app', 'core']);
     });
 
     it('ignores a resource folder that holds other modules, and never narrows by one', () => {

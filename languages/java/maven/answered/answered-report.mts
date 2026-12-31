@@ -20,7 +20,7 @@ function answeredReport(
 ): ModuleReport {
   const dir = prefixOf(projectRoot, directory);
   const { reportBase, report } = moduleReport(directory, reportDirectory);
-  const lists = MANIFEST_LISTS.filter((list) => report.manifest[list] !== undefined);
+  const lists = MANIFEST_LISTS.filter((list) => Object.hasOwn(report.manifest, list));
   return {
     key: gradlePath === ROOT_PROJECT ? 'root' : gradlePath,
     path: gradlePath,

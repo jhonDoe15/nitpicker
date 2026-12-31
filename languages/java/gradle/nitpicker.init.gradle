@@ -329,27 +329,8 @@ def holdsTests = { Project project, sourceSet ->
         sourceSet.output.classesDirs.files.any { testClassDirs.contains(it) }
 }
 
-def coordinatePatterns = { String group, String name ->
-    def g = java.util.regex.Pattern.quote(group)
-    def n = java.util.regex.Pattern.quote(name)
-    def quoted = { String value -> /["']${value}["']/ }
-    [/(?<![\w.-])${g}:${n}(?![\w.-])/,
-     /\bgroup\s*[=:]\s*${quoted(g)}\s*,\s*(?:\w+\s*[=:]\s*["'][^"'\n]*["']\s*,\s*)?name\s*[=:]\s*${quoted(n)}/,
-     /\bname\s*[=:]\s*${quoted(n)}\s*,\s*(?:\w+\s*[=:]\s*["'][^"'\n]*["']\s*,\s*)?group\s*[=:]\s*${quoted(g)}/]
-        .collect { java.util.regex.Pattern.compile(it) }
-}
-
-def includedBuildReach = { Project root, build, Map dependencies ->
-    def scripts = root.fileTree(build.projectDir) {
-        include '**/*.gradle', '**/*.gradle.kts', '**/*.versions.toml'
-        exclude '**/build/**', '**/.gradle/**', '**/node_modules/**'
-    }.files.collect { it.getText('UTF-8') }.join('\n')
-    def used = root.allprojects.findAll { project ->
-        project.group.toString() != '' &&
-            coordinatePatterns(project.group.toString(), project.name).any { it.matcher(scripts).find() }
-    }.collect { it.path }
-    (used + used.collectMany { dependencies[it] }).unique().sort()
-}
+apply(from: new File(initScriptDir, 'state/included-builds.gradle'))
+def includedBuildReach = gradle.ext.nitpickerIncludedBuildReach
 
 def moduleKeyOf = { Project project ->
     project == project.rootProject

@@ -288,9 +288,7 @@ describe('startMavenIndex', () => {
       {
         mavenRoot: root,
         ...{ reactor: [app], built: [app], checked: [app] },
-        unread: [
-          { coordinates: ':phone', basedir: path.join(root, 'phone'), requires: ['demo:app'] },
-        ],
+        unread: [{ coordinates: ':phone', requires: ['demo:app'] }],
       },
       environmentIn(root),
       engine,
@@ -319,7 +317,7 @@ describe('startMavenIndex', () => {
       {
         modules: [
           { id: 'app', needs: [] },
-          { id: 'phone', needs: ['app'] },
+          { id: 'unread::phone', needs: ['app'] },
         ],
         report: path.join(root, 'target/nitpicker', INDEX_REPORT),
       },

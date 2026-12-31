@@ -14,7 +14,6 @@ export type ScopeModule = {
   readonly sourceRoots?: readonly string[];
   readonly testSourceRoots?: readonly string[];
   readonly outsideSourceRoots?: readonly string[];
-  readonly resourceRoots?: readonly string[];
   readonly answered?:
     | { readonly sets: readonly SourceFolders[]; readonly otherSets: readonly SourceFolders[] }
     | undefined;
@@ -67,10 +66,9 @@ function graphOf(modules: readonly ScopeModule[], projectRoot: string): JavaModu
       ...(module.outsideSourceRoots ?? []),
       ...answeredFolders(module, 'sourceRoots'),
     ]),
-    resourceFolders: relative(module, [
-      ...(module.resourceRoots ?? []),
-      ...answeredFolders(module, 'resourceRoots'),
-    ]),
+    ...(module.answered === undefined
+      ? {}
+      : { resourceFolders: relative(module, answeredFolders(module, 'resourceRoots')) }),
     requires: module.requires.flatMap((coordinates) => {
       const dir = dirs.get(coordinates);
       return dir === undefined ? [] : [dir];

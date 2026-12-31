@@ -9,6 +9,7 @@ export type JavaModule = {
   readonly requires: readonly string[];
   /** The source folders of the module, which can lie in another module's folder. */
   readonly sourceFolders?: readonly string[];
+  /** Its resource folders; undefined when the build tool doesn't list every folder the module reads. */
   readonly resourceFolders?: readonly string[];
 };
 
@@ -46,7 +47,7 @@ function readersOf(file: string, modules: readonly JavaModule[]): readonly JavaM
   );
   const owner = ownerOf(file, modules);
   return owner === undefined
-    ? readers
+    ? readers.filter(({ resourceFolders }) => resourceFolders !== undefined)
     : [owner, ...readers, ...modules.filter((module) => reads(module.sourceFolders, file))];
 }
 

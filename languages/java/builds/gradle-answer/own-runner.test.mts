@@ -11,6 +11,7 @@ function answerOf(root: string, other: readonly string[] = []): GradleAnswer {
   const module = moduleOf(answeredModuleFields(root, { name: 'p', sets: [{ name: 'main' }] }));
   return {
     others: [],
+    unread: [],
     tools: {},
     modules: [
       {

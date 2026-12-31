@@ -34,7 +34,10 @@ export type OtherProject = Pick<
   AnsweredModule,
   'path' | 'directory' | 'buildDirectory' | 'requires'
 >;
+/** A project or included build with code that is not checked. What it uses counts as used. */
+export type UnreadProject = Pick<AnsweredModule, 'path' | 'requires'>;
 export type GradleAnswer = {
+  readonly unread: readonly UnreadProject[];
   readonly others: readonly OtherProject[];
   readonly modules: readonly AnsweredModule[];
   readonly tools: Record<string, string[]>;
@@ -114,23 +117,33 @@ export function moduleOf(value: unknown): AnsweredModule {
   };
 }
 
+function listIn(folder: string, name: string): readonly unknown[] {
+  return listOf(parseJson(readFileSync(path.join(folder, name), 'utf8')));
+}
+
+function projectOf(value: unknown): UnreadProject {
+  return {
+    path: textOf(fieldOf(value, 'path')),
+    requires: textsOf(fieldOf(value, 'requires')),
+  };
+}
+
 export function readAnswer(folder: string): GradleAnswer {
   const modules = path.join(folder, 'modules');
   if (!existsSync(modules)) {
     throw new Error('Gradle answered for no Java module: no project applies the java plugin');
   }
-  const others = parseJson(readFileSync(path.join(folder, 'other-projects.json'), 'utf8'));
   const tools = fieldsOf(parseJson(readFileSync(path.join(folder, 'tools.json'), 'utf8')));
   return {
     modules: readdirSync(modules)
       .toSorted()
       .map((file) => moduleOf(parseJson(readFileSync(path.join(modules, file), 'utf8')))),
-    others: listOf(others).map((other) => ({
-      path: textOf(fieldOf(other, 'path')),
+    others: listIn(folder, 'other-projects.json').map((other) => ({
+      ...projectOf(other),
       directory: textOf(fieldOf(other, 'directory')),
       buildDirectory: textOf(fieldOf(other, 'buildDirectory')),
-      requires: textsOf(fieldOf(other, 'requires')),
     })),
+    unread: listIn(folder, 'unread-projects.json').map(projectOf),
     tools: Object.fromEntries(Object.entries(tools).map(([name, jars]) => [name, textsOf(jars)])),
   };
 }

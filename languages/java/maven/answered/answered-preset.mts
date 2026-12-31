@@ -74,9 +74,7 @@ function prepared(
     modules,
     reactor,
     built: reactor,
-    unread: answer.others
-      .filter(({ directory }) => existsSync(path.join(directory, 'src')))
-      .map(unchecked),
+    unread: answer.unread.map(({ path: coordinates, requires }) => ({ coordinates, requires })),
     scope: { ...scope, reported: modules },
     kotlin: NO_KOTLIN,
     since: Date.now(),

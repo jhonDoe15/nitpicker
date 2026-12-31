@@ -43,9 +43,8 @@ function uncovered({ modules }: GradleAnswer): string | undefined {
   if (other !== undefined) {
     return `${other.path} holds classes of a language other than Java`;
   }
-  const second = modules.find(
-    ({ directory }, index) => modules.findIndex((module) => module.directory === directory) < index,
-  );
+  const firstIn = new Map(modules.toReversed().map((module) => [module.directory, module]));
+  const second = modules.find((module) => firstIn.get(module.directory) !== module);
   return second === undefined ? undefined : `${second.path} shares its folder with another project`;
 }
 
