@@ -3,10 +3,10 @@ import type { Unit } from '../jvm-types.mts';
 import { present } from '../tree/nodes.mts';
 import {
   decidedConditionFindings,
+  duplicateBranchFindings,
   integerSlipFindings,
   shorterConditionFindings,
 } from '../../../../../shared/rules/conditions/test-support/condition-findings.mts';
-import { duplicateBranchFindings } from '../../../../../shared/rules/branches/duplicate-branches.mts';
 import type { RuleFinding } from './engine-views.mts';
 import { javaParser, kotlinParser, type JvmParser } from './parse-jvm.mts';
 

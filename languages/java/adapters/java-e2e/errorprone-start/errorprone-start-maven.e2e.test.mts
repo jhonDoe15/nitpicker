@@ -30,7 +30,7 @@ const MAVEN_ENGINE_NOTICES = [
     'StructureMetrics',
   ),
   engineOffNotice(
-    'The rules about conditions and calculations (decided-condition, integer-slip, result-slip, shorter-condition)',
+    'The rules about conditions, branches and calculations (decided-condition, duplicate-branch, integer-slip, result-slip, shorter-condition)',
     'another solver',
   ),
   ...DESIGN_ENGINE_NOTICES,

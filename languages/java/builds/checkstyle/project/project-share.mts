@@ -32,10 +32,11 @@ type ProjectShare = {
   readonly engine: string;
   readonly checkstyle: string | undefined;
   readonly isSuppressed: RowTest;
+  readonly leftCount: number;
 };
 
 const FILTER = /(?:Filter|Holder)$/u;
-const JAVADOC = /Javadoc|Atclause|BlockTag|MissingDeprecated/u;
+const JAVADOC = /Javadoc|Atclause|BlockTag|MissingDeprecated|UnusedImports/u;
 const HARMLESS_SETTINGS: Readonly<Record<string, RegExp>> = {
   severity: /^(?:error|warning)$/u,
   haltOnException: /^(?:true|false)$/u,
@@ -120,5 +121,6 @@ export function projectShare({
             withModules(project, (module) => isFilter(module) || left.has(module)),
           ),
     isSuppressed,
+    leftCount: left.size,
   };
 }

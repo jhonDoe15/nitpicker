@@ -17,6 +17,8 @@ pub struct RawNode<'a> {
     #[serde(borrow)]
     text: Option<Cow<'a, str>>,
     #[serde(borrow)]
+    item: Option<Cow<'a, str>>,
+    #[serde(borrow)]
     literal: Option<Cow<'a, str>>,
     #[serde(borrow)]
     binding: Option<Cow<'a, str>>,
@@ -93,6 +95,7 @@ pub fn from_raw(raw: RawNode) -> Tree {
         children: raw.children.into_iter().map(from_raw).collect(),
         value: text(raw.value),
         text: text(raw.text),
+        item: text(raw.item),
         literal: raw.literal.as_deref().map(word),
         binding: raw.binding.as_deref().map(word),
         start: raw.start,

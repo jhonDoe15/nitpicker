@@ -52,6 +52,7 @@ pub struct TypeIndex {
     /// Per method name and number of parameters: the source classes that declare such an instance method.
     declaring: OnceLock<HashMap<(String, usize), Vec<String>>>,
     value_classes: OnceLock<Vec<String>>,
+    guava: OnceLock<bool>,
     /// The one read of the class files for the marks, the guards and the wildcard names; see `class_scan`.
     scan: OnceLock<class_scan::ClassScan>,
     /// The request's narrowing of `_ErrorProne` (`None`: every check): the scan reads wildcard names only for
@@ -1205,6 +1206,18 @@ impl TypeIndex {
     /// See `Marked::immutable_uses`.
     pub fn immutable_uses(&self) -> &HashSet<String> {
         &self.marked().immutable_uses
+    }
+
+    /// Whether the run holds any class of Guava.
+    pub fn holds_guava(&self) -> bool {
+        *self.guava.get_or_init(|| {
+            let guava = |name: &str| name.starts_with("com.google.common.");
+            self.classes.own.keys().any(|name| guava(name))
+                || self
+                    .classes
+                    .parts()
+                    .any(|(part, _)| part.classes.iter().any(|(name, _)| guava(name)))
+        })
     }
 
     /// See `Marked::immutable_interface`.

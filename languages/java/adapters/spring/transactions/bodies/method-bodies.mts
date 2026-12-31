@@ -1,3 +1,4 @@
+import { matchingClose } from '../../../../../../shared/source-text/brackets/matching-close.mts';
 import type { DelimiterEntry, MethodBody, MethodName } from '../transaction-types.mts';
 
 const ANNOTATIONS = /^\s*(?:@[\w.]+(?:\s*\((?:[^()]|\([^()]*\))*\))?\s*)*/u;
@@ -17,21 +18,8 @@ export function nameAfter(text: string, start: number): MethodName | undefined {
   return name === null ? undefined : { name: String(name[1]), offset: skipped + name.index, open };
 }
 
-function matchingClose(text: string, open: number, pair: string): number {
-  const [left, right] = pair;
-  let depth = 0;
-  for (const [index, character] of text.slice(open).split('').entries()) {
-    depth += character === left ? 1 : 0;
-    depth -= character === right ? 1 : 0;
-    if (depth === 0) {
-      return open + index;
-    }
-  }
-  return -1;
-}
-
 export function bodyOf(text: string, open: number): MethodBody {
-  const from = matchingClose(text, open, '()');
+  const from = matchingClose(text, open);
   const begin = from < 0 ? -1 : text.indexOf('{', from);
   if (begin < 0 || text.slice(from, begin).includes(';')) {
     return { begin: open, end: open };

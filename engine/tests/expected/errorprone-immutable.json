@@ -639,7 +639,8 @@
 "Class extends @Immutable type threadsafety.Super, but is not immutable: 'Test' has field 'x' of type 'threadsafety.Test<java.lang.Object>', 'Test' was instantiated with mutable type for 'U', 'Object' is mutable"
 ]
 ],
-"probe-captures": [
+"probe-array-reference": [],
+  "probe-captures": [
 [
 "Caps.java",
 38,

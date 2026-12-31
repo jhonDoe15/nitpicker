@@ -50,11 +50,7 @@ pub fn check(file: &SourceFile, width: Option<Width>, report: &mut Report) -> bo
     let Some(docs) = documentation(file, report) else {
         return false;
     };
-    let layout = Layout {
-        tree: &tree,
-        docs: &docs,
-        starts: line_starts(&file.text),
-    };
+    let layout = Layout::of(file, &tree, &docs);
     layout.tabs(report);
     layout.unused_imports(report);
     text::continuation::check(&docs, report);
@@ -95,7 +91,7 @@ fn documentation(file: &SourceFile, report: &mut Report) -> Option<Vec<(usize, J
 }
 
 pub struct Layout<'t, 'f> {
-    tree: &'t Tree<'f>,
+    pub tree: &'t Tree<'f>,
     /// The documentation comments of declarations: where each starts, and its tree.
     docs: &'t [(usize, JNode)],
     /// The byte offset each line starts at.
@@ -113,13 +109,18 @@ fn is_blank(c: char) -> bool {
     matches!(c, '\u{1c}'..='\u{1f}') || c.is_whitespace() && !matches!(c, '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}')
 }
 
-impl<'f> Layout<'_, 'f> {
+impl<'t, 'f> Layout<'t, 'f> {
+    pub fn of(file: &SourceFile, tree: &'t Tree<'f>, docs: &'t [(usize, JNode)]) -> Self {
+        let starts = line_starts(&file.text);
+        Layout { tree, docs, starts }
+    }
+
     /// The 0-based line of a byte offset.
     fn line(&self, at: usize) -> usize {
         self.starts.partition_point(|start| *start <= at) - 1
     }
 
-    fn line_of(&self, id: Id) -> usize {
+    pub fn line_of(&self, id: Id) -> usize {
         self.line(self.tree.token(id).start)
     }
 
@@ -154,6 +155,24 @@ impl<'f> Layout<'_, 'f> {
     /// Whether only blanks stand before an offset on its line.
     fn starts_line(&self, at: usize) -> bool {
         self.tree.text[self.starts[self.line(at)]..at].chars().all(is_blank)
+    }
+
+    pub fn has_modifier(&self, id: Id, kind: &str) -> bool {
+        let modifiers = self.tree.child(id, "MODIFIERS");
+        modifiers.is_some_and(|modifiers| self.tree.child(modifiers, kind).is_some())
+    }
+
+    /// The names of a `DOT` or `IDENT` token joined by dots; `None` when anything else stands between them.
+    pub fn dotted(&self, id: Id) -> Option<String> {
+        match (self.tree.kind(id), self.tree.children(id)) {
+            ("DOT", [qualifier, name, ..]) => Some(format!("{}.{}", self.dotted(*qualifier)?, self.dotted(*name)?)),
+            ("IDENT" | "STAR", _) => Some(self.tree.text(id).to_string()),
+            _ => None,
+        }
+    }
+
+    pub fn report_token(&self, id: Id, check: &str, message: &str, report: &mut Report) {
+        self.report(self.tree.token(id).start, check, message.to_string(), report);
     }
 
     fn report(&self, at: usize, check: &str, message: String, report: &mut Report) {

@@ -255,9 +255,16 @@ impl<'t> Visitor<'_, 't> {
     }
 
     pub fn statements(&mut self, statements: &[Node<'t>]) {
+        self.statements_after(statements, false);
+    }
+
+    /// The statements, the first of them on the line of what is before it when wanted.
+    pub fn statements_after(&mut self, statements: &[Node<'t>], is_first_inline: bool) {
         self.drop_semicolons();
         for (at, fragments) in Self::fragments(statements).into_iter().enumerate() {
-            self.builder.forced();
+            if at > 0 || !is_first_inline {
+                self.builder.forced();
+            }
             if at > 0 {
                 self.builder.blank(Blank::Preserve);
             }

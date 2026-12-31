@@ -756,7 +756,7 @@ impl<'a> Resolver<'a> {
         if class.package == self.scope.package {
             return true;
         }
-        if method.package_private {
+        if method.package_private || method.is_private {
             return false;
         }
         method.flags & crate::java::types::model::flag::PROTECTED == 0

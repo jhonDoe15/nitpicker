@@ -4,7 +4,7 @@ import { nitpickerRules } from '../../../index.mts';
 import { engineRule } from '../engine-rule.mts';
 
 /** One of our rules for a test with a linter of its own: it asks the engine about each file it is given. */
-export function askedRule(name: string, policy: Fields = {}): Rule.RuleModule {
+export function askedRule(name: string, policy: Fields = {}, project?: string): Rule.RuleModule {
   return {
     meta: nitpickerRules.rules[name]?.meta ?? {},
     create(context) {
@@ -13,7 +13,8 @@ export function askedRule(name: string, policy: Fields = {}): Rule.RuleModule {
       const tested = { code: sourceCode.text, filename, options };
       const tests = { valid: [tested], invalid: [] };
       const config = { languageOptions };
-      return engineRule({ name, config, tests, policy, offers: true, cwd }).create(context);
+      const run = { name, config, tests, policy, offers: true, cwd: project ?? cwd };
+      return engineRule(run).create(context);
     },
   };
 }

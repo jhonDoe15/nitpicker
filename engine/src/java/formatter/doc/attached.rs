@@ -22,6 +22,10 @@ impl Builder<'_, '_> {
                 .count();
             let closed = ops[at + 1..].iter().take_while(|op| matches!(op, Op::Close)).count();
             let (first, last) = (at - opened, at + closed + 1);
+            let last = match is_real && self.is_moved(token) && matches!(ops[..last - 1].last(), Some(Op::Break(_))) {
+                true => last - 2,
+                false => last,
+            };
             if is_real {
                 let comments = self.comments_before(token, before);
                 placed.extend(comments.into_iter().map(|op| (first, op)));
@@ -32,6 +36,15 @@ impl Builder<'_, '_> {
             }
         }
         placed
+    }
+
+    /// Whether the comments behind a `+` go before the break in front of it, as palantir-java-format does for those
+    /// that say that a string is not translated.
+    fn is_moved(&self, token: usize) -> bool {
+        let token = &self.input.tokens[token];
+        let says_so =
+            |tok: &usize| self.input.toks[*tok].kind == Kind::LineComment && self.input.of(*tok).contains("$NON-NLS");
+        self.is_palantir && self.input.of(token.tok) == "+" && token.after.iter().any(says_so)
     }
 
     pub fn comments_before(&mut self, token: usize, indent: Indent) -> Vec<Op> {
@@ -58,7 +71,7 @@ impl Builder<'_, '_> {
                 fill,
                 flat: "",
                 indent,
-                tag: None,
+                ..FORCED
             }));
             ops.push(Op::Tok(tok));
             if kind == Kind::LineComment || input.is_javadoc(tok) {

@@ -1,34 +1,11 @@
-use super::names;
-use crate::java::formatter::doc::{Fill, Indent, Tag, ZERO};
+use super::names::{self, array_base};
+use crate::java::formatter::doc::{AsLast, Break, FORCED, Fill, Indent, Manner, Op, Opening, Tag, ZERO};
 use crate::java::formatter::input::newlines;
 use crate::java::formatter::syntax::{Node, NodeKind};
 use crate::java::formatter::visit::Visitor;
 
-const LOG_METHODS: [&str; 16] = [
-    "at",
-    "atConfig",
-    "atDebug",
-    "atFine",
-    "atFiner",
-    "atFinest",
-    "atInfo",
-    "atMostEvery",
-    "atSevere",
-    "atWarning",
-    "every",
-    "log",
-    "logVarargs",
-    "perUnique",
-    "withCause",
-    "withStackTrace",
-];
-
-fn array_base<'n, 't>(mut node: &'n Node<'t>) -> &'n Node<'t> {
-    while let NodeKind::Index(array, _) = &node.kind {
-        node = array;
-    }
-    node
-}
+/// The last column at which palantir-java-format lets a call start on the line of its chain.
+const CHAIN_LIMIT: usize = 80;
 
 fn method_name<'t>(node: &Node<'t>) -> Option<&'t str> {
     match &node.kind {
@@ -50,7 +27,7 @@ impl<'t> Visitor<'_, 't> {
             ..
         }) = current
         {
-            if !LOG_METHODS.contains(name) {
+            if !names::is_log_method(name) {
                 return false;
             }
             current = on.as_deref();
@@ -91,9 +68,13 @@ impl<'t> Visitor<'_, 't> {
                 self.scan(head);
                 self.token(".");
             } else {
-                self.builder.open(self.plus(4));
+                let is_block =
+                    matches!(head.kind, NodeKind::Literal) && self.input.text[..head.end].ends_with("\"\"\"");
+                self.open_head(is_block);
                 self.scan(array_base(head));
-                self.builder.unified("");
+                if !(is_block && self.is_palantir) {
+                    self.builder.unified("");
+                }
                 needs_dot = true;
             }
             self.indices(head);
@@ -103,7 +84,9 @@ impl<'t> Visitor<'_, 't> {
             }
         }
         let is_call = |item: &&Node| matches!(item.kind, NodeKind::Call { .. });
-        let mut prefixes: Vec<usize> = names::type_prefix(&simple_names(&items)).into_iter().collect();
+        let mut prefixes: Vec<usize> = names::type_prefix(&names::simple_names(&items), self.is_palantir)
+            .into_iter()
+            .collect();
         let first_call = items.iter().position(|item| is_call(item));
         let skipped = usize::from(head.is_none());
         let calls = items.iter().skip(skipped).filter(|item| is_call(item)).count();
@@ -136,19 +119,49 @@ impl<'t> Visitor<'_, 't> {
         }
     }
 
+    fn open_head(&mut self, is_block: bool) {
+        let (manner, as_last) = match is_block {
+            true => (Manner::InlinePrefix { keeps_indent: false }, AsLast::Always),
+            false => (Manner::BreakLast { keeps_indent: true }, AsLast::Simple),
+        };
+        self.builder.open(Opening {
+            limit: Some(CHAIN_LIMIT),
+            is_complex: true,
+            ..Opening::new(self.plus(4), manner, as_last)
+        });
+    }
+
+    fn open_chain(&mut self, as_last: AsLast, is_complex: bool, keeps_first: bool) {
+        self.builder.open(Opening {
+            limit: Some(CHAIN_LIMIT),
+            is_complex,
+            keeps_first,
+            ..Opening::new(self.plus(4), Manner::BreakLast { keeps_indent: false }, as_last)
+        });
+    }
+
+    fn break_before(&mut self, item: &Node<'t>, fill: Fill, tag: Option<Tag>) {
+        self.builder.add(Op::Break(Break {
+            fill,
+            tag,
+            is_limited: method_name(array_base(item)).is_some(),
+            ..FORCED
+        }));
+    }
+
     /// A chain that breaks before each dot.
     fn regular(&mut self, items: &[&Node<'t>], has_head: bool) {
         let has_more = items.len() > 1;
         let mut needs_dot = has_head;
         if !has_head {
-            self.builder.open(self.plus(4));
+            self.open_chain(AsLast::Simple, has_more, false);
         }
         let least = usize::try_from(self.unit * 4).unwrap_or(4);
         let mut length = if has_head { least } else { 0 };
         for item in items {
             if needs_dot {
                 if length > least {
-                    self.builder.unified("");
+                    self.break_before(item, Fill::Unified, None);
                 }
                 self.token(".");
                 length += 1;
@@ -198,7 +211,9 @@ impl<'t> Visitor<'_, 't> {
     /// A chain whose first items, up to each of the prefixes, stay together.
     fn prefixed(&mut self, items: &[&Node<'t>], needs_dot: bool, prefixes: &[usize], fill: Fill) {
         let has_more = prefixes.last().is_some_and(|last| *last + 1 < items.len());
-        self.builder.open(self.plus(4));
+        let has_calls = items.iter().any(|item| method_name(item).is_some());
+        let as_last = if has_calls { AsLast::Simple } else { AsLast::Inner };
+        self.open_chain(as_last, has_more, true);
         for _ in prefixes {
             self.builder.open(ZERO);
         }
@@ -211,7 +226,7 @@ impl<'t> Visitor<'_, 't> {
             if at > 0 || needs_dot {
                 let is_inside = open.peek().is_some_and(|prefix| at <= *prefix);
                 let fill = if is_inside { fill } else { Fill::Unified };
-                self.builder.tagged_break(fill, "", name_tag);
+                self.break_before(item, fill, Some(name_tag));
                 self.token(".");
             }
             let tag = self.builder.tag();
@@ -247,7 +262,9 @@ impl<'t> Visitor<'_, 't> {
 
     fn call_arguments(&mut self, item: &Node<'t>, tag: Tag, indent: Indent) {
         if let NodeKind::Call { arguments, .. } = &array_base(item).kind {
-            self.builder.open(self.plus_if(tag));
+            let manner = Manner::BreakLast { keeps_indent: true };
+            self.builder
+                .open(Opening::new(self.plus_if(tag), manner, AsLast::Inner));
             self.arguments(arguments, indent);
             self.builder.close();
         }
@@ -273,21 +290,4 @@ impl<'t> Visitor<'_, 't> {
         }
         self.builder.close();
     }
-}
-
-/// The names in a chain up to its first call or array element.
-fn simple_names<'t>(items: &[&Node<'t>]) -> Vec<&'t str> {
-    let mut names = Vec::new();
-    for item in items {
-        let base = array_base(item);
-        let is_last = !matches!(item.kind, NodeKind::Select(..) | NodeKind::Identifier(_));
-        match &base.kind {
-            NodeKind::Select(_, name) | NodeKind::Identifier(name) | NodeKind::Call { name, .. } => names.push(*name),
-            _ => break,
-        }
-        if is_last {
-            break;
-        }
-    }
-    names
 }

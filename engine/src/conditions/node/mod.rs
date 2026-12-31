@@ -1,5 +1,6 @@
 //! The tree the condition rules read: the language-neutral tree of a unit, with what they learn about its values.
 //! Nodes are told apart by where they are, as the rules ask about places and not about texts.
+pub mod neutral;
 pub mod raw;
 
 use crate::typescript::rules::logic_terms::{NamedTest, ValueModel};
@@ -23,6 +24,7 @@ pub struct Node {
     pub children: Vec<Tree>,
     pub value: Option<Text>,
     pub text: Option<Text>,
+    pub item: Option<Text>,
     pub literal: Option<&'static str>,
     pub binding: Option<&'static str>,
     pub start: Option<i64>,

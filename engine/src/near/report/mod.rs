@@ -10,8 +10,8 @@ pub(crate) use given::{Read, report_of};
 
 use crate::near::findings::{Finding, Prepared, RawUnit, found_in, input_problem, parsed, prepared, whole_match};
 use crate::near::judge::meaning::same_meaning;
-use crate::near::text::mapped_surrogates;
-use crate::near::tree::{Tree, compare_text, json_text, make, pre_order, text as text_of};
+use crate::near::text::{list_names, mapped_surrogates};
+use crate::near::tree::{Tree, compare_text, json_text, make, text as text_of};
 use rayon::prelude::*;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -102,19 +102,6 @@ pub(super) struct Report {
     pub(super) other: String,
     pub(super) difference: String,
     pub(super) fix: String,
-}
-
-pub(super) fn nodes(tree: &Tree) -> Vec<&Tree> {
-    let mut found = Vec::new();
-    pre_order(tree, &mut found);
-    found
-}
-
-pub(super) fn list_names(names: &[String]) -> String {
-    match names.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-        _ => names.concat(),
-    }
 }
 
 fn matched<'u>(finding: Finding, units: &HashMap<&str, &'u Unit>) -> Match<'u> {

@@ -120,14 +120,16 @@ A module that another module of the build uses may have callers that are not see
 
 When the engine is off or fails, the run says that these rules did not run and reports nothing for them.
 
-## google-java-format (`engine/src/java/formatter/`)
+## google-java-format and palantir-java-format (`engine/src/java/formatter/`)
 
-`nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp] [--formatter-jdk <n>]
-[--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]` says which Java files google-java-format 1.35.0
-would write in another way: their paths, one a line in the order of the list, as the original prints them with
-`--dry-run`. `--replace` writes the files as well. Releases 1.28.0 to 1.34.1 format 12,139 files of open-source libraries
-exactly like 1.35.0, and 1.24.0 and 1.36.0 and later do not, so those nine versions are the ones the engine answers for
-(`languages/java/builds/format/engine-formatter.json`).
+`nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp | --palantir]
+[--formatter-jdk <n>] [--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]` says which Java files
+google-java-format 1.35.0, or with `--palantir` palantir-java-format 2.90.0, would write in another way: their paths, one
+a line in the order of the list, as the original prints them with `--dry-run`. `--replace` writes the files as well.
+google-java-format's releases 1.28.0 to 1.34.1 format 12,139 files of open-source libraries
+exactly like 1.35.0, and 1.24.0 and 1.36.0 and later do not, so those nine versions are the ones the engine answers for.
+palantir-java-format 2.89.0 writes what 2.90.0 does; 2.88.0 and older place some lambdas differently, and 2.91.0 and newer
+keep `///` comments as they are. `languages/java/builds/format/engine-formatter.json` lists the versions of each style.
 
 **A file is answered only when the answer is certain.** Every step gives nothing for a file it does not fully read, and
 the path then goes to `--left`, for the original to judge. Nothing in the engine reports an unreadable file: the original
@@ -140,6 +142,8 @@ does, with javac's message. Left are:
 - a file that is not UTF-8;
 - Javadoc with something the port cannot tell for certain (`javadoc::is_ambiguous`);
 - a file with more nesting than the parser follows;
+- a modifier list out of order with a line break behind a `/* name= */` comment in it, where the original fails;
+- a comment behind a last `};`, where the original adds a line;
 - a long string where the original fails on its own result. Known upstream bugs: it takes the `\t` in `\\t` for a tab and
   may break the line between the two backslashes, and it splits a literal that is an operand of another operator
   (`(Object) "long"`), sees that this changes the code, and gives up.
@@ -149,8 +153,25 @@ comments and blank lines around them, `syntax/` parses, `visit/` turns each cons
 levels, `doc/` chooses the breaks that fit and writes the text, `javadoc/` formats doc comments, `imports/` removes unused
 imports and orders the others, and `strings/` wraps long strings and indents text blocks, which lays the file out again.
 
+**palantir-java-format** started as a copy of google-java-format, so both share all steps, and `Options::is_palantir` picks
+where they differ:
+
+- **Breaks.** google-java-format breaks a level as soon as it does not fit. palantir-java-format tries, for a level that
+  does not fit, whether its last part can stay on the line while only what is inside it breaks, and keeps the better
+  result. `doc/explore/` holds this search: `Opening` says what a level may do, and `Slots` records what an attempt changed
+  so that it can be taken back.
+- **Constructs.** `visit/` gives other levels to method chains, lambdas, `switch` rules, annotations and records.
+- **Text.** The width is 120 columns and Javadoc is not formatted, a `/***` comment counts as Javadoc, `$NON-NLS-1$`
+  comments stay behind their line, and long strings are wrapped only when one is too long; the file is then laid out again.
+- **Left.** Besides the files above: a class without a declaration around it, a `_` pattern, a `;` alone in a class body or
+  right behind an import, a sign in front of a negative literal, a tab or form feed behind the last token, and a rewritten
+  string in the label of a `case … : { … }`. The original fails on most of these, and writes the others in a way the port
+  does not follow. A file whose levels lie so deep in each other that trying all ways takes too long (`MOST_LEVELS`) is
+  left too: about ten lambdas in each other's calls, where the original needs seconds as well.
+
 `engine/tests/java_format.rs` compares the command with files that the original wrote. To renew them, run google-java-format
-1.35.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace`, with and without the flags named there.
+1.35.0 and palantir-java-format 2.90.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace` and the
+flags named there.
 
 ## Inline suppressions (`engine/src/java/suppressions/`)
 
@@ -165,7 +186,7 @@ When the engine is off or fails, the run says that this check did not run and re
 
 ## Checkstyle checks (`engine/src/java/checkstyle/`)
 
-Rule `Checkstyle` answers the checks of the Google configuration that stay on for formatted code, and of `rules/checkstyle-*.xml`. Rules `CheckstyleLayout2`, `CheckstyleLayout4` and `CheckstyleLayout` answer the 13 layout checks that `java.formatter: none` adds: with `Indentation` at two or four spaces, and without it for files indented with tabs. `checkstyleShare` (`languages/java/builds/checkstyle/checkstyle-share.mts`) picks the rules by comparing the configuration with the ones nitpicker writes, and drops the rows of checks the configuration does not hold. A file the engine cannot read the way Checkstyle does gets one row of rule `CheckstyleUnparsed` and goes to Checkstyle.
+Rule `Checkstyle` answers the checks of the Google configuration that stay on for formatted code, and of `rules/checkstyle-*.xml`. Rules `CheckstyleLayout2`, `CheckstyleLayout4` and `CheckstyleLayout` answer the 13 layout checks that `java.formatter: none` adds: with `Indentation` at two or four spaces, and without it for files indented with tabs. `checkstyleShare` (`languages/java/builds/checkstyle/checkstyle-share.mts`) picks the rules by comparing the configuration with the ones nitpicker writes, and drops the rows of checks the configuration does not hold. Rule `CheckstyleAdded` (`added/`) answers eight checks that projects add in a configuration of their own, only as they run without properties: `RedundantImport`, `IllegalImport`, `EqualsHashCode`, `SimplifyBooleanExpression`, `SimplifyBooleanReturn`, `EmptyStatement`, `LocalFinalVariableName` and `RedundantModifier`. For such a project `checkstyleShare` takes the rules that leave Checkstyle the fewest modules, and Checkstyle does not start when none is left. `UnusedImports` and the Javadoc modules go to Checkstyle together when a Javadoc module, or a class of the project's own, is left. A file the engine cannot read the way Checkstyle does gets one row of rule `CheckstyleUnparsed` and goes to Checkstyle.
 
 Checkstyle is LGPL, so the checks are written from its documentation and from what it prints and reports, never from its source.
 
@@ -177,3 +198,5 @@ Checkstyle is LGPL, so the checks are written from its documentation and from wh
 A file that starts with a byte order mark is not sent to the engine: Checkstyle cannot parse it and reports only its tabs. It goes to Checkstyle when it holds a tab and the configuration checks tabs, and has no findings otherwise.
 
 **Known differences (#7252).** On about 12,800 copies of modern Java with one random edit each, about 40 of 250,000 findings differ, all on code split, joined or commented where nobody does by hand. On unchanged projects (jsoup, Commons Lang, Guava, Kafka and Spring Boot, at both widths) every finding is the same.
+
+**Known upstream bugs.** Checkstyle stops with an exception, and reports nothing else for the file, when `RedundantImport` reads `import Name;`, an import of a type without a package, and when `RedundantModifier` reads the constructor of a `public` class declared directly in the body of an anonymous class. The engine goes on, and takes the latter as a constructor nobody outside can call. `UnusedImports` names an import with a comment inside by the comment (`java.util./*.`); the engine names the type.

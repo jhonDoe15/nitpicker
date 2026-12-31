@@ -1,10 +1,10 @@
 import type { ESLint } from 'eslint';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { policyPlugin } from '../registry/policy-plugins.mts';
 
 type Plugin = ESLint.Plugin;
 type Loader = (ruleNames: readonly string[]) => Plugin | Promise<Plugin>;
+type LoadedPlugin = { readonly namespace: string; readonly plugin: Plugin | undefined };
 type ReactPlugin = keyof typeof import('../react/react-plugins.mts').reactPlugins;
 
 function reactPlugin(name: ReactPlugin): Loader {
@@ -20,7 +20,7 @@ async function browserTestPlugins() {
 
 const JEST_PLUGIN = 'eslint-plugin-jest';
 const PLUGINS: ReadonlyMap<string, Loader> = new Map<string, Loader>([
-  ['nitpicker', () => nitpickerRules],
+  ['nitpicker', async () => (await import('../../eslint-plugin/index.mts')).nitpickerRules],
   ['@typescript-eslint', () => policyPlugin('typescript-eslint')],
   ['vitest', () => policyPlugin('@vitest/eslint-plugin')],
   ['jest', () => policyPlugin(JEST_PLUGIN)],
@@ -70,14 +70,18 @@ export async function policyPluginsOf(
   ruleIds: Iterable<string>,
 ): Promise<ReadonlyMap<string, Plugin>> {
   const names = Map.groupBy(new Set(ruleIds), (ruleId) => splitRuleId(ruleId)[0]);
-  const loaded = await Promise.all(
-    [...names].map(async ([namespace, ids]) => ({
-      namespace,
-      plugin: await namespacePlugin(
+  const loaded = await [...names].reduce<Promise<readonly LoadedPlugin[]>>(
+    async (earlier, [namespace, ids]) => [
+      ...(await earlier),
+      {
         namespace,
-        ids.map((ruleId) => splitRuleId(ruleId)[1]),
-      ),
-    })),
+        plugin: await namespacePlugin(
+          namespace,
+          ids.map((ruleId) => splitRuleId(ruleId)[1]),
+        ),
+      },
+    ],
+    Promise.resolve([]),
   );
   return new Map(
     loaded.flatMap(({ namespace, plugin }) =>

@@ -156,6 +156,7 @@ fn root_assignable<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, S
         return None;
     }
     match context.resolver.receiver(current)? {
+        Receiver::Value(kind) if never_takes(context, &kind, call) => None,
         Receiver::Value(kind) => Some((
             current,
             context.text(current).to_string(),
@@ -163,6 +164,21 @@ fn root_assignable<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, S
         )),
         Receiver::Static(_) => None,
     }
+}
+
+/// Whether the class the called method declares to return is known not to go into the receiver's class, whatever the
+/// type arguments. Asked before what is written for the receiver, which may take inference the engine does not model.
+/// A method returning a type variable is left to the full comparison: the variable may stand for the receiver's type.
+fn never_takes(context: &Context, receiver: &Type, call: Node) -> bool {
+    let index = context.resolver.index;
+    let returned = context
+        .resolver
+        .resolve_call(call)
+        .map(|resolved| resolved.method.generic_returns.clone());
+    let (Type::Class(to, _), Some(Type::Class(from, _))) = (receiver, returned) else {
+        return false;
+    };
+    index.has(to) && index.complete(&from) && !index.is_subtype(&from, to)
 }
 
 /// Assignability that also compares type arguments: `Future<Void>` does not go into a `Future<String>`.

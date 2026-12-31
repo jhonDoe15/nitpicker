@@ -9,7 +9,7 @@ import { argumentFileToken } from '../builds/javac/javac-options.mts';
 import { withCompileErrors } from '../builds/compile-errors/compile-findings.mts';
 import { explainedError } from '../../../shared/messages/troubleshooting.mts';
 import { mavenBudget } from '../adapters/gradle-wrapper/gradle-budget.mts';
-import { describeProcessEnd } from '../../../shared/processes/process-failure.mts';
+import { describeProcessEnd, wasInterrupted } from '../../../shared/processes/process-failure.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import type { JavaSpawn, SpawnResult } from '../adapters/typed/java-values.mts';
 import { floorOf } from '../../../shared/support/versions.mts';
@@ -162,8 +162,11 @@ export function runMaven({
     if (undelivered !== undefined) {
       throw explainedError(undelivered);
     }
+    const failure = new Error(mavenFailureMessage(result, projectRoot, output));
     throw withCompileErrors(
-      new Error(mavenFailureMessage(result, projectRoot, output)),
+      wasInterrupted(result)
+        ? Object.defineProperty(failure, 'interrupted', { value: true })
+        : failure,
       output,
       projectRoot,
     );
