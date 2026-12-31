@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
-import { fieldOf } from '../../../shared/values/readers.mts';
 
 type StoredFile = { readonly oid: string; readonly size: number };
 
@@ -17,11 +16,8 @@ function bytesOf(file: string, size: number): Buffer | undefined {
   try {
     const stats = statSync(file, { throwIfNoEntry: false });
     return stats?.isFile() === true && stats.size === size ? readFileSync(file) : undefined;
-  } catch (error) {
-    if (fieldOf(error, 'code') !== undefined) {
-      return undefined;
-    }
-    throw error;
+  } catch {
+    return undefined;
   }
 }
 

@@ -102,6 +102,19 @@ describe('the files of a commit', () => {
     },
   );
 
+  it('are compared by the longer ids of a SHA-256 repository', () => {
+    const root = path.join(temporaryRoot('nitpicker-sha256-'), 'project');
+    writeFiles(root, { 'kept.txt': 'kept' });
+    fixtureGit(root, ['init', '--quiet', '--object-format=sha256']);
+    commit(root, 'first');
+    const ref = headCommit(root);
+    const questions = tracedGit(temporaryRoot, /built-in: git cat-file/u);
+
+    const texts = commitSource({ ...ref, projectRoot: ref.repositoryRoot }).readMany(['kept.txt']);
+
+    expect([texts, questions()]).toEqual([new Map([['kept.txt', 'kept']]), []]);
+  });
+
   it('ask git for no text that the working tree still holds', () => {
     const { repositoryRoot, commitSha } = changedAfterCommit();
     const questions = tracedGit(temporaryRoot, /built-in: git cat-file/u);

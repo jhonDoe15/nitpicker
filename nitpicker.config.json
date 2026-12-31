@@ -119,6 +119,11 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["core/conventions/snapshot/unchanged-text.mts"],
+      "reason": "A checked-out file that cannot be read is read from Git instead, which reports its own failures."
+    },
+    {
       "rule": "nitpicker/no-weak-hash",
       "paths": ["core/conventions/snapshot/unchanged-text.mts"],
       "reason": "Git names the files of a SHA-1 repository by this hash; it only tells whether a checked-out file still is the committed one."
