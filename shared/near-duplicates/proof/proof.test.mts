@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { judgedPairs } from '../test-support/prove.mts';
-import { present, tripleOf } from '../tree/nodes.mts';
-import type { TreeNode } from '../tree/tree-types.mts';
+import { present } from '../tree/nodes.mts';
 import { javascriptUnits } from '../test-support/javascript.mts';
 import { inlinedTrees } from './inline.mts';
 

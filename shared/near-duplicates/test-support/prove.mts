@@ -1,14 +1,14 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { findEngine } from '../../engine/engine-binary.mts';
+import { engineEnvironment } from '../../engine/engine-environment.config.mts';
 import { readEngineLinesSync } from '../../engine/engine-rows.mts';
 import { runEngineSync } from '../../engine/engine-run.mts';
 import { writeLines } from '../../filesystem.mts';
 import { runTemporaryFolder } from '../../processes/run-folder/run-folder.mts';
 import type { NearFinding } from '../../rules/near-duplicates/near-types.mts';
-import { compareText } from '../tree/keys.mts';
 import { present } from '../tree/nodes.mts';
-import type { NearUnit, TreeNode } from '../tree/tree-types.mts';
+import type { NearUnit } from '../tree/tree-types.mts';
 import { javascriptUnits } from './javascript.mts';
 
 type SourceOptions = { readonly file?: string; readonly commutes?: true };
@@ -17,7 +17,7 @@ const parseFinding: (text: string) => NearFinding = JSON.parse;
 
 /** Every pair the engine judges a copy among the units, before the rules leave any out. */
 export function judgedPairs(units: readonly NearUnit[]): NearFinding[] {
-  const binary = present(findEngine(process.env));
+  const binary = present(findEngine(engineEnvironment()));
   const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-judged-'));
   try {
     const input = path.join(folder, 'units.jsonl');
@@ -50,20 +50,4 @@ export function provedSource(source: string, options?: SourceOptions): NearFindi
 
 export function verdictOf(source: string, options?: SourceOptions): string | undefined {
   return proveSource(source, options)?.verdict;
-}
-
-function label(node: TreeNode): string {
-  return node.text ?? node.value ?? node.kind;
-}
-
-export function holeSummary(finding: NearFinding): {
-  kind: string;
-  deferred: boolean;
-  values: string[];
-}[] {
-  return finding.parameters.map(({ kind, deferred, a, b }) => ({
-    kind,
-    deferred,
-    values: [label(a), label(b)].toSorted(compareText),
-  }));
 }

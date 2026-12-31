@@ -181,7 +181,3 @@ export function continuesLoop(body: TreeNode): boolean {
     ({ node, loops }) => node.kind === 'continue' && (node.value !== undefined || loops === 0),
   );
 }
-
-export function holdsJump(node: TreeNode): boolean {
-  return contains(node, isJump, (current) => current.kind === 'lambda');
-}

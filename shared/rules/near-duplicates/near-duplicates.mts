@@ -28,7 +28,6 @@ function sides(finding: NearFinding, units: ReadonlyMap<string, FactUnit>): Near
   return [present(first).unit, present(second).unit];
 }
 
-/** The kept pairs, and a note when the engine did not judge them, which a fix has no other way to say. */
 export function nearDuplicateMatches(
   units: readonly FactUnit[],
   { isExcepted, exactCopies }: MatchOptions,

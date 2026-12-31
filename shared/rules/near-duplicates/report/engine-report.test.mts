@@ -5,6 +5,7 @@ import { javascriptUnits } from '../../../near-duplicates/test-support/javascrip
 import type { FactUnit } from '../../facts/typed/fact-types.mts';
 import { nearDuplicateFindings, nearDuplicateMatches } from '../near-duplicates.mts';
 import { make } from '../../../near-duplicates/tree/nodes.mts';
+import type { TreeNode } from '../../../near-duplicates/tree/tree-types.mts';
 
 const context = { analyzerName: 'reuse', isExcepted: () => false };
 const NOT_RUN = 'The near-duplicate check did not run';
@@ -84,10 +85,10 @@ describe('near-duplicate without a working engine', () => {
 
   it('judges functions whose trees are too deep for JSON.stringify', () => {
     const value = () => make('name', [], { binding: 'bound', value: 'a', text: 'a' });
-    let chain = value();
-    for (let added = 0; added < 20_000; added += 1) {
-      chain = make('binary', [chain, value()], { value: '+' });
-    }
+    const chain = Array.from({ length: 20_000 }, value).reduce<TreeNode>(
+      (left, right) => make('binary', [left, right], { value: '+' }),
+      value(),
+    );
     const body = make('block', [make('return', [chain])]);
     const tree = make('function', [make('type'), make('block'), body]);
     const deep = ['left', 'right'].map((name) => ({

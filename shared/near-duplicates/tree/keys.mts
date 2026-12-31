@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { depthFirst } from '../../traversal.mts';
 import { isBound, present } from './nodes.mts';
-import type { KeyCache, KeyMode, TreeNode } from './tree-types.mts';
+import type { KeyMode, TreeNode } from './tree-types.mts';
 
 export const KEY_MODES = Object.freeze({
   exact: Object.freeze<KeyMode>({ bound: 'number', values: true }),
@@ -62,19 +62,6 @@ export function keyOf(root: TreeNode, mode: KeyMode = KEY_MODES.exact): string {
     parts.push(isClose(item) ? ')' : `(${label(item, mode, numbers)}`);
   }
   return parts.join('');
-}
-
-export function createKeyCache(): KeyCache {
-  const caches = new Map(
-    Object.values(KEY_MODES).map((mode) => [mode, new WeakMap<TreeNode, string>()]),
-  );
-  return function cachedKey(node, mode) {
-    const cache = present(caches.get(mode));
-    if (!cache.has(node)) {
-      cache.set(node, keyOf(node, mode));
-    }
-    return present(cache.get(node));
-  };
 }
 
 export function shapeMode(parameters: ReadonlyMap<string, number>): KeyMode {

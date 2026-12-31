@@ -112,10 +112,6 @@ export function isBound<Node extends TreeNode>(node: Node | undefined): node is 
   return node?.kind === 'name' && node.binding === 'bound';
 }
 
-export function isTypeSlot(node: TreeNode, index: number): boolean {
-  return TYPE_SLOTS[node.kind] === index;
-}
-
 export function isSwitch(node: TreeNode): boolean {
   return node.kind === 'statement' && node.value === 'switch';
 }
@@ -217,8 +213,4 @@ export function sameTree(left: TreeNode, right: TreeNode): boolean {
 
 export function sizeOf(root: TreeNode): number {
   return levelOrder(root).filter((node) => node.kind !== 'none').length;
-}
-
-export function blocksOf(root: TreeNode): TreeNode[] {
-  return nodesOf(root).filter((node) => node.kind === 'block');
 }

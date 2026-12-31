@@ -3,7 +3,7 @@ import { addToGroup } from '../../lists/lists.mts';
 import { TROUBLESHOOTING_ANCHORS, withTroubleshooting } from '../../messages/troubleshooting.mts';
 import { listedUpTo } from '../../text-order/listed-up-to.mts';
 
-export type RuleCrash = {
+type RuleCrash = {
   readonly rule: string;
   readonly file: string;
   readonly subject?: string;
@@ -36,7 +36,7 @@ function crashMessage(crashes: readonly [RuleCrash, ...RuleCrash[]]): string {
   );
 }
 
-export function crashFindings(crashes: readonly RuleCrash[], analyzerName: string): Finding[] {
+function crashFindings(crashes: readonly RuleCrash[], analyzerName: string): Finding[] {
   const groups = new Map<string, [RuleCrash, ...RuleCrash[]]>();
   for (const crash of crashes) {
     addToGroup(groups, `${crash.rule}\0${crash.file}`, crash);

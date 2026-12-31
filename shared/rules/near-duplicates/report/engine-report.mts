@@ -109,7 +109,6 @@ function engineBinary(environment: Environment): string | undefined {
   return binary;
 }
 
-/** The answer of one run over the units, none with a notice when the engine could not give it. */
 function reportedOn<Line>(
   units: readonly FactUnit[],
   lines: () => readonly string[],
@@ -137,7 +136,6 @@ function findingsOf(lines: readonly Line[], analyzerName: string): Finding[] {
   return lines.map((line) => reuseFinding(analyzerName, { key: 'nearDuplicate', ...line }));
 }
 
-/** The findings of report lines that an engine run has already written, such as `typescript-functions`. */
 export function answeredReport(lines: readonly Line[], analyzerName: string): Finding[] {
   return isSwitchedOn(engineEnvironment()) ? findingsOf(lines, analyzerName) : [];
 }
