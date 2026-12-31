@@ -813,9 +813,7 @@ allprojects {
         }
         def nitpickerCheckstyleConfig = layout.buildDirectory.file('nitpicker-checkstyle/checkstyle.xml')
         def projectCheckstyleConfig = nitpickerArgument('nitpicker.checkstyle.projectConfig')
-        def mergedCheckstyleConfig = nitpickerArgument('nitpicker.checkstyle.mergedConfig')
-        def exportedCheckstyleConfig = nitpickerArgument('nitpicker.checkstyle.exportConfig')
-        def hasProjectCheckstyle = projectCheckstyleConfig && mergedCheckstyleConfig
+        def projectCheckstyleWins = nitpickerArgument('nitpicker.checkstyle.projectWins') != 'false'
         def checkstyleSuppressions = new File(initScriptDir, [none: 'checkstyle-suppressions-unformatted.xml',
             spring: 'checkstyle-suppressions-spring.xml'][javaStyle] ?: 'checkstyle-suppressions.xml')
         def checkstyleJar = configurations.nitpickerCheckstyle
@@ -826,11 +824,12 @@ allprojects {
             inputs.files(checkstyleJar)
             inputs.property('javaStyle', javaStyle)
             inputs.property('javaIndentation', javaIndentation)
+            inputs.property('projectCheckstyle', projectCheckstyleConfig ?: '')
             outputs.file(nitpickerCheckstyleConfig)
-            if (exportedCheckstyleConfig) {
+            if (projectCheckstyleConfig) {
                 outputs.upToDateWhen { false }
             }
-            onlyIf { exportedCheckstyleConfig != null || !javaFiles().isEmpty() }
+            onlyIf { projectCheckstyleConfig != null || !javaFiles().isEmpty() }
             doLast {
                 def target = nitpickerCheckstyleConfig.get().asFile
                 target.parentFile.mkdirs()
@@ -844,6 +843,8 @@ allprojects {
                         output: new File(directory, 'checkstyle.xml').absolutePath,
                         javaStyle: javaStyle,
                         indentation: javaIndentation,
+                        project: projectCheckstyleConfig,
+                        projectWins: projectCheckstyleWins,
                     ])
                     writeRules('checkstyle-config', plan)
                     directory
@@ -858,14 +859,6 @@ allprojects {
                     }
                 } else {
                     writeIn(target.parentFile)
-                }
-                def text = target.text
-                if (exportedCheckstyleConfig) {
-                    // Node lays the project's modules over this file (languages/java/adapters/tool-config/checkstyle)
-                    // before the second run and passes the result as nitpicker.checkstyle.mergedConfig.
-                    def exported = new File(exportedCheckstyleConfig.toString())
-                    exported.parentFile.mkdirs()
-                    exported.text = text
                 }
             }
         }
@@ -902,7 +895,7 @@ allprojects {
                 leftConfig: leftConfig.absolutePath,
                 version: pinned.checkstyle,
                 suppressions: checkstyleSuppressions.absolutePath,
-                configFolder: hasProjectCheckstyle ? new File(projectCheckstyleConfig.toString()).absoluteFile.parent : '',
+                configFolder: projectCheckstyleConfig ? new File(projectCheckstyleConfig).absoluteFile.parent : '',
             ])
             Collections.synchronizedMap([plan: plan, enginePlan: enginePlan, output: output, sources: sources,
                 left: left, leftConfig: leftConfig, engineReport: engineReport])
@@ -990,11 +983,11 @@ allprojects {
                 outputs.doNotCacheIf('its report names files by absolute path, and the guard rules are written while it runs') { true }
                 dependsOn writeCheckstyleConfig
                 checkstyleClasspath = configurations.nitpickerCheckstyle
-                configFile = (mergedCheckstyleConfig ? new File(mergedCheckstyleConfig.toString()) : nitpickerCheckstyleConfig.get().asFile)
-                if (hasProjectCheckstyle) {
+                configFile = nitpickerCheckstyleConfig.get().asFile
+                if (projectCheckstyleConfig) {
                     // ${config_loc} in the project's config (its suppressions file, for one) is read from the head
                     // checkout that holds the policy, as the Maven build does, also when this run is the base snapshot.
-                    configDirectory = layout.dir(providers.provider { new File(projectCheckstyleConfig.toString()).parentFile })
+                    configDirectory = layout.dir(providers.provider { new File(projectCheckstyleConfig).parentFile })
                 }
                 configProperties = ['org.checkstyle.google.suppressionfilter.config': checkstyleSuppressions.absolutePath]
                 task.ext.nitpickerBaseConfig = configFile

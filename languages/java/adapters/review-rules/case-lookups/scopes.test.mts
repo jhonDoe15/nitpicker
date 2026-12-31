@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { parseSource } from '../max-value-sums/source/source-file.mts';
-import { caseLookupRule, findCaseLookups } from './case-lookups.mts';
+import { CASE_LOOKUP_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import { wholeFileRunners } from '../test-support/source-runners.mts';
+import { caseLookupRule } from './case-lookups.mts';
+
+const run = wholeFileRunners(CASE_LOOKUP_RULE, 'Names');
 
 function found(body: string) {
   const text =
     `class Names {\n  boolean use(java.util.Set<String> other, String key) {\n` +
     `${body}\n  }\n}\n`;
-  return findCaseLookups(parseSource(text, { file: 'Names.java', kotlin: false })).map(
-    ({ kind }) => kind,
-  );
+  return run.java(text);
 }
 
 describe('a normalized key looked up in a collection of unknown contents', () => {
@@ -31,14 +32,14 @@ describe('a raw key looked up after calls that do not fill the collection', () =
 
 describe('the advice for a lookup', () => {
   it('names the Kotlin form for stored values and both sides for a raw key', () => {
-    const item = { line: 1, symbol: 'contains', key: 'k', collection: 'names', casing: 'lower' };
+    const item = { collection: 'names', casing: 'lower' };
     expect(caseLookupRule.message({ ...item, kind: 'original' }, true)).toBe(
       'The key is lower-cased but `names` holds values in their original case, so any value ' +
         'that is not already lower-case never matches. Normalize both sides where the ' +
         'collection is built (`value.lowercase()`), use a case-insensitive collection, or ' +
         'compare with `equalsIgnoreCase`.',
     );
-    expect(caseLookupRule.message({ ...item, kind: 'raw', name: 'id' }, false)).toBe(
+    expect(caseLookupRule.message({ ...item, kind: 'raw', lookedUp: 'id' }, false)).toBe(
       '`names` is filled with the lower-cased `id` but looked up with `id` as written, so a ' +
         'value with other capitals misses. Normalize the key on both sides.',
     );
@@ -51,6 +52,6 @@ describe('a collection declared from another value', () => {
       'class Names {\n  boolean use(String key) { return names.contains(key.toLowerCase()); }\n' +
       '  java.util.Set<String> names = OTHER;\n}\n';
 
-    expect(findCaseLookups(parseSource(text, { file: 'Names.java', kotlin: false }))).toEqual([]);
+    expect(run.java(text)).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@
 
 A precondition that checks one value while its message names another parameter or local is an enforceable
 `pmd/PreconditionMessageNamesOtherValue` finding
-(`languages/java/adapters/review-rules/precondition-messages/`), in the Java and Kotlin presets alike. Either the
+(`engine/src/java/review/call_texts/preconditions/`), in the Java and Kotlin presets alike. Either the
 message is wrong and the failure points the reader at the wrong argument, or the wrong value is checked and the
 one the message names goes through unchecked: `Assert.notNull(timeToLive, "TimeUnit must not be null")` never
 checks the unit. Merged fixes in open-source projects (batch, messaging, security and data frameworks) corrected

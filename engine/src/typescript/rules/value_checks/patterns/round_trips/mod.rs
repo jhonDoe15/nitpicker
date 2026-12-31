@@ -4,13 +4,12 @@
 mod tested;
 #[cfg(test)]
 mod tests;
-mod words;
 
+use crate::round_trip_names::{Member, Pair, round_trip_pairs};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;
-use words::{Member, Pair, round_trip_pairs};
 
 const RULE: &str = "untested-round-trip";
 const ROOT: &str = "untested-round-trip.root";

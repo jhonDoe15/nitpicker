@@ -32,15 +32,16 @@ Round 7 as of 8ea22428c5, with an engine built like a release (link-time optimiz
 | Right after it, everything warm                                   | 1 min 14 s             | 233         | 478 G        |
 | For comparison: warm, engine without a release's optimizations    | 1 min 20 s, 1 min 22 s | 292         | 575 G        |
 
-- Another program compiled beside these runs and the machine was swapping, so their wall times are too high by an unknown
-  amount. The instructions are not affected. The runs will be repeated on a quiet machine.
+- Other programs compiled beside these runs and the machine was swapping, so the wall times are upper limits. A second
+  set of three runs, under more memory pressure, did the same work (492, 493 and 479 G) in 1 min 37 s and 2 min 20 s
+  cold and 1 min 51 s warm. A quiet machine is still needed for a wall time to rely on.
 - The release build saves about 59 CPU seconds (20 %) but only 6 to 8 s of wall time.
-- A cold start costs 16 to 18 s. The checks start after 19 s instead of 9, because the copy of the repository is written
+- A cold start cost 16 to 18 s in the first set. The checks start after 19 s instead of 9, because the copy of the repository is written
   first. The lint engine then needs 4 to 7 s more to start and runs 10 s longer.
 - The lint engine alone takes 91 to 94 CPU seconds, more than a third of the run. In the cold runs it decides the end.
-- In the warm run it was done after 58 s, and the run went on for another 16 s. The unused code, duplicate and coding
-  standards checks started only after 55 s, when lint and structure gave back memory. In a cold run the unused code
-  check started with them. This wait is the cheapest thing left to look at.
+- In four of the six runs the unused code, duplicate and coding standards checks started only when lint and structure gave
+  back memory, and the run went on for 11 to 17 s after the lint engine. In the two others they did not wait. This wait
+  is the cheapest thing left to look at.
 - No tool failed. Four enforceable findings of the earlier round 7 runs are gone and two are new, the lost ones all in
   files that changed between the two.
 - Work merged after 8ea22428c5 is not in these numbers.

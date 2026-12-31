@@ -189,6 +189,9 @@ describe('the Gradle init script and the formatter style', () => {
     expect(linesContaining('indentation: javaIndentation')).toEqual([
       'indentation: javaIndentation,',
     ]);
+    expect(linesContaining('projectWins: projectCheckstyleWins')).toEqual([
+      'projectWins: projectCheckstyleWins,',
+    ]);
     expect(linesContaining("writeRules('checkstyle-config', plan)")).toEqual([
       "writeRules('checkstyle-config', plan)",
     ]);

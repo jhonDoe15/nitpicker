@@ -1,6 +1,6 @@
 import type { GradleOptions } from '../gradle-wrapper/gradle-process.mts';
 import { gradleTarget, pinnedGradleVersion } from '../gradle-wrapper/gradle-command.mts';
-import { gradleOptions } from '../gradle-wrapper/gradle-stages.mts';
+import { gradleOptions } from '../gradle-wrapper/gradle-invocation.mts';
 import { type GradleResult, runGradle } from '../gradle-wrapper/gradle-process.mts';
 import { gradleLog, withGradleLog } from '../gradle-wrapper/diagnostics/failure-log.mts';
 import { condenseFailure, isRateLimited } from '../gradle-wrapper/diagnostics/failure-text.mts';
