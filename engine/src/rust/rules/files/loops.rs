@@ -1,7 +1,7 @@
 use super::value::{Context, Key, bare};
 use crate::rust::bindings::Hint;
 use crate::rust::rules::crates::resolved;
-use crate::rust::rules::per_item::shape::exits::jump_after;
+use crate::rust::rules::per_item::shape::exits::{jump_after, jumps};
 use crate::rust::rules::per_item::shape::fixed;
 use crate::rust::rules::support::{PER_ELEMENT, View, callee, holder_value, receiver};
 use std::collections::HashSet;
@@ -92,15 +92,7 @@ fn jump_on_success(view: &View, matched: u32) -> Option<&'static str> {
         .copied()
         .filter(|_| view.kind(value) == "block")
         .unwrap_or(value);
-    let inner = view
-        .children(last)
-        .first()
-        .copied()
-        .filter(|_| view.kind(last) == "expression_statement");
-    let kind = view.kind(inner.unwrap_or(last));
-    ["return_expression", "break_expression"]
-        .into_iter()
-        .find(|jump| kind == *jump)
+    jumps(view, last)
 }
 
 pub fn around(view: &View, node: u32, born: Option<u32>) -> Vec<u32> {
