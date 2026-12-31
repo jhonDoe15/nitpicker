@@ -64,6 +64,12 @@ function hashWithArguments(configurationHash: string, adapterArguments: string[]
         .digest('hex');
 }
 
+function liveRootArguments({ snapshot = 'head', liveProjectRoot }: InvocationContext): string[] {
+  return snapshot !== 'head' || liveProjectRoot === undefined
+    ? []
+    : ['--live-root', liveProjectRoot];
+}
+
 function contextArguments(context: InvocationContext): string[] {
   return [
     '--snapshot',
@@ -72,6 +78,7 @@ function contextArguments(context: InvocationContext): string[] {
       ? []
       : ['--policy-root', context.projectPolicyRoot]),
     ...(context.baselineRoot === undefined ? [] : ['--baseline-root', context.baselineRoot]),
+    ...liveRootArguments(context),
     ...(context.logRoot === undefined
       ? []
       : ['--log-root', context.logRoot, '--log-label', textOf(context.logLabel)]),

@@ -57,13 +57,27 @@ its run selects, so the findings cache key of the `rust` analyzer holds the sele
 builds that per-crate feature sets would repeat cost more than these cases (#7034). One `cargo tree` of the
 selection says which workspace crates each crate builds on with those features. Features that cannot be united
 fail the shared run, and then the crates it blocks are checked alone. Clippy output, like that of `cargo tree`, is kept for the run in
-`<hash>/checks/nitpicker-shared-runs`. A crate is checked alone when it has its own `.cargo/config` or
+`<hash>/checks/nitpicker-shared-runs`. The full `cargo metadata`, which tells whether a package outside the
+workspace is built by path, is kept there too, one answer for all the crates of a run (#7366). `rust-dependencies`
+compiles nothing and does not ask. A crate is checked alone when it has its own `.cargo/config` or
 toolchain file or lies outside the workspace folder, or when the shared run did not say it finished all the crate
-needs: a unit of the crate, the library or build script of a workspace crate it builds on, or any package outside
-the workspace failed. A crate takes only the messages of its own build and of the libraries it builds on.
+needs: the library or build script of the crate or of a workspace crate it builds on, or any package outside
+the workspace failed. A test, bench, example or binary of the crate that fails needs no second run when cargo
+reported why and every such error lies in the project: `--keep-going` checks every other unit. A unit that died
+without an error, or failed on a file outside the project, is checked alone. A crate takes only the messages of its own build and of the libraries it builds on.
 
 ## Clippy lints that are off (`languages/rust/catalog/clippy-lints.mts`)
 
 A pedantic lint that is off is passed as `-A clippy::<lint>`. A lint in `TOO_NEW_TO_NAME` is not: an older Clippy does
 not know it, and in a project that denies warnings the unknown name alone fails the build with an error that names no
 file. Its reports are dropped after the run instead.
+
+## Generated files (`languages/rust/adapters/structure/rust-sources.mts`)
+
+`isGeneratedRust` marks files with a generator marker or a known generator header from
+`shared/conventions/generated/generator-marker.mts`, plus files under a `src/generated/` folder
+(including workspace crates such as `crates/api/src/generated/`). The folder check is Rust-only so
+other languages do not drop hand-written folders without checking them on real projects. Both the
+TypeScript Rust adapters and the Rust engine (`engine/src/stated/facts.rs`) apply it so cross-file
+checks (`repeated-policy-decision`, `caller-protocol`, `repeated-condition`, `stated-values`,
+`no-unused-public-item`) do not pair generated files with hand-written code.

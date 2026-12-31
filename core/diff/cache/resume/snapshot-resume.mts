@@ -10,7 +10,7 @@ import {
   type AnalyzerRun,
   runAnalyzers,
 } from '../../execution/run-analyzers.mts';
-import { runGit } from '../../git/repository/command.mts';
+import { treeOfCommit } from '../../git/repository/git.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 
 type SnapshotResume = {
@@ -54,8 +54,7 @@ export function snapshotResume(request: ResumeRequest): SnapshotResume | undefin
   if (store === undefined) {
     return undefined;
   }
-  const treeSha = runGit(request.repositoryRoot, ['rev-parse', `${request.capturedSha}^{tree}`]);
-  const treeKey = `snapshot-tree:${treeSha.trim()}`;
+  const treeKey = `snapshot-tree:${treeOfCommit(request.repositoryRoot, request.capturedSha)}`;
   const key = {
     projectRelativePath: request.relativeProjectPath.split(path.sep).join('/') || '.',
     configOverrides: [

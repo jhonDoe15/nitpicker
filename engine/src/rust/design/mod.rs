@@ -67,8 +67,10 @@ pub struct Design {
 
 pub fn facts(files: &[Listed], tests: &TestModules) -> (Design, Vec<Value>) {
     let first = typed::each(files, tests, |opened| {
-        let declared = opened.written.then(|| typed::declared::of(opened));
-        (decided(opened), declared)
+        if !opened.written {
+            return (Design::default(), None);
+        }
+        (decided(opened), Some(typed::declared::of(opened)))
     });
     let (mut design, mut declared) = (Design::default(), Vec::new());
     for (found, of_file) in first {

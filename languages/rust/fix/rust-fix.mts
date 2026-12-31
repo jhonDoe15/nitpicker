@@ -1,9 +1,10 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { failure, run } from '../adapters/execution/cargo-process.mts';
 import { readWorkspace } from '../adapters/execution/cargo-metadata.mts';
 import { checkFormat } from '../adapters/format/rustfmt-check.mts';
 import { createRustContext } from '../adapters/rust-steps.mts';
+import { isGeneratedRust } from '../adapters/structure/rust-sources.mts';
 import { attemptFixStep, fixSpawn } from '../../../core/fix/tool-steps/commands/fix-command.mts';
 import {
   collectFixFiles,
@@ -133,11 +134,17 @@ function formatChanged(
   ];
 }
 
+function isGeneratedFile(projectRoot: string, name: string): boolean {
+  const full = containedPath(projectRoot, name);
+  return existsSync(full) && isGeneratedRust({ path: name, text: readFileSync(full, 'utf8') });
+}
+
 function changedRustFiles(settings: RustFixSettings) {
   const excluded = excludedBy(textsOf(fieldOf(settings.headPolicy, 'exclude')));
   return collectFixFiles({
     ...settings,
-    accepts: (name: string) => RUST_FILE.test(name) && !excluded(name),
+    accepts: (name: string) =>
+      RUST_FILE.test(name) && !excluded(name) && !isGeneratedFile(settings.projectRoot, name),
   });
 }
 

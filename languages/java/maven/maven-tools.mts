@@ -9,6 +9,7 @@ import { explainedError } from '../../../shared/messages/troubleshooting.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../shared/values/readers.mts';
 import type { JavaEnvironment, JavaSpawn } from '../adapters/typed/java-values.mts';
 import { POM, toolPath, writeToolsProject } from './programs/tools-project.mts';
+import { toolCoordinates } from './programs/tool-coordinates.mts';
 import { withoutPitTools, withoutTestTools } from './quick/maven-quick.mts';
 
 import type {
@@ -36,12 +37,6 @@ export const MAVEN_PLUGINS = {
 };
 const TOOLS_KEY_LENGTH = 16;
 const JACOCO_AGENT = 'jacocoAgentVersion';
-const JUNIT_PLATFORM_EXCLUSIONS = [
-  'org.junit.platform',
-  'org.junit.jupiter',
-  'org.opentest4j',
-  'org.apiguardian',
-];
 
 export function jacocoPlugin(pinned: unknown, modules: readonly unknown[] = []): string {
   const bound = modules.filter((module) => fieldOf(module, JACOCO_AGENT) !== undefined);
@@ -94,15 +89,12 @@ export function hostAsmTool(pinned: unknown): ToolEntry[] {
   return [{ name: 'asm', coordinates: [`org.ow2.asm:asm:${pin(pinned, 'asm')}`] }];
 }
 
-function extraToolEntry(tool: unknown): [string, ToolDependencies[string]] {
+function toolLines(tool: unknown): string[] {
   return [
-    textOf(fieldOf(tool, 'name')),
-    [
-      ...textsOf(fieldOf(tool, 'repositories')),
-      ...textsOf(fieldOf(tool, 'coordinates')).map((entry) =>
-        dependency(entry, optionalTexts(fieldOf(tool, 'exclusions'))),
-      ),
-    ],
+    ...textsOf(fieldOf(tool, 'repositories')),
+    ...textsOf(fieldOf(tool, 'coordinates')).map((entry) =>
+      dependency(entry, optionalTexts(fieldOf(tool, 'exclusions'))),
+    ),
   ];
 }
 
@@ -111,41 +103,18 @@ export function toolDependencies(
   launcherVersions: readonly unknown[] = [],
   extraTools: readonly unknown[] = [],
 ): ToolDependencies {
-  function at(name: string): string {
-    return pin(pinned, name);
-  }
-  return {
-    pmd: [
-      dependency(`net.sourceforge.pmd:pmd-cli:${at('pmd')}`),
-      dependency(`net.sourceforge.pmd:pmd-java:${at('pmd')}`),
-    ],
-    forbiddenapis: [dependency(`de.thetaphi:forbiddenapis:${at('forbiddenapis')}`)],
-    spotbugs: [dependency(`com.github.spotbugs:spotbugs:${at('spotbugs')}`)],
-    spotbugsPlugins: [
-      dependency(`com.h3xstream.findsecbugs:findsecbugs-plugin:${at('findSecBugs')}`),
-    ],
-    checkstyle: [dependency(`com.puppycrawl.tools:checkstyle:${at('checkstyle')}`)],
-    errorprone: [
-      dependency(`com.google.errorprone:error_prone_core:${at('errorProne')}`),
-      dependency(`com.uber.nullaway:nullaway:${at('nullAway')}`),
-    ],
-    jacoco: [dependency(`org.jacoco:org.jacoco.cli:${at('jacoco')}:nodeps`)],
-    pit: [dependency(`org.pitest:pitest-command-line:${at('pitest')}`)],
-    'pit-junit5': [
-      dependency(
-        `org.pitest:pitest-junit5-plugin:${at('pitestJunit5')}`,
-        JUNIT_PLATFORM_EXCLUSIONS,
+  return Object.fromEntries(
+    Object.entries({
+      ...toolCoordinates(pinned),
+      ...Object.fromEntries(
+        launcherVersions.map((version) => [
+          `launcher-${textOf(version)}`,
+          { coordinates: [`org.junit.platform:junit-platform-launcher:${textOf(version)}`] },
+        ]),
       ),
-    ],
-    'pit-testng': [dependency(`org.pitest:pitest-testng-plugin:${at('pitestTestng')}`)],
-    ...Object.fromEntries(
-      launcherVersions.map((version) => [
-        `launcher-${textOf(version)}`,
-        [dependency(`org.junit.platform:junit-platform-launcher:${textOf(version)}`)],
-      ]),
-    ),
-    ...Object.fromEntries(extraTools.map(extraToolEntry)),
-  };
+      ...Object.fromEntries(extraTools.map((tool) => [textOf(fieldOf(tool, 'name')), tool])),
+    }).map(([name, tool]) => [name, toolLines(tool)]),
+  );
 }
 
 export function readClasspaths(directory: string, names: readonly string[]): ToolClasspathLists {

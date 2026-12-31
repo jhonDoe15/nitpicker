@@ -8,6 +8,7 @@ import {
   parseXml,
 } from '../../../../shared/ingest/report-records.mts';
 import type { MavenDependency } from '../configuration/maven-classpaths.mts';
+import { answeredDependencies } from './answered-dependencies.mts';
 import type { MavenModule } from '../typed/maven-values.mts';
 
 type Declared = {
@@ -23,7 +24,7 @@ type Usage = {
   readonly names: ReadonlySet<string>;
 };
 type DependencyRun = {
-  readonly module: Pick<MavenModule, 'basedir' | 'pomFile' | 'outputDirectory'>;
+  readonly module: Pick<MavenModule, 'basedir' | 'pomFile' | 'outputDirectory' | 'answered'>;
   readonly resolved: readonly ResolvedJar[];
   readonly reactor: readonly string[];
 };
@@ -85,6 +86,9 @@ export function dependencyReport({
   reactor,
 }: DependencyRun): Record<string, unknown> {
   const { basedir, pomFile, outputDirectory } = module;
+  if (module.answered !== undefined) {
+    return answeredDependencies({ ...module, declared: module.answered.dependencies });
+  }
   const names = referencedNames([outputDirectory]);
   const declared = declaredDependencies(readFileSync(pomFile, 'utf8')).filter(
     (dependency) =>

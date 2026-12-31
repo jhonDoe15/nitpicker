@@ -5,6 +5,7 @@ import path from 'node:path';
 import { containedPath } from '../../../shared/paths/contained-path.mts';
 import { GIT_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
+import { PROJECT_FILES } from '../discovery/declared-projects.mts';
 
 type TreeEntry = {
   readonly mode: string;
@@ -15,13 +16,7 @@ type TreeEntry = {
 
 const MAX_BUFFER = 1024 * 1024 * 1024;
 const SYMLINK_MODE = '120000';
-const PLAN_INPUT_NAMES = new Set([
-  'Pipfile',
-  'setup.py',
-  'setup.cfg',
-  'requirements.txt',
-  '.gitmodules',
-]);
+const PLAN_INPUT_NAMES = new Set([...PROJECT_FILES, '.gitmodules']);
 const PLAN_INPUT_EXTENSIONS = new Set([
   '.json',
   '.toml',

@@ -120,6 +120,7 @@ export type ProjectCli = {
   readonly projectKey?: string | undefined;
   readonly sharedBaseWorktree?: ConfiguredCli['sharedBaseWorktree'];
   readonly sharedHeadWorktree?: ConfiguredCli['sharedHeadWorktree'];
+  readonly sharedComparison?: ConfiguredCli['sharedComparison'];
 };
 
 export type RunProject = (options: CliOptions, extraCli: ProjectCli) => ExitCode;
@@ -127,7 +128,7 @@ export type RunProject = (options: CliOptions, extraCli: ProjectCli) => ExitCode
 export type Comparison = {
   readonly changed: readonly string[];
   readonly base?: ConfiguredCli['sharedBase'];
-  readonly mergeBaseSha?: string;
+  readonly resolved?: ConfiguredCli['sharedComparison'];
   readonly basePlan?: MonorepoPlan | undefined;
   readonly basePlanProblem?: string | undefined;
 };

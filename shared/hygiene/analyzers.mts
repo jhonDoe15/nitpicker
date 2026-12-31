@@ -64,7 +64,7 @@ export function createCheckAnalyzer({
         command: process.execPath,
         args: [
           entryPath,
-          command,
+          ...(command === undefined ? [] : [command]),
           '--check',
           name,
           '--project-root',
@@ -72,6 +72,7 @@ export function createCheckAnalyzer({
           ...extraArguments(context),
         ],
         cwd: context.toolRoot,
+        ...(command === undefined ? { launch: 'hosted' as const } : {}),
       };
     },
   };
@@ -97,15 +98,14 @@ function hygieneArguments(context: InvocationContext, environment: Environment):
 }
 
 export function createHygieneAnalyzers(
-  entryPath: string,
+  scriptPath: string,
   environment: Environment = engineEnvironment(),
 ): CheckAnalyzer[] {
   return [
     createCheckAnalyzer({
       name: REPOSITORY_HYGIENE_TOOL,
-      command: 'hygiene',
       runner: HYGIENE_RUNNER,
-      entryPath,
+      entryPath: scriptPath,
       extraArguments: (context) => hygieneArguments(context, environment),
       inputs: REPOSITORY_INPUTS,
       environmentToken: (policyRoot) => testLayersToken(policyRoot, environment),
