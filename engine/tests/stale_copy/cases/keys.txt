@@ -159,3 +159,38 @@ export function List({ users }) {
     </div>
   );
 }
+=== a_choice_of_fixed_keys_in_a_variable_renews_nothing
+--- list.tsx
+import { useState } from 'react';
+import { Form } from './form';
+export function List({ users }) {
+  const [editing, setEditing] = useState(null);
+  const which = editing ? 'edit' : 'new';
+  return (
+    <div>
+      {users.map((user) => <button key={user.id} onClick={() => setEditing(user)}>{user.name}</button>)}
+      <section key={which}><Form user={editing} /></section> //~ Form.user
+    </div>
+  );
+}
+=== a_component_reached_deep_down_first_is_still_read_later
+--- form.tsx
+import { useState } from 'react';
+export const A = ({ user }) => <B user={user} />;
+const B = ({ user }) => <C user={user} />;
+export const C = ({ user }) => <Leaf user={user} />;
+function Leaf({ user }) {
+  const [name, setName] = useState(user.name);
+  return <input value={name} onChange={(e) => setName(e.target.value)} />;
+}
+--- list.tsx
+import { useState } from 'react';
+import { A, C } from './form';
+export function First({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((user) => <a key={user.id} onClick={() => setPicked(user)} />)}<A user={picked} /></div>;
+}
+export function Second({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  return <div>{users.map((user) => <a key={user.id} onClick={() => setPicked(user)} />)}<C user={picked} /></div>; //~ C.user
+}

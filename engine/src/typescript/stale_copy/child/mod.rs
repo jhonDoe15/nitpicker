@@ -103,7 +103,10 @@ impl Reading<'_> {
             return found.clone();
         }
         let mut child = Child::default();
-        if self.depth < MAX_DEPTH {
+        if self.depth >= MAX_DEPTH {
+            return Rc::new(child);
+        }
+        {
             self.known.insert(key.clone(), Rc::default());
             function_named(module, name, &mut |found, callable| {
                 let mut reading = Reading {
@@ -173,12 +176,10 @@ pub fn states<'b>(uses: &Uses<'_, 'b>, statements: &'b [Statement<'b>]) -> Vec<C
         let Some((value, setter)) = state_pair(declarator) else {
             continue;
         };
-        let (call, reducer) = match hook_call(declarator, "useState") {
-            Some(call) => (call, false),
-            None => match hook_call(declarator, "useReducer") {
-                Some(call) => (call, true),
-                None => continue,
-            },
+        let plain = hook_call(declarator, "useState");
+        let reducer = plain.is_none();
+        let Some(call) = plain.or_else(|| hook_call(declarator, "useReducer")) else {
+            continue;
         };
         let Some(start) = call
             .arguments
@@ -252,7 +253,7 @@ pub fn read(reading: &mut Reading, callable: Callable) -> Child {
         component,
     };
     let mut copies = states(&uses, statements);
-    copies.extend(handed::hooks(reading, &uses.props, statements));
+    copies.extend(handed::hooks(reading, (&nodes, body), &uses.props, statements));
     let forms = Forms {
         module,
         nodes: &nodes,

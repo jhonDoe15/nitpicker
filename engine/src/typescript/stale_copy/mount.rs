@@ -73,6 +73,10 @@ impl Keys {
             JSXAttributeValue::ExpressionContainer(container) => container.expression.as_expression(),
             _ => None,
         };
+        let expression = expression.map(|expression| match expression.get_inner_expression() {
+            Expression::Identifier(name) => nodes.initializer(name).unwrap_or(expression),
+            _ => expression,
+        });
         expression.is_some_and(|expression| match expression.get_inner_expression() {
             Expression::ConditionalExpression(choice) => {
                 !self.covering

@@ -1,10 +1,10 @@
 //! What a component does with a state that started as a prop.
 use super::callee_name;
 use super::derive::Sources;
-use super::forms::once;
+use super::forms::{once, runs_once};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Argument, CallExpression, Expression};
+use oxc_ast::ast::Expression;
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::LogicalOperator;
@@ -23,10 +23,6 @@ fn is_effect(name: &str) -> bool {
             name,
             "useState" | "useMemo" | "useCallback" | "useRef" | "useReducer" | "useContext" | "useId"
         )
-}
-
-fn runs_once(call: &CallExpression) -> bool {
-    matches!(call.arguments.get(1), Some(Argument::ArrayExpression(list)) if list.elements.is_empty())
 }
 
 impl Uses<'_, '_> {
@@ -60,7 +56,13 @@ impl Uses<'_, '_> {
     /// The value itself is read, not only whether there is one or whether it still is the same.
     pub fn is_shown(&self, value: SymbolId) -> bool {
         self.nodes.uses(value).any(|id| match self.nodes.above(id).1 {
-            AstKind::IfStatement(_) | AstKind::UnaryExpression(_) | AstKind::ArrayExpression(_) => false,
+            AstKind::ArrayExpression(_) => self
+                .nodes
+                .semantic
+                .nodes()
+                .ancestor_kinds(id)
+                .any(|above| matches!(above, AstKind::ReturnStatement(_))),
+            AstKind::IfStatement(_) | AstKind::UnaryExpression(_) => false,
             AstKind::BinaryExpression(compared) => !compared.operator.is_equality(),
             _ => true,
         })

@@ -1,12 +1,12 @@
 //! What sets another value of a state while a child that got the first one is still there.
 use super::picks::Picks;
 use super::rows::{drawn_at, handed_to, runs_with_row};
-use super::shown::{Set, Shown, Writes, returns};
-use super::states::{Followed, States};
+use super::shown::{Shown, returns};
+use super::states::{Followed, Set, States, Writes};
 use crate::typescript::row_fetches::find::Module;
 use crate::typescript::stale_copy::child::{callee_name, is_look};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Argument, Expression, JSXAttributeItem, JSXOpeningElement, Statement};
+use oxc_ast::ast::{Argument, CallExpression, Expression, JSXAttributeItem, JSXOpeningElement, Statement};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 
@@ -130,6 +130,25 @@ impl<'b> Site<'_, '_, 'b> {
         Vec::new()
     }
 
+    /// The call lists rows that a filter leaves only while the state is empty.
+    fn lists_only_while_empty(&self, call: &CallExpression) -> bool {
+        let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else {
+            return false;
+        };
+        let Expression::CallExpression(filter) = member.object.get_inner_expression() else {
+            return false;
+        };
+        let test = filter.arguments.first().and_then(Argument::as_expression);
+        let Some(Expression::ArrowFunctionExpression(arrow)) = test else {
+            return false;
+        };
+        let body = arrow.get_expression().map(Expression::get_inner_expression);
+        callee_name(filter) == Some("filter")
+            && matches!(body, Some(Expression::UnaryExpression(not))
+                if matches!(not.argument.get_inner_expression(), Expression::Identifier(name)
+                    if self.states.nodes.symbol(name) == Some(self.followed.state.value)))
+    }
+
     /// The control, or something around it, is switched off or hidden for some values of the state.
     fn is_off(&self, control: NodeId) -> bool {
         let nodes = self.states.nodes.semantic.nodes();
@@ -149,10 +168,14 @@ impl<'b> Site<'_, '_, 'b> {
                 hides && self.states.reads(other.span).contains(&self.followed.state.value)
             })
         };
-        nodes
+        let emptied = nodes
             .ancestor_kinds(control)
-            .take_while(|above| self.body.contains_inclusive(above.span()))
-            .any(|above| matches!(above, AstKind::JSXElement(around) if switches(&around.opening_element)))
+            .any(|above| matches!(above, AstKind::CallExpression(call) if self.lists_only_while_empty(call)));
+        emptied
+            || nodes
+                .ancestor_kinds(control)
+                .take_while(|above| self.body.contains_inclusive(above.span()))
+                .any(|above| matches!(above, AstKind::JSXElement(around) if switches(&around.opening_element)))
     }
 
     /// The control drawn at a node can be used while the child is on screen.

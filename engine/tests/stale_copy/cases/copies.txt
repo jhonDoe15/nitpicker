@@ -216,3 +216,67 @@ export function Form({ user, onSave }) {
   const [many, setMany] = useState(user.tags.length > 3);
   return <form onSubmit={onSave}><Mode value={mode} onChange={setMode} /><More open={advanced} onOpen={setAdvanced} /><More open={many} onOpen={setMany} /></form>;
 }
+=== a_component_that_sets_what_a_hook_gave_it_follows_the_prop
+--- form.tsx
+import { useEffect } from 'react';
+import { useDraft } from './use-draft';
+export function Form({ user }) {
+  const { name, setName } = useDraft(user);
+  useEffect(() => { setName(user.name); }, [user]);
+  return <input value={name} onChange={(e) => setName(e.target.value)} />;
+}
+--- use-draft.ts
+import { useState } from 'react';
+export function useDraft(user) {
+  const [name, setName] = useState(user.name);
+  return { name, setName };
+}
+=== a_hook_that_returns_a_pair_or_the_form_itself_keeps_it
+--- form.tsx
+import { useName } from './use-name';
+export function Pair({ user }) {
+  const [name, setName] = useName(user);
+  return <input value={name} onChange={(e) => setName(e.target.value)} />;
+}
+export function Whole({ user }) {
+  const form = useUserForm(user);
+  return <input {...form.register('name')} />;
+}
+import { useUserForm } from './use-name';
+--- use-name.ts
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+export function useName(user) {
+  const [name, setName] = useState(user.name);
+  return [name, setName] as const;
+}
+export function useUserForm(user) {
+  return useForm({ defaultValues: user });
+}
+--- list.tsx
+import { useState } from 'react';
+import { Pair, Whole } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  const rows = users.map((user) => <button key={user.id} onClick={() => setPicked(user)} />);
+  return (
+    <div>
+      {rows}
+      <Pair user={picked} /> //~ Pair.user
+      <Whole user={picked} /> //~ Whole.user
+    </div>
+  );
+}
+=== a_helper_that_fills_the_copy_for_a_pick_is_fine
+--- list.tsx
+import { useState } from 'react';
+import { useFormik } from 'formik';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  const [name, setName] = useState(picked.name);
+  const form = useFormik({ initialValues: { name: picked.name }, onSubmit: save });
+  const fill = (user) => { setName(user.name); form.resetForm({ values: user }); };
+  const pick = (user) => { setPicked(user); fill(user); };
+  const rows = users.map((user) => <button key={user.id} onClick={() => pick(user)} />);
+  return <div>{rows}<input value={name} onChange={(e) => setName(e.target.value)} />{form.values.name}</div>;
+}

@@ -24,7 +24,7 @@
           "rule": "stale-prop-copy",
           "file": "app/(app)/books/page.tsx",
           "line": 133,
-          "message": "`BookDialog` keeps the first `existing` it gets: it copies it into its own state (`form`) and stays mounted when `setEditBook` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editBook`, such as an id, or let it read the prop instead of a copy.",
+          "message": "`BookDialog` keeps the first `existing` it gets: it copies it into its own state (`form`) and stays mounted when `setEditBook` picks another one, so it goes on showing the old value. Give it a `key` that follows the record, `key={editBook?.id}`, or let it read the prop instead of a copy.",
           "verdict": "true"
         },
         {
@@ -32,7 +32,7 @@
           "rule": "stale-prop-copy",
           "file": "app/(app)/movies/page.tsx",
           "line": 125,
-          "message": "`MovieDialog` keeps the first `existing` it gets: it copies it into its own state (`form`) and stays mounted when `setEditMovie` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editMovie`, such as an id, or let it read the prop instead of a copy.",
+          "message": "`MovieDialog` keeps the first `existing` it gets: it copies it into its own state (`form`) and stays mounted when `setEditMovie` picks another one, so it goes on showing the old value. Give it a `key` that follows the record, `key={editMovie?.id}`, or let it read the prop instead of a copy.",
           "verdict": "true"
         },
         {
@@ -40,7 +40,7 @@
           "rule": "stale-prop-copy",
           "file": "app/(app)/tv-shows/page.tsx",
           "line": 124,
-          "message": "`TvShowDialog` keeps the first `existing` it gets: it copies it into its own state (`form`) and stays mounted when `setEditShow` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editShow`, such as an id, or let it read the prop instead of a copy.",
+          "message": "`TvShowDialog` keeps the first `existing` it gets: it copies it into its own state (`form`) and stays mounted when `setEditShow` picks another one, so it goes on showing the old value. Give it a `key` that follows the record, `key={editShow?.id}`, or let it read the prop instead of a copy.",
           "verdict": "true"
         }
       ],
@@ -98,7 +98,7 @@
           "rule": "stale-prop-copy",
           "file": "apps/dashboard/src/app/(main)/(protected)/projects/[projectId]/payments/products/page-client-list-view.tsx",
           "line": 1042,
-          "message": "`ProductDialog` keeps the first `editingProduct` it gets: it copies it into its own state (`displayName`, `customerType`, `productLineId` and 5 more) and stays mounted when `setEditingProduct` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editingProduct`, such as an id, or let it read the prop instead of a copy.",
+          "message": "`ProductDialog` keeps the first `editingProduct` it gets: it copies it into its own state (`displayName`, `customerType`, `productLineId` and 6 more) and stays mounted when `setEditingProduct` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editingProduct`, such as an id, or let it read the prop instead of a copy.",
           "verdict": "true"
         },
         {
@@ -114,7 +114,7 @@
           "rule": "stale-prop-copy",
           "file": "apps/dashboard/src/app/(main)/(protected)/projects/[projectId]/payments/products/page-client-product-lines-view.tsx",
           "line": 2089,
-          "message": "`ProductDialog` keeps the first `editingProduct` it gets: it copies it into its own state (`displayName`, `customerType`, `productLineId` and 5 more) and stays mounted when `setEditingProduct` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editingProduct ?? undefined`, such as an id, or let it read the prop instead of a copy.",
+          "message": "`ProductDialog` keeps the first `editingProduct` it gets: it copies it into its own state (`displayName`, `customerType`, `productLineId` and 6 more) and stays mounted when `setEditingProduct` picks another one, so it goes on showing the old value. Give it a `key` that changes with `editingProduct ?? undefined`, such as an id, or let it read the prop instead of a copy.",
           "verdict": "true"
         }
       ],

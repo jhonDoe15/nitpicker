@@ -1,11 +1,12 @@
 //! When a piece of JSX is on screen: the conditions around it and the returns before it.
-use super::states::States;
+use super::states::{Set, States, Writes, truth};
 pub use crate::typescript::row_fetches::walk::returns;
+use crate::typescript::stale_copy::child::forms::attribute;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Expression, JSXAttributeItem, Statement};
+use oxc_ast::ast::{Expression, Statement};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
-use oxc_syntax::operator::{BinaryOperator, LogicalOperator, UnaryOperator};
+use oxc_syntax::operator::LogicalOperator;
 use std::collections::{BTreeSet, HashMap};
 
 #[derive(Clone)]
@@ -28,16 +29,6 @@ pub struct Shown<'b> {
 
 /// The tag and the key of an element: the same on both sides of a choice make one element.
 pub type Signature<'s> = (&'s str, Option<&'s str>);
-
-/// What a state is set to by a pick.
-#[derive(Clone, PartialEq)]
-pub enum Set {
-    Flag(bool),
-    Text(String),
-    Unknown,
-}
-
-pub type Writes = HashMap<SymbolId, Vec<Set>>;
 
 /// The JSX is a value that something else decides about, not a part of what the component returns.
 fn is_kept_aside(above: AstKind) -> bool {
@@ -100,79 +91,7 @@ impl<'b> Condition<'b> {
         }
         cases
             .iter()
-            .all(|case| truth(states, test, picked, case) == Some(self.holds))
-    }
-}
-
-fn truth<'b>(
-    states: &States<'_, 'b>,
-    test: &Expression<'b>,
-    picked: SymbolId,
-    case: &HashMap<SymbolId, Set>,
-) -> Option<bool> {
-    let deeper = |inner: &Expression<'b>| truth(states, inner, picked, case);
-    match test.get_inner_expression() {
-        Expression::BooleanLiteral(flag) => Some(flag.value),
-        Expression::Identifier(name) => {
-            let symbol = states.nodes.symbol(name)?;
-            match case.get(&symbol) {
-                Some(Set::Flag(flag)) => Some(*flag),
-                Some(Set::Text(text)) => Some(!text.is_empty()),
-                Some(Set::Unknown) => None,
-                None => stands_for(states, symbol, picked, case),
-            }
-        }
-        Expression::UnaryExpression(not) if not.operator == UnaryOperator::LogicalNot => {
-            deeper(&not.argument).map(|value| !value)
-        }
-        Expression::LogicalExpression(either) => {
-            let (left, right) = (deeper(&either.left), deeper(&either.right));
-            match either.operator {
-                LogicalOperator::And if left == Some(false) || right == Some(false) => Some(false),
-                LogicalOperator::And => (left? && right?).then_some(true).or(Some(false)),
-                _ if left == Some(true) || right == Some(true) => Some(true),
-                _ => (!left? && !right?).then_some(false).or(Some(true)),
-            }
-        }
-        Expression::BinaryExpression(compared) if compared.operator.is_equality() => {
-            let Expression::Identifier(name) = compared.left.get_inner_expression() else {
-                return None;
-            };
-            let Set::Text(value) = case.get(&states.nodes.symbol(name)?)? else {
-                return None;
-            };
-            let Expression::StringLiteral(wanted) = compared.right.get_inner_expression() else {
-                return None;
-            };
-            let same = wanted.value.as_str() == Some(value.as_str());
-            let negated = matches!(
-                compared.operator,
-                BinaryOperator::Inequality | BinaryOperator::StrictInequality
-            );
-            Some(same != negated)
-        }
-        _ => None,
-    }
-}
-
-/// The picked record, or one looked up by it, is there after a pick.
-fn stands_for<'b>(
-    states: &States<'_, 'b>,
-    symbol: SymbolId,
-    picked: SymbolId,
-    case: &HashMap<SymbolId, Set>,
-) -> Option<bool> {
-    if symbol == picked {
-        return Some(true);
-    }
-    let declarator = states.nodes.declarator(symbol)?;
-    let init = declarator.init.as_ref()?;
-    match init.get_inner_expression() {
-        Expression::CallExpression(_)
-        | Expression::StaticMemberExpression(_)
-        | Expression::ComputedMemberExpression(_)
-        | Expression::ChainExpression(_) => states.reads(init.span()).contains(&picked).then_some(true),
-        _ => truth(states, init, picked, case),
+            .all(|case| truth(states, test, picked, case, 0) == Some(self.holds))
     }
 }
 
@@ -207,12 +126,7 @@ fn has_same(states: &States, region: Span, (tag, key): Signature) -> bool {
         let AstKind::JSXOpeningElement(element) = kind else {
             return false;
         };
-        let written = element.attributes.iter().find_map(|item| match item {
-            JSXAttributeItem::Attribute(found) if found.name.get_identifier().name == "key" => {
-                Some(states.nodes.text(found.span))
-            }
-            _ => None,
-        });
+        let written = attribute(element, "key").map(|found| states.nodes.text(found.span));
         states.nodes.text(element.name.span()) == tag && written == key
     })
 }

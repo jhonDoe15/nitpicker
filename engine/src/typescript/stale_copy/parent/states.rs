@@ -5,8 +5,8 @@ use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, ChainElement, Expression, Statement};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
-use oxc_syntax::operator::LogicalOperator;
-use std::collections::BTreeSet;
+use oxc_syntax::operator::{BinaryOperator, LogicalOperator, UnaryOperator};
+use std::collections::{BTreeSet, HashMap};
 
 const MAX_DEPTH: usize = 6;
 /// List methods whose callback says which entry is wanted.
@@ -170,5 +170,110 @@ impl<'n, 'b> States<'n, 'b> {
             }
         }
         seen
+    }
+}
+
+/// What a state is set to by a pick.
+#[derive(Clone, PartialEq)]
+pub enum Set {
+    Flag(bool),
+    Text(String),
+    Unknown,
+}
+
+pub type Writes = HashMap<SymbolId, Vec<Set>>;
+
+const TRUTH_DEPTH: usize = 12;
+
+pub fn truth<'b>(
+    states: &States<'_, 'b>,
+    test: &Expression<'b>,
+    picked: SymbolId,
+    case: &HashMap<SymbolId, Set>,
+    depth: usize,
+) -> Option<bool> {
+    if depth > TRUTH_DEPTH {
+        return None;
+    }
+    let deeper = |inner: &Expression<'b>| truth(states, inner, picked, case, depth + 1);
+    match test.get_inner_expression() {
+        Expression::BooleanLiteral(flag) => Some(flag.value),
+        Expression::Identifier(name) => {
+            let symbol = states.nodes.symbol(name)?;
+            match case.get(&symbol) {
+                Some(Set::Flag(flag)) => Some(*flag),
+                Some(Set::Text(text)) => Some(!text.is_empty()),
+                Some(Set::Unknown) => None,
+                None => stands_for(states, symbol, picked, case, depth),
+            }
+        }
+        Expression::UnaryExpression(not) if not.operator == UnaryOperator::LogicalNot => {
+            deeper(&not.argument).map(|value| !value)
+        }
+        Expression::LogicalExpression(either) => {
+            let (left, right) = (deeper(&either.left), deeper(&either.right));
+            match either.operator {
+                LogicalOperator::And if left == Some(false) || right == Some(false) => Some(false),
+                LogicalOperator::And => (left? && right?).then_some(true).or(Some(false)),
+                _ if left == Some(true) || right == Some(true) => Some(true),
+                _ => (!left? && !right?).then_some(false).or(Some(true)),
+            }
+        }
+        Expression::BinaryExpression(compared) if compared.operator.is_equality() && is_empty(&compared.right) => {
+            let negated = matches!(
+                compared.operator,
+                BinaryOperator::Inequality | BinaryOperator::StrictInequality
+            );
+            deeper(&compared.left).filter(|held| *held).map(|_| negated)
+        }
+        Expression::BinaryExpression(compared) if compared.operator.is_equality() => {
+            let Expression::Identifier(name) = compared.left.get_inner_expression() else {
+                return None;
+            };
+            let Set::Text(value) = case.get(&states.nodes.symbol(name)?)? else {
+                return None;
+            };
+            let Expression::StringLiteral(wanted) = compared.right.get_inner_expression() else {
+                return None;
+            };
+            let same = wanted.value.as_str() == Some(value.as_str());
+            let negated = matches!(
+                compared.operator,
+                BinaryOperator::Inequality | BinaryOperator::StrictInequality
+            );
+            Some(same != negated)
+        }
+        _ => None,
+    }
+}
+
+/// `null` or `undefined`.
+fn is_empty(expression: &Expression) -> bool {
+    match expression.get_inner_expression() {
+        Expression::NullLiteral(_) => true,
+        Expression::Identifier(name) => name.name == "undefined",
+        _ => false,
+    }
+}
+
+/// The picked record, or one looked up by it, is there after a pick.
+fn stands_for<'b>(
+    states: &States<'_, 'b>,
+    symbol: SymbolId,
+    picked: SymbolId,
+    case: &HashMap<SymbolId, Set>,
+    depth: usize,
+) -> Option<bool> {
+    if symbol == picked {
+        return Some(true);
+    }
+    let declarator = states.nodes.declarator(symbol)?;
+    let init = declarator.init.as_ref()?;
+    match init.get_inner_expression() {
+        Expression::CallExpression(_)
+        | Expression::StaticMemberExpression(_)
+        | Expression::ComputedMemberExpression(_)
+        | Expression::ChainExpression(_) => states.reads(init.span()).contains(&picked).then_some(true),
+        _ => truth(states, init, picked, case, depth + 1),
     }
 }

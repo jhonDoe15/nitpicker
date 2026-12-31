@@ -375,3 +375,38 @@ export function List({ users }) {
     </div>
   );
 }
+=== a_reset_with_values_built_from_the_record_follows_it
+--- form.tsx
+import { useEffect, useMemo } from 'react';
+import { useForm } from 'react-hook-form';
+import { useFormik } from 'formik';
+export function Form({ user }) {
+  const defaults = useMemo(() => ({ name: user.name }), [user]);
+  const { register, reset } = useForm({ defaultValues: defaults });
+  useEffect(() => { reset(defaults); }, [defaults, reset]);
+  return <input {...register('name')} defaultValue={user.name} />;
+}
+export function Helper({ user }) {
+  const { register, reset } = useForm({ defaultValues: user });
+  const sync = (next) => reset({ name: next.name });
+  useEffect(() => { sync(user); }, [user]);
+  return <input {...register('name')} />;
+}
+export function Loaded({ user }) {
+  const { register, reset } = useForm({ defaultValues: user });
+  useEffect(() => { load(user.id).then((data) => reset(data)); }, [user.id]);
+  return <input {...register('name')} />;
+}
+export function Field({ user }) {
+  const form = useFormik({ initialValues: user, onSubmit: save });
+  useEffect(() => { form.setFieldValue('name', user.name); }, [user]);
+  return <input name="name" value={form.values.name} onChange={form.handleChange} />;
+}
+--- list.tsx
+import { useState } from 'react';
+import { Field, Form, Helper, Loaded } from './form';
+export function List({ users }) {
+  const [picked, setPicked] = useState(users[0]);
+  const rows = users.map((user) => <button key={user.id} onClick={() => setPicked(user)} />);
+  return <div>{rows}<Form user={picked} /><Helper user={picked} /><Loaded user={picked} /><Field user={picked} /></div>;
+}

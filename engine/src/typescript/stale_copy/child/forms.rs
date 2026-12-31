@@ -5,20 +5,23 @@ use crate::typescript::row_fetches::find::Module;
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
-    Argument, Expression, JSXAttribute, JSXAttributeItem, JSXAttributeValue, JSXElementName, JSXMemberExpressionObject,
-    JSXOpeningElement, ObjectExpression, ObjectPropertyKind, Statement,
+    Argument, CallExpression, Expression, JSXAttribute, JSXAttributeItem, JSXAttributeValue, JSXElementName,
+    JSXMemberExpressionObject, JSXOpeningElement, ObjectExpression, ObjectPropertyKind, Statement,
 };
 use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
+use std::collections::BTreeSet;
 
 /// Calls that hand a form the values of another record.
-const FOLLOWS: [&str; 6] = [
+pub const FOLLOWS: [&str; 8] = [
     "reset",
     "setValue",
     "setValues",
+    "setFieldValue",
     "setFieldsValue",
     "resetFields",
     "resetForm",
+    "initialize",
 ];
 const INPUTS: [&str; 3] = ["input", "select", "textarea"];
 const LOCAL: [&str; 3] = [".", "@/", "~/"];
@@ -83,24 +86,77 @@ impl<'b> Forms<'_, 'b> {
         !LOCAL.iter().any(|sign| source.starts_with(sign))
     }
 
-    /// A call somewhere in the component hands the form what the prop says now.
+    fn is_follow(&self, id: NodeId, kind: AstKind, ant: bool) -> bool {
+        let AstKind::CallExpression(call) = kind else {
+            return false;
+        };
+        let renews = ant && callee_name(call) == Some("resetFields");
+        callee_name(call).is_some_and(|name| FOLLOWS.contains(&name))
+            && (renews || !call.arguments.is_empty())
+            && !once(self.nodes, id)
+    }
+
+    /// The code, or a variable or function that it names, holds what is looked for.
+    fn reaches(&self, region: Span, wanted: &dyn Fn(Span) -> bool) -> bool {
+        let mut seen = BTreeSet::new();
+        let mut open = vec![region];
+        while let Some(region) = open.pop() {
+            if wanted(region) {
+                return true;
+            }
+            for symbol in self.nodes.names(region).filter(|symbol| seen.insert(*symbol)) {
+                let declared = self.nodes.declaration(symbol);
+                if self.body.contains_inclusive(declared.span())
+                    && matches!(declared, AstKind::VariableDeclarator(_) | AstKind::Function(_))
+                {
+                    open.push(declared.span());
+                }
+            }
+        }
+        false
+    }
+
+    /// An effect that runs again with the prop, or a call that gets it, hands the form what the prop says now.
     fn follows(&self, prop: &str, ant: bool) -> bool {
+        let reads = |span: Span| self.sources.reads(span, prop);
+        let follow = |span: Span| self.nodes.within(span).any(|(id, kind)| self.is_follow(id, kind, ant));
         self.nodes.within(self.body).any(|(id, kind)| {
             let AstKind::CallExpression(call) = kind else {
                 return false;
             };
-            let Some(name) = callee_name(call).filter(|name| FOLLOWS.contains(name)) else {
-                return false;
-            };
-            if once(self.nodes, id) {
-                return false;
+            if callee_name(call).is_some_and(|name| name.starts_with("use") && name.ends_with("Effect")) {
+                return !runs_once(call) && self.reaches(call.span, &reads) && self.reaches(call.span, &follow);
             }
-            ant && name == "resetFields"
-                || call
-                    .arguments
+            let renews = ant && callee_name(call) == Some("resetFields");
+            let given = || {
+                call.arguments
                     .iter()
-                    .any(|argument| self.sources.reads(argument.span(), prop))
+                    .any(|argument| self.reaches(argument.span(), &reads))
+            };
+            self.is_follow(id, kind, ant) && (renews || given())
         })
+    }
+
+    /// An input that a form registers, or that an effect writes through its `ref`, takes the new value from there.
+    fn is_bound(&self, element: &'b JSXOpeningElement<'b>, prop: &str) -> bool {
+        let registered = element.attributes.iter().any(|item| {
+            matches!(item, JSXAttributeItem::SpreadAttribute(spread)
+                if self.nodes.text(spread.span).contains("register"))
+        });
+        let controlled = registered || attribute(element, "control").is_some();
+        let written = attribute(element, "ref").is_some()
+            && self.nodes.within(self.body).any(|(_, kind)| {
+                matches!(kind, AstKind::CallExpression(call)
+                    if callee_name(call).is_some_and(|name| name.ends_with("Effect"))
+                        && !runs_once(call)
+                        && self.reaches(call.span, &|span| self.sources.reads(span, prop)))
+            });
+        let outside = registered
+            && !self
+                .nodes
+                .within(self.body)
+                .any(|(_, kind)| matches!(kind, AstKind::CallExpression(call) if callee_name(call) == Some("useForm")));
+        written || outside || controlled && self.follows(prop, false)
     }
 
     fn copy(&self, derived: Option<String>, kind: Kind, label: &str, at: Span) -> Option<Copy> {
@@ -141,7 +197,11 @@ impl<'b> Forms<'_, 'b> {
         else {
             return None;
         };
-        if property(options, follow).is_some() {
+        let spread = options
+            .properties
+            .iter()
+            .any(|property| matches!(property, ObjectPropertyKind::SpreadProperty(_)));
+        if spread || property(options, follow).is_some() {
             return None;
         }
         let derived = property(options, start).and_then(|values| self.derived(values));
@@ -185,6 +245,7 @@ impl<'b> Forms<'_, 'b> {
                 .and_then(value_of)
                 .and_then(|of| self.derived(of))
         });
+        let derived = derived.filter(|prop| !self.is_bound(element, prop));
         self.copy(derived, Kind::Input, tag, element.span)
     }
 
@@ -197,18 +258,26 @@ impl<'b> Forms<'_, 'b> {
             .collect();
         copies.extend(self.nodes.within(self.body).filter_map(|(_, kind)| match kind {
             AstKind::JSXOpeningElement(element) => self.drawn(element),
+            AstKind::ReturnStatement(found) => match found.argument.as_ref()?.get_inner_expression() {
+                Expression::CallExpression(call) => self.hooked(call),
+                _ => None,
+            },
             _ => None,
         }));
         copies
     }
 }
 
+/// An effect with `[]`.
+pub fn runs_once(call: &CallExpression) -> bool {
+    matches!(call.arguments.get(1), Some(Argument::ArrayExpression(list)) if list.elements.is_empty())
+}
+
 /// The node is in an effect that runs once, so it says nothing about the values that come later.
 pub fn once(nodes: &Nodes, id: NodeId) -> bool {
     nodes.semantic.nodes().ancestor_kinds(id).any(|above| match above {
         AstKind::CallExpression(call) => {
-            callee_name(call).is_some_and(|name| name == "useEffect" || name == "useLayoutEffect")
-                && matches!(call.arguments.get(1), Some(Argument::ArrayExpression(list)) if list.elements.is_empty())
+            callee_name(call).is_some_and(|name| name == "useEffect" || name == "useLayoutEffect") && runs_once(call)
         }
         _ => false,
     })

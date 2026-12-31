@@ -1,6 +1,6 @@
 //! A component that picks a record and keeps a copy of it itself.
 use super::child::derive::Sources;
-use super::child::forms::{Forms, attribute, value_of};
+use super::child::forms::{FOLLOWS, Forms, attribute, value_of};
 use super::child::uses::Uses;
 use super::child::{self, Copy, Kind, callee_name};
 use super::mount::{self, Keys};
@@ -10,12 +10,9 @@ use super::parent::swaps::Site;
 use super::said::Stale;
 use crate::typescript::row_fetches::find::Module;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{FunctionBody, JSXOpeningElement, Statement};
+use oxc_ast::ast::{Expression, FunctionBody, JSXOpeningElement, Statement};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
-
-/// Calls that hand a form new values.
-const FOLLOWS: [&str; 5] = ["reset", "setValue", "setValues", "setFieldsValue", "resetFields"];
 
 struct Own<'s, 'n, 'b> {
     module: Module<'b, 'b>,
@@ -43,14 +40,33 @@ impl<'b> Own<'_, '_, 'b> {
         }
     }
 
-    /// The functions of the component that set the picked state.
+    /// The functions of the component that set the picked state, and those that they call.
     fn setting(&self, state: State) -> Vec<Span> {
         let nodes = self.states.nodes;
-        nodes
+        let mut found: Vec<Span> = nodes
             .uses(state.setter)
             .filter_map(|used| nodes.function(used).filter(|function| *function != self.component))
             .map(|function| nodes.semantic.nodes().kind(function).span())
-            .collect()
+            .collect();
+        let mut at = 0;
+        while at < found.len() {
+            let called: Vec<Span> = nodes
+                .names(found[at])
+                .filter(|symbol| *symbol != state.value && *symbol != state.setter)
+                .map(|symbol| nodes.declaration(symbol))
+                .filter(|declared| {
+                    let function = matches!(declared, AstKind::Function(_))
+                        || matches!(declared, AstKind::VariableDeclarator(declarator)
+                            if matches!(declarator.init, Some(Expression::ArrowFunctionExpression(_))));
+                    function && self.body.contains_inclusive(declared.span())
+                })
+                .map(|declared| declared.span())
+                .filter(|span| !found.contains(span))
+                .collect();
+            found.extend(called);
+            at += 1;
+        }
+        found
     }
 
     fn is_picked(&self, state: State) -> bool {

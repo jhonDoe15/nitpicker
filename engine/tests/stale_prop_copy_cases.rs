@@ -21,6 +21,9 @@ macro_rules! cases {
 
 cases! {
     copies, "copies.txt",
+    a_helper_that_fills_the_copy_for_a_pick_is_fine
+    a_hook_that_returns_a_pair_or_the_form_itself_keeps_it
+    a_component_that_sets_what_a_hook_gave_it_follows_the_prop
     a_text_built_from_the_prop_is_a_copy
     a_method_of_the_prop_gives_a_copy
     a_starting_function_with_a_body_gives_a_copy
@@ -46,6 +49,8 @@ cases! {
 
 cases! {
     keys, "keys.txt",
+    a_component_reached_deep_down_first_is_still_read_later
+    a_choice_of_fixed_keys_in_a_variable_renews_nothing
     a_key_that_never_changes_renews_nothing
     a_key_that_follows_the_record_renews_the_form
     a_key_that_the_parent_counts_up_renews_the_form
@@ -62,6 +67,8 @@ cases! {
 
 cases! {
     dialogs, "dialogs.txt",
+    conditions_that_name_each_other_do_not_hang
+    a_form_shown_for_a_flag_or_a_pick_stays
     a_dialog_that_is_always_there_keeps_the_first_record_while_closed
     a_dialog_that_draws_nothing_while_closed_still_keeps_its_state
     a_dialog_that_copies_the_record_when_it_opens_is_fine
@@ -76,6 +83,7 @@ cases! {
 
 cases! {
     picks, "picks.txt",
+    rows_listed_only_while_nothing_is_picked_cannot_pick_again
     a_component_in_between_hands_the_record_on
     a_component_in_between_that_may_take_the_form_away_is_fine
     rows_of_a_table_pick_through_its_columns
@@ -98,6 +106,7 @@ cases! {
 
 cases! {
     libraries, "libraries.txt",
+    a_reset_with_values_built_from_the_record_follows_it
     default_values_of_react_hook_form_are_read_once
     a_reset_to_the_defaults_after_saving_does_not_follow_the_prop
     react_hook_form_follows_its_values

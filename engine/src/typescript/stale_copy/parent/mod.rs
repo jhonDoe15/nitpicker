@@ -5,17 +5,14 @@ pub mod shown;
 pub mod states;
 pub mod swaps;
 
-use super::child::forms::attribute;
+use super::child::forms::{attribute, value_of};
 use super::child::{Child, Kind, Known, Reading, is_cover};
 use super::mount::{self, Keys, Mount};
 use super::said::Stale;
 use crate::typescript::row_fetches::find::Module;
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{
-    Expression, FunctionBody, JSXAttribute, JSXAttributeItem, JSXAttributeValue, JSXElementName, JSXOpeningElement,
-    Statement,
-};
+use oxc_ast::ast::{Expression, FunctionBody, JSXAttributeItem, JSXElementName, JSXOpeningElement, Statement};
 use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 use shown::{Shown, Signature};
@@ -41,13 +38,6 @@ struct Element<'c, 'b> {
     name: &'c str,
 }
 
-fn passed<'b>(attribute: &'b JSXAttribute<'b>) -> Option<&'b Expression<'b>> {
-    match attribute.value.as_ref()? {
-        JSXAttributeValue::ExpressionContainer(container) => container.expression.as_expression(),
-        _ => None,
-    }
-}
-
 impl<'b> Reader<'_, '_, 'b> {
     fn text(&self, span: Span) -> &'b str {
         span.source_text(self.module.text)
@@ -60,7 +50,7 @@ impl<'b> Reader<'_, '_, 'b> {
         });
         attributes
             .filter_map(|attribute| {
-                let value = passed(attribute)?;
+                let value = value_of(attribute)?;
                 Some((self.text(attribute.name.span()), value, self.states.followed(value)?))
             })
             .collect()
@@ -110,12 +100,7 @@ impl<'b> Reader<'_, '_, 'b> {
             return None;
         }
         let Mount { anchor, covers, keeper } = mount::survives(self.module, nodes, id, self.component, &keys)?;
-        let key = element.attributes.iter().find_map(|item| match item {
-            JSXAttributeItem::Attribute(found) if found.name.get_identifier().name == "key" => {
-                Some(self.text(found.span))
-            }
-            _ => None,
-        });
+        let key = attribute(element, "key").map(|found| self.text(found.span));
         let same: Signature = (self.text(element.name.span()), key);
         let site = Site {
             module: self.module,
