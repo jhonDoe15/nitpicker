@@ -30,7 +30,7 @@ pub struct Duplicate {
 
 #[cfg(test)]
 pub(crate) use outline::project_outline;
-pub use outline::{outline_and_file, outline_of};
+pub use outline::{outline_and_file, outline_from};
 
 thread_local! {
     static PARSERS: RefCell<HashMap<&'static str, tree_sitter::Parser>> = RefCell::new(HashMap::new());
@@ -143,7 +143,8 @@ pub fn run_read<F: Borrow<SourceFile>>(
     let outlines: Vec<SourceFile> = if needed {
         files
             .par_iter()
-            .filter_map(|path| outline_of(path, language, options))
+            .enumerate()
+            .filter_map(|(at, path)| outline_from(path, || read(at).map(|file| file.borrow().clone()), language))
             .collect()
     } else {
         Vec::new()

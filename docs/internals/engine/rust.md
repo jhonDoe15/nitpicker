@@ -178,3 +178,9 @@ it has there, so the constants of a program and of its library stay apart; a nam
 a `cfg` chooses, has no known text. The items of `lazy_static!` and `thread_local!` are read from a copy of the file with
 the macro's own words blanked, so each item keeps its place. A `write!` into a `String` still fails when a `Display` of
 the project returns an error by itself; `to_string()` and `format!` panic there too, so the mark stays.
+
+## One parse for several commands (`engine/src/rust/crates/listed.rs`)
+
+The Rust checks ask `rust-structure`, `rust-reuse`, `stated-values` and `rust` in one `project-checks` run. While such a
+run has a step whose name starts with `rust`, `keeping()` holds every parse, found again by the file's listed path, so
+each file is read and parsed once. The project outlines of the `rust` command come from the same parses.
