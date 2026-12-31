@@ -127,19 +127,18 @@ function configuredAnalyzers({
 }
 
 export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
-  const { options, currentProjectRoot, analyzers } = cli;
+  const { options, currentProjectRoot, analyzers, sharedHeadWorktree } = cli;
   const outputRoot = textOf(outputRootFor(currentProjectRoot, options.outputRoot, 'snapshot'));
   const selectedAnalyzers = configuredAnalyzers(cli);
   clearSnapshotReports(outputRoot);
   const ahead = await cli.ahead?.take();
   const stamp =
     ahead?.stamp ??
-    runStamp({ projectRoot: currentProjectRoot, outputRoot, sharedHead: cli.sharedHeadWorktree });
+    runStamp({ projectRoot: currentProjectRoot, outputRoot, sharedHead: sharedHeadWorktree });
 
   const captured = capturedRun(cli, selectedAnalyzers, ahead?.captured);
   const { repositoryRoot, relativeProjectPath, capturedSha, snapshot, resume } = captured;
-  const sharedHead =
-    cli.sharedHeadWorktree?.commitSha === capturedSha ? cli.sharedHeadWorktree : undefined;
+  const sharedHead = sharedHeadWorktree?.commitSha === capturedSha ? sharedHeadWorktree : undefined;
   const report = await headReport(
     {
       repositoryRoot,
