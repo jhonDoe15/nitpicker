@@ -120,17 +120,8 @@ pub struct Outcome {
 /// TypeScript 7 `compiler`.
 pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result<Outcome, Vec<String>> {
     let rules = load(paths)?;
-    let untested = |rule: &Rule| rule.language == Language::TypeScript && rule.needs_types() && compiler.is_none();
-    let warnings = rules
-        .iter()
-        .filter(|(_, rule)| untested(rule))
-        .map(|(file, rule)| {
-            format!(
-                "{file}: {}: the examples ask for types and did not run; give --compiler",
-                rule.id
-            )
-        })
-        .collect();
+    let untested = |rule: &Rule| is_untested(rule, compiler);
+    let warnings = warnings_of(&rules, compiler);
     let mut examples = Vec::new();
     for (number, (_, rule)) in rules.iter().enumerate().filter(|(_, (_, rule))| !untested(rule)) {
         write_examples(number, rule, scratch, &mut examples)?;
@@ -150,24 +141,45 @@ pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result
     let (rust, rust_rules) = on(Language::Rust)?;
     rows.extend(rows_of_rust(&rust, rust_rules));
     let (python, python_rules) = on(Language::Python)?;
-    rows.extend(rows_of_python(&python, python_rules));
-    let failures = examples
+    rows.extend(rows_of_python(&python, &python_rules));
+    let failures = failures_of(&examples, &rules, &rows);
+    Ok(Outcome {
+        failures,
+        count: examples.len(),
+        warnings,
+    })
+}
+
+fn is_untested(rule: &Rule, compiler: Option<&Path>) -> bool {
+    rule.language == Language::TypeScript && rule.needs_types() && compiler.is_none()
+}
+
+fn warnings_of(rules: &[(String, Rule)], compiler: Option<&Path>) -> Vec<String> {
+    rules
+        .iter()
+        .filter(|(_, rule)| is_untested(rule, compiler))
+        .map(|(file, rule)| {
+            format!(
+                "{file}: {}: the examples ask for types and did not run; give --compiler",
+                rule.id
+            )
+        })
+        .collect()
+}
+
+fn failures_of(examples: &[Example], rules: &[(String, Rule)], rows: &[Row]) -> Vec<String> {
+    examples
         .iter()
         .filter_map(|example| {
             let (file, rule) = &rules[example.rule];
-            let problem = verdict(example, &format!("custom/{}", rule.id), &rows)?;
+            let problem = verdict(example, &format!("custom/{}", rule.id), rows)?;
             let kind = if example.valid { "valid" } else { "invalid" };
             Some(format!(
                 "{file}: {}: {kind} example {}: {problem}",
                 rule.id, example.index
             ))
         })
-        .collect();
-    Ok(Outcome {
-        failures,
-        count: examples.len(),
-        warnings,
-    })
+        .collect()
 }
 
 fn load(paths: &[PathBuf]) -> Result<Vec<(String, Rule)>, Vec<String>> {

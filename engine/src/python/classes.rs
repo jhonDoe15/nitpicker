@@ -1,5 +1,5 @@
 use ruff_python_ast::{
-    Decorator, Expr, Stmt, StmtClassDef,
+    Decorator, Expr, Stmt, StmtClassDef, StmtFunctionDef,
     statement_visitor::{self, StatementVisitor},
 };
 use serde_json::{Value, json};
@@ -47,16 +47,12 @@ impl<'a> StatementVisitor<'a> for Fields {
     fn visit_stmt(&mut self, stmt: &'a Stmt) {
         match stmt {
             Stmt::ClassDef(_) => return,
-            Stmt::Assign(n) => {
-                for target in &n.targets {
-                    self.target(target)
-                }
-            }
+            Stmt::Assign(n) => n.targets.iter().for_each(|target| self.target(target)),
             Stmt::AnnAssign(n) => self.target(&n.target),
             Stmt::AugAssign(n) => self.target(&n.target),
             _ => (),
         }
-        statement_visitor::walk_stmt(self, stmt)
+        statement_visitor::walk_stmt(self, stmt);
     }
 }
 
@@ -68,51 +64,89 @@ fn abstract_base(name: &str) -> bool {
     matches!(last(name), "ABC" | "ABCMeta")
 }
 
-pub fn entry(class: &StmtClassDef, name: &str, file: &str, start: usize) -> Value {
-    let bases: Vec<_> = class.bases().iter().filter_map(written).collect();
-    let abstract_class = bases.iter().any(|base| abstract_base(base))
+fn is_abstract(class: &StmtClassDef, bases: &[String]) -> bool {
+    bases.iter().any(|base| abstract_base(base))
         || class.keywords().iter().any(|kw| {
             kw.arg.as_deref() == Some("metaclass") && written(&kw.value).as_deref().is_some_and(abstract_base)
-        });
-    let mut fields = Fields::default();
-    let mut methods = 0;
-    let mut all_abstract = true;
-    for stmt in &class.body {
+        })
+}
+
+struct Members {
+    fields: Fields,
+    methods: usize,
+    all_abstract: bool,
+}
+
+impl Members {
+    fn of(body: &[Stmt]) -> Self {
+        let mut members = Self {
+            fields: Fields::default(),
+            methods: 0,
+            all_abstract: true,
+        };
+        for stmt in body {
+            members.add(stmt);
+        }
+        members
+    }
+
+    fn add(&mut self, stmt: &Stmt) {
         match stmt {
-            Stmt::FunctionDef(method) => {
-                all_abstract &= decorated(&method.decorator_list, "abstractmethod");
-                if method.name.as_str() != "__init__" && !decorated(&method.decorator_list, "overload") {
-                    methods += 1
-                }
-                fields.visit_body(&method.body);
-            }
+            Stmt::FunctionDef(method) => self.method(method),
             Stmt::AnnAssign(n)
                 if let Expr::Name(target) = &*n.target
-                    && !written(&n.annotation).is_some_and(|name| last(&name) == "ClassVar") =>
+                    && written(&n.annotation).is_none_or(|name| last(&name) != "ClassVar") =>
             {
-                fields.0.insert(target.id.to_string());
+                self.fields.0.insert(target.id.to_string());
             }
             _ => (),
         }
     }
-    let record = class
-        .decorator_list
-        .iter()
-        .filter_map(decorator_name)
-        .any(|d| matches!(d, "dataclass" | "s" | "attrs" | "define" | "frozen" | "mutable"));
-    let kind = if bases.iter().any(|b| last(b) == "Protocol") {
+
+    fn method(&mut self, method: &StmtFunctionDef) {
+        self.all_abstract &= decorated(&method.decorator_list, "abstractmethod");
+        let counted = method.name.as_str() != "__init__" && !decorated(&method.decorator_list, "overload");
+        self.methods += usize::from(counted);
+        self.fields.visit_body(&method.body);
+    }
+}
+
+fn is_record(class: &StmtClassDef, bases: &[String]) -> bool {
+    bases.iter().any(|b| matches!(last(b), "TypedDict" | "NamedTuple"))
+        || class
+            .decorator_list
+            .iter()
+            .filter_map(decorator_name)
+            .any(|d| matches!(d, "dataclass" | "s" | "attrs" | "define" | "frozen" | "mutable"))
+}
+
+fn kind(class: &StmtClassDef, bases: &[String], all_abstract: bool) -> &'static str {
+    if bases.iter().any(|b| last(b) == "Protocol") {
         "protocol"
-    } else if record || bases.iter().any(|b| matches!(last(b), "TypedDict" | "NamedTuple")) {
+    } else if is_record(class, bases) {
         "record"
-    } else if abstract_class && all_abstract {
+    } else if all_abstract && is_abstract(class, bases) {
         "interface"
     } else {
         "class"
-    };
+    }
+}
+
+pub struct Site<'a> {
+    pub name: &'a str,
+    pub file: &'a str,
+    pub start: usize,
+}
+
+pub fn entry(class: &StmtClassDef, site: &Site) -> Value {
+    let bases: Vec<_> = class.bases().iter().filter_map(written).collect();
+    let members = Members::of(&class.body);
+    let kind = kind(class, &bases, members.all_abstract);
     let count = if matches!(kind, "protocol" | "interface") {
         0
     } else {
-        fields.0.len()
+        members.fields.0.len()
     };
-    json!({"file":file,"name":name,"start":start,"kind":kind,"methods":methods,"fields":count,"bases":bases})
+    json!({"file":site.file,"name":site.name,"start":site.start,"kind":kind,"methods":members.methods,
+        "fields":count,"bases":bases})
 }

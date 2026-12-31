@@ -2,14 +2,14 @@ mod flags;
 use super::Lines;
 use flags::Flags;
 use ruff_python_ast::{
-    Alias, ExceptHandler, Expr, Stmt, StmtIf,
+    Alias, ExceptHandler, Expr, Stmt, StmtIf, StmtTry,
     statement_visitor::{self, StatementVisitor},
 };
 use ruff_text_size::Ranged;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
-fn parts(s: &Stmt) -> Option<(u32, Option<&str>, &[Alias])> {
+fn parts(s: &Stmt) -> Option<Parts<'_>> {
     match s {
         Stmt::Import(n) => Some((0, None, &n.names)),
         Stmt::ImportFrom(n) => Some((n.level, n.module.as_deref(), &n.names)),
@@ -35,29 +35,55 @@ struct Scan<'a> {
     bindings: Vec<Vec<String>>,
 }
 
+type Parts<'a> = (u32, Option<&'a str>, &'a [Alias]);
+type Clause<'a> = (Option<&'a Expr>, &'a [Stmt]);
+
+fn binding(alias: &Alias, plain: bool) -> String {
+    let name = alias.name.as_str();
+    let bound = match alias.asname.as_deref() {
+        Some(asname) => asname,
+        None if plain => name.split('.').next().unwrap_or(name),
+        None => name,
+    };
+    bound.to_string()
+}
+
+fn clauses(statement: &StmtIf) -> impl Iterator<Item = Clause<'_>> {
+    let own = (Some(statement.test.as_ref()), statement.body.as_slice());
+    let others = statement
+        .elif_else_clauses
+        .iter()
+        .map(|c| (c.test.as_ref(), c.body.as_slice()));
+    std::iter::once(own).chain(others)
+}
+
+#[derive(Default)]
+struct Branches {
+    seen: HashMap<String, (usize, bool)>,
+    count: usize,
+}
+
+impl Branches {
+    fn add(&mut self, bindings: &[Vec<String>]) {
+        let branch = self.count;
+        for name in bindings.iter().flatten() {
+            let (other, shared) = self.seen.entry(name.clone()).or_insert((branch, false));
+            *shared |= *other != branch;
+        }
+        self.count += 1;
+    }
+
+    fn shares(&self, names: &[String]) -> bool {
+        names.iter().any(|name| self.seen[name].1)
+    }
+}
+
 impl Scan<'_> {
-    fn record(&mut self, s: &Stmt, level: u32, module: Option<&str>, aliases: &[Alias]) {
+    fn record(&mut self, s: &Stmt, (level, module, aliases): Parts) {
         let state = self.state;
         let plain = s.is_import_stmt();
-        let mut bindings = Vec::new();
-        let mut names = Vec::new();
-        let mut pairs = Vec::new();
         for a in aliases {
-            let name = a.name.as_str();
-            let alias = a.asname.as_deref();
-            bindings.push(
-                alias
-                    .unwrap_or_else(|| {
-                        if plain {
-                            name.split('.').next().unwrap_or(name)
-                        } else {
-                            name
-                        }
-                    })
-                    .to_string(),
-            );
-            names.push(name);
-            pairs.push(json!({"name":name,"alias":alias}));
+            let (name, alias) = (a.name.as_str(), a.asname.as_deref());
             let item = if plain {
                 json!({"module":name,"asname":alias})
             } else {
@@ -65,7 +91,12 @@ impl Scan<'_> {
             };
             self.flat.push((state.depth, item));
         }
-        self.bindings.push(bindings);
+        self.bindings.push(aliases.iter().map(|a| binding(a, plain)).collect());
+        let names: Vec<_> = aliases.iter().map(|a| a.name.as_str()).collect();
+        let pairs: Vec<_> = aliases
+            .iter()
+            .map(|a| json!({"name":a.name.as_str(),"alias":a.asname.as_deref()}))
+            .collect();
         self.imports.push(
             json!({"level":level,"module":module,"names":names,"typeOnly":state.types,
                 "guarded":state.guarded,"local":state.local,"line":self.lines.line(s.start()),
@@ -74,113 +105,110 @@ impl Scan<'_> {
     }
 
     fn branches(&mut self, n: &StmtIf) {
-        let mut seen = HashMap::new();
         let first = self.imports.len();
-        let mut branch = 0;
-        let mut current = n;
-        loop {
-            let mut nested = None;
-            for (index, (test, body)) in std::iter::once((Some(current.test.as_ref()), current.body.as_slice()))
-                .chain(
-                    current
-                        .elif_else_clauses
-                        .iter()
-                        .map(|c| (c.test.as_ref(), c.body.as_slice())),
-                )
-                .enumerate()
-            {
-                if test.is_some() && index > 0 {
-                    self.state.depth += 1;
-                }
-                if test.is_none()
-                    && let [Stmt::If(child)] = body
-                {
-                    self.state.depth += 1;
-                    nested = Some(child);
-                    break;
-                }
-                let (yes, no, guard) = test.map_or((false, false, false), |e| self.flags.branch(e));
-                self.state.guarded |= guard;
-                let outer = self.state.types;
-                self.state.types |= yes;
-                let start = self.imports.len();
-                self.visit_body(body);
-                self.state.types = outer || no;
-                for i in start..self.imports.len() {
-                    for name in &self.bindings[i] {
-                        let (other, shared) = seen.entry(name.clone()).or_insert((branch, false));
-                        *shared |= *other != branch;
-                    }
-                }
-                branch += 1;
-            }
-            let Some(child) = nested else { break };
-            current = child;
+        let mut found = Branches::default();
+        let mut next = Some(n);
+        while let Some(current) = next {
+            next = self.chain(current, &mut found);
         }
         for i in first..self.imports.len() {
-            if self.bindings[i].iter().any(|name| seen[name].1) {
+            if found.shares(&self.bindings[i]) {
                 self.imports[i]["conditional"] = json!(true);
             }
         }
+    }
+
+    /// Reads one `if` chain and returns the `if` that its `else` holds alone.
+    fn chain<'a>(&mut self, current: &'a StmtIf, found: &mut Branches) -> Option<&'a StmtIf> {
+        for (index, (test, body)) in clauses(current).enumerate() {
+            self.state.depth += usize::from(test.is_some() && index > 0);
+            if test.is_none()
+                && let [Stmt::If(child)] = body
+            {
+                self.state.depth += 1;
+                return Some(child);
+            }
+            let start = self.imports.len();
+            self.branch((test, body));
+            found.add(&self.bindings[start..]);
+        }
+        None
+    }
+
+    fn branch(&mut self, (test, body): Clause) {
+        let (yes, no, guard) = test.map_or((false, false, false), |e| self.flags.branch(e));
+        self.state.guarded |= guard;
+        let outer = self.state.types;
+        self.state.types |= yes;
+        self.visit_body(body);
+        self.state.types = outer || no;
+    }
+
+    fn attempt(&mut self, n: &StmtTry, outer: State) {
+        let guarded = n.handlers.iter().any(flags::catches);
+        self.state.guarded |= guarded;
+        self.state.alternative |= guarded;
+        self.visit_body(&n.body);
+        self.state.depth += 1;
+        for h @ ExceptHandler::ExceptHandler(handler) in &n.handlers {
+            self.state.alternative = outer.alternative || flags::catches(h);
+            self.visit_body(&handler.body);
+        }
+        self.state.depth -= 1;
+        self.state.alternative = outer.alternative;
+        self.state.guarded = true;
+        self.visit_body(&n.orelse);
+        self.state.guarded = outer.guarded;
+        self.visit_body(&n.finalbody);
+    }
+
+    fn other<'a>(&mut self, s: &'a Stmt)
+    where
+        Self: StatementVisitor<'a>,
+    {
+        self.state.local |= s.is_function_def_stmt();
+        self.state.depth += usize::from(s.is_match_stmt());
+        self.state.guarded |= matches!(s,Stmt::With(n) if flags::suppresses(n));
+        statement_visitor::walk_stmt(self, s);
     }
 }
 
 impl<'a> StatementVisitor<'a> for Scan<'_> {
     fn visit_stmt(&mut self, s: &'a Stmt) {
-        if let Some((level, module, aliases)) = parts(s) {
-            return self.record(s, level, module, aliases);
+        if let Some(found) = parts(s) {
+            return self.record(s, found);
         }
         let outer = self.state;
         self.state.depth += 1;
         match s {
             Stmt::If(n) => self.branches(n),
-            Stmt::Try(n) => {
-                let guarded = n.handlers.iter().any(flags::catches);
-                self.state.guarded |= guarded;
-                self.state.alternative |= guarded;
-                self.visit_body(&n.body);
-                self.state.depth += 1;
-                for h @ ExceptHandler::ExceptHandler(handler) in &n.handlers {
-                    self.state.alternative = outer.alternative || flags::catches(h);
-                    self.visit_body(&handler.body);
-                }
-                self.state.depth -= 1;
-                self.state.alternative = outer.alternative;
-                self.state.guarded = true;
-                self.visit_body(&n.orelse);
-                self.state.guarded = outer.guarded;
-                self.visit_body(&n.finalbody);
-            }
-            _ => {
-                self.state.local |= s.is_function_def_stmt();
-                self.state.depth += usize::from(s.is_match_stmt());
-                self.state.guarded |= matches!(s,Stmt::With(n) if flags::suppresses(n));
-                statement_visitor::walk_stmt(self, s)
-            }
+            Stmt::Try(n) => self.attempt(n, outer),
+            _ => self.other(s),
         }
         self.state = outer;
     }
 }
 
-fn exports(body: &[Stmt]) -> Vec<String> {
-    let mut names = Vec::new();
-    for s in body {
-        let Stmt::Assign(a) = s else { continue };
-        if !a.targets.iter().any(|t| matches!(t,Expr::Name(n) if n.id=="__all__")) {
-            continue;
-        }
-        let items = match &*a.value {
-            Expr::List(n) => n.elts.as_slice(),
-            Expr::Tuple(n) => n.elts.as_slice(),
-            _ => continue,
-        };
-        for e in items {
-            if let Expr::StringLiteral(n) = e {
-                names.push(n.value.to_str().to_string())
-            }
-        }
+fn listed(statement: &Stmt) -> &[Expr] {
+    let Stmt::Assign(a) = statement else { return &[] };
+    if !a.targets.iter().any(|t| matches!(t,Expr::Name(n) if n.id=="__all__")) {
+        return &[];
     }
-    names
+    match &*a.value {
+        Expr::List(n) => &n.elts,
+        Expr::Tuple(n) => &n.elts,
+        _ => &[],
+    }
+}
+
+fn exports(body: &[Stmt]) -> Vec<String> {
+    body.iter()
+        .flat_map(listed)
+        .filter_map(|e| match e {
+            Expr::StringLiteral(n) => Some(n.value.to_str().to_string()),
+            _ => None,
+        })
+        .collect()
 }
 
 pub fn scan(body: &[Stmt], file: &str, lines: &Lines) -> (Vec<Value>, Vec<Value>) {
@@ -197,7 +225,7 @@ pub fn scan(body: &[Stmt], file: &str, lines: &Lines) -> (Vec<Value>, Vec<Value>
         let names = exports(body);
         if !names.is_empty() {
             scan.imports
-                .push(json!({"level":1,"module":null,"names":names,"typeOnly":true,"exported":true}))
+                .push(json!({"level":1,"module":null,"names":names,"typeOnly":true,"exported":true}));
         }
     }
     scan.flat.sort_by_key(|(depth, _)| *depth);

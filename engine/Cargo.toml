@@ -16,7 +16,7 @@ tree-sitter-java = "0.23.5"
 tree-sitter-rust = "0.24.2"
 regex = "1"
 encoding_rs = "0.8.35"
-sha2 = "0.10"
+sha2 = "0.11"
 fancy-regex = "0.14"
 walkdir = "2"
 toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }

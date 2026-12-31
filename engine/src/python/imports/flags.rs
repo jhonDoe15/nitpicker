@@ -1,5 +1,5 @@
 use ruff_python_ast::{
-    BoolOp, ExceptHandler, Expr, Stmt, StmtWith,
+    Alias, BoolOp, ExceptHandler, Expr, Stmt, StmtTry, StmtWith,
     statement_visitor::{self, StatementVisitor},
     visitor::{self, Visitor},
 };
@@ -27,7 +27,7 @@ impl<'a> Visitor<'a> for Names {
             }
             _ => (),
         }
-        visitor::walk_expr(self, e)
+        visitor::walk_expr(self, e);
     }
 }
 
@@ -130,45 +130,52 @@ impl Flags {
 
     fn assignment(&mut self, targets: &[Expr], value: &Expr) {
         if self.marker && value.is_literal_expr() || environment(value, None) {
-            for t in targets {
-                self.guards.extend(names(t).ids)
-            }
+            self.guards.extend(targets.iter().flat_map(|t| names(t).ids));
         }
+    }
+}
+
+impl Flags {
+    fn import(&mut self, statement: &Stmt, module: Option<&str>, alias: &Alias) {
+        let bound = alias.asname.as_ref().unwrap_or(&alias.name).to_string();
+        if self.marker {
+            self.guards.insert(bound.split('.').next().unwrap_or_default().into());
+        }
+        let name = alias.name.as_str();
+        if matches!(module, Some("typing" | "typing_extensions")) && name == "TYPE_CHECKING" {
+            self.types.insert(bound);
+        } else if statement.is_import_stmt() && matches!(name, "typing" | "typing_extensions") {
+            self.modules.insert(bound);
+        }
+    }
+
+    fn attempt<'a>(&mut self, t: &'a StmtTry)
+    where
+        Self: StatementVisitor<'a>,
+    {
+        let previous = self.marker;
+        self.marker = true;
+        self.visit_body(&t.body);
+        self.visit_body(&t.orelse);
+        self.marker = previous;
+        t.handlers.iter().for_each(|h| self.visit_except_handler(h));
+        self.visit_body(&t.finalbody);
     }
 }
 
 impl<'a> StatementVisitor<'a> for Flags {
     fn visit_stmt(&mut self, s: &'a Stmt) {
         match s {
-            Stmt::Try(t) if t.handlers.iter().any(catches) => {
-                let previous = self.marker;
-                self.marker = true;
-                self.visit_body(&t.body);
-                self.visit_body(&t.orelse);
-                self.marker = previous;
-                for h in &t.handlers {
-                    self.visit_except_handler(h)
-                }
-                self.visit_body(&t.finalbody);
-                return;
-            }
+            Stmt::Try(t) if t.handlers.iter().any(catches) => return self.attempt(t),
             Stmt::Assign(n) => self.assignment(&n.targets, &n.value),
             Stmt::AnnAssign(n) if let Some(v) = &n.value => self.assignment(std::slice::from_ref(&n.target), v),
             _ => (),
         }
         if let Some((_, module, aliases)) = super::parts(s) {
             for a in aliases {
-                let bound = a.asname.as_ref().unwrap_or(&a.name).to_string();
-                if self.marker {
-                    self.guards.insert(bound.split('.').next().unwrap_or_default().into());
-                }
-                if matches!(module, Some("typing" | "typing_extensions")) && a.name.as_str() == "TYPE_CHECKING" {
-                    self.types.insert(bound);
-                } else if s.is_import_stmt() && matches!(a.name.as_str(), "typing" | "typing_extensions") {
-                    self.modules.insert(bound);
-                }
+                self.import(s, module, a);
             }
         }
-        statement_visitor::walk_stmt(self, s)
+        statement_visitor::walk_stmt(self, s);
     }
 }

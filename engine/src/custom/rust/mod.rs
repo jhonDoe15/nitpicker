@@ -58,7 +58,10 @@ fn convert(matcher: &Matcher, names: &[String], language: Language) -> M {
             } else {
                 pattern::compile
             };
-            M::Pattern(Box::new(parse(written).expect("checked when the rule was read")))
+            let Ok(pattern) = parse(written) else {
+                unreachable!("checked when the rule was read")
+            };
+            M::Pattern(Box::new(pattern))
         }
         Matcher::Relation(relation, related) => {
             let stop = match &related.stop {
@@ -173,50 +176,67 @@ pub fn run(file: &SourceFile, out: &mut Vec<Finding>) {
         return;
     }
     let tree = RustTree::shared(file);
-    evaluate(&tree, &file.text, &file.path, wanted, out);
+    let subject = Subject {
+        tree: &tree,
+        text: &file.text,
+        path: &file.path,
+    };
+    subject.evaluate(wanted, out);
 }
 
-pub(crate) fn python(tree: &RustTree, text: &str, path: &str, rules: &[Compiled]) -> Vec<Finding> {
+/// One parsed file as a custom rule reads it.
+pub(crate) struct Subject<'a> {
+    pub tree: &'a RustTree,
+    pub text: &'a str,
+    pub path: &'a str,
+}
+
+pub(crate) fn python(subject: &Subject, rules: &[Compiled]) -> Vec<Finding> {
     let mut out = Vec::new();
-    let shown = super::shown(path);
-    evaluate(tree, text, path, rules.iter().filter(|r| applies(r, &shown)), &mut out);
+    let shown = super::shown(subject.path);
+    subject.evaluate(rules.iter().filter(|r| applies(r, &shown)), &mut out);
     out
 }
 
-fn evaluate<'a>(
-    tree: &RustTree,
-    text: &str,
-    path: &str,
-    wanted: impl IntoIterator<Item = &'a Compiled>,
-    out: &mut Vec<Finding>,
-) {
-    for rule in wanted {
-        let eval = eval::Eval { rule, tree, text };
-        for (id, node) in tree.nodes.iter().enumerate() {
-            if rule
-                .kinds
+impl Subject<'_> {
+    fn evaluate<'r>(&self, wanted: impl IntoIterator<Item = &'r Compiled>, out: &mut Vec<Finding>) {
+        wanted.into_iter().for_each(|rule| self.check(rule, out));
+    }
+
+    fn check(&self, rule: &Compiled, out: &mut Vec<Finding>) {
+        let eval = eval::Eval {
+            rule,
+            tree: self.tree,
+            text: self.text,
+        };
+        let wanted = |kind: &str| {
+            rule.kinds
                 .as_ref()
-                .is_some_and(|kinds| !kinds.iter().any(|kind| kind == node.kind))
-            {
-                continue;
-            }
-            let Some((at, message)) = eval.report(id as u32) else {
-                continue;
-            };
-            let reported = &tree.nodes[at as usize];
-            let (line, column) = tree.place(text, reported.start);
-            let end = Some(tree.place(text, reported.end));
-            out.push(Finding {
-                file: path.to_string(),
-                line,
-                column,
-                rule: rule.id.clone(),
-                message,
-                symbol: None,
-                priority: None,
-                arguments: None,
-                end,
-            });
+                .is_none_or(|kinds| kinds.iter().any(|one| one == kind))
+        };
+        let reports = self
+            .tree
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| wanted(node.kind))
+            .filter_map(|(id, _)| eval.report(id as u32));
+        out.extend(reports.map(|(at, message)| self.finding(&rule.id, at, message)));
+    }
+
+    fn finding(&self, rule: &str, at: u32, message: String) -> Finding {
+        let reported = &self.tree.nodes[at as usize];
+        let (line, column) = self.tree.place(self.text, reported.start);
+        Finding {
+            file: self.path.to_string(),
+            line,
+            column,
+            rule: rule.to_string(),
+            message,
+            symbol: None,
+            priority: None,
+            arguments: None,
+            end: Some(self.tree.place(self.text, reported.end)),
         }
     }
 }
