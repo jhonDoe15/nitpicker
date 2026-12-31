@@ -1,0 +1,43 @@
+gradle.ext.nitpickerAnsweredDependencies = { Project project ->
+    def archivesOf = [:]
+    def redirects = [:]
+    def redirectsKnown = true
+    try {
+        project.configurations.compileClasspath.incoming.resolutionResult.root.dependencies.each { dependency ->
+            if (dependency instanceof org.gradle.api.artifacts.result.ResolvedDependencyResult) {
+                def module = dependency.selected.moduleVersion
+                dependency.selected.variants.each { variant ->
+                    variant.externalVariant.ifPresent { external ->
+                        def owner = external.owner
+                        if (owner instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier) {
+                            redirects.computeIfAbsent("${module.group}:${module.name}".toString()) { [] as Set } <<
+                                "${owner.group}:${owner.module}".toString()
+                        }
+                    }
+                }
+            }
+        }
+    } catch (Exception | LinkageError ignored) {
+        redirects.clear()
+        redirectsKnown = false
+    }
+    def lenient = project.configurations.compileClasspath.resolvedConfiguration.lenientConfiguration
+    lenient.firstLevelModuleDependencies.each { resolved ->
+        def own = resolved.moduleArtifacts
+        def id = "${resolved.moduleGroup}:${resolved.moduleName}".toString()
+        def variants = own.isEmpty() ? resolved.children.findAll {
+            redirectsKnown
+                ? redirects.getOrDefault(id, []).contains("${it.moduleGroup}:${it.moduleName}".toString())
+                : it.moduleGroup == resolved.moduleGroup && it.moduleName.startsWith(resolved.moduleName + '-')
+        }.collectMany { it.moduleArtifacts } : []
+        archivesOf["${resolved.moduleGroup}:${resolved.moduleName}".toString()] =
+            (own + variants).collect { it.file }.findAll { it.exists() }.unique()
+    }
+    ['implementation', 'api'].findAll { project.configurations.findByName(it) != null }.collectMany { name ->
+        project.configurations.getByName(name).dependencies.withType(ExternalModuleDependency).collect { dependency ->
+            def archives = archivesOf["${dependency.group}:${dependency.name}".toString()] ?: []
+            [configuration: name, group: dependency.group ?: '', name: dependency.name,
+             archives: archives.collect { it.absolutePath }]
+        }
+    }
+}

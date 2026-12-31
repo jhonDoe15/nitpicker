@@ -234,6 +234,15 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   second SpotBugs JVM starts. Only when the engine hands the module back (a class file it cannot
   read, or one that does not match its source) does SpotBugs run again, with only nitpicker's
   deliberate drops left out.
+- **Checks without Gradle (trial).** With `NITPICKER_JAVA_RUNNER=own`, a quick run (`--quick`) of the Java
+  preset starts Gradle once, to compile what is not compiled yet and to write down what each Java project is made
+  of: its source sets, class paths, processors, compiler settings and dependencies. Gradle then exits, and the
+  runner that checks Maven modules checks the projects, so both build tools share one scheduler. The findings are
+  meant to be the same as those of the Gradle tasks. The Gradle tasks still check the project, with a run note that
+  says why, when it does not compile, when Gradle cannot answer for another
+  reason, or when a project has classes of Kotlin, Groovy or Scala or a source folder outside its own folder. A run without
+  `--quick` and the Kotlin preset always use the Gradle tasks. While the checks run, their reports are in
+  `target/nitpicker` of each project and of the checked folder; the run removes them at the end.
 - **Isolated Projects.** When the build's `gradle.properties` or the one in the Gradle user home
   turns Isolated Projects on (`org.gradle.isolated-projects`, or its earlier name
   `org.gradle.unsafe.isolated-projects`), nitpicker turns it off for its own run with the same

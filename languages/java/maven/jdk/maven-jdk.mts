@@ -148,7 +148,7 @@ export function minimumJava({
   readonly spawn?: JavaSpawn | undefined;
   readonly environment: JavaEnvironment;
 }): JdkChoice {
-  const project = projectJava(spawn);
+  const project = projectJava({ spawn, environment });
   const installed = installedBelow(project, minimum, { spawn, environment });
   return chooseToolJdk({ tool, project, installed, minimum });
 }
@@ -157,7 +157,7 @@ function chosenJava(
   { spawn = spawnSync, environment }: ProbeOptions,
   choose: (project: FeatureJdk, probe: JdkProbe) => JdkChoice,
 ): string {
-  const { java, problem } = choose(projectJava(spawn), { spawn, environment });
+  const { java, problem } = choose(projectJava({ spawn, environment }), { spawn, environment });
   if (problem !== undefined) {
     throw noFittingJdk(problem);
   }
@@ -187,7 +187,7 @@ function parserJava({
   if (level === undefined) {
     return { java: javaCommand(JAVA) };
   }
-  const project = projectJava(spawn);
+  const project = projectJava({ spawn, environment });
   const found =
     lowestFrom(installedBelow(project, level, { spawn, environment }), level) ?? project;
   return { feature: found.feature, java: found.java };

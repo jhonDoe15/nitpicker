@@ -1,0 +1,93 @@
+{
+  "id": "ignored-cloud-batch-failure",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 3,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "aws-document-client-movie-batches",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "418cbd83c3f6",
+          "rule": "no-ignored-cloud-batch-failure",
+          "file": "javascriptv3/example_code/dynamodb/actions/document-client/batch-write.js",
+          "line": 52,
+          "message": "`BatchWriteCommand` can succeed while some items fail. Read `UnprocessedItems` from its response and retry or report the failed items before returning success; request-level catches and SDK retries do not handle partial failures.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "analytics-document-client-batches",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "77f387edfee7",
+          "rule": "no-ignored-cloud-batch-failure",
+          "file": "bandit/src/query-lambda/dynamo.ts",
+          "line": 67,
+          "message": "`BatchWriteCommand` can succeed while some items fail. Read `UnprocessedItems` from its response and retry or report the failed items before returning success; request-level catches and SDK retries do not handle partial failures.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "aws-forwarded-batch-response",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "41aa49348944",
+          "rule": "no-ignored-cloud-batch-failure",
+          "file": "javascriptv3/example_code/dynamodb/actions/batch-write-item.js",
+          "line": 47,
+          "message": "`BatchWriteItemCommand` can succeed while some items fail. Read `UnprocessedItems` from its response and retry or report the failed items before returning success; request-level catches and SDK retries do not handle partial failures.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "aws-s3-deletion-postcondition",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

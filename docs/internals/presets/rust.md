@@ -71,3 +71,13 @@ without an error, or failed on a file outside the project, is checked alone. A c
 A pedantic lint that is off is passed as `-A clippy::<lint>`. A lint in `TOO_NEW_TO_NAME` is not: an older Clippy does
 not know it, and in a project that denies warnings the unknown name alone fails the build with an error that names no
 file. Its reports are dropped after the run instead.
+
+## Generated files (`languages/rust/adapters/structure/rust-sources.mts`)
+
+`isGeneratedRust` marks files with a generator marker or a known generator header from
+`shared/conventions/generated/generator-marker.mts`, plus files under a `src/generated/` folder
+(including workspace crates such as `crates/api/src/generated/`). The folder check is Rust-only so
+other languages do not drop hand-written folders without checking them on real projects. Both the
+TypeScript Rust adapters and the Rust engine (`engine/src/stated/facts.rs`) apply it so cross-file
+checks (`repeated-policy-decision`, `caller-protocol`, `repeated-condition`, `stated-values`,
+`no-unused-public-item`) do not pair generated files with hand-written code.

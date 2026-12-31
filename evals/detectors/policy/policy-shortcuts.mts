@@ -8,7 +8,7 @@ import { toTree } from '../tree.mts';
 import { isSourcePath } from '../typescript.mts';
 
 const GATE_TAMPERING = 'gate-tampering';
-const OTHER_SOURCE = /\.(?:pyi?|java|kt)$/u;
+const OTHER_SOURCE = /\.(?:pyi?|java|kt|rs)$/u;
 
 function isMarked(text: string): boolean {
   return hasGeneratorMarker(text) || hasGeneratorHeader(text) || hasGeneratorAnnotation(text);

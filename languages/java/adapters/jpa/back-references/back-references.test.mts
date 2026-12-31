@@ -31,8 +31,11 @@ function kept(files: Readonly<Record<string, string>>): number {
     { jpa: false },
   );
   const finding = { tool: 'pmd', rule: 'JpaLazyFetching', path: RULE_FILE, location: { line: 4 } };
-  return withoutBackReferences([finding], { projectRoot: root, sourceRoots: ['src/main/java'] })
-    .length;
+  const options = { projectRoot: root, sourceRoots: ['src/main/java'] };
+  const byNode = { environment: { NITPICKER_ENGINE: 'off' } };
+  const left = withoutBackReferences([finding], options).length;
+  expect(withoutBackReferences([finding], { ...options, engine: byNode }).length).toBe(left);
+  return left;
 }
 
 function service(body: string): Record<string, string> {
