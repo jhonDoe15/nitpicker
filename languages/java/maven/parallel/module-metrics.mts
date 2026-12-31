@@ -93,6 +93,10 @@ function runStructureWithJdk(options: MetricsOptions, roots: readonly string[]):
   });
 }
 
+function testClassFolders({ sets, testOutputDirectory }: MavenModule): readonly string[] {
+  return sets?.filter((set) => set.test).map((set) => set.classDirectory) ?? [testOutputDirectory];
+}
+
 export function runJdeps({
   module,
   reportDir,
@@ -101,8 +105,8 @@ export function runJdeps({
   writeJdepsReports({
     command: javaCommand('jdeps'),
     cwd: module.basedir,
-    mainDirectory: module.outputDirectory,
-    testDirectory: module.testOutputDirectory,
+    mainDirectories: [module.outputDirectory],
+    testDirectories: testClassFolders(module),
     reportDir,
     spawn,
   });

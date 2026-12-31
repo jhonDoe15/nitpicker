@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { Classpaths } from '../typed/maven-values.mts';
 import type { CompilerSettings, SourceModule } from './compiler-types.mts';
+import { type AnsweredSet, answeredCompileSet, mainSet } from '../answered/answered-sets.mts';
 import { selectedSources } from './source-patterns.mts';
 
 export type Modular = boolean | 'all';
@@ -14,6 +15,8 @@ export type CompileSet = {
   readonly own: readonly string[];
   readonly test: boolean;
   readonly modular: Modular;
+  readonly processorPath?: readonly string[] | undefined;
+  readonly processorOutput?: string | undefined;
 };
 
 const MODULE_INFO = 'module-info.java';
@@ -27,7 +30,7 @@ function isDescriptor(file: string): boolean {
 }
 
 function sized(
-  shape: SetShape,
+  shape: Pick<CompileSet, 'modular'>,
   sources: readonly string[],
 ): Pick<CompileSet, 'sources' | 'modular'> {
   const kept = sources.every(isDescriptor) ? [] : sources;
@@ -75,12 +78,25 @@ function mainSets(
   return [{ ...shape, ...sized(shape, main), name: 'main', compiler }, ...extra];
 }
 
+function answeredSet(
+  set: AnsweredSet,
+  main: AnsweredSet | undefined,
+  modular: Modular,
+): CompileSet {
+  const { files, ...shape } = answeredCompileSet(set, main, modular);
+  return { ...shape, ...sized(shape, withoutDescriptor(files, shape.modular)) };
+}
+
 export function compileSets(
   request: SetsRequest,
   compiler: CompilerSettings,
   modular: Modular,
 ): CompileSet[] {
   const { module, classpaths, files } = request;
+  if (module.sets !== undefined) {
+    const main = mainSet(module);
+    return module.sets.map((set) => answeredSet(set, main, modular));
+  }
   const testCompiler = { ...compiler, ...compiler.test };
   const testFiles = withoutDescriptor(files.test, false);
   return [

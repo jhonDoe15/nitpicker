@@ -1,4 +1,6 @@
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
+import type { AnsweredDependency } from '../answered/answered-dependencies.mts';
+import type { AnsweredSet, SourceFolders } from '../answered/answered-sets.mts';
 import type { CompilerSettings } from '../compile-sets/compiler-types.mts';
 import type { JacocoSettings, ModuleLayout } from '../configuration/module-layout.mts';
 import type { MavenDependency, ModuleClasspaths } from '../configuration/maven-classpaths.mts';
@@ -41,6 +43,9 @@ export type MavenModule = ModuleLayout &
     readonly compiler: CompilerSettings | undefined;
     readonly requires: string[];
     readonly kotlin: KotlinRoots | undefined;
+    readonly sets?: readonly AnsweredSet[] | undefined;
+    readonly otherSets?: readonly SourceFolders[] | undefined;
+    readonly declared?: readonly AnsweredDependency[] | undefined;
   };
 export type Classpaths = ModuleClasspaths & {
   readonly runtimeModules?: readonly string[] | undefined;

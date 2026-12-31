@@ -4,29 +4,17 @@ import { runTemporaryFolder } from '../../../shared/processes/run-folder/run-fol
 import { readEffectivePom } from './configuration/effective-pom.mts';
 import { readReactor } from './maven-project.mts';
 import { missingLauncherVersions } from './maven-tests.mts';
-import { usesConfigRetries } from '../../../shared/conventions/tool-precedence.mts';
-import {
-  checkstyleIndentation,
-  javaFormatterFlags,
-  javaFormatterSettings,
-} from '../adapters/style/java-style.mts';
-import { formatterVersion } from '../adapters/style/jvm-formatters.mts';
+import { javaFormatterSettings } from '../adapters/style/java-style.mts';
 import { formatTool, hostAsmTool, resolveTools } from './maven-tools.mts';
-import { writeSpringRoles } from '../catalog/settings/spring-roles.mts';
-import { writeSpringRuleset } from '../adapters/spring/proxies/proxy-ruleset.mts';
 import { MAVEN_PRESETS } from '../catalog/gradle-presets.mts';
 import { processorTool } from './errorprone/maven-errorprone.mts';
 import { compilerOf } from './compile-sets/compiler-types.mts';
 import { removeQuietly } from '../../../shared/values/cleanup/remove-quietly.mts';
 import { readPinnedTools } from '../catalog/java-build.mts';
 import { kotlinSetup } from './kotlin/kotlin-setup.mts';
-import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';
-import { effectsOptions } from '../adapters/effects/effects-options.mts';
-import { withMavenEffects } from './effects/effects-session.mts';
-import { startMavenIndex } from '../builds/build-index/maven-index.mts';
-import { analyzeModules, staleOutputs } from './module/maven-module.mts';
-import { startJavaToolHosts } from './programs/tool-host-program.mts';
-import { holdsWholeReactor, mavenScope, missesUsers } from './reactor/maven-scope.mts';
+import { staleOutputs } from './module/maven-module.mts';
+import { runPrepared } from './module/prepared-run.mts';
+import { mavenScope } from './reactor/maven-scope.mts';
 import { reactorRootFor } from './reactor/reactor-root.mts';
 import { buildOrSkipTests, testReruns } from './quick/maven-test-phase.mts';
 import { type FailedModule, failedModules } from './reactor/failed-modules.mts';
@@ -36,10 +24,8 @@ import {
   type ToolClasspathLists,
   MAVEN_REPORT_DIRECTORY,
 } from './typed/maven-values.mts';
-import type { GuardProject } from './typed/module-run.mts';
 import type {
   MavenRun,
-  AnalyzeRequest,
   ToolsRequest,
   MavenPresetOptions,
   MavenPresetRun,
@@ -52,18 +38,6 @@ import { readClasspaths } from './reactor/module-class-paths.mts';
 import { withBuildSessions } from '../../../shared/engine/module/session/build-sessions.mts';
 
 const REPORT_CLOCK_SKEW_MS = 2000;
-
-function guardProject(
-  projectRoot: string,
-  policy: JavaPolicy,
-  modules: readonly MavenModule[],
-): GuardProject {
-  return {
-    projectRoot,
-    baselineRoot: policy.snapshot === 'head' ? policy.baselineRoot : undefined,
-    reactor: modules.map((module) => module.coordinates),
-  };
-}
 
 function readModules(
   { projectRoot, mavenRoot, maven, spawn, timeoutMs }: MavenRun,
@@ -90,40 +64,6 @@ function readModules(
     mkdirSync(path.join(module.basedir, MAVEN_REPORT_DIRECTORY), { recursive: true });
   }
   return { modules, reactor, built, scope, effectivePom };
-}
-
-function analyzeAll({ analyzed, policy, kotlin, work, ...shared }: AnalyzeRequest): unknown[] {
-  const indentation = checkstyleIndentation(policy.conventions);
-  const formatterFlags = javaFormatterFlags(policy.conventions);
-  const style = {
-    javaStyle: policy.javaStyle,
-    indentation,
-    formatterFlags,
-    formatterVersion: formatterVersion(
-      policy.javaStyle,
-      shared.pinned,
-      javaFormatterSettings(policy.conventions).version,
-    ),
-  };
-  const springRoles = writeSpringRoles(policy['springRoles'], work);
-  const springRules = writeSpringRuleset(shared.projectRoot, work);
-  return analyzeModules(
-    analyzed.map(({ module, classpaths }) => ({
-      ...shared,
-      module,
-      classpaths,
-      style,
-      retriesPass: usesConfigRetries(policy.toolPrecedence),
-      pitHistory: pitHistoryOf(policy, shared.projectRoot),
-      kotlinOptions: kotlin.options,
-      spring: policy['spring'],
-      featureFolders: policy['featureFolders'],
-      springRoles,
-      springRules,
-      mutationScope: policy['mutationScope'],
-    })),
-    shared,
-  );
 }
 
 function extraTools({ modules, policy, pinned, kotlin }: ToolsRequest): unknown[] {
@@ -236,40 +176,14 @@ function presetInWork(
   } = options;
   const run = mavenRunOf(projectRoot, options);
   const request = { policy, environment, configs, work, onModules };
-  const { modules, scope, kotlin, timedOut, failed, ...prepared } = prepare(run, request);
-  const hosts = startJavaToolHosts({
+  return runPrepared(run, prepare(run, request), {
+    environment,
+    pitDeadline,
+    configs,
+    policy,
     work,
-    modules: modules.length,
-    tools: prepared.tools,
-    pinned: run.pinned,
-    warn: options.warn ?? { write: () => undefined },
+    warn: options.warn,
   });
-  const engine = { ...run, ...prepared, environment, effectsOptions: effectsOptions(projectRoot) };
-  const testsFailures = withMavenEffects(
-    engine,
-    () =>
-      analyzeAll({
-        ...engine,
-        testsSkipped: timedOut.length > 0,
-        pitDeadline,
-        configs,
-        policy,
-        kotlin,
-        work,
-        project: guardProject(projectRoot, policy, prepared.built),
-      }),
-    hosts,
-  );
-  return {
-    moduleDirs: modules.map((module) => module.basedir),
-    testsFailures: [...testsFailures, ...timedOut],
-    formatAdvice: kotlin.options?.advice,
-    notAffected: scope.notAffected,
-    failedModules: failed,
-    ...startMavenIndex({ ...run, ...prepared, checked: modules }, environment),
-    complete: holdsWholeReactor({ reactor: prepared.built, checked: modules }),
-    unseenModules: missesUsers({ reactor: prepared.built, failed: failed.length, projectRoot }),
-  };
 }
 
 export function runMavenPreset(projectRoot: string, options: MavenPresetOptions): MavenPresetRun {

@@ -92,8 +92,8 @@ describe('writeJdepsReports', () => {
     writeJdepsReports({
       command,
       cwd: root,
-      mainDirectory: path.join(root, 'main'),
-      testDirectory: path.join(root, 'test'),
+      mainDirectories: [path.join(root, 'main')],
+      testDirectories: [path.join(root, 'test')],
       reportDir,
       environment: { NITPICKER_ENGINE: 'off' },
     });
@@ -127,8 +127,8 @@ describe('writeJdepsReports', () => {
     writeJdepsReports({
       command: path.join(root, 'no-jdeps'),
       cwd: root,
-      mainDirectory: path.join(root, 'main'),
-      testDirectory: path.join(root, 'test'),
+      mainDirectories: [path.join(root, 'main')],
+      testDirectories: [path.join(root, 'test')],
       reportDir,
       environment: { NITPICKER_ENGINE: engine },
     });
@@ -162,8 +162,8 @@ describe('writeJdepsReports with a jdeps that fails', () => {
     writeJdepsReports({
       command: 'jdeps',
       cwd: root,
-      mainDirectory: path.join(root, 'main'),
-      testDirectory: path.join(root, 'test'),
+      mainDirectories: [path.join(root, 'main')],
+      testDirectories: [path.join(root, 'test')],
       reportDir: path.join(root, 'reports'),
       spawn: (_command, args) => ({
         pid: 0,

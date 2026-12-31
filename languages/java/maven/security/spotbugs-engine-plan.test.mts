@@ -7,6 +7,8 @@ import {
   engineNoticesUnder,
 } from '../../../../shared/engine/notices/engine-notices.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
+import { moduleOf } from '../../builds/gradle-answer/read-answer.mts';
+import { answeredModuleFields } from '../../builds/gradle-answer/test-support/gradle-files.mts';
 import { compilerOf } from '../compile-sets/compiler-types.mts';
 import { classFile } from '../test-support/class-constants.mts';
 import { spotbugsEnginePlan, startSpotbugsEngine } from './spotbugs-engine-plan.mts';
@@ -141,6 +143,32 @@ describe('spotbugsEnginePlan', () => {
     expect(spotbugsEnginePlan({ ...options, compiler: compilerOf({}) })).toStrictEqual(
       expectedPlan(root, module.outputDirectory),
     );
+  });
+
+  it('takes the processors of a set the build tool answered for, and hides no newer JDK method by its level', () => {
+    const { root, module } = moduleIn('p/A', 'p/B');
+    const processed = path.join(root, 'build/processed');
+    const fields = answeredModuleFields(root, { name: 'p', sets: [{ name: 'main' }] });
+    const sets = moduleOf(fields).sets.map((set) => ({
+      ...set,
+      processorPath: [],
+      processorOutput: processed,
+    }));
+
+    const plan = spotbugsEnginePlan({
+      module: { ...module, sets },
+      reportDir: REPORTS,
+      compiler: compilerOf({ release: '17' }),
+      compileClasspath: ['/lib/a.jar'],
+      auxiliary: [],
+      javaHome: '/jdk',
+      analyzeGenerated: false,
+    });
+
+    expect(plan).toStrictEqual({
+      ...expectedPlan(root, module.outputDirectory),
+      processorOutputs: [processed],
+    });
   });
 
   it('leaves SpotBugs every pattern when a source was not compiled or processors are declared', () => {

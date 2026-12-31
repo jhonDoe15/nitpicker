@@ -1,3 +1,4 @@
+import type { AnsweredSet } from '../answered/answered-sets.mts';
 import { fieldOf, objectOf, optionalText, textsOf } from '../../../../shared/values/readers.mts';
 
 export type SourceModule = {
@@ -7,6 +8,7 @@ export type SourceModule = {
   readonly sourceRoots: readonly string[];
   readonly testSourceRoots: readonly string[];
   readonly compiler: unknown;
+  readonly sets?: readonly AnsweredSet[] | undefined;
 };
 export type CompilerLevel = {
   readonly release: string | undefined;

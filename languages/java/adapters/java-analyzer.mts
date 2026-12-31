@@ -102,6 +102,8 @@ const RESOURCE_FILES = [
   'languages/java/gradle/StructureMetrics.java',
   'languages/java/gradle/CpdReport.java',
   'languages/java/gradle/errorprone/error-prone.gradle',
+  'languages/java/gradle/answer/project-answer.gradle',
+  'languages/java/gradle/answer/answered-dependencies.gradle',
   'languages/java/gradle/pit/pit-scope.gradle',
   'languages/java/gradle/pit/pit-process.gradle',
   'languages/java/gradle/affected/affected-projects.gradle',

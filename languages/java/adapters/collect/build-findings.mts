@@ -2,6 +2,12 @@ import path from 'node:path';
 import { readOptions } from '../options/java-read-options.mts';
 import { toolConfigChoices } from '../tool-config/tool-config-choices.mts';
 import { runMavenPreset } from '../../maven/maven-build.mts';
+import { removeAnsweredReports, runAnsweredPreset } from '../../maven/answered/answered-preset.mts';
+import {
+  coveredAnswer,
+  leftToGradle,
+  usesOwnRunner,
+} from '../../builds/gradle-answer/own-runner.mts';
 import { failedModuleFindings } from '../../maven/reactor/failed-modules.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
 import { detectJavaBuild } from '../../catalog/java-build.mts';
@@ -66,6 +72,30 @@ function withGradleReports(projectRoot: string, options: JavaRunOptions): JavaRe
   return withReportBase(options.reportDirectory, (reportBase) =>
     gradleFindings(projectRoot, options, reportBase),
   );
+}
+
+function gradleProjectFindings(
+  projectRoot: string,
+  options: JavaRunOptions,
+  steps: MavenSteps,
+): JavaReport {
+  if (!usesOwnRunner(options)) {
+    return withGradleReports(projectRoot, options);
+  }
+  const covered = coveredAnswer(projectRoot, options);
+  if ('left' in covered) {
+    const report = withGradleReports(projectRoot, options);
+    return { ...report, runNotes: [...report.runNotes, leftToGradle(covered.left)] };
+  }
+  const { answer } = covered;
+  try {
+    return mavenFindings(projectRoot, options, {
+      ...steps,
+      runMavenPreset: (root, preset) => runAnsweredPreset(root, { ...preset, answer }),
+    });
+  } finally {
+    removeAnsweredReports(answer.modules);
+  }
 }
 
 type MavenSteps = {
@@ -169,7 +199,7 @@ export function buildFindings(
     const { value, runNotes, failures } = withEngineNoticesSync(() =>
       detectJavaBuild(projectRoot, optionalText(options.policy?.['buildTool'])) === 'maven'
         ? mavenFindings(projectRoot, options, steps)
-        : withGradleReports(projectRoot, options),
+        : gradleProjectFindings(projectRoot, options, steps),
     );
     return {
       ...value,

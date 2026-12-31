@@ -71,7 +71,7 @@ export function moduleManifest({
 }: ManifestRequest): Readonly<Record<string, unknown>> {
   return {
     versions: pinned,
-    build: 'maven',
+    ...(module.sets === undefined ? { build: 'maven' } : {}),
     ...moduleReviewRoots(module),
     ...outsideRootsOf(module),
     ...springFacts(classpaths),
