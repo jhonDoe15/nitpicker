@@ -48,9 +48,8 @@ function gradleProperties(width: number, conventions: Record<string, string> = G
       headPolicy: resolveHeadPolicy(config, root),
       stdout: { write: () => undefined },
       repositoryRoot: root,
-      base: { baseRef: 'main' },
     },
-    resolveComparison,
+    () => resolveComparison(root, 'main'),
   );
   const policy: unknown = withHeadPolicyFile(headPolicy, (file: string) =>
     fieldOf(

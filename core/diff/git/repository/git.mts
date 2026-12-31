@@ -2,6 +2,7 @@ import { listRemotes, runGit } from './command.mts';
 import { mkdtempSync, existsSync, copyFileSync, rmSync, statSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
+import { memoized } from '../../../../shared/values/caching/memoized.mts';
 
 /** The list of folders a run does not gate, which it writes before it captures the tree. */
 export const UNDECLARED_PROJECTS_FILE = 'undeclared-projects.txt';
@@ -12,14 +13,17 @@ const FIX_COPIES = ':(top,exclude,glob)**/.*.nitpicker-fix';
 const REPORT_FOLDER = /(reports\/quality\/(?:diff|snapshot))\/.*$/u;
 const NANOSECONDS_PER_SECOND = 1_000_000_000n;
 
-export type Comparison = {
+export type ResolvedComparison = {
   readonly requestedBaseRef: string;
   readonly resolvedBaseSha: string;
   readonly mergeBaseSha: string;
   readonly headSha: string;
 };
 
-export function resolveComparison(repositoryRoot: string, requestedBaseRef: string): Comparison {
+export function resolveComparison(
+  repositoryRoot: string,
+  requestedBaseRef: string,
+): ResolvedComparison {
   let resolvedBase: string;
   try {
     resolvedBase = runGit(repositoryRoot, [
@@ -118,7 +122,7 @@ export function commitTreeOverHead(
   treeSha: string,
   headSha: string,
 ): string {
-  if (treeSha === runGit(repositoryRoot, [REV_PARSE, `${headSha}^{tree}`]).trim()) {
+  if (treeSha === treeOfCommit(repositoryRoot, headSha)) {
     return headSha;
   }
   return runGit(
@@ -129,14 +133,17 @@ export function commitTreeOverHead(
 }
 
 export function hasSameTree(repositoryRoot: string, leftSha: string, rightSha: string): boolean {
-  const [leftTree, rightTree] = runGit(repositoryRoot, [
-    REV_PARSE,
-    `${leftSha}^{tree}`,
-    `${rightSha}^{tree}`,
-  ])
-    .trim()
-    .split('\n');
-  return leftTree === rightTree;
+  return treeOfCommit(repositoryRoot, leftSha) === treeOfCommit(repositoryRoot, rightSha);
+}
+
+const treeOf = memoized((key: string): string => {
+  const [repositoryRoot = '', commitSha = ''] = key.split('\0');
+  return runGit(repositoryRoot, [REV_PARSE, `${commitSha}^{tree}`]).trim();
+});
+
+/** The tree of a commit given as a full id, asked once per process: every project of a run asks. */
+export function treeOfCommit(repositoryRoot: string, commitSha: string): string {
+  return treeOf([repositoryRoot, commitSha].join('\0'));
 }
 
 function wholeSeconds(nanoseconds: bigint): number {

@@ -103,6 +103,7 @@ const RULES: &[(&str, Properties)] = &[
         "InvalidJavaBeanRule",
         &[("ensureSerialization", Flag), ("packages", Names)],
     ),
+    ("LawOfDemeterRule", &[("trustRadius", Limit)]),
     (
         "LinguisticNamingRule",
         &[
@@ -152,6 +153,9 @@ const RULES: &[(&str, Properties)] = &[
         "UnitTestContainsTooManyAssertsRule",
         &[("maximumAsserts", Limit), ("extraAssertMethodNames", Names)],
     ),
+    ("UnnecessaryBoxingRule", &[]),
+    ("UnnecessaryCastRule", &[]),
+    ("UseDiamondOperatorRule", &[]),
     ("AvoidDeeplyNestedIfStmtsRule", &[("problemDepth", Limit)]),
     ("CognitiveComplexityRule", &[("reportLevel", Limit)]),
     ("CouplingBetweenObjectsRule", &[("threshold", Limit)]),
@@ -237,6 +241,7 @@ mod tests {
             "tuned/set",
             "tuned/off",
             "usage/set",
+            "conversions/set",
             "metrics/limits",
             "metrics/options",
         ] {

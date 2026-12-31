@@ -47,4 +47,12 @@ describe('rustStructureFindings', () => {
       'line-length-limit src/long.rs',
     ]);
   });
+
+  it('leaves generated files out of the file, line and folder limits', () => {
+    const generated = Array.from({ length: 7 }, (_, index) =>
+      source(`src/generated/m${String(index)}.rs`, lines(305, `let v = ${'x + '.repeat(40)}x;`)),
+    );
+
+    expect(rules(generated)).toEqual([]);
+  });
 });

@@ -1,0 +1,1 @@
+package freemarker.template; public class Template { public void process(Object a, java.io.Writer w){} public void process(Object a, java.io.Writer w, Object o){} public void process(Object a, java.io.Writer w, Object o, Object b){} public void createProcessingEnvironment(Object a, java.io.Writer w){} public void dump(java.io.Writer w){} }

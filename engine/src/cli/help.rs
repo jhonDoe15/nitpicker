@@ -228,9 +228,16 @@ repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic
 conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
+    internal("java-back-references", "which lazy to-one relations only mirror a collection that is never \
+read unfiltered", "\
+nitpicker-engine java-back-references --request <list> --out <file>"),
+    internal("java-class-usage", "which declared dependencies the classes of each report use", "\
+nitpicker-engine java-class-usage --reports <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\
 nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] \
 [--release <n>]"),
+    internal("report-write", "an analyzer's report, cut to the output limit, on stdout", "\
+nitpicker-engine report-write --in <plan>"),
     internal("java-format", "the files that google-java-format or palantir-java-format would write in another way", "\
 nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp | --palantir] \
 [--formatter-version <version>] [--formatter-jdk <n>] [--skip-javadoc-formatting] \

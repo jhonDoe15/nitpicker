@@ -1,12 +1,13 @@
-import { readFileSync, statSync } from 'node:fs';
-import path from 'node:path';
 import { readFinishedModules, readReportModules } from '../gradle-reports/report-modules.mts';
 import {
   type FailedToolTasks,
   failedProjects,
   failedTasksByProject,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
-import { ancestorDirectories } from '../../../../shared/filesystem.mts';
+import {
+  isOneProjectBuild,
+  isPartOfLargerBuild,
+} from '../../catalog/discovery/settings-scripts.mts';
 
 type ReportPlace = {
   readonly reportBase: string;
@@ -45,29 +46,15 @@ export function checkedModules(failedTools: FailedToolTasks, place: ReportPlace)
   return report;
 }
 
-const SETTINGS = ['settings.gradle', 'settings.gradle.kts'];
-
-function ancestorsOf(directory: string): string[] {
-  return ancestorDirectories(directory).slice(1);
-}
-
-function settingsOf(directory: string): { readonly found: boolean; readonly includes: boolean } {
-  const texts = SETTINGS.map((name) => path.join(directory, name))
-    .filter((file) => statSync(file, { throwIfNoEntry: false })?.isFile() === true)
-    .map((file) => readFileSync(file, 'utf8'));
-  return { found: texts.length > 0, includes: texts.some((text) => /\binclude/u.test(text)) };
-}
-
 export function missesModules(
   report: ReportModules,
   failedTools: FailedToolTasks,
   projectRoot: string,
 ): boolean {
-  const root = path.resolve(projectRoot);
   return (
     failedTools.stoppedAfterMinutes !== undefined ||
     report.skipped.length > 0 ||
-    (!settingsOf(root).found && ancestorsOf(root).some((directory) => settingsOf(directory).found))
+    isPartOfLargerBuild(projectRoot)
   );
 }
 
@@ -82,14 +69,10 @@ export function isWholeBuild(
   failedTools: FailedToolTasks,
   projectRoot: string,
 ): boolean {
-  const root = path.resolve(projectRoot);
-  const above = ancestorsOf(root);
   return (
     failedTools.tasks.length === 0 &&
     failedTools.stoppedAfterMinutes === undefined &&
     report.skipped.length === 0 &&
-    report.modules.length === 1 &&
-    !settingsOf(root).includes &&
-    !above.some((directory) => settingsOf(directory).found)
+    isOneProjectBuild(projectRoot, report.modules.length)
   );
 }

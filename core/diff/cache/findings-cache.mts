@@ -86,6 +86,7 @@ export function cacheKey({
         fieldOf(analyzer, 'legacyInventory'),
         ...(fieldOf(analyzer, 'quick') === true ? ['quick'] : []),
         engine,
+        ...(environment['NITPICKER_JAVA_RUNNER'] === 'own' ? ['own-java-runner'] : []),
         ...STEP_SWITCHES.filter((name) => environment[name] === 'off'),
         ...(fieldOf(analyzer, 'sharesRunBuilds') === true ? runSelection(environment) : []),
       ]),

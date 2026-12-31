@@ -91,19 +91,19 @@ impl Unmapped<'_> {
     }
 
     /// ArchUnit's `getAllRawInterfaces`.
-    fn all_interfaces(&self, class: &str, out: &mut Vec<String>, depth: usize) {
+    fn all_interfaces(&self, class: &str, out: &mut Vec<String>, expanded: &mut HashSet<String>) {
         let Some(found) = self.classes.class(class) else { return };
-        if depth > 64 {
+        if !expanded.insert(class.to_string()) {
             return;
         }
         for interface in &found.interfaces {
             if !out.contains(interface) {
                 out.push(interface.clone());
             }
-            self.all_interfaces(interface, out, depth + 1);
+            self.all_interfaces(interface, out, expanded);
         }
         if let Some(superclass) = self.classes.raw_superclass(class) {
-            self.all_interfaces(&superclass, out, depth + 1);
+            self.all_interfaces(&superclass, out, expanded);
         }
     }
 
@@ -118,7 +118,7 @@ impl Unmapped<'_> {
     /// The exceptions the `@ExceptionHandler` methods of a class and its supertypes handle.
     fn handled(&self, class: &str) -> HashSet<String> {
         let mut types = self.hierarchy(class);
-        self.all_interfaces(class, &mut types, 0);
+        self.all_interfaces(class, &mut types, &mut HashSet::new());
         let mut found = HashSet::new();
         for (owner, method) in types.iter().flat_map(|owner| self.methods_of(owner)) {
             for name in self.handled_by(method) {
@@ -201,7 +201,7 @@ impl Unmapped<'_> {
         }
         let parameters = raw_parameters(self.classes, &method.descriptor);
         let mut types = self.hierarchy(controller);
-        self.all_interfaces(controller, &mut types, 0);
+        self.all_interfaces(controller, &mut types, &mut HashSet::new());
         types
             .iter()
             .filter_map(|owner| self.try_get_method(owner, &method.name, &parameters))

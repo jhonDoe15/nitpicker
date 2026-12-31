@@ -42,12 +42,15 @@ describe('building the rule reference ahead of the report', () => {
 
   it('builds again for the next run of the same process', async () => {
     const { built, data, generator } = checkout();
-    for (const run of [1, 2]) {
+    async function run(): Promise<string> {
       referenceBuild.allow({ data, generator });
       referenceBuild.start();
       await referenceBuild.built();
-      expect(readFileSync(built, 'utf8')).toBe('built\n'.repeat(run));
+      return readFileSync(built, 'utf8');
     }
+    const first = await run();
+
+    expect([first, await run()]).toEqual(['built\n', 'built\nbuilt\n']);
   });
 
   it('starts nothing for a run that did not allow it', async () => {
