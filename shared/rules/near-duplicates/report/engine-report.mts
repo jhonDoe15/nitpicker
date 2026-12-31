@@ -140,6 +140,20 @@ export function answeredReport(lines: readonly Line[], analyzerName: string): Fi
   return isSwitchedOn(engineEnvironment()) ? findingsOf(lines, analyzerName) : [];
 }
 
+/** Says that the engine answered the rest of a call but not this check, or throws where it is required. */
+export function noteReportFailure(reason: string): void {
+  const environment = engineEnvironment();
+  if (isSwitchedOn(environment)) {
+    checkOptional(environment, reason);
+    noteEngineFailure(REPORT_STEP, `the engine failed: ${reason}`);
+  }
+}
+
+/** Throws where this check is required, when a call that includes it got no answer. */
+export function requireReport(reason: string): void {
+  checkOptional(engineEnvironment(), reason);
+}
+
 export function engineReport(
   units: readonly FactUnit[],
   { analyzerName, isExcepted }: RuleContext,

@@ -3,13 +3,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { engineOutput } from '../../../../../shared/engine/engine-files.mts';
+import { readEngineLinesSync } from '../../../../../shared/engine/engine-rows.mts';
+import { fieldOf, fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { collectEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { readJvmUnits } from '../../near-duplicates/jvm-trees.mts';
 import { JAVA_COPIES, JAVA_FORMS } from '../../near-duplicates/tree/test-support/java-sources.mts';
 import { readReusePart } from '../jvm-reuse-facts.mts';
 import { createReuseProjects, JAVA_ROOT, SINGLE_PROJECT } from '../test-support/reuse-projects.mts';
 import { engineReuse } from './engine-reuse.mts';
-import { javaUnitFacts } from './java-units.mts';
 
 const { project } = createReuseProjects();
 
@@ -170,6 +172,10 @@ function projected(units: readonly Readonly<Record<string, unknown>>[]) {
   return units.map((unit) => Object.fromEntries(FIELDS.map((field) => [field, unit[field]])));
 }
 
+function unitsIn(line: string): readonly Readonly<Record<string, unknown>>[] {
+  return listOf(fieldOf(parseJson(line), 'nearDuplicateUnits')).map(fieldsOf);
+}
+
 function asked(root: string, names: readonly string[]) {
   return engineReuse(root, {
     files: names.map((file) => ({ file, module: '' })),
@@ -185,11 +191,36 @@ describe.runIf(engineBuilt)('Java units from the engine', () => {
   it.each(SOURCE_SETS)('match the web-tree-sitter units of %s', (_name, files) => {
     const root = project(files);
     const names = Object.keys(files);
-    const units = asked(root, names)?.units;
-
-    expect(projected(names.flatMap((file) => units?.get(file) ?? []))).toEqual(
-      projected(readJvmUnits(root, names)),
+    const sources = names.map((file) => ({ path: path.join(root, file), display: file }));
+    const units = engineOutput(
+      'java-reuse',
+      { files: sources, environment: process.env, flags: [] },
+      (out) => [...readEngineLinesSync(out, unitsIn)].flat(),
     );
+
+    expect(projected(units ?? [])).toEqual(projected(readJvmUnits(root, names)));
+  });
+});
+
+describe.runIf(engineBuilt)('rules over the functions of a Java file', () => {
+  const body = {
+    'near-duplicate': '',
+    'decided-condition':
+      'boolean f(int n) { if (n > 5) { return true; } if (n > 7) { return false; } return true; }',
+    'duplicate-branch':
+      'int f(int n, boolean a, boolean b) { if (a) { int twice = n * 2; return twice + 1; } else if (b) { int twice = n * 2; return twice + 1; } else { return n; } }',
+    'integer-slip': 'boolean f(int a, int b) { return a - b > 0; }',
+    'result-slip': 'boolean f(java.util.List<String> l, String s) { return l.indexOf(s) > 0; }',
+    'shorter-condition': 'boolean f(boolean a, boolean b) { return a && b || a && !b; }',
+  };
+
+  it.each(Object.entries(body))('find %s', (rule, code) => {
+    const file = `${JAVA_ROOT}/p/A.java`;
+    const copies = `package p;\n${JAVA_COPIES}`;
+    const source = rule === 'near-duplicate' ? copies : `package p;\nclass A {\n  ${code}\n}\n`;
+    const found = readReusePart(project({ [file]: source }), { projects: SINGLE_PROJECT });
+
+    expect(found.findings.map((finding) => finding.rule)).toContain(rule);
   });
 });
 
@@ -202,6 +233,16 @@ describe('reuse with an engine that does not answer everything', () => {
     [SECOND]: 'package p;\n\npublic class B {\n  int put() { return 2; }\n}\n',
   };
   const NOT_REQUIRED = '';
+  const EMPTY = {
+    findings: [],
+    modules: [],
+    imports: [],
+    unread: [],
+    unreadFunctions: [],
+    functions: 2,
+    nearDuplicateFailures: [],
+    conditionFailures: [],
+  };
 
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -275,7 +316,7 @@ describe('reuse with an engine that does not answer everything', () => {
   it('names a file nobody read, and leaves out the rules that count who uses a file', () => {
     const module = { file: FIRST, role: 'production' };
     const imports = [{ from: FIRST, to: SECOND, names: [] }];
-    const answer = { findings: [], modules: [module], imports, testCode: [], unread: [SECOND] };
+    const answer = { ...EMPTY, modules: [module], imports, unread: [SECOND] };
     vi.stubEnv('NITPICKER_ENGINE', answering([answer]));
     const { value, notices } = collectEngineNotices(() => asked(project(files), [FIRST, SECOND]));
 
@@ -289,35 +330,110 @@ describe('reuse with an engine that does not answer everything', () => {
     const log = path.join(folder, 'crashes.jsonl');
     writeFileSync(log, `${JSON.stringify({ file: SECOND })}\n`);
     vi.stubEnv('NITPICKER_ENGINE_CRASHES', log);
-    const answer = { findings: [], modules: [], imports: [], testCode: [], unread: [SECOND] };
+    const answer = {
+      ...EMPTY,
+      unread: [SECOND],
+      unreadFunctions: [{ file: SECOND, reason: 'a panic' }],
+    };
     vi.stubEnv('NITPICKER_ENGINE', answering([answer]));
 
     expect(collectEngineNotices(() => asked(project(files), [FIRST, SECOND])).notices).toEqual([]);
   });
 
-  it("takes the engine's units, and web-tree-sitter for a file it hands back", () => {
-    const root = project(files);
-    const unit = { file: FIRST, name: 'FromEngine', start: 1, end: 1, tokens: 1, final: false };
-    const testCode = [SECOND];
+  it('says what it could not check, and keeps the rest of the answer', () => {
+    const module = { file: FIRST, role: 'production' };
+    const last = {
+      ...EMPTY,
+      modules: [module],
+      unreadFunctions: [{ file: SECOND, reason: 'it nests too deep' }],
+      nearDuplicateFailures: ['a panic'],
+      conditionFailures: ['another panic'],
+    };
     vi.stubEnv(
       'NITPICKER_ENGINE',
       answering([
-        { schemaVersion: 1, engine: 'stub', command: 'java-reuse-rules' },
-        { findings: [], modules: [], imports: [], testCode, unread: [] },
-        { path: FIRST, nearDuplicateUnits: [unit] },
-        { handBack: { file: SECOND, reason: 'unparsed' } },
+        { function: 3, file: FIRST, name: 'A.get()' },
+        {
+          condition: {
+            rule: 'shorter-condition',
+            unit: 3,
+            line: 4,
+            condition: '!!a',
+            form: 'a',
+            reason: 'the two mean the same',
+          },
+        },
+        last,
       ]),
     );
-    const units = asked(root, [FIRST, SECOND])?.units ?? new Map();
+    const { value, notices } = collectEngineNotices(() => asked(project(files), [FIRST, SECOND]));
 
-    expect(
-      javaUnitFacts(root, [FIRST, SECOND], { units, testCode }).map((found) => [
-        found['name'],
-        found['test'],
-      ]),
-    ).toEqual([
-      ['FromEngine', undefined],
-      ['B.put()', true],
+    expect(value?.modules).toEqual([module]);
+    expect(value?.findings.map(({ rule, path: at, symbol }) => [rule, at, symbol])).toEqual([
+      ['shorter-condition', FIRST, 'A.get()'],
     ]);
+    expect(notices.map(({ unchecked, reason }) => [unchecked, reason])).toEqual([
+      [
+        expect.stringContaining('what functions do in Java and Kotlin (near-duplicate, '),
+        `the engine could not read ${SECOND} (it nests too deep)`,
+      ],
+      [
+        expect.stringContaining('(decided-condition, duplicate-branch, '),
+        'the engine failed: another panic',
+      ],
+      ['The near-duplicate check', 'the engine failed: a panic'],
+    ]);
+  });
+
+  it('names a function that a rule crashed on', () => {
+    const crash = { rule: 'integer-slip', unit: 0, crash: 'a panic' };
+    const name = { function: 0, file: FIRST, name: 'A.get()' };
+    vi.stubEnv('NITPICKER_ENGINE', answering([name, { condition: crash }, EMPTY]));
+    const { value } = collectEngineNotices(() => asked(project(files), [FIRST]));
+
+    expect(value?.findings.map(({ rule, path: at }) => [rule, at])).toEqual([
+      ['rule-crashed', FIRST],
+    ]);
+  });
+
+  it.each([
+    ['without a function', 0, []],
+    ['with functions', 2, ['near-duplicate-report']],
+  ])('notes the near-duplicate engine that is off only %s', (_name, functions, steps) => {
+    vi.stubEnv('NITPICKER_NEAR_DUPLICATE_ENGINE', 'off');
+    vi.stubEnv('NITPICKER_ENGINE', answering([{ ...EMPTY, functions }]));
+    const { notices } = collectEngineNotices(() => asked(project(files), [FIRST]));
+
+    expect(notices.map(({ step }) => step)).toEqual(steps);
+  });
+
+  it('leaves a failure of the near-duplicate engine unsaid when it is off', () => {
+    vi.stubEnv('NITPICKER_NEAR_DUPLICATE_ENGINE', 'off');
+    const failed = { ...EMPTY, nearDuplicateFailures: ['a panic'] };
+    vi.stubEnv('NITPICKER_ENGINE', answering([failed]));
+    const { notices } = collectEngineNotices(() => asked(project(files), [FIRST]));
+
+    expect(notices.map(({ failed: isFailure }) => isFailure)).toEqual([false]);
+  });
+
+  it.each([
+    [
+      'fails on its own',
+      'a panic',
+      () => answering([{ ...EMPTY, nearDuplicateFailures: ['a panic'] }]),
+    ],
+    [
+      'fails with the whole call',
+      'java-reuse-rules gave no answer',
+      () => stub(['process.exit(1);']),
+    ],
+  ])('throws when the near-duplicate engine is required and %s', (_name, reason, engine) => {
+    vi.stubEnv('NITPICKER_NEAR_DUPLICATE_ENGINE', 'required');
+    vi.stubEnv('NITPICKER_STRUCTURE_ENGINE', NOT_REQUIRED);
+    vi.stubEnv('NITPICKER_ENGINE', engine());
+
+    expect(() => collectEngineNotices(() => asked(project(files), [FIRST]))).toThrow(
+      `NITPICKER_NEAR_DUPLICATE_ENGINE=required, but ${reason}`,
+    );
   });
 });

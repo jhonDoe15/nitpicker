@@ -19,8 +19,10 @@ use crate::branches::{self, branch_findings};
 use crate::engine::guard;
 use crate::near::text::json_text;
 use decided::{Found, Part, decided_conditions};
+use node::Node;
+pub(crate) use node::Tree;
 use node::neutral::{addressed_names, neutral};
-use node::{Node, Tree};
+pub(crate) use node::raw::{read as read_tree, tree_of};
 use rayon::prelude::*;
 use reading::modelled;
 use shorter::{Shorter, shorter_conditions};
@@ -28,7 +30,8 @@ use slips::results::result_slips;
 use slips::{Slip, integer_slips};
 use std::fmt::Write as _;
 use std::io::Write as _;
-use unit::{Rule, Shared, Unit};
+use unit::Shared;
+pub(crate) use unit::{Rule, Unit};
 
 type Modelled = Result<Tree, String>;
 
@@ -159,12 +162,13 @@ fn lines_of(at: usize, unit: &Unit, shared: &Shared) -> Vec<String> {
     lines.collect()
 }
 
-fn rows(units: &[Unit]) -> Vec<String> {
+/// What the rules find in each unit: a line for each finding.
+pub(crate) fn rows(units: &[Unit]) -> Vec<Vec<String>> {
     let shared = Shared::of(units);
     units
         .par_iter()
         .enumerate()
-        .flat_map_iter(|(at, unit)| lines_of(at, unit, &shared))
+        .map(|(at, unit)| lines_of(at, unit, &shared))
         .collect()
 }
 
@@ -174,7 +178,7 @@ pub fn run(args: &[String]) {
     let (input, out) = crate::cli::in_and_out("condition-rules", args);
     let units = units_in(&crate::cli::args::read(&input));
     let mut sink = crate::cli::args::sink(Some(&out));
-    for line in rows(&units) {
+    for line in rows(&units).iter().flatten() {
         writeln!(sink, "{line}").expect("write");
     }
     sink.flush().expect("write");

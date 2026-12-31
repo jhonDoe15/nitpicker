@@ -2,18 +2,33 @@ import path from 'node:path';
 import { engineEnvironment } from '../../../../../shared/engine/engine-environment.config.mts';
 import { engineStepLines } from '../../../../../shared/engine/engine-files.mts';
 import { readEngineLinesSync } from '../../../../../shared/engine/engine-rows.mts';
+import type { NoticeStep } from '../../../../../shared/engine/notices/engine-notices.mts';
 import { engineCrashedOn } from '../../../../../shared/engine/notices/crashes/crash-log.mts';
 import {
   isUnanswered,
   noteEngineFailure,
 } from '../../../../../shared/engine/notices/notice-scope.mts';
+import type { ConditionRow } from '../../../../../shared/rules/conditions/condition-rows.mts';
 import { baselinePathsOf } from '../../../../../shared/rules/facts/baseline.mts';
+import {
+  noteReportFailure,
+  requireReport,
+  type ReportLine,
+} from '../../../../../shared/rules/near-duplicates/report/engine-report.mts';
+import { uniqueFindings } from '../../../../../shared/rules/reuse/reuse-finding.mts';
+import { once } from '../../../../../shared/values/caching/memoized.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
-import type { Unit } from '../../near-duplicates/jvm-types.mts';
 import { pathInside } from '../../review-rules/java-sources.mts';
 import type { ReuseUsage } from '../jvm-reuse-types.mts';
+import { kotlinFunctions } from '../kotlin/kotlin-functions.mts';
+import {
+  functionFindings,
+  JVM_FUNCTION_RULES,
+  type FunctionCheck,
+  type FunctionName,
+  type FunctionRows,
+} from './function-findings.mts';
 
-type EngineUnit = Omit<Unit, 'imports'>;
 export type ListedSource = { readonly file: string; readonly module: string };
 
 type Baseline = { readonly root: string; readonly movesFile?: unknown };
@@ -23,46 +38,44 @@ type Request = {
   readonly exceptions: unknown;
   readonly baseline: Baseline | undefined;
 };
-type Answer = Pick<ReuseUsage, 'modules' | 'imports'> & {
-  readonly findings: readonly Finding[];
-  readonly testCode: readonly string[];
-  readonly unread: readonly string[];
-};
-type UnitLine = { readonly path: string; readonly nearDuplicateUnits: readonly EngineUnit[] };
-type Line = Answer | UnitLine | { readonly command?: string };
 
-/** What the engine finds in the Java and Kotlin files, with the near-duplicate units of each Java file it reads. */
-export type EngineReuse = Answer & {
-  readonly units: ReadonlyMap<string, readonly EngineUnit[]>;
+/** What the engine finds in the Java and Kotlin files, and what the rules about shared code need of them. */
+export type EngineReuse = Pick<ReuseUsage, 'modules' | 'imports'> & {
+  readonly findings: readonly Finding[];
 };
+type Unread = { readonly file: string; readonly reason: string };
+type Answer = EngineReuse &
+  FunctionCheck & {
+    readonly unread: readonly string[];
+    readonly unreadFunctions: readonly Unread[];
+  };
+type Line =
+  | Answer
+  | FunctionName
+  | { readonly nearDuplicate: ReportLine }
+  | { readonly condition: ConditionRow }
+  | { readonly command?: string };
 
 const COMMAND = 'java-reuse-rules';
 const TOOL = 'structure';
-export const UNIT_RULES = [
-  'near-duplicate',
-  'decided-condition',
-  'duplicate-branch',
-  'result-slip',
-  'integer-slip',
-  'shorter-condition',
-];
-export const SHARED_USAGE_RULES = ['shared-used-by-one-feature'];
-const RULES = [
-  'duplicate-definition',
-  'exported-name-collision',
-  'sibling-copy-edit',
-  ...UNIT_RULES,
-  ...SHARED_USAGE_RULES,
-  'public-alternative-bypass',
-];
-const STEP = {
-  step: COMMAND,
-  tool: TOOL,
-  label: 'another reader',
-  unchecked: `The rules about reuse in Java and Kotlin (${RULES.join(', ')})`,
-  advice: 'Install or fix the engine to check them.',
-};
-const NOTHING: Answer = { findings: [], modules: [], imports: [], testCode: [], unread: [] };
+const DEFINITION_RULES = ['duplicate-definition', 'exported-name-collision', 'sibling-copy-edit'];
+const USAGE_RULES = ['shared-used-by-one-feature', 'public-alternative-bypass'];
+const FILE_RULES = [...DEFINITION_RULES, ...USAGE_RULES];
+
+function stepOf(step: string, what: string, rules: readonly string[]): NoticeStep {
+  return {
+    step,
+    tool: TOOL,
+    label: 'another reader',
+    unchecked: `The rules about ${what} in Java and Kotlin (${rules.join(', ')})`,
+    advice: 'Install or fix the engine to check them.',
+  };
+}
+
+const STEP = stepOf(COMMAND, 'reuse', [...DEFINITION_RULES, ...JVM_FUNCTION_RULES, ...USAGE_RULES]);
+const DEFINITIONS = stepOf('java-reuse-definitions', 'repeated and shared code', FILE_RULES);
+const FUNCTIONS = stepOf('java-reuse-functions', 'what functions do', JVM_FUNCTION_RULES);
+const NOTHING: EngineReuse = { findings: [], modules: [], imports: [] };
 
 const parseLine: (text: string) => Line = JSON.parse;
 
@@ -71,32 +84,51 @@ function baselineOf({ root, movesFile }: Baseline) {
   return { root: path.resolve(root), moved: Object.fromEntries(moved) };
 }
 
-function readAnswer(out: string): EngineReuse {
-  let answer: Answer | undefined;
-  const units = new Map<string, readonly EngineUnit[]>();
-  for (const line of readEngineLinesSync(out, parseLine)) {
-    if ('nearDuplicateUnits' in line) {
-      units.set(line.path, line.nearDuplicateUnits);
-    } else if ('unread' in line) {
-      answer = line;
-    }
-  }
-  if (answer === undefined) {
-    throw new Error(`the answer of ${COMMAND} has no findings`);
-  }
-  const findings = answer.findings.map((finding) => ({ ...finding, tool: TOOL }));
-  return { ...answer, findings, units };
+function rowsOf(lines: readonly Line[]): FunctionRows {
+  return {
+    nearDuplicates: lines.flatMap((line) => ('nearDuplicate' in line ? [line.nearDuplicate] : [])),
+    names: lines.filter((line) => 'function' in line),
+    conditions: lines.flatMap((line) => ('condition' in line ? [line.condition] : [])),
+  };
 }
 
-function withoutUsageOfUnread(answer: EngineReuse): EngineReuse {
-  if (answer.unread.length === 0) {
-    return answer;
+function lastOf(lines: readonly Line[]): Answer {
+  const last = lines.at(-1);
+  if (last === undefined || !('unreadFunctions' in last)) {
+    throw new Error(`the answer of ${COMMAND} has no last line`);
   }
-  const unsaid = answer.unread.filter((file) => !engineCrashedOn(file));
+  return last;
+}
+
+function noteUnread(step: NoticeStep, unread: readonly Unread[]): void {
+  const unsaid = unread.filter(({ file }) => !engineCrashedOn(file));
   if (unsaid.length > 0) {
-    noteEngineFailure(STEP, `the engine could not read ${unsaid.join(', ')}`);
+    const files = unsaid.map(({ file, reason }) => (reason === '' ? file : `${file} (${reason})`));
+    noteEngineFailure(step, `the engine could not read ${files.join(', ')}`);
   }
-  return { ...answer, modules: [], imports: [] };
+}
+
+type Read = { readonly reuse: EngineReuse; readonly nearDuplicateFailures: readonly string[] };
+
+function readAnswer(out: string): Read {
+  const lines = [...readEngineLinesSync(out, parseLine)];
+  const answer = lastOf(lines);
+  noteUnread(
+    DEFINITIONS,
+    [...new Set(answer.unread)].map((file) => ({ file, reason: '' })),
+  );
+  noteUnread(FUNCTIONS, answer.unreadFunctions);
+  const ofDefinitions = answer.findings.map((finding) => ({ ...finding, tool: TOOL }));
+  const ofFunctions = uniqueFindings(functionFindings(rowsOf(lines), answer, TOOL));
+  const findings = uniqueFindings([...ofDefinitions, ...ofFunctions]);
+  const { modules, imports, nearDuplicateFailures } = answer;
+  const isWhole = answer.unread.length === 0;
+  const reuse = isWhole ? { findings, modules, imports } : { ...NOTHING, findings };
+  return { reuse, nearDuplicateFailures };
+}
+
+function withFunctions(source: string, functions: string | undefined): string {
+  return functions === undefined ? source : `${source.slice(0, -1)},"functions":${functions}}`;
 }
 
 /**
@@ -108,23 +140,29 @@ export function engineReuse(
   { files, packages, exceptions, baseline }: Request,
 ): EngineReuse | undefined {
   if (files.length === 0) {
-    return { ...NOTHING, units: new Map() };
+    return NOTHING;
   }
   const request = {
     exceptions,
     packages: packages.map(({ root }) => ({ root })),
     ...(baseline === undefined ? {} : { baseline: baselineOf(baseline) }),
   };
-  const sources = files.map(({ file, module }) => ({
-    path: pathInside(projectRoot, file),
-    display: file,
-    module,
-  }));
-  const lines = [request, ...sources];
+  const names = files.map(({ file }) => file);
+  const functions = once(() => kotlinFunctions(projectRoot, names));
+  function sourceLine({ file, module }: ListedSource): string {
+    const source = { path: pathInside(projectRoot, file), display: file, module };
+    return withFunctions(JSON.stringify(source), functions().get(file));
+  }
+  const lines = [() => JSON.stringify(request), ...files.map((file) => () => sourceLine(file))];
   const answer = engineStepLines(
     COMMAND,
-    { lines, environment: engineEnvironment(), step: STEP },
+    { lines, lineOf: (line) => line(), environment: engineEnvironment(), step: STEP },
     readAnswer,
   );
-  return answer === undefined || isUnanswered(answer) ? undefined : withoutUsageOfUnread(answer);
+  if (answer === undefined || isUnanswered(answer)) {
+    requireReport(`${COMMAND} gave no answer`);
+    return undefined;
+  }
+  answer.nearDuplicateFailures.forEach(noteReportFailure);
+  return answer.reuse;
 }

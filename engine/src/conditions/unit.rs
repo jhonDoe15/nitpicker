@@ -1,9 +1,10 @@
 //! The units the condition rules read, and what all units of a project say together.
-use super::node::raw::{RawNode, from_raw};
+use super::node::raw;
 use super::node::{Text, Tree};
 use super::reading::owner_of;
 use super::reading::predicates::HelperTable;
 use crate::near::inline::{is_word, label_of};
+use crate::near::report::Read;
 use crate::near::text::mapped_surrogates;
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
@@ -53,6 +54,14 @@ pub enum Rule {
 }
 
 impl Rule {
+    pub const ALL: [Rule; 5] = [
+        Rule::DecidedCondition,
+        Rule::DuplicateBranch,
+        Rule::IntegerSlip,
+        Rule::ResultSlip,
+        Rule::ShorterCondition,
+    ];
+
     /// Whether the rule looks at what the values of a unit can be, not only at how it is written.
     pub fn reads_values(self) -> bool {
         matches!(self, Rule::DecidedCondition | Rule::IntegerSlip)
@@ -90,14 +99,24 @@ pub struct Unit {
     pub tree: Tree,
 }
 
+impl Unit {
+    /// The unit of a function another command has read, with the rules that check it.
+    pub fn of(function: &Read, rules: Vec<Rule>, tree: Tree) -> Unit {
+        Unit {
+            language: Language::of(&function.file),
+            file: function.file.clone(),
+            name: function.name.clone(),
+            is_final: function.is_final,
+            imports: None,
+            rules,
+            tree,
+        }
+    }
+}
+
 /// The unit of a line with what is known about it and a line with its tree.
 pub fn read(header: &str, tree: &str) -> Result<Unit, serde_json::Error> {
     let header: Header = serde_json::from_str(&mapped_surrogates(header))?;
-    let tree = mapped_surrogates(tree);
-    let mut input = serde_json::Deserializer::from_str(&tree);
-    input.disable_recursion_limit();
-    let raw = RawNode::deserialize(&mut input)?;
-    input.end()?;
     Ok(Unit {
         language: Language::of(&header.file),
         file: header.file,
@@ -105,7 +124,7 @@ pub fn read(header: &str, tree: &str) -> Result<Unit, serde_json::Error> {
         is_final: header.is_final,
         imports: header.imports,
         rules: header.rules,
-        tree: from_raw(raw),
+        tree: raw::read(&mapped_surrogates(tree))?,
     })
 }
 

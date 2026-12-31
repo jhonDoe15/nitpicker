@@ -1,5 +1,6 @@
 //! Reads a node from its JSON.
 use super::{Node, Text, Tree};
+use crate::near::units::TreeNode;
 use serde::Deserialize;
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -85,6 +86,45 @@ fn word(text: &str) -> &'static str {
         let kept: &'static str = Box::leak(text.to_string().into_boxed_str());
         others.insert(kept);
         kept
+    })
+}
+
+/// The tree of its JSON.
+pub fn read(json: &str) -> Result<Tree, serde_json::Error> {
+    let mut input = serde_json::Deserializer::from_str(json);
+    input.disable_recursion_limit();
+    let raw = RawNode::deserialize(&mut input)?;
+    input.end()?;
+    Ok(from_raw(raw))
+}
+
+/// The tree of a function that the engine has read itself.
+pub fn tree_of(node: &TreeNode) -> Tree {
+    let TreeNode {
+        kind,
+        value,
+        literal,
+        children,
+        start,
+        end,
+        binding,
+        text,
+        item,
+        unstable,
+    } = node;
+    let written = |value: &Option<String>| value.as_deref().map(Text::from);
+    Arc::new(Node {
+        kind,
+        children: children.iter().map(tree_of).collect(),
+        value: written(value),
+        text: written(text),
+        item: written(item),
+        literal: *literal,
+        binding: *binding,
+        start: start.map(i64::from),
+        end: end.map(i64::from),
+        unstable: *unstable == Some(true),
+        ..Node::default()
     })
 }
 
