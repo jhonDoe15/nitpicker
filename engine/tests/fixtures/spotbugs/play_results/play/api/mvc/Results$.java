@@ -1,0 +1,1 @@
+package play.api.mvc; public class Results$ { public static final Results$ MODULE$ = new Results$(); public Status$ Ok(){return null;} public static class Status$ { public Result apply(Object content, play.api.http.Writeable w){return null;} } }

@@ -3,8 +3,8 @@
 //! whenever the header is set, so one under `!` or `||`, or one that only asks whether there is a value, does not count.
 use crate::engine::source::parent;
 use crate::java::helpers::arguments;
-use crate::java::spotbugs::{Context, hardened};
-use crate::java::types::expr::unwrap;
+use crate::java::spotbugs::{Context, hardened, observed};
+use crate::java::types::expr::{Binding, unwrap};
 use tree_sitter::Node;
 
 const BODIES: &[&str] = &[
@@ -54,6 +54,62 @@ fn asks(context: &Context, condition: Node, name: &str) -> bool {
         }
         _ => false,
     }
+}
+
+/// Whether a value is added to a local by `+=`.
+fn appended(context: &Context, value: Node) -> bool {
+    value.parent().is_some_and(|holder| {
+        holder
+            .child_by_field_name("operator")
+            .is_some_and(|operator| context.text(operator) == "+=")
+    })
+}
+
+/// The constants a content type may be, when nothing else reaches it.
+fn types(context: &Context, node: Node) -> Option<Vec<String>> {
+    let node = unwrap(node);
+    if node.kind() == "cast_expression" {
+        return types(context, node.child_by_field_name("value")?);
+    }
+    if node.kind() == "null_literal" {
+        return Some(vec![String::new()]);
+    }
+    if let Some(text) = context.resolver.constant_string(node) {
+        return Some(vec![text]);
+    }
+    let parts = match node.kind() {
+        "ternary_expression" => ["consequence", "alternative"]
+            .iter()
+            .map(|arm| node.child_by_field_name(arm))
+            .collect::<Option<Vec<_>>>()?,
+        "identifier"
+            if matches!(
+                context.resolver.binding(node, context.text(node)),
+                Some(Binding::Local(_))
+            ) =>
+        {
+            let values = observed::local_values(context, node, context.text(node));
+            if values.iter().any(|value| appended(context, *value)) {
+                return None;
+            }
+            values
+        }
+        _ => return None,
+    };
+    if parts.is_empty() {
+        return None;
+    }
+    let each: Option<Vec<Vec<String>>> = parts.into_iter().map(|part| types(context, part)).collect();
+    Some(each?.concat())
+}
+
+/// Whether a result may be served as HTML: its content type is `text/html` in any case, or not a constant. One of
+/// several constants is no finding, whichever they are.
+pub fn renders(context: &Context, call: Node) -> bool {
+    let Some(found) = arguments(call).first().and_then(|kind| types(context, *kind)) else {
+        return true;
+    };
+    found.iter().all(|kind| kind.eq_ignore_ascii_case("text/html"))
 }
 
 pub fn allowed(context: &Context, header: Node) -> bool {

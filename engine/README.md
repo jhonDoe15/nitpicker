@@ -3005,13 +3005,12 @@ initializers too. Measured (`tests/fixtures/spotbugs/values_reads*`, `values_uni
 
 ### Hard-coded passwords and keys
 
-`src/java/spotbugs/values/secrets/` rebuilds `HARD_CODE_PASSWORD` and `HARD_CODE_KEY`, which four FindSecBugs
+`src/java/spotbugs/values/secrets/` rebuilds `HARD_CODE_PASSWORD` and `HARD_CODE_KEY`, which six FindSecBugs
 detectors report. Both run on the engine in real runs; `ConstantPasswordDetector`,
 `IntuitiveHardcodePasswordDetector` and `HardcodePasswordInMapDetector` are left out of SpotBugs (#2961).
 `PotentialValueTracker` declares these and the DES and weak-digest patterns but reported no row of its own on
 commons-lang, mybatis-3, jackson-databind or 163 lab fixtures; it is a silent pass now (#3086).
-`HardcodedPasswordEqualsDetector` and `JschPasswordDetector` are left out too (#3918). `GoogleApiKeyDetector` and
-the two Kotlin detectors still run: no lab made them report. Measured
+`HardcodedPasswordEqualsDetector` and `JschPasswordDetector` are left out too (#3918). Measured
 (`tests/fixtures/spotbugs/secrets_*`):
 
 - Each class is followed method by method: the static initializer, then the constructors and methods in source
@@ -3044,6 +3043,12 @@ the two Kotlin detectors still run: no lab made them report. Measured
   `String.valueOf(char[])`, `Collections.singletonList` and `singletonMap`, methods of the file that return their
   argument and `getBytes().toString()`; the engine does not yet (#3941).
 - Not measured: fields of other files, sinks of libraries beyond the stubs in `secrets_libraries`.
+
+The two Kotlin detectors are ported (`secrets/kotlin.rs`, fixture `kotlin_calls`): `Intrinsics.areEqual` between a
+constant and a value named like a password, and `TuplesKt.to` of a key that names one with a constant value. They
+look for more words than the Java detectors above (`password`, `passwort`, `pwd`, `secretkey`, `heslo`, `clave`,
+`senha` and others). `GoogleApiKeyDetector` is left out with nothing in its place: it reported no row for keys of
+30 to 41 characters after `AIza`, as fields, return values, arguments or parts of a URL.
 
 ### Useless conditions
 
@@ -3343,9 +3348,7 @@ What was measured:
 - Every `URL` constructor carries its string and URL arguments into the receiver (`jdk-taint.tsv`), so
   `new URL(tainted).openStream()` is priority 1; `URI.create`, `new URI(String)` and `toURL()` carry it too. A
   concatenation with a tainted part is unknown, priority 2.
-- `SSRFDetector` keeps running in SpotBugs for `SCALA_PLAY_SSRF`, which is not on the engine (#3913); its
-  `URLCONNECTION_SSRF_FD` rows are excluded there, as for the other injection patterns. `UnvalidatedRedirectDetector`
-  is left out (#3917).
+- `SSRFDetector` is left out (see "Detectors for Scala"). `UnvalidatedRedirectDetector` is left out (#3917).
 
 Measured on the labs (2,149 findings, one lab difference below) and six code bases, same / missed / extra:
 commons-lang 11 / 0 / 0, mybatis 27 / 0 / 0, jackson-databind 4 / 0 / 0, javaparser-core 5 / 0 / 0, Guava
@@ -3393,15 +3396,16 @@ same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not 
 `EXTERNAL_CONFIG_CONTROL`, `SMTP_HEADER_INJECTION`, `HTTP_PARAMETER_POLLUTION`, `BEAN_PROPERTY_INJECTION`,
 `SPRING_FILE_DISCLOSURE`, `STRUTS_FILE_DISCLOSURE`, `FORMAT_STRING_MANIPULATION` and `TRUST_BOUNDARY_VIOLATION` use the
 same layer (fixtures `taint_log_forging`, `taint_more_sinks`, `taint_new_objects`, `taint_typed_values`,
-`taint_kept_objects`, `taint_static_fields` and `handled_pages`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
-each public method of the libraries a tainted value at every position. Two detectors stay in `spotbugs-left.json` for
-what the engine does not have yet: `ScriptInjectionDetector` (`SEAM_LOG_INJECTION`, `OGNL_INJECTION`) and
-`SpelViewDetector`. What was measured:
+`taint_kept_objects`, `taint_static_fields`, `handled_pages` and `expressions`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
+each public method of the libraries a tainted value at every position. `OGNL_INJECTION` and
+`SEAM_LOG_INJECTION` are among them. What was measured:
 
 - `REQUESTDISPATCHER_FILE_DISCLOSURE` is an `include` or `forward` of a `javax.servlet.RequestDispatcher`, reported for a
   dispatcher of a path that is no constant. The `jakarta` one is not reported, as by FindSecBugs.
 - `XSS_JSP_PRINT` is a `print`, `println` or `write` on a `JspWriter` in a class that extends `HttpJspBase`, which is
   what a JSP compiles to. `XSS_SERVLET` is not reported in such a class, as in FindSecBugs.
+- `SPEL_INJECTION` is also every constructor call of a class whose simple name ends in `SpelView`, in any case,
+  `super()` and `this()` included, whatever it is given (`handled/calls.rs`).
 
 - `CRLF_INJECTION_LOGS` is reported at priority 2 for a tainted value and 3 for an unknown one. A value counts as clean
   only with both line breaks taken out. A parameter whose callers in the run hand it only safe values stays a priority 3
@@ -3451,11 +3455,22 @@ patterns and the two of the next section give 8,862 rows that match SpotBugs. Th
 
 #### Uploads, templates, permissions, redirects and entities (#2520)
 
-`handled/` holds nine FindSecBugs detectors (fixtures `handled` and `handled_pages`); the module comments give what was measured:
+`handled/` holds twelve FindSecBugs detectors (fixtures `handled`,
+`handled_pages`, `gadgets` and `validation`); the module comments give what was measured:
 
 - `FILE_UPLOAD_FILENAME` (priority 2), `WEAK_FILENAMEUTILS` (3), `TEMPLATE_INJECTION_FREEMARKER` and
   `TEMPLATE_INJECTION_VELOCITY` (2), each a call judged by its class, its name and at most one constant argument.
-- `JSP_INCLUDE` (1): a `JspRuntimeLibrary.include` of a path that is not a known text, even one joined from a text and a number.
+- `DESERIALIZATION_GADGET` (2 with a call on `Method` or `Constructor`, else 3): a serializable class whose `readObject`
+  or `readResolve`, or whose `invoke` as an `InvocationHandler`, makes more than three calls (#3612). Known difference:
+  of the calls javac adds by itself, those of `+` and `+=` on text, `for` over a collection, `assert`, `finally`
+  (twice), a bound method reference and `outer.new` are counted, and those of boxing, `switch`, `if` on a constant
+  and try-with-resources are not.
+- `SPEL_INJECTION` (2): a constructor of a `*SpelView` class, described with the other injection sinks.
+- `JSP_INCLUDE` (1): a `JspRuntimeLibrary.include` of a path that is not a known text, even
+  one joined from a text and a number.
+- `MODIFICATION_AFTER_VALIDATION` (3): a `replace`, `replaceAll` or `replaceFirst` of a `String` that
+  `Pattern.matcher` was handed earlier in the method's code, whatever the branches. The two are matched by what is
+  written, so two calls of one method count as one value, as in FindSecBugs.
 - `OVERLY_PERMISSIVE_FILE_PERMISSION` (2): a permission or a `chmod` command that grants every user access.
 - `SPRING_UNVALIDATED_REDIRECT` (2): a `redirect:` target joined to a value, in a class with a request mapping.
 - `ENTITY_LEAK` and `ENTITY_MASS_ASSIGNMENT` (2): a persistence class returned or taken by a request mapping method.
@@ -3583,10 +3598,12 @@ on lab code and left to the engine; fixtures `objectdeserializationdetector_dese
 - REDOS (priority 2): a constant handed to `Pattern.compile(String)` or `String.matches(String)` whose text the
   check in `redos.rs` flags (a quantified group closed around another quantified group). The check reads the text
   character by character; on about 9,000 generated expressions it matches FindSecBugs but for one shape with
-  braces after a bracket (#3613). Hardened, see "Known differences from SpotBugs".
+  braces after a bracket (#3613). Hardened, see "Known differences from SpotBugs". It is also the `regexp` of a
+  `javax.validation.constraints.Pattern` or `jakarta` one on a field (priority 3, no line). Known upstream bug: there
+  FindSecBugs prints the class's name where the expression belongs; the engine prints the expression.
 - SAML_IGNORE_COMMENTS (priority 1): `setIgnoreComments(false)` on OpenSAML 2's `BasicParserPool` or
   `StaticBasicParserPool`, as the call names the class, with the constant `false` (a local holding it too).
-- `DESERIALIZATION_GADGET` stays on SpotBugs: real classes are reported that no measured rule explains (#3612).
+- `DESERIALIZATION_GADGET` is in `handled/` (see "Uploads, templates, permissions, redirects and entities").
 
 ### Crypto patterns (FindSecBugs)
 
@@ -3596,8 +3613,7 @@ Crypto patterns of FindSecBugs detectors that look at one call, constructor or c
 configuration were not read. The twelve detectors of the crypto patterns are left out of SpotBugs
 (`-omitVisitors` names plugin detectors when `-pluginList` comes first) and their patterns come from the engine
 (#2959); `EsapiEncryptorDetector` and `PredictableRandomDetector` are left out too (#3917, #3913).
-`SSRFDetector` still runs: its `SCALA_PLAY_SSRF` gave no row on any lab (stubs, Play WS 2.5 and 2.8, the standalone
-client, Scala class attributes), so the engine has nothing measured to match.
+`SSRFDetector` is left out: see "Detectors for Scala".
 
 - WEAK_MESSAGE_DIGEST_MD5 (priority 1) and WEAK_MESSAGE_DIGEST_SHA1 (priority 2): `MessageDigest.getInstance` and
   Commons Codec `DigestUtils.getDigest(String)` of a name that is `MD2`, `MD4`, `MD5` or `SHA`, `SHA1`, `SHA-1` in
@@ -3647,6 +3663,18 @@ DigestUtils(…)`.
 Labs: 435 findings same, none missed or extra. On the comparison code bases, SARIF results: Nacos 2 / 0 / 0
 (WEAK_MESSAGE_DIGEST_MD5, BAD_HEXA_CONVERSION), commons-lang, guava, jackson-databind, javaparser-core and
 mybatis-3 0 / 0 / 0. Elasticsearch could not be built for this run.
+
+### Detectors for Scala
+
+The engine reads Java sources only, so a detector that is left out no longer reports on Scala or Kotlin classes,
+whatever it reported there.
+
+- `XssMvcApiDetector` also fires on Java code that calls Play, and is ported: `SCALA_XSS_MVC_API` is an
+  `as(contentType)` on a `play.api.mvc.Result` whose content is not known to be safe, unless the type is a constant
+  other than `text/html` (fixture `play_results`). Known difference: two such calls on one line are one finding.
+- `SSRFDetector`'s `SCALA_PLAY_SSRF` gave no row on any lab (stubs, Play WS 2.5 and 2.8, the standalone client, Scala
+  class attributes), and `SslDisablerDetector` gave none on Java code, where its two patterns come from the engine's
+  other checks. Both are left out.
 
 ### TLS patterns (FindSecBugs)
 

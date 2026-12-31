@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { classFiles } from '../../builds/class-file/class-file.mts';
+import { mainClassFolders, type WithAnsweredSets } from '../compile-sets/answered-sets.mts';
 import type { AnsweredDependency } from '../typed/maven-values.mts';
 
-type DependencyModule = {
+type DependencyModule = WithAnsweredSets & {
   readonly basedir: string;
   readonly pomFile: string;
   readonly outputDirectory: string;
@@ -13,13 +14,14 @@ type DependencyModule = {
 export function answeredDependencies({
   basedir,
   pomFile,
-  outputDirectory,
   declared,
+  ...module
 }: DependencyModule): Record<string, unknown> {
+  const classDirectories = mainClassFolders(module);
   return {
     buildFile: path.relative(basedir, pomFile).split(path.sep).join('/'),
-    analyzed: classFiles(outputDirectory).length > 0,
-    classDirectories: [outputDirectory],
+    analyzed: classDirectories.some((folder) => classFiles(folder).length > 0),
+    classDirectories,
     declared: declared.map(({ archives, ...entry }) => ({
       ...entry,
       archives: archives.map((archive) => path.basename(archive)),
