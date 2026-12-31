@@ -7,6 +7,7 @@ import {
   JAVA_ROOT,
 } from '../../../adapters/reuse/test-support/reuse-projects.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { errorProneFindings } from '../../../adapters/errorprone/java-errorprone.mts';
 import { findingsOf } from '../../../adapters/typed/java-values.mts';
 import { computeAheadPart } from '../reuse-ahead-compute.mts';
 import { stopReuseAhead } from '../reuse-ahead.mts';
@@ -84,6 +85,9 @@ describe('a part of the report computed after the build', () => {
     expect(findingsOf(fieldOf(aside, reportRoot)).map(({ rule }) => rule)).toEqual([
       'DeadException',
     ]);
+    const context = { reportRoot, roots: [projectRoot], lintedRoots: [JAVA_ROOT] };
+    expect(errorProneFindings({ [reportRoot]: [] }, context)).toEqual([]);
+    expect(errorProneFindings({}, context)).toHaveLength(1);
   });
 
   it('is computed from its written request the way it is computed here', () => {

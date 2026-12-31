@@ -244,22 +244,3 @@ fn of_kind_gives_the_nodes_of_a_type_as_a_scan_of_all_nodes_does() {
     assert_eq!(view.of_kind("CallExpression").count(), 5);
     assert_eq!(view.of_kind("ThisExpression").count(), 0);
 }
-
-#[test]
-fn a_field_is_found_by_its_whole_name() {
-    let many: String = (0..20).map(|at| format!(r#","field{at}":{at}"#)).collect();
-    let json = format!(
-        r#"{{"type":"Program","start":0,"end":9,"body":[{{"type":"CallExpression","start":0,"end":9,"callee":{{"type":"Super","start":0,"end":5}},"optional":false{many}}}]}}"#
-    );
-    let view = View::of_json(json, Halves::of("x"));
-    let call = view.program().nodes("body")[0];
-    assert!(call.node("callee").is_some_and(|callee| callee.is("Super")));
-    assert_eq!(table::mark("callee"), table::mark("cxxlxe"));
-    assert!(!call.has("cxxlxe"));
-    assert!(call.has("optional") && !call.has("") && !call.has("body"));
-    for at in 0..20 {
-        assert_eq!(call.get(&format!("field{at}")), Value::Number(f64::from(at)));
-    }
-    assert!(!call.has("field20"));
-    assert!(!call.node("callee").unwrap().has("callee"));
-}

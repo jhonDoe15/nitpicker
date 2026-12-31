@@ -3,7 +3,11 @@ import { mkdtempSync, existsSync, copyFileSync, rmSync, statSync, utimesSync } f
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 
+/** The list of folders a run does not gate, which it writes before it captures the tree. */
+export const UNDECLARED_PROJECTS_FILE = 'undeclared-projects.txt';
+
 const REV_PARSE = 'rev-parse';
+const OWN_LIST = `:(top,exclude,glob)**/reports/quality/*/${UNDECLARED_PROJECTS_FILE}`;
 const NANOSECONDS_PER_SECOND = 1_000_000_000n;
 
 export type Comparison = {
@@ -42,7 +46,7 @@ export function resolveComparison(repositoryRoot: string, requestedBaseRef: stri
 export function captureWorkingTree(repositoryRoot: string, headSha: string): string {
   const indexPath = path.resolve(repositoryRoot, gitIndex(repositoryRoot));
   const treeSha = withIndexCopy(indexPath, (environment) => {
-    runGit(repositoryRoot, ['add', '--all', '--', ':/'], { environment });
+    runGit(repositoryRoot, ['add', '--all', '--', ':/', OWN_LIST], { environment });
     return writeTree(repositoryRoot, environment);
   });
   return commitTreeOverHead(repositoryRoot, treeSha, headSha);

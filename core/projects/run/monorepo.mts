@@ -2,6 +2,7 @@ import path from 'node:path';
 import { outputRootFor } from '../../diff/reporting/reporters.mts';
 import { inspectRepository } from '../plan/inspect.mts';
 import { isGitWorkTree, memberProjectOf } from '../plan/member-root.mts';
+import { reportFolder } from '../plan/project-entry.mts';
 import {
   clearStaleProjectReports,
   writeCombinedMachineReports,
@@ -90,6 +91,9 @@ function prepare(plan: MonorepoPlan, cli: MonorepoCli): Prepared {
   const analyzers = analyzersByProject(plan, cli, selectedPaths(selection.rows));
   clearStaleProjectReports({ outputRoot, plan, clearReports });
   clearReports(outputRoot);
+  for (const project of plan.projects) {
+    clearReports(path.join(outputRoot, reportFolder(project.path)));
+  }
   const rows = withRequestedAnalyzers(selection.rows, analyzers);
   return { outputRoot, analyzers, ...selection, rows };
 }
