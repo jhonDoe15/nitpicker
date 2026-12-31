@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,6 +20,8 @@ import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { called, transpiled } from '../test-support/analyzer-views.mts';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
 import { importClosure } from '../../../../../shared/import-closure.mts';
+import { listNativeRules } from './rule-listing.mts';
+import { useTemporaryProjects } from '../../../preset/test-support/temporary-projects.mts';
 import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const PACKAGE_ROOT = realpathSync(path.resolve(import.meta.dirname, '../../../../..'));
@@ -82,4 +93,39 @@ describe('the oxlint rule listing', () => {
       expect(await listsRules({ ...process.env, NITPICKER_ENGINE: engine })).toBe(true);
     },
   );
+});
+
+const { emptyProject } = useTemporaryProjects('nitpicker-rule-listing-');
+const LISTED = [{ scope: 'eslint', value: 'no-debugger' }];
+
+/** An engine that fails to list the rules the first time, and writes a line for each time it is asked. */
+function flakyEngine() {
+  const root = emptyProject();
+  const engine = path.join(root, 'engine');
+  const asked = path.join(root, 'asked.txt');
+  writeFileSync(asked, '');
+  writeFileSync(
+    engine,
+    `#!/bin/sh\necho x >> '${asked}'\n[ "$(wc -l < '${asked}')" -gt 1 ] || exit 3\necho '${JSON.stringify(LISTED)}'\n`,
+  );
+  chmodSync(engine, 0o755);
+  return {
+    environment: { ...process.env, NITPICKER_ENGINE: engine },
+    timesAsked: () => readFileSync(asked, 'utf8').split('\n').length - 1,
+  };
+}
+
+describe.skipIf(process.platform === 'win32')('the rule listing of one process', () => {
+  it('is made once for all packages, and again after a failure', async () => {
+    const { environment, timesAsked } = flakyEngine();
+
+    await expect(listNativeRules(environment)).rejects.toThrow('oxlint --rules');
+    const listings = await Promise.all([
+      listNativeRules(environment),
+      listNativeRules({ ...environment, OTHER_PACKAGE: '1' }),
+    ]);
+
+    expect(listings).toEqual([LISTED, LISTED]);
+    expect(timesAsked()).toBe(2);
+  });
 });
