@@ -142,7 +142,7 @@ and languages, not only this repository.
 Counted on this repository with callgrind, both builds `--profile dist`.
 
 - Kept: globs are grouped by the folder they start with, each path's gitignore answer is kept for the process, and the
-  loaded folders and packages search hashes with Fx. The report went from 17.5 to 15.2 G and the search for packages
+  searches for loaded folders and packages hash their main maps with Fx. The report went from 17.5 to 15.2 G and the search for packages
   from 9.7 to 9.3 G. Reports on 1,274 package folders and the findings of the full check are the same. Three alternating
   full runs show no difference outside their noise.
 - Dropped: parsing each file once in the search for packages. All parsing there is 2.5 G, and keeping trees from one
@@ -151,7 +151,12 @@ Counted on this repository with callgrind, both builds `--profile dist`.
   protocol between the engine and Node, which loads config files that are code.
 - Already done: a file's facts are read once for all configs of one call. A second config still costs about half of the
   first one.
-- Open: paths of 128 characters or more fall back to the JavaScript matcher, 2.2 G here (#7162).
+- Kept: the fast matcher holds paths of up to 255 characters, so paths of 128 to 255 no longer reach the JavaScript
+  matcher (#7162). The report went from 14.9 to 14.2 G on a replay of the same request. Unlike the numbers above, both
+  builds here had no link-time optimization. Reports on the 1,274 package folders are the same.
+- On the reference runs, both changes together: Backstage under 5 CPU s of about 4,400, under 0.2% of CPU, and under
+  1 s of wall time, under 0.2% of the run's (guess: at most a fifth off the engine's part of the unused code check,
+  which the benchmark breakdown does not list on its own). Spring Boot none, Knip does not run there.
 
 ## Where the work of a full run is now
 

@@ -84,6 +84,9 @@ fn the_quick_expression_answers_as_the_javascript_one() {
         "**/{a,b}/**/*.ts",
     ];
     let longest = format!("{}a.ts", "x/a".repeat(41));
+    let wider = format!("src/{}y.ts", "x/a".repeat(45));
+    let widest = format!("{}a/.c/b.test.ts", "node_modules/".repeat(18));
+    let edges = [63, 64, 127, 128, 191, 192, 255].map(|length| format!("{}/a.ts", "s".repeat(length - 5)));
     let paths = [
         "a",
         "b",
@@ -122,6 +125,8 @@ fn the_quick_expression_answers_as_the_javascript_one() {
         "a/c/b/d.ts",
         "x/.next/y",
         longest.as_str(),
+        wider.as_str(),
+        widest.as_str(),
     ];
     let mut quick = 0;
     for dot in [false, true] {
@@ -132,7 +137,7 @@ fn the_quick_expression_answers_as_the_javascript_one() {
             };
             quick += 1;
             let slow = crate::typescript::js_regex::JsRegex::new(&source, "").expect("source");
-            for path in paths {
+            for path in paths.into_iter().chain(edges.iter().map(String::as_str)) {
                 let units: Vec<u16> = path.encode_utf16().collect();
                 assert_eq!(
                     expression.is_match(path),
@@ -165,7 +170,7 @@ fn an_expression_with_other_pieces_stays_with_the_javascript_matcher() {
         assert!(Quick::new(source).is_none(), "{source}");
     }
     let any = Quick::new("^(?:.*)$").expect("an expression");
-    let long = "a".repeat(200);
+    let long = "a".repeat(300);
     for path in ["a\u{e9}", "a\rb", long.as_str()] {
         assert_eq!(any.is_match(path), None, "{path}");
     }
