@@ -2,7 +2,8 @@
 //! a class type `G<..>` when the bound B of G's parameter at that position is not `Object` and L is a type variable
 //! that is no subtype of B, or B is a proper subtype of L. A wildcard reaches a type only through a declaration, written
 //! in a source file or kept in a class file's `Signature`, so the gate looks at every such declaration of the run: if
-//! each one is safe, no file can have a row. The rules are in `site_is_safe`.
+//! each one is safe, no file can have a row. The rules are in `site_is_safe`, and those for a wildcard written in a
+//! source file in `wildcard_is_safe`.
 mod variables;
 
 use super::classfile::{self, Member};
@@ -625,8 +626,9 @@ fn declared_locally(node: tree_sitter::Node, file: &SourceFile, name: &str) -> b
     found
 }
 
-/// Whether the `? super` wildcard is an argument of a generic type whose class has an unbounded parameter there, or
-/// whose lower bound is a class its parameter's bound cannot be a subtype of.
+/// Whether the `? super` wildcard is an argument of a generic type whose class has an unbounded parameter there, whose
+/// lower bound is a class its parameter's bound cannot be a subtype of, or whose lower bound is a type variable that
+/// keeps that bound (`variables`).
 fn wildcard_is_safe(resolver: &Resolver, classes: &Indexed, wildcard: tree_sitter::Node) -> bool {
     let Some(list) = wildcard.up().filter(|parent| parent.kind() == "type_arguments") else {
         return false;
@@ -686,8 +688,9 @@ pub fn super_wildcard(node: tree_sitter::Node) -> bool {
             .any(|part| part.kind() == "super")
 }
 
-/// Whether every unicode escape of a file decodes to a control character other than a line end, or to a character
-/// outside ASCII, and sits in a string, character or comment, where it cannot spell a keyword, a name or a delimiter. Other escapes can change how javac reads the file.
+/// Whether every unicode escape of a file decodes to a character outside ASCII or a control character below space
+/// other than a line end, and sits in a string, character or comment, where it cannot spell a keyword, a name or a
+/// delimiter. Other escapes can change how javac reads the file.
 pub fn harmless_escapes(file: &SourceFile) -> bool {
     let bytes = file.text.as_bytes();
     let root = file.tree.root_node();
@@ -779,7 +782,7 @@ impl<'a> WrittenSafety<'a> {
         WrittenSafety(Indexed::new(index))
     }
 
-    /// Whether the wildcard fills a parameter bounded by `Object` only, of a class file's class.
+    /// Whether no type the wildcard stands for can break the bound it fills; see `wildcard_is_safe`.
     pub fn safe(&self, resolver: &Resolver, wildcard: tree_sitter::Node) -> bool {
         wildcard_is_safe(resolver, &self.0, wildcard)
     }

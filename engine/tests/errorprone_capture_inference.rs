@@ -1,8 +1,8 @@
 //! CheckReturnValue offers `x = x.call()` inside a lambda only when the lambda parameter's type is not a captured
 //! wildcard. Where that type comes from a generic method inferred over wildcard types, the engine infers it the way
-//! javac does. Rows of Error Prone 2.50.0 on `cap/Calls.java`, `cap/Inferred.java`, `cap/Arguments.java` and `cap/Members.java`, where a
-//! result that cannot go back into the parameter needs no inference;
-//! `cap/Undecided.java` holds a form the engine still hands back.
+//! javac does. Rows of Error Prone 2.50.0 on `cap/Calls.java`, `cap/Inferred.java`, `cap/Arguments.java` and
+//! `cap/Members.java`, where a result that cannot go back into the parameter needs no inference; `cap/Undecided.java`
+//! holds a form the engine still hands back.
 use std::path::Path;
 use std::process::Command;
 

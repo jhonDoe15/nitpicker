@@ -220,6 +220,7 @@ impl Resolver<'_> {
         let has = |word: &str| has_modifier(member, word);
         info.methods.push(Method::from(MethodParts {
             package_private: !has("public") && !has("protected") && !has("private"),
+            is_private: has("private"),
             flags: declared.flags | when(has("private"), flag::PRIVATE),
             ..declared
         }));

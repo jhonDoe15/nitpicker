@@ -36,3 +36,12 @@ class Members<T> {
         p.stream().map(Optional::of).forEach(o -> o.get().add(1));
     }
 }
+
+@CheckReturnValue
+abstract class SelfTyped<B extends SelfTyped<B>> {
+    abstract B name(String name);
+
+    static <T extends SelfTyped<T>> void fill(T builder) {
+        builder.name("x");
+    }
+}

@@ -174,6 +174,13 @@ fn unsafe_wildcard_clears_a_variable_whose_bound_keeps_the_bound() {
     check("variables", None, &[]);
 }
 
+/// A variable bounded by another variable is not bounded by `Object`, and a type variable whose own bound does not
+/// keep the parameter's bound, or writes several, is still checked.
+#[test]
+fn unsafe_wildcard_keeps_checking_bounds_that_are_variables() {
+    check("variable-bounds", None, &["w/Guards.java"]);
+}
+
 #[test]
 fn unsafe_wildcard_reports_nothing_when_every_site_keeps_its_bound() {
     check("safe", None, &[]);

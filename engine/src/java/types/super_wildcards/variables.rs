@@ -1,6 +1,7 @@
 //! A written `? super V` whose lower bound is a type variable with a bound of its own. Error Prone reports a variable
 //! only when `Object` alone bounds it; the site is still cleared only when the variable's bound is, or inherits, the
-//! class bound B of the parameter it fills, so that no type put in the variable's place later can be a supertype of B.
+//! class bound B of the parameter it fills, so that no type put in the variable's place later is a proper supertype
+//! of B.
 use super::{Classes, Declared, Indexed, erasure};
 use crate::engine::source::{SourceFile, children, named_children, parent};
 use crate::java::types::model::Type;
@@ -8,7 +9,7 @@ use crate::java::types::scope::{Resolver, type_parameter};
 use tree_sitter::Node;
 
 /// Whether the wildcard sits in the bound of a method's type variable that the variable itself is the lower bound of
-/// (`<T extends G<? super T>>`): javac infers no type for it from such a bound.
+/// (`<T extends G<? super T>>`), which is safe as `super_wildcards::site_is_safe` explains for class files.
 fn in_own_method_bound(wildcard: Node, variable: Node) -> bool {
     let of_method = parent(variable)
         .and_then(parent)

@@ -1366,8 +1366,15 @@ impl<'a> Resolver<'a> {
             .flat_map(children)
             .filter(|child| child.kind() == "type_parameter")
             .map(|parameter| {
-                if children(parameter).iter().all(|part| part.kind() != "type_bound") {
+                let Some(bound) = children(parameter).into_iter().find(|part| part.kind() == "type_bound") else {
                     return Some(OBJECT.to_string());
+                };
+                let variable = crate::engine::source::named_children(bound)
+                    .into_iter()
+                    .map(unannotated)
+                    .any(|written| type_parameter(self.file, parameter, self.file.text_of(written)).is_some());
+                if variable {
+                    return None;
                 }
                 match self.bound(parameter) {
                     Type::Class(name, given) if given.is_empty() && !name.contains('&') => Some(name),

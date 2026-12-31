@@ -15,8 +15,8 @@
 //! in a block that is expected to throw (`assertThrows`, a `try` that catches `NullPointerException`).
 //!
 //! The engine hands the file back for this check wherever it cannot tell: a syntax error or a unicode escape that
-//! changes how javac reads the file (the whole file), a call it cannot resolve that is given `null` or could be given
-//! a `Void` value that counts (`void_may_matter`), a class it does not know. For a
+//! changes how javac reads the file (the whole file), a call it cannot resolve that is given `null`, or an argument of
+//! unknown type where `void_may_matter`, a class it does not know. For a
 //! parameter that may be non-null, it hands back an argument or catch type it cannot type, an anonymous class and a
 //! union in a `catch`. Inside `com.google.common` it also hands back a parameter with both a nullable and a non-null
 //! annotation, a nullable annotation on an array parameter whose class it does not know or a nullable mark written
@@ -29,7 +29,7 @@ use super::parts::{arguments, preferred};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{SourceFile, children, named_children, parent, walk};
 use crate::java::helpers::simple_name;
-use crate::java::types::expr::Call;
+use crate::java::types::expr::{Call, Receiver};
 use crate::java::types::model::{ClassInfo, Method, Type, flag, target};
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
@@ -221,11 +221,16 @@ fn message(info: &ClassInfo, method: &Method, at: usize) -> String {
 }
 
 /// Whether an unresolved call could give a `Void` expression to a non-null parameter. `Void` never unboxes to a
-/// primitive and is not the `Class` `ArgumentCaptor.forClass` takes, which leaves `Optional.of` and Guava.
+/// primitive and is not the `Class` `ArgumentCaptor.forClass` takes, which leaves `Optional.of` and Guava's methods,
+/// reachable only when the run holds Guava.
 fn void_may_matter(context: &Context, call: Node) -> bool {
-    let text = |field| call.child_by_field_name(field).map(|part| context.text(part));
-    let optional_of = text("name") == Some("of") && text("object").is_none_or(|object| object.ends_with("Optional"));
-    optional_of || context.file.text.contains(TRUSTED_PACKAGE) || context.file.text.contains("Void")
+    let name = call.child_by_field_name("name").map(|name| context.text(name));
+    let receiver = call
+        .child_by_field_name("object")
+        .and_then(|object| context.resolver.receiver(object));
+    let other_class = matches!(&receiver, Some(Receiver::Static(owner)) if owner != OPTIONAL);
+    let optional_of = name == Some("of") && arguments(call).len() == 1 && !other_class;
+    optional_of || context.resolver.index.holds_guava()
 }
 
 /// `NullnessUtils.hasDefinitelyNullBranch`.

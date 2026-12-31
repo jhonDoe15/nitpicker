@@ -156,7 +156,6 @@ fn root_assignable<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, S
         return None;
     }
     match context.resolver.receiver(current)? {
-        // Asked first: what is written for the receiver may take inference the engine does not model.
         Receiver::Value(kind) if never_takes(context, &kind, call) => None,
         Receiver::Value(kind) => Some((
             current,
@@ -167,10 +166,16 @@ fn root_assignable<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, S
     }
 }
 
-/// Whether the class of the call's result is known not to go into the receiver's class, whatever the type arguments.
+/// Whether the class the called method declares to return is known not to go into the receiver's class, whatever the
+/// type arguments. Asked before what is written for the receiver, which may take inference the engine does not model.
+/// A method returning a type variable is left to the full comparison: the variable may stand for the receiver's type.
 fn never_takes(context: &Context, receiver: &Type, call: Node) -> bool {
     let index = context.resolver.index;
-    let (Type::Class(to, _), Some(Type::Class(from, _))) = (receiver, context.resolver.type_of(call)) else {
+    let returned = context
+        .resolver
+        .resolve_call(call)
+        .map(|resolved| resolved.method.generic_returns.clone());
+    let (Type::Class(to, _), Some(Type::Class(from, _))) = (receiver, returned) else {
         return false;
     };
     index.has(to) && index.complete(&from) && !index.is_subtype(&from, to)
