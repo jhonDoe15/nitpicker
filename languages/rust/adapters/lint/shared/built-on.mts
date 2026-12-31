@@ -1,4 +1,4 @@
-const NODE = /^(\d+)(\S+)/u;
+const NODE = /^(\d+)([^\d\s]\S*)/u;
 
 export function treeArguments(names: readonly string[]): string[] {
   const selection = names.flatMap((name) => ['-p', name]);
@@ -9,14 +9,10 @@ function dependenciesIn(tree: string): ReadonlyMap<string, ReadonlySet<string>> 
   const found = new Map<string, Set<string>>();
   const above: string[] = [];
   for (const line of tree.split(/\r?\n/u)) {
-    const [, depth, name] = NODE.exec(line) ?? [];
-    if (name !== undefined) {
-      above[Number(depth)] = name;
-      const parent = above[Number(depth) - 1];
-      if (parent !== undefined) {
-        found.set(parent, (found.get(parent) ?? new Set()).add(name));
-      }
-    }
+    const [, depth, name = ''] = NODE.exec(line) ?? [];
+    above[Number(depth)] = name;
+    const parent = above[Number(depth) - 1] ?? '';
+    found.set(parent, (found.get(parent) ?? new Set()).add(name));
   }
   return found;
 }

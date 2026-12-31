@@ -18,16 +18,13 @@ export function runProjectsOf(environment: NodeJS.ProcessEnv): RunProjects | und
   }, undefined);
 }
 
+function holding(base: string, folder: string): string {
+  return path.relative(base, folder).startsWith('..') ? holding(path.dirname(base), folder) : base;
+}
+
 export function runSelection(environment: NodeJS.ProcessEnv): readonly string[] {
-  const [first, ...rest] = runProjectsOf(environment)?.folders ?? [];
-  if (first === undefined) {
-    return [];
-  }
-  let base = path.dirname(first);
-  while (rest.some((folder) => path.relative(base, folder).startsWith('..'))) {
-    base = path.dirname(base);
-  }
-  return [first, ...rest]
-    .map((folder) => path.relative(base, folder).split(path.sep).join('/'))
-    .toSorted();
+  const folders = runProjectsOf(environment)?.folders ?? [];
+  const [first = ''] = folders;
+  const base = folders.reduce(holding, path.dirname(first));
+  return folders.map((folder) => path.relative(base, folder).split(path.sep).join('/')).toSorted();
 }
