@@ -5,6 +5,7 @@ import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { lintReport } from '../../../../../shared/engine/report/test-support/written-report.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import type { LintMessage } from '../plan/oxlint-shapes.mts';
+import { oxlintCommand } from '../oxlint-process.mts';
 import { lintWithOxlint } from '../oxlint-runner.mts';
 import { planByOwnEngine } from './oxlint-project.mts';
 import { oxlintOptions } from './oxlint-runs.mts';
@@ -24,6 +25,12 @@ const REST_ON_STDIN = [
   '  unset IFS',
   'fi',
 ];
+
+function forwardedOxlint(): string {
+  const { command, prefix } = oxlintCommand(process.env);
+  const run = [command, ...prefix].map((part) => JSON.stringify(part)).join(' ');
+  return `if [ "$1" = oxlint ]; then shift; exec ${run} "$@"; fi`;
+}
 
 function recording(recorded: Recorded | undefined): string[] {
   if (recorded === undefined) {
@@ -58,6 +65,7 @@ export function writeStubEngine(
     [
       '#!/bin/sh',
       `if ${ASKS_FOR_POLICY}; then exec ${JSON.stringify(findEngine(process.env) ?? 'false')} "$@"; fi`,
+      forwardedOxlint(),
       ...REST_ON_STDIN,
       ...recording(recorded),
       'while [ $# -gt 0 ]; do',
@@ -71,6 +79,14 @@ export function writeStubEngine(
       'ROWS',
     ].join('\n'),
   );
+  chmodSync(stub, EXECUTABLE);
+  return stub;
+}
+
+/** An engine that fails every command but the linter's, which the lint itself runs on. */
+export function writeFailingStubEngine(root: string): string {
+  const stub = path.join(root, 'failing-engine.sh');
+  writeFileSync(stub, ['#!/bin/sh', forwardedOxlint(), 'exit 1'].join('\n'));
   chmodSync(stub, EXECUTABLE);
   return stub;
 }

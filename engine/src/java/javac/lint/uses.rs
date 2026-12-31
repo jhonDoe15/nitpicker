@@ -23,7 +23,7 @@ pub fn check(lint: &Lint) {
                 super::import(lint, node);
                 continue;
             }
-            "package_declaration" | "module_declaration" => continue,
+            "package_declaration" | "module_declaration" | "module_import_declaration" => continue,
             "type_identifier" => type_name(lint, node),
             "identifier" => identifier(lint, node),
             "field_access" => field_access(lint, node),

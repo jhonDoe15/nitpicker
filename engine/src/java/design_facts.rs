@@ -139,11 +139,10 @@ fn register(project: &mut Project, unit: usize, tree: ast::Id, outer: Option<usi
 }
 
 fn source(path: &std::path::PathBuf) -> Result<SourceFile, String> {
-    let mut file = crate::engine::runner::parse(path, &Java).ok_or("cannot read or parse")?;
-    if Java.broken(&file) {
-        read_as_java_25(&mut file);
-    }
-    if Java.broken(&file) {
+    let file = crate::engine::runner::parse(path, &Java).ok_or("cannot read or parse")?;
+    if crate::java::grammar::modules::unknown_import(&file) {
+        Err(crate::java::grammar::modules::UNKNOWN.to_string())
+    } else if Java.broken(&file) {
         Err(match first_error_line(&file) {
             Some(line) => format!("syntax error at line {line}"),
             None => "syntax error".to_string(),
@@ -152,18 +151,6 @@ fn source(path: &std::path::PathBuf) -> Result<SourceFile, String> {
         Err(crate::engine::guard::TOO_DEEP.to_string())
     } else {
         Ok(file)
-    }
-}
-
-fn read_as_java_25(file: &mut SourceFile) {
-    let Some(text) = crate::java::grammar::masked_java_25(&file.text) else {
-        return;
-    };
-    let mut parser = tree_sitter::Parser::new();
-    parser.set_language(&Java.grammar()).expect("grammar");
-    if let Some(tree) = parser.parse(&text, None) {
-        file.names = Java.names(&file.text, &tree);
-        file.tree = tree;
     }
 }
 

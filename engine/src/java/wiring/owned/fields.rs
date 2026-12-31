@@ -212,7 +212,7 @@ fn sure(node: Node, member: Node) -> bool {
             })
 }
 
-/// The number of arguments a constructor gives the superclass, or `None` when it starts with `this(...)`.
+/// The number of arguments a constructor gives the superclass, or `None` when it calls `this(...)`.
 fn passed_up(constructor: Node) -> Option<usize> {
     let body = constructor.child_by_field_name("body")?;
     match declarations(body, "explicit_constructor_invocation").first() {

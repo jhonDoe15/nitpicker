@@ -7,6 +7,7 @@ import {
   property,
 } from '../cruiser/cli-steps.mts';
 import { type Cruiser, call } from '../cruiser/cruiser-source.mts';
+import { freshResolving } from '../cruiser/fresh-resolving.mts';
 import { checkedCruise, engineGraphText } from '../engine-graph/engine-cruise.mts';
 
 type CruiseInputs = {
@@ -14,17 +15,6 @@ type CruiseInputs = {
   readonly settings: CliSettings;
   readonly checks?: string | undefined;
 };
-
-/** The graph as dependency-cruiser's own cruise makes it. */
-export async function cruiserCruise(
-  { patterns, settings }: CruiseInputs,
-  cruiser: Cruiser,
-): Promise<string> {
-  const cruise = await cruiser.exported('main/cruise.mjs');
-  const { options, resolveOptions, transpileOptions } = settings;
-  const reported = await call(cruise, [patterns, options, resolveOptions, transpileOptions]);
-  return compactGraphText(String(property(reported, 'output')));
-}
 
 async function validOptions({ patterns, settings }: CruiseInputs, cruiser: Cruiser) {
   const [valid, normalize, validRuleSet] = await Promise.all([
@@ -37,6 +27,16 @@ async function validOptions({ patterns, settings }: CruiseInputs, cruiser: Cruis
     call(validRuleSet, [options['ruleSet']]);
   }
   return options;
+}
+
+/** The graph as dependency-cruiser's own cruise makes it. */
+export async function cruiserCruise(inputs: CruiseInputs, cruiser: Cruiser): Promise<string> {
+  const { patterns, settings } = inputs;
+  await freshResolving(settings, await validOptions(inputs, cruiser), cruiser);
+  const cruise = await cruiser.exported('main/cruise.mjs');
+  const { options, resolveOptions, transpileOptions } = settings;
+  const reported = await call(cruise, [patterns, options, resolveOptions, transpileOptions]);
+  return compactGraphText(String(property(reported, 'output')));
 }
 
 /**

@@ -75,7 +75,11 @@ fn reference(node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
     let is = |field: &str| holder.child_by_field_name(field) == Some(node);
     match holder.kind() {
-        "scoped_identifier" | "import_declaration" | "package_declaration" | "labeled_statement" => false,
+        "scoped_identifier"
+        | "import_declaration"
+        | "module_import_declaration"
+        | "package_declaration"
+        | "labeled_statement" => false,
         "break_statement" | "continue_statement" | "inferred_parameters" | "switch_label" => false,
         "field_access" => !is("field"),
         "method_reference" => holder.named_child(0) == Some(node),
