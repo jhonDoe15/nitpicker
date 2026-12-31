@@ -65,8 +65,7 @@ fn project(tag: &str, javac_flag: &str) -> PathBuf {
 }
 
 fn found(out: &Path) -> Vec<(u64, String)> {
-    let report: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(out).expect("report")).expect("json");
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(out).expect("report")).expect("json");
     let findings = report["findings"].as_array().expect("findings").iter();
     let mut found: Vec<(u64, String)> = findings
         .map(|row| {

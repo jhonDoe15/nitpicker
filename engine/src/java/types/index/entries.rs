@@ -1,7 +1,8 @@
 //! The class path entries a process has listed. A process that answers one Java request lists each entry for it and
 //! drops the listing with the request's index. A process that answers several (a visit of Java lenses, a build
 //! session) keeps each listing, keyed by the entry's canonical path, size and modification time, and so lists, reads,
-//! parses and scans each class file of an entry once for all its requests. Each request still looks names up in the
+//! parses and scans each class file of an entry once for all its requests (it parses once for each way requests name
+//! parameters). Each request still looks names up in the
 //! order of its own class path (`layer`), so two requests whose class paths hold a class in a different order each find
 //! their own.
 //! A build session (`engine::session`) keeps the listings between its units and drops the ones used longest ago,

@@ -25,7 +25,8 @@ pub fn build(files: &[SourceFile], options: &Options) -> JavaProject {
     let sources = declared.announce(&mut index);
     // The member classes Lombok wrote whole go into the index before the source classes resolve their supertypes and
     // members: a written class can extend a builder Lombok wrote (a customized `@SuperBuilder`).
-    let compiled = (java.lombok && !java.classes.is_empty()).then(|| compiled::read(&java.classes, index.parameter_names));
+    let compiled =
+        (java.lombok && !java.classes.is_empty()).then(|| compiled::read(&java.classes, index.parameter_names));
     let mut written = HashMap::new();
     if let Some(compiled) = &compiled {
         written = declared.binary_names();

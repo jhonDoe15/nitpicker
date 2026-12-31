@@ -11,26 +11,27 @@ export const BUILD_WIDE_SETTINGS: ReadonlyMap<string, boolean> = new Map([
   ['--deeply-nested-max-depth', true],
 ]);
 
-const SYNTHETIC_NAMES = '--synthetic-parameter-names';
-
-/** The settings each family of a module request carries on its own (`engine::request::PER_REQUEST`). */
-export const PER_REQUEST_SETTINGS: ReadonlySet<string> = new Set([
-  '--errorprone-only',
-  '--errorprone-may-report',
-  '--errorprone-context-roots',
-  '--errorprone-audit-classes',
-  '--spotbugs-only',
-  '--spotbugs-context-roots',
-  '--spotbugs-audit-classes',
-  '--xpath-only',
-  '--main-roots',
-  '--main-classpath',
-  '--checkreturnvalue-packages',
-  '--nullaway-packages',
-  '--errorprone-quiet-generated',
-  '--xpath-rules',
-  '--suppress-marker',
-  SYNTHETIC_NAMES,
+/**
+ * The settings each family of a module request carries on its own (`engine::request::PER_REQUEST`): `true` takes a
+ * value.
+ */
+export const PER_REQUEST_SETTINGS: ReadonlyMap<string, boolean> = new Map([
+  ['--errorprone-only', true],
+  ['--errorprone-may-report', true],
+  ['--errorprone-context-roots', true],
+  ['--errorprone-audit-classes', true],
+  ['--spotbugs-only', true],
+  ['--spotbugs-context-roots', true],
+  ['--spotbugs-audit-classes', true],
+  ['--xpath-only', true],
+  ['--main-roots', true],
+  ['--main-classpath', true],
+  ['--checkreturnvalue-packages', true],
+  ['--nullaway-packages', true],
+  ['--errorprone-quiet-generated', true],
+  ['--xpath-rules', true],
+  ['--suppress-marker', true],
+  ['--synthetic-parameter-names', false],
 ]);
 
 /** The commands a family of `java-module` can be. */
@@ -81,10 +82,6 @@ function cannotBeFamily(argument: string, next: string | undefined): boolean {
   return argument === '--debug' || (argument === '--run' && !runFileIsPerRequest(next));
 }
 
-function takesFamilyValue(argument: string): boolean {
-  return argument !== SYNTHETIC_NAMES && PER_REQUEST_SETTINGS.has(argument);
-}
-
 function takenFrom(argument: string, next: string | undefined): Taken {
   if (cannotBeFamily(argument, next)) {
     return { kind: 'rejected' };
@@ -100,7 +97,7 @@ function takenFrom(argument: string, next: string | undefined): Taken {
   return {
     kind: 'taken',
     setting: undefined,
-    skip: argument === '--run' || takesFamilyValue(argument) ? 1 : 0,
+    skip: argument === '--run' || PER_REQUEST_SETTINGS.get(argument) === true ? 1 : 0,
   };
 }
 

@@ -70,3 +70,32 @@ const DECODED: u64 = 4;
 pub fn parsed() -> (u64, u64) {
     (PARSED.0.load(Ordering::Relaxed), PARSED.1.load(Ordering::Relaxed))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_class_is_kept_once_for_each_way_its_parameters_are_named() {
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/errorprone-lombok-members-classes/crew/Audit.class"
+        );
+        let stored = Stored::new(Origin::File(file.into()));
+        let read = || std::fs::read(file).ok();
+        let names = |names| {
+            let class = stored.parse(names, read).expect("a class");
+            let methods = class.methods.iter();
+            methods.flat_map(|method| method.names.clone()).collect::<Vec<String>>()
+        };
+        let empty = stored.held("");
+        let written = names(ParameterNames::Written);
+        let once = stored.held("") - empty;
+        let synthetic = names(ParameterNames::Synthetic);
+        assert!(written.iter().any(|name| !name.starts_with("arg")), "{written:?}");
+        assert!(synthetic.iter().all(|name| name.starts_with("arg")) && !synthetic.is_empty());
+        assert_eq!(stored.held("") - empty, 2 * once);
+        assert_eq!(names(ParameterNames::Written), written);
+        assert_eq!(stored.held("") - empty, 2 * once);
+    }
+}

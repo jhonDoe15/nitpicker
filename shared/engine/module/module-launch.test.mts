@@ -342,8 +342,12 @@ describe('moduleLaunch', () => {
       ([, flag, value]) => [flag ?? '', value === 'Some'] as const,
     );
 
-    expect(new Set(perRequest)).toStrictEqual(PER_REQUEST_SETTINGS);
-    expect(new Map(all.filter(([flag]) => !PER_REQUEST_SETTINGS.has(flag)))).toStrictEqual(
+    const ofRequest = new Set(perRequest);
+
+    expect(new Map(all.filter(([flag]) => ofRequest.has(flag)))).toStrictEqual(
+      PER_REQUEST_SETTINGS,
+    );
+    expect(new Map(all.filter(([flag]) => !ofRequest.has(flag)))).toStrictEqual(
       BUILD_WIDE_SETTINGS,
     );
   });

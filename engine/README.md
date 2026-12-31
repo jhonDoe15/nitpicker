@@ -100,7 +100,7 @@ The settings that differ between the source sets of one build are values of the 
 (`src/engine/request/`, `PER_REQUEST`): `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-only`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`,
 `--xpath-only`, `--main-roots`, `--main-classpath`, `--checkreturnvalue-packages`, `--nullaway-packages`,
-`--errorprone-quiet-generated`, `--xpath-rules` and `--suppress-marker` (a rule file is read for every
+`--errorprone-quiet-generated`, `--xpath-rules`, `--suppress-marker` and `--synthetic-parameter-names` (a rule file is read for every
 request, and parsed only when its text is new), with the group members `--rules` names and the
 custom Java rules (`--custom-rules-root` is an argument of the call, not a setting). The command line fills them from the same flags; they travel in `Options::request` and the
 project keeps them, so one process can answer several Java requests, each with its own values. `settings` refuses
@@ -280,8 +280,7 @@ again (`buildCallLaunch` and `moduleLaunch` in `shared/engine/module/`). The run
 folder, waits for `session.json` to go, and removes the folder. A step with a deadline of its own (the Spring
 architecture rules of a Maven run) goes to the session too: its caller is stopped at the deadline, which stops the unit. A call that is no
 `java-module` family (`forbidden-apis`, ...; effects have requests of their own, below) and a session that does not come up run as before;
-`NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off. Modules whose settings differ (`--synthetic-parameter-names`,
-#4478) get their own session until that setting is per request.
+`NITPICKER_NO_ENGINE_SESSIONS=1` turns sessions off.
 
 **Effects.** An `effects-module` request is one module of an `effects` request and `needs`. It waits, without being
 counted against the budget, until every module it needs is answered, then writes the module's `effects.json` (and
@@ -691,7 +690,7 @@ sources only, with `--nullaway-packages` set to the packages of the module's own
 its own classes (for a test set they hold the main output), as the Error Prone run sets `CheckReturnValue:Packages`;
 without the flag the engine checks the packages of the sources it reads. The source sets of a module go to one
 `java-module` process as its families (`shared/engine/module/module-launch.mts`), when they share the build-wide
-settings (`--jdk`, `--synthetic-parameter-names`, ...); sets that do not, a request the engine cannot read and an
+settings (`--jdk`, ...); sets that do not, a request the engine cannot read and an
 engine without `java-module` run one call per set, as does every set of a request whose process was killed; no more
 processes run at once than the pool allows (`poolWidth`). A set the engine hands back ends as its own call would have,
 with the reason it stopped with. The tool ceiling then covers the module's request as a whole, and a request that does

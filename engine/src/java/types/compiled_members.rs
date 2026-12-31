@@ -189,10 +189,13 @@ mod tests {
     use super::*;
 
     fn audit() -> CompiledClass {
-        let classes = super::super::compiled::read(&[std::path::PathBuf::from(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/errorprone-lombok-members-classes"
-        ))], ParameterNames::Written);
+        let classes = super::super::compiled::read(
+            &[std::path::PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/errorprone-lombok-members-classes"
+            ))],
+            ParameterNames::Written,
+        );
         classes["crew.Audit"].clone()
     }
 
@@ -210,10 +213,13 @@ mod tests {
     /// `shop.Customer` is `@Data` with a `@Nullable` field and a final one: Lombok wrote its accessors, `equals`,
     /// `hashCode`, `canEqual`, `toString` and a constructor taking the final field.
     fn customer() -> CompiledClass {
-        let classes = super::super::compiled::read(&[std::path::PathBuf::from(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/errorprone-lombok-nullaway-classes"
-        ))], ParameterNames::Written);
+        let classes = super::super::compiled::read(
+            &[std::path::PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/errorprone-lombok-nullaway-classes"
+            ))],
+            ParameterNames::Written,
+        );
         classes[CUSTOMER].clone()
     }
 

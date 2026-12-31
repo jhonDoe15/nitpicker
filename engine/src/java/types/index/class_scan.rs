@@ -106,7 +106,11 @@ impl TypeIndex {
                 name.is_none_or(|name| self.classes.wins(name, stored))
                     .then_some((name, stored))
             };
-            for class in mentions.marks.iter().filter_map(|at| parsed(stands(*at)?.1, self.parameter_names)) {
+            for class in mentions
+                .marks
+                .iter()
+                .filter_map(|at| parsed(stands(*at)?.1, self.parameter_names))
+            {
                 scan.marked.add(class);
             }
             let guarded = mentions.guards.iter().filter(|_| guards).filter_map(|at| stands(*at));
