@@ -7,7 +7,6 @@ import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.m
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import {
   exists,
-  isAlive,
   type LintReply,
   pollUntil,
   readReply,
@@ -17,6 +16,7 @@ import {
   workerPid,
   writeAtomically,
 } from '../worker-files.mts';
+import { isAlive } from '../../../../../shared/processes/alive/process-alive.mts';
 
 const LOG_TAIL = 4000;
 
