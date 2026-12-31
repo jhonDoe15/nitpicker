@@ -53,7 +53,7 @@ pub fn opening<'a>(call: &'a CallExpression<'a>) -> Option<Opening<'a>> {
     let method = member.property.name.as_str();
     let mut arguments = call.arguments.iter().filter_map(Argument::as_expression);
     let callback = arguments.clone().find(|given| inline(given)).or_else(|| match method {
-        "transaction" => arguments.filter(|given| named(given)).next_back(),
+        "transaction" => arguments.rfind(|given| named(given)),
         _ => arguments.find(|given| named(given)),
     });
     let given = callback.map_or(Callback::ByHand, Callback::Given);
