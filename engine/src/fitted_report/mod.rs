@@ -45,6 +45,9 @@ pub fn run(rest: &[String]) {
 /// Writes the report a plan asks for. An error is returned, so that a process serving a whole run can call this.
 pub fn write(plan: &str, out: &mut impl Write) -> Result<(), String> {
     let plan: Plan = serde_json::from_str(plan).map_err(|problem| problem.to_string())?;
+    if plan.sections.has("findings") {
+        return Err("sections must not hold findings".to_owned());
+    }
     let mut files = HashMap::new();
     for part in &plan.findings {
         if let Part::File(file) = part {

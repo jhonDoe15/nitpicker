@@ -548,6 +548,6 @@ only; it does not compile on a miss. CI keeps its existing engine action and cac
 - `analyzer`: the preset's name, used in the note about findings that are left out;
 - `limitBytes`: the analyzer output limit, or `null`;
 - `findings`: the parts of the findings list, in report order. A part is `{"items": [...]}`, or `{"file": "<path>"}` naming a file with one compact JSON finding per line;
-- `sections`: the rest of the report, an object whose members keep their order.
+- `sections`: the rest of the report, an object whose members keep their order. It must not hold `findings`: the report starts with them.
 
-Findings and sections are copied as the text they arrive in. `fit.rs` cuts the findings as `shared/report-output/fit-findings.mts` does, and `pieces.rs` lays out lines as `compactJsonLines` of `shared/values/json/pieces` does. A change to either TypeScript file needs the same change here; `shared/report-output/engine/fitted-report.test.mts` compares the two.
+Findings and sections are copied as the text they arrive in. `fit.rs` cuts the findings as `shared/report-output/fit-findings.mts` does, with the room `languages/java/adapters/reporting/output-limit/output-limit.mts` keeps for the note, and `pieces.rs` lays out lines as `compactJsonLines` of `shared/values/json/pieces` does. A change to any of these TypeScript files needs the same change here; `engine-report.test.mts` next to `output-limit.mts` compares the two. An object with a lone surrogate in a key is written as it arrived, and rule names are ordered by the root locale.

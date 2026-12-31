@@ -35,6 +35,10 @@ impl<'de: 'a, 'a> Deserialize<'de> for Members<'a> {
 }
 
 impl Members<'_> {
+    pub(super) fn has(&self, name: &str) -> bool {
+        self.0.iter().any(|(key, _)| key == name)
+    }
+
     /// The bytes of the report without a finding, as `JSON.stringify` writes it.
     pub(super) fn empty_report_bytes(&self) -> i64 {
         let members: usize = self
@@ -61,7 +65,10 @@ fn splits(value: &RawValue, depth: usize) -> bool {
             let items = items_of(value);
             items.len() >= SPLIT_ITEMS || depth < MAX_SPLIT_DEPTH && items.iter().any(|item| splits(item, depth + 1))
         }
-        b'{' => depth < MAX_SPLIT_DEPTH && members_of(value).0.iter().any(|(_, item)| splits(item, depth + 1)),
+        b'{' => {
+            depth < MAX_SPLIT_DEPTH
+                && members_of(value).is_some_and(|members| members.0.iter().any(|(_, item)| splits(item, depth + 1)))
+        }
         _ => false,
     }
 }
@@ -70,8 +77,9 @@ fn items_of(value: &RawValue) -> Vec<&RawValue> {
     serde_json::from_str(value.get()).expect("the text of an array")
 }
 
-fn members_of(value: &RawValue) -> Members<'_> {
-    serde_json::from_str(value.get()).expect("the text of an object")
+/// Nothing for an object with a key that has a lone surrogate, which is then written as it arrived.
+fn members_of(value: &RawValue) -> Option<Members<'_>> {
+    serde_json::from_str(value.get()).ok()
 }
 
 fn write_value(out: &mut impl Write, value: &RawValue) -> io::Result<()> {
@@ -80,8 +88,7 @@ fn write_value(out: &mut impl Write, value: &RawValue) -> io::Result<()> {
     }
     if value.get().starts_with('[') {
         write_items(out, &items_of(value))
-    } else {
-        let members = members_of(value);
+    } else if let Some(members) = members_of(value) {
         out.write_all(b"{\n")?;
         for (at, (key, item)) in members.0.iter().enumerate() {
             write_member(out, key, splits(item, 0))?;
@@ -89,6 +96,8 @@ fn write_value(out: &mut impl Write, value: &RawValue) -> io::Result<()> {
             out.write_all(separator(at, members.0.len()))?;
         }
         out.write_all(b"}")
+    } else {
+        out.write_all(value.get().as_bytes())
     }
 }
 

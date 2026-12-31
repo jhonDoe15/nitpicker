@@ -3,21 +3,21 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findEngine } from '../../engine/engine-binary.mts';
-import { engineEnvironment } from '../../engine/engine-environment.config.mts';
-import { compactJsonLines } from '../../values/json/pieces/json-pieces.mts';
-import { OUTPUT_LIMIT_RULE, fitFindings, outputLimitMessage } from '../fit-findings.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { engineEnvironment } from '../../../../../shared/engine/engine-environment.config.mts';
+import { OUTPUT_LIMIT_VARIABLE } from '../../../../../shared/report-output/fit-findings.mts';
+import { compactJsonLines } from '../../../../../shared/values/json/pieces/json-pieces.mts';
+import type { JavaFinding } from '../../typed/java-values.mts';
+import { withinOutputLimit } from './output-limit.mts';
 
-const NOTE_RESERVE_BYTES = 64 * 1024;
-
-type Snapshot = { readonly findings: readonly object[]; readonly [section: string]: unknown };
+type Snapshot = { readonly findings: readonly JavaFinding[]; readonly [section: string]: unknown };
 
 const engine = findEngine(engineEnvironment());
 const folder = mkdtempSync(path.join(tmpdir(), 'fitted-report-'));
 
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
-function finding(rule: string, index: number, extra: object = {}): object {
+function finding(rule: string, index: number, extra: object = {}): JavaFinding {
   return {
     tool: 'pmd',
     rule,
@@ -29,7 +29,7 @@ function finding(rule: string, index: number, extra: object = {}): object {
   };
 }
 
-function many(rule: string, count: number): object[] {
+function many(rule: string, count: number): JavaFinding[] {
   return Array.from({ length: count }, (_, index) => finding(rule, index));
 }
 
@@ -53,21 +53,9 @@ function written(snapshot: Snapshot, limitBytes: number | null): unknown {
 }
 
 function expected(snapshot: Snapshot, limitBytes: number | null): string {
-  const rest = Buffer.byteLength(JSON.stringify({ ...snapshot, findings: [] }));
-  const fitted = fitFindings(
-    snapshot.findings,
-    (limitBytes ?? Number.MAX_SAFE_INTEGER) - rest - NOTE_RESERVE_BYTES,
-  );
-  const note = {
-    tool: 'java',
-    rule: OUTPUT_LIMIT_RULE,
-    path: '.',
-    identity: OUTPUT_LIMIT_RULE,
-    message: outputLimitMessage('java', fitted.cut, limitBytes ?? 0),
-    classification: 'tool-error',
-  };
-  const findings = fitted.cut.length === 0 ? snapshot.findings : [...fitted.findings, note];
-  return `${[...compactJsonLines({ ...snapshot, findings })].join('')}\n`;
+  const environment = limitBytes === null ? {} : { [OUTPUT_LIMIT_VARIABLE]: String(limitBytes) };
+  const fitted = withinOutputLimit(snapshot, 'java', environment);
+  return `${[...compactJsonLines(fitted)].join('')}\n`;
 }
 
 const NESTED = Array.from({ length: 300 }, (_, index) => ({ from: `m${String(index)}` }));
@@ -99,6 +87,18 @@ describe.skipIf(engine === undefined)('the report the engine writes', () => {
         runNotes: ['n'],
       },
     ],
+    [
+      'more rules are cut than the note names',
+      64 * 1024,
+      {
+        findings: Array.from({ length: 30 }, (_, index) => finding(`Rule${String(index)}`, index)),
+      },
+    ],
+    [
+      'the report holds megabytes and stays long',
+      2 * 1024 * 1024,
+      { findings: [...many('Wide', 6000), ...many('Thin', 400)] },
+    ],
   ])('leaves out what Node leaves out when %s', (_, limit, snapshot) => {
     expect(written(snapshot, limit)).toBe(expected(snapshot, limit));
   });
@@ -113,8 +113,24 @@ describe.skipIf(engine === undefined)('the report the engine writes', () => {
     expect(run(plan(snapshot, null, parts)).stdout).toBe(expected(snapshot, null));
   });
 
+  it('writes an object with a lone surrogate in a key as it arrived', () => {
+    const snapshot = { findings: [], o: { '\ud800': 'x'.repeat(600) } };
+
+    expect(written(snapshot, null)).toBe(expected(snapshot, null));
+  });
+
+  it('keeps a tool error whose rule name has a lone surrogate', () => {
+    const snapshot = { findings: [finding('r\ud800', 0, { classification: 'tool-error' })] };
+
+    expect(written(snapshot, 1)).toBe(expected(snapshot, 1));
+  });
+
   it.each([
     ['a plan that is not JSON', 'nothing'],
+    [
+      'findings among the sections',
+      '{"analyzer":"a","limitBytes":null,"findings":[],"sections":{"findings":[]}}',
+    ],
     ['a findings file that is missing', plan({ findings: [] }, null, '{"file":"/no/such/file"}')],
   ])('fails on %s', (_, text) => {
     const failed = run(text);

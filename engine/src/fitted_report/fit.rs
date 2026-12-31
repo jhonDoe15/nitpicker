@@ -3,7 +3,6 @@
 use std::collections::{HashMap, HashSet};
 
 use serde::Deserialize;
-use serde_json::Value;
 use serde_json::value::{RawValue, to_raw_value};
 
 use super::pieces::Members;
@@ -15,10 +14,13 @@ const MAX_NAMED_RULES: usize = 20;
 const RULE: &str = "output-limit";
 
 #[derive(Deserialize, Default)]
-struct Named {
-    tool: Option<Value>,
-    rule: Option<Value>,
-    classification: Option<Value>,
+struct Named<'a> {
+    #[serde(borrow)]
+    tool: Option<&'a RawValue>,
+    #[serde(borrow)]
+    rule: Option<&'a RawValue>,
+    #[serde(borrow)]
+    classification: Option<&'a RawValue>,
 }
 
 struct Group {
@@ -29,9 +31,19 @@ struct Group {
 
 /// The rule a finding counts for, unless it is one that is never left out.
 fn cuttable(finding: &RawValue) -> Option<String> {
-    let named: Named = serde_json::from_str(finding.get()).unwrap_or_default();
-    let text = |value: &Option<Value>| value.as_ref().and_then(Value::as_str).unwrap_or_default().to_owned();
-    (text(&named.classification) != "tool-error").then(|| format!("{}/{}", text(&named.tool), text(&named.rule)))
+    let object = Some(finding.get()).filter(|text| text.starts_with('{'));
+    let named: Named = object
+        .and_then(|text| serde_json::from_str(text).ok())
+        .unwrap_or_default();
+    (text_of(named.classification) != "tool-error").then(|| format!("{}/{}", text_of(named.tool), text_of(named.rule)))
+}
+
+/// The text of a string value. One with a lone surrogate, which has no text in Rust, keeps its escapes.
+fn text_of(value: Option<&RawValue>) -> String {
+    let Some(raw) = value.map(RawValue::get).filter(|raw| raw.starts_with('"')) else {
+        return String::new();
+    };
+    serde_json::from_str(raw).unwrap_or_else(|_| raw.trim_matches('"').to_owned())
 }
 
 fn size(finding: &RawValue) -> i64 {
@@ -47,21 +59,25 @@ pub(super) fn within(
 ) -> Option<Box<RawValue>> {
     let available = limit - sections.empty_report_bytes() - NOTE_RESERVE_BYTES;
     let rules: Vec<Option<String>> = findings.iter().map(|finding| cuttable(finding)).collect();
-    let mut groups: HashMap<&str, Group> = HashMap::new();
+    let mut at_rule: HashMap<&str, usize> = HashMap::new();
+    let mut largest: Vec<Group> = Vec::new();
     let mut left = 0;
     for (finding, rule) in findings.iter().zip(&rules) {
         left += size(finding);
         if let Some(rule) = rule {
-            let group = groups.entry(rule).or_insert_with(|| Group {
-                rule: rule.clone(),
-                bytes: 0,
-                findings: 0,
+            let at = *at_rule.entry(rule).or_insert_with(|| {
+                largest.push(Group {
+                    rule: rule.clone(),
+                    bytes: 0,
+                    findings: 0,
+                });
+                largest.len() - 1
             });
+            let group = &mut largest[at];
             group.bytes += size(finding);
             group.findings += 1;
         }
     }
-    let mut largest: Vec<Group> = groups.into_values().collect();
     largest.sort_by(|one, other| {
         other
             .bytes
