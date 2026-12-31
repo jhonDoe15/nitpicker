@@ -6,6 +6,7 @@ const WARNED = { 2: 'warning' } as const;
 
 export const JUDGED_PATTERNS: readonly string[] = [
   ...MISUSED_PATTERNS,
+  'DESERIALIZATION_GADGET',
   'ENTITY_LEAK',
   'ENTITY_MASS_ASSIGNMENT',
   'FILE_UPLOAD_FILENAME',
@@ -18,6 +19,10 @@ export const JUDGED_PATTERNS: readonly string[] = [
 
 export const HANDLED_PLACED: Readonly<Record<string, Placed>> = {
   ...MISUSED_PLACED,
+  DESERIALIZATION_GADGET: {
+    text: 'This class could be used as deserialization gadget',
+    levels: { 2: 'warning', 3: 'note' },
+  },
   ENTITY_LEAK: { text: 'Unexpected property leak', levels: WARNED },
   ENTITY_MASS_ASSIGNMENT: { text: 'Mass assignment', levels: WARNED },
   FILE_UPLOAD_FILENAME: { text: 'Tainted filename read', levels: WARNED },
@@ -41,6 +46,7 @@ export const HANDLED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   UnsafeJacksonDeserializationDetector: ['JACKSON_UNSAFE_DESERIALIZATION'],
   WeakFilenameUtilsMethodDetector: ['WEAK_FILENAMEUTILS'],
   FileUploadFilenameDetector: ['FILE_UPLOAD_FILENAME'],
+  DeserializationGadgetDetector: ['DESERIALIZATION_GADGET'],
   VelocityDetector: ['TEMPLATE_INJECTION_VELOCITY'],
   FreemarkerDetector: ['TEMPLATE_INJECTION_FREEMARKER'],
   SpringUnvalidatedRedirectDetector: ['SPRING_UNVALIDATED_REDIRECT'],

@@ -3437,10 +3437,14 @@ patterns and the two of the next section give 8,862 rows that match SpotBugs. Th
 
 #### Uploads, templates, permissions, redirects and entities (#2520)
 
-`handled/` holds nine FindSecBugs detectors (fixtures `handled` and `handled_pages`); the module comments give what was measured:
+`handled/` holds ten FindSecBugs detectors (fixtures `handled`, `handled_pages` and `gadgets`); the module comments give what was measured:
 
 - `FILE_UPLOAD_FILENAME` (priority 2), `WEAK_FILENAMEUTILS` (3), `TEMPLATE_INJECTION_FREEMARKER` and
   `TEMPLATE_INJECTION_VELOCITY` (2), each a call judged by its class, its name and at most one constant argument.
+- `DESERIALIZATION_GADGET` (2 with a call on `Method` or `Constructor`, else 3): a serializable class whose `readObject` or
+  `readResolve`, or whose `invoke` as an `InvocationHandler`, makes more than three calls (#3612). Known difference: of the calls javac adds
+  by itself, those of `+` on text and of `for` over a collection are counted, and boxing, `switch` and
+  try-with-resources ones are not.
 - `JSP_INCLUDE` (1): a `JspRuntimeLibrary.include` of a path that is not a known text, even one joined from a text and a number.
 - `OVERLY_PERMISSIVE_FILE_PERMISSION` (2): a permission or a `chmod` command that grants every user access.
 - `SPRING_UNVALIDATED_REDIRECT` (2): a `redirect:` target joined to a value, in a class with a request mapping.
@@ -3572,7 +3576,7 @@ on lab code and left to the engine; fixtures `objectdeserializationdetector_dese
   braces after a bracket (#3613). Hardened, see "Known differences from SpotBugs".
 - SAML_IGNORE_COMMENTS (priority 1): `setIgnoreComments(false)` on OpenSAML 2's `BasicParserPool` or
   `StaticBasicParserPool`, as the call names the class, with the constant `false` (a local holding it too).
-- `DESERIALIZATION_GADGET` stays on SpotBugs: real classes are reported that no measured rule explains (#3612).
+- `DESERIALIZATION_GADGET` is in `handled/` (see "Uploads, templates, permissions, redirects and entities").
 
 ### Crypto patterns (FindSecBugs)
 
