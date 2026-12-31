@@ -1,4 +1,5 @@
 import { decodeEntities } from '../../../../../shared/ingest/report-records.mts';
+import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 
 export type CpdRange = {
@@ -29,10 +30,9 @@ const REPORT_END =
 
 function attributesOf(source: string): Attributes {
   const attributes: Attributes = {};
-  ATTRIBUTE.lastIndex = 0;
-  for (let found = ATTRIBUTE.exec(source); found !== null; found = ATTRIBUTE.exec(source)) {
-    const value = found[2] ?? textOf(found[3]);
-    attributes[textOf(found[1])] = value.includes('&') ? decodeEntities(value) : value;
+  for (const [, name, quoted, apostrophed] of source.matchAll(ATTRIBUTE)) {
+    const value = quoted ?? textOf(apostrophed);
+    attributes[textOf(name)] = value.includes('&') ? decodeEntities(value) : value;
   }
   return attributes;
 }
@@ -94,12 +94,12 @@ export function readCpdXml(xml: string, nameOf: (reported: string) => string): C
   let open: Open | undefined;
   for (const [, closing = '', name, rest = ''] of tagsOf(xml)) {
     if (name === 'duplication') {
-      duplications.push(...closed(open));
+      appendAll(duplications, closed(open));
       open = opened(closing, rest);
     } else if (name === 'error') {
-      errors.push(...errorOf(closing, rest));
-    } else {
-      open?.ranges.push(...rangesOf(closing, rest, nameOf));
+      appendAll(errors, errorOf(closing, rest));
+    } else if (open !== undefined) {
+      appendAll(open.ranges, rangesOf(closing, rest, nameOf));
     }
   }
   return { duplications, errors };
