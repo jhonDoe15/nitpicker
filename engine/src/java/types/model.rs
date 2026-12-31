@@ -340,6 +340,8 @@ pub struct ClassInfo {
     /// For a source class: the class that bounds each type parameter, `Object` when nothing else does; `None` for a
     /// bound with type arguments, several bounds or another variable.
     pub source_bounds: Vec<Option<String>>,
+    /// For a source class: the first bound of each type parameter with its type arguments, when any has some.
+    pub declared_bounds: Vec<Type>,
     pub fields: Vec<Field>,
     pub methods: Vec<Method>,
     pub is_interface: bool,

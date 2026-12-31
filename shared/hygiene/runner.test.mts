@@ -168,22 +168,16 @@ describe('runHygieneCli', () => {
 
 describe('createHygieneAnalyzers', () => {
   it('runs the repository check on the snapshot it is given', () => {
-    const [analyzer, ...others] = createHygieneAnalyzers('/tool/core/cli.mjs');
+    const [analyzer, ...others] = createHygieneAnalyzers('/tool/hosted.mjs');
 
     expect(others).toEqual([]);
     expect(analyzer?.name).toBe('repository-hygiene');
     expect(analyzer?.configurationHash).toMatch(/^[0-9a-f]{64}$/u);
     expect(analyzer?.createInvocation({ projectRoot: '/head', toolRoot: '/tool' })).toEqual({
       command: process.execPath,
-      args: [
-        '/tool/core/cli.mjs',
-        'hygiene',
-        '--check',
-        'repository-hygiene',
-        '--project-root',
-        '/head',
-      ],
+      args: ['/tool/hosted.mjs', '--check', 'repository-hygiene', '--project-root', '/head'],
       cwd: '/tool',
+      launch: 'hosted',
     });
   });
 

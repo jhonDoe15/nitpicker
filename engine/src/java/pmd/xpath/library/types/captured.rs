@@ -132,7 +132,7 @@ impl Machine<'_, '_> {
         }
         let node = &nodes[base as usize];
         let source = node.source.filter(|_| node.name == "MethodCall")?;
-        let resolver = &self.resolver.wildcards();
+        let resolver = self.wildcards.get_or_init(|| self.resolver.wildcards());
         let call = resolver.resolve_call(source);
         let returned = call
             .as_ref()
