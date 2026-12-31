@@ -1,38 +1,56 @@
+from __future__ import annotations
+
 import ast
+import importlib
 import json
-import os
 import sys
 import tokenize
+from pathlib import Path
 
 sys.dont_write_bytecode = True
-HERE = os.path.dirname(os.path.abspath(__file__))
+ADAPTERS = Path(__file__).resolve().parent
 sys.path[:0] = [
-    os.path.join(HERE, "facts"),
-    os.path.join(HERE, "facts", "trees"),
-    os.path.join(os.path.dirname(HERE), "rules"),
+    str(ADAPTERS / "facts"),
+    str(ADAPTERS / "facts" / "trees"),
+    str(ADAPTERS.parent / "rules"),
 ]
+UNREADABLE = (SyntaxError, ValueError, RecursionError, OSError, tokenize.TokenError)
 
-from python_facts import decoded, facts_of
+
+def facts_in(root: Path, relative: str, imports: object) -> object:
+    facts = importlib.import_module("python_facts")
+    try:
+        path = (root / relative).resolve()
+        if not path.is_relative_to(root.resolve()):
+            return ValueError("outside the project")
+        source = path.read_bytes()
+        tree = ast.parse(source, relative)
+        return facts.facts_of(relative, tree, facts.decoded(source), imports)
+    except UNREADABLE as error:
+        return error
 
 
-def scan(root, entries):
-    from walking.kept import each_file
+def scan(root: str, entries: list[list[object]]) -> tuple[dict[str, object], list[str]]:
+    kept = importlib.import_module("walking.kept")
+    parsed = {str(relative): imports for relative, imports in entries}
+    scanned: dict[str, object] = {}
+    unread: list[str] = []
+    for relative in kept.each_file(list(parsed)):
+        found = facts_in(Path(root), relative, parsed[relative])
+        if isinstance(found, Exception):
+            unread.append(f"{relative}: {found}")
+        else:
+            scanned[relative] = found
+    return scanned, unread
 
-    parsed = dict(entries)
-    scanned = {}
-    for relative in each_file(list(parsed)):
-        try:
-            with open(os.path.join(root, relative), "rb") as handle:
-                source = handle.read()
-            tree = ast.parse(source, relative)
-            text = decoded(source)
-            scanned[relative] = facts_of(relative, tree, text, parsed[relative])
-        except (SyntaxError, ValueError, RecursionError, OSError, tokenize.TokenError):
-            continue
-    return scanned
+
+def main(request_file: str) -> None:
+    with Path(request_file).open(encoding="utf-8") as handle:
+        request, *entries = (json.loads(line) for line in handle)
+    scanned, unread = scan(request["root"], entries)
+    sys.stderr.writelines(f"{line}\n" for line in unread)
+    json.dump(scanned, sys.stdout)
 
 
 if __name__ == "__main__":
-    with open(sys.argv[1], encoding="utf-8") as handle:
-        request, *entries = (json.loads(line) for line in handle)
-    json.dump(scan(request["root"], entries), sys.stdout)
+    main(sys.argv[1])
