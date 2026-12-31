@@ -3,6 +3,7 @@ import type { Placed } from '../typed/placement.mts';
 
 const PERMISSION = 'OVERLY_PERMISSIVE_FILE_PERMISSION';
 const WARNED = { 2: 'warning' } as const;
+const PASSWORD = 'HARD_CODE_PASSWORD';
 
 export const JUDGED_PATTERNS: readonly string[] = [
   ...MISUSED_PATTERNS,
@@ -63,7 +64,7 @@ export const HANDLED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   SpelViewDetector: ['SPEL_INJECTION'],
   SslDisablerDetector: ['WEAK_TRUST_MANAGER', 'WEAK_HOSTNAME_VERIFIER'],
   XssMvcApiDetector: ['SCALA_XSS_MVC_API'],
-  GoogleApiKeyDetector: ['HARD_CODE_PASSWORD'],
-  KotlinHardcodedPasswordEqualsDetector: ['HARD_CODE_PASSWORD'],
-  KotlinHardcodePasswordInMapDetector: ['HARD_CODE_PASSWORD'],
+  GoogleApiKeyDetector: [PASSWORD],
+  KotlinHardcodedPasswordEqualsDetector: [PASSWORD],
+  KotlinHardcodePasswordInMapDetector: [PASSWORD],
 };
