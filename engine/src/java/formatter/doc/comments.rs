@@ -7,7 +7,8 @@ use std::sync::LazyLock;
 pub fn parameter(input: &Input, tok: usize) -> Option<String> {
     static SHAPE: LazyLock<Regex> = LazyLock::new(|| {
         let space = r"[ \t\n\x0B\x0C\r]*";
-        let name = r"(?P<name>[A-Za-z_$][A-Za-z0-9_$]*(?:\.\.\.)?)";
+        let start = r"\p{L}\p{Nl}\p{Sc}\p{Pc}";
+        let name = format!(r"(?P<name>[{start}][{start}\p{{Nd}}\p{{Mn}}\p{{Mc}}]*(?:\.\.\.)?)");
         Regex::new(&format!(r"^/\*{space}{name}{space}={space}\*/$")).expect("pattern")
     });
     if input.toks[tok].kind != Kind::BlockComment {

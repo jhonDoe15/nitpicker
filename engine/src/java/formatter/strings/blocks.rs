@@ -4,7 +4,8 @@ use crate::java::formatter::syntax::Node;
 
 /// White space as `Character.isWhitespace` has it.
 fn is_space(sign: char) -> bool {
-    matches!(sign, '\u{1c}'..='\u{1f}') || sign != '\u{85}' && newlines::is_space(sign)
+    let is_kept = matches!(sign, '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}');
+    matches!(sign, '\u{1c}'..='\u{1f}') || !is_kept && newlines::is_space(sign)
 }
 
 fn without_break(line: &str) -> &str {
@@ -23,8 +24,12 @@ fn without_indent<'t>(lines: &[&'t str]) -> Vec<&'t str> {
     lines.iter().map(cut).collect()
 }
 
-/// A text block, from the start of its first line, with its lines as far in as that one.
+/// A text block, from the start of its first line, with its lines as far in as that one; nothing when it has a Unicode
+/// escape, which counts as the sign it stands for.
 pub fn indented(text: &str, node: &Node, separator: &str) -> Option<Replacement> {
+    if text[node.start..node.end].contains("\\u") {
+        return None;
+    }
     let start = text[..node.start].rfind(['\r', '\n']).map_or(0, |at| at + 1);
     let lines: Vec<&str> = newlines::lines(&text[start..node.end])
         .into_iter()

@@ -1,6 +1,6 @@
 //! What javac's parser refuses although it has the shape of Java. Such a file is an error of the original, so it must
 //! not be answered here.
-use super::{Case, Method, Node, NodeKind, TypeKind, Variable, flattened};
+use super::{Case, Method, Node, NodeKind, TypeDeclaration, TypeKind, Variable, flattened};
 
 fn is_statement_expression(node: &Node) -> bool {
     matches!(
@@ -109,6 +109,7 @@ fn is_method_of(owner: &Node, method: &Method) -> bool {
     let is_known = method.returns.is_some() || has_constructors && method.name == name;
     is_plain_return
         && is_known
+        && (method.default.is_none() || method.body.is_none())
         && (!method.is_compact || kind == Some(TypeKind::Record))
         && method.parameters.iter().all(is_field_or_other)
         && !method.returns.as_deref().is_some_and(is_var)
@@ -119,7 +120,49 @@ fn is_method_of(owner: &Node, method: &Method) -> bool {
 fn is_case(case: &Case) -> bool {
     let is_pattern = |label: &Node| matches!(label.kind, NodeKind::Binding(_) | NodeKind::RecordPattern(..));
     let is_guarded = !case.labels.is_empty() && case.labels.iter().all(is_pattern);
-    case.guard.is_none() || is_guarded
+    let has_call = |label: &Node| {
+        flattened(label)
+            .iter()
+            .any(|(node, _)| matches!(node.kind, NodeKind::Call { .. }))
+    };
+    (case.guard.is_none() || is_guarded) && !case.labels.iter().any(has_call)
+}
+
+/// Whether a type may have a member: a field of an interface has a value, and a file has no block of code.
+fn is_member_of(kind: TypeKind, member: &Node) -> bool {
+    let is_known = match (&member.kind, kind) {
+        (NodeKind::Variable(field), TypeKind::Interface | TypeKind::Annotation) => field.value.is_some(),
+        (NodeKind::Variable(field), TypeKind::Implicit) => {
+            let is_array = |of_type: &Node| matches!(of_type.kind, NodeKind::Array(_));
+            !field.of_type.as_deref().is_some_and(is_array)
+        }
+        (NodeKind::Method(method), TypeKind::Implicit) => {
+            let first = method.type_parameters.first();
+            let is_before = |annotation: &Node| first.is_none_or(|first| annotation.start < first.start);
+            method.modifiers.annotations.iter().all(is_before)
+        }
+        (NodeKind::Block { .. }, TypeKind::Implicit) => false,
+        _ => true,
+    };
+    is_known && is_field_or_other(member)
+}
+
+/// Whether each field of a file without a class is declared on its own.
+fn is_one_by_one(declared: &TypeDeclaration) -> bool {
+    let is_shared = |pair: &[Node]| {
+        pair[0].start == pair[1].start && pair.iter().all(|member| matches!(member.kind, NodeKind::Variable(_)))
+    };
+    declared.kind != TypeKind::Implicit || !declared.members.windows(2).any(is_shared)
+}
+
+/// Whether a file has nothing before a record or a module that makes it start in another way than the original reads:
+/// a semicolon before all types is followed by one with a keyword, and a module stands alone.
+fn is_plainly_started(types: &[Node], has_module: bool) -> bool {
+    let is_type = |node: &&Node| !matches!(node.kind, NodeKind::Empty);
+    let first = types.iter().find(is_type);
+    let is_record = |node: &Node| matches!(&node.kind, NodeKind::Type(declared) if declared.kind == TypeKind::Record);
+    let starts_with_sign = types.first().is_some_and(|node| !is_type(&node));
+    !(has_module && !types.is_empty()) && !(starts_with_sign && first.is_none_or(is_record))
 }
 
 /// Whether something is selected on a node, as only that is said of `super`.
@@ -173,10 +216,15 @@ fn is_allowed(node: &Node, parent: &Node) -> bool {
         NodeKind::Method(method) => is_method_of(parent, method),
         NodeKind::Type(declared) => {
             !is_restricted(declared.name)
+                && is_one_by_one(declared)
                 && declared.components.iter().all(is_field_or_other)
-                && declared.members.iter().all(is_field_or_other)
+                && declared
+                    .members
+                    .iter()
+                    .all(|member| is_member_of(declared.kind, member))
         }
         NodeKind::New { body: Some(body), .. } => body.iter().all(is_field_or_other),
+        NodeKind::File { types, module, .. } => is_plainly_started(types, module.is_some()),
         _ => true,
     }
 }

@@ -1,5 +1,7 @@
 use super::literals::{has_plain_escapes, is_number, is_quoted};
 use super::newlines::{line_ending, lines};
+use regex::Regex;
+use std::sync::LazyLock;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -21,12 +23,34 @@ pub struct Piece {
     pub end: usize,
 }
 
+/// Whether a sign outside of ASCII may be in a name. It is one of a class of signs that JDK 21 knows.
+fn is_in(classes: &LazyLock<Regex>, character: char) -> bool {
+    !character.is_ascii() && classes.is_match(character.encode_utf8(&mut [0; 4]))
+}
+
 fn is_word_start(character: char) -> bool {
-    character == '_' || character == '$' || character.is_alphabetic()
+    static LETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[[\p{L}\p{Nl}]&&\p{Age=15.0}]").expect("pattern"));
+    matches!(character, '_' | '$' | 'a'..='z' | 'A'..='Z') || is_in(&LETTER, character)
 }
 
 fn is_word_part(character: char) -> bool {
-    is_word_start(character) || character.is_numeric()
+    static DIGIT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{Nd}&&\p{Age=15.0}]").expect("pattern"));
+    is_word_start(character) || character.is_ascii_digit() || is_in(&DIGIT, character)
+}
+
+/// Whether the text ends with a minus and comments behind it. What the original makes of a number there is left to it.
+fn is_minus_with_comment(text: &str, pieces: &[Piece]) -> bool {
+    let mut before = pieces
+        .iter()
+        .rev()
+        .skip_while(|piece| matches!(piece.kind, Kind::Space | Kind::Newline))
+        .peekable();
+    let is_comment = |piece: &Piece| matches!(piece.kind, Kind::LineComment | Kind::BlockComment);
+    if !before.peek().is_some_and(|piece| is_comment(piece)) {
+        return false;
+    }
+    let code = before.find(|piece| !is_comment(piece) && !matches!(piece.kind, Kind::Space | Kind::Newline));
+    code.is_some_and(|piece| &text[piece.start..piece.end] == "-")
 }
 
 fn number_end(text: &str, start: usize) -> usize {
@@ -115,7 +139,10 @@ pub fn pieces(text: &str) -> Option<Vec<Piece>> {
             _ => return None,
         };
         let is_read = match kind {
-            Kind::Number => is_number(&text[at..end], text[..at].trim_end().ends_with('-')),
+            Kind::Number => {
+                let is_negated = text[..at].trim_end().ends_with('-');
+                !is_minus_with_comment(text, &found) && is_number(&text[at..end], is_negated)
+            }
             Kind::Quoted => is_quoted(&text[at..end]) && has_plain_escapes(&text[at..end]),
             Kind::LineComment | Kind::BlockComment => has_plain_escapes(&text[at..end]),
             _ => true,

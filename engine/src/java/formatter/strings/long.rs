@@ -1,7 +1,9 @@
 use super::{DELIMITER, Replacement, is_string};
 use crate::java::formatter::input::{Input, newlines};
 use crate::java::formatter::syntax::{Node, NodeKind};
+use regex::Regex;
 use std::collections::VecDeque;
+use std::sync::LazyLock;
 
 pub struct Long<'n, 't> {
     pub input: &'n Input<'t>,
@@ -127,6 +129,13 @@ fn is_cut_in_escape(line: &str) -> bool {
     (line.len() - line.trim_end_matches('\\').len()) % 2 == 1
 }
 
+/// Whether the octal escape at the end of a literal would take in the first digit of the next one.
+fn is_octal_continued(pair: &[&str]) -> bool {
+    static OCTAL_END: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^(?:[^\\]|\\.)*\\(?:[0-3]?[0-7])$").expect("pattern"));
+    pair[1].starts_with(|sign| matches!(sign, '0'..='7')) && OCTAL_END.is_match(pair[0])
+}
+
 impl<'n, 't> Long<'n, 't> {
     /// Whether the literal has a member selected on it, as in `"text".length()`.
     fn is_selected_on(&self, at: usize) -> bool {
@@ -184,6 +193,9 @@ impl<'n, 't> Long<'n, 't> {
             return None;
         }
         let literals: Vec<&str> = group.iter().map(|node| &text[node.start + 1..node.end - 1]).collect();
+        if literals.windows(2).any(is_octal_continued) {
+            return None;
+        }
         let (start, end) = (group.first()?.start, group.last()?.end);
         let first_column = column(text, start);
         let trailing = i64::try_from(newlines::width(&text[end..line_end(text, end)])).ok()?;

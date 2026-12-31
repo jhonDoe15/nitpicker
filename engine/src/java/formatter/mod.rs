@@ -56,6 +56,9 @@ fn laid_out(text: &str, options: Options) -> Option<String> {
 
 /// The text of a file as google-java-format writes it.
 fn formatted(text: &str, options: Options) -> Option<String> {
+    if text.trim_matches([' ', '\t', '\n', '\r', '\u{c}']).is_empty() {
+        return Some(text.to_string());
+    }
     let laid_out = laid_out(text, options)?;
     let cleaned = imports::cleaned(&laid_out, options.unit == 2)?;
     if options.reflows && strings::is_needed(&cleaned, options.width) {

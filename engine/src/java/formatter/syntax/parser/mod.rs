@@ -74,6 +74,14 @@ pub const PRIMITIVES: [&str; 9] = [
     "boolean", "byte", "short", "int", "long", "char", "float", "double", "void",
 ];
 
+pub fn is_reserved(word: &str) -> bool {
+    RESERVED.contains(&word)
+}
+
+pub fn is_primitive(word: &str) -> bool {
+    PRIMITIVES.contains(&word)
+}
+
 const MODIFIERS: [&str; 13] = [
     "public",
     "protected",

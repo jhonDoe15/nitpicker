@@ -142,6 +142,11 @@ impl<'t> Visitor<'_, 't> {
         let indent = self.plus(4);
         self.type_arguments(types, indent);
         if body.is_some() {
+            let has_comment = |annotation: &Node| {
+                let text = &self.input.text[annotation.start..annotation.end];
+                text.contains("//") || text.contains("/*")
+            };
+            self.builder.has_failed |= annotations.iter().any(has_comment);
             let split = self.split(annotations);
             let on_type = self.split_modifiers(split, false, None);
             self.annotations(on_type, true);

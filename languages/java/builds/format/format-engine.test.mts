@@ -106,9 +106,10 @@ describe('javaFormatOnEngine without an answer', () => {
     const { plan } = setup();
     const { written, log } = logged();
 
-    expect(javaFormatOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { log })).toEqual(
-      LEFT_TO_FORMATTER,
-    );
+    expect(javaFormatOnEngine(plan, { NITPICKER_ENGINE: 'off' }, { log })).toEqual({
+      ...LEFT_TO_FORMATTER,
+      reason: NO_ENGINE_REASON,
+    });
     expect(written.join('')).toContain(NO_ENGINE_REASON);
   });
 
@@ -123,10 +124,22 @@ describe('javaFormatOnEngine without an answer', () => {
       return { status: 2, stdout: '', stderr };
     };
 
-    expect(javaFormatOnEngine(plan, environment, { run, log })).toEqual(LEFT_TO_FORMATTER);
+    expect(javaFormatOnEngine(plan, environment, { run, log })).toEqual({
+      ...LEFT_TO_FORMATTER,
+      reason,
+    });
     expect(written).toEqual([
       `nitpicker: the engine did not check the Java format, google-java-format does: ${reason}\n`,
     ]);
+  });
+
+  it('leaves every file to the formatter when the engine writes no lists', () => {
+    const { plan, environment } = setup();
+    const run: EngineStart = () => ({ status: 0, stdout: '', stderr: '' });
+    const answer = javaFormatOnEngine(plan, environment, { run });
+
+    expect(answer).toMatchObject(LEFT_TO_FORMATTER);
+    expect(answer.reason).toContain('unformatted.txt');
   });
 });
 

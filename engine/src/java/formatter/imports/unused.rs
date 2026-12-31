@@ -83,7 +83,10 @@ pub fn removed(input: &Input, root: &Node) -> Option<String> {
         NodeKind::Package(_, name) => qualified(name),
         _ => None,
     });
-    let (names, starts) = names_and_starts(root);
+    let (names, mut starts) = names_and_starts(root);
+    if package.is_none() {
+        starts.insert(imports[0].start);
+    }
     let (comments, unsure) = javadoc(input, &starts);
     let is_unused = |import: &Node| {
         let NodeKind::Import(name) = &import.kind else {

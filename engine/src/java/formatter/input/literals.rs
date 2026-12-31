@@ -10,18 +10,26 @@ pub fn is_number(text: &str, negated: bool) -> bool {
         Regex::new(&format!("^(?:(?P<whole>{whole})|{hex}|{decimal})$")).expect("pattern")
     });
     static LOOSE_LINE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new("^0[xXbB]_|_(?:$|[^0-9a-fA-F_])|[.eEpP+-]_").expect("pattern"));
+        LazyLock::new(|| Regex::new("^0[bB]_|_(?:$|[^0-9_])|[.eE+-]_").expect("pattern"));
+    static LOOSE_HEX_LINE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new("^0[xX]_|_(?:$|[^0-9a-fA-F_])|[.pP+-]_|[pP].*_[fFdD]$").expect("pattern"));
     let Some(shape) = SHAPE.captures(text) else {
         return false;
     };
     let is_hex = text.starts_with("0x") || text.starts_with("0X");
-    if text.contains('_') && (LOOSE_LINE.is_match(text) && !is_hex || is_hex && text.contains("x_")) {
+    let loose_line = if is_hex { &LOOSE_HEX_LINE } else { &LOOSE_LINE };
+    if text.contains('_') && loose_line.is_match(text) {
         return false;
     }
     if shape.name("whole").is_some() {
         return is_whole_in_range(&text.replace('_', ""), negated);
     }
-    is_hex || is_decimal_in_range(&text.replace('_', ""))
+    let text = text.replace('_', "");
+    if is_hex {
+        is_hex_surely_in_range(&text)
+    } else {
+        is_decimal_in_range(&text)
+    }
 }
 
 fn is_whole_in_range(text: &str, negated: bool) -> bool {
@@ -40,6 +48,21 @@ fn is_whole_in_range(text: &str, negated: bool) -> bool {
         _ => (1u128 << bits) - 1,
     };
     u128::from_str_radix(digits, radix).is_ok_and(|value| value <= limit)
+}
+
+/// Whether a hexadecimal number with an exponent is far from the ends of the range, or is a `double` as Java writes it.
+fn is_hex_surely_in_range(text: &str) -> bool {
+    static AS_WRITTEN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^0[xX]1\.[0-9a-fA-F]{1,13}[pP]([+-]?[0-9]{1,4})[dD]?$").expect("pattern"));
+    let exponent = |digits: &str| digits.parse::<i32>().ok();
+    if let Some(power) = AS_WRITTEN.captures(text).and_then(|found| exponent(&found[1])) {
+        return (-1022..=1023).contains(&power);
+    }
+    let Some((digits, power)) = text.split_once(['p', 'P']) else {
+        return false;
+    };
+    let power = exponent(power.trim_end_matches(['f', 'F', 'd', 'D']));
+    digits.len() <= 20 && power.is_some_and(|power| (-60..=60).contains(&power))
 }
 
 fn is_decimal_in_range(text: &str) -> bool {

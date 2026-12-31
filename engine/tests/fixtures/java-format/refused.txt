@@ -190,21 +190,26 @@ class A { void a() { synchronized { } } }
 class A { void a() { synchronized (b, c) { } } }
 class A { int a() { return 1 }  }
 class A { int a() { return 1; } } }
-class A { 113.java }
-class A { 12.java }
-class A { 136.java }
-class A { 148.java }
-class A { 183.java }
-class A { 186.java }
-class A { 224.java }
-class A { 228.java }
-class A { 238.java }
-class A { 240.java }
-class A { 244.java }
-class A { 4.java }
-class A { 50.java }
-class A { 51.java }
-class A { 86.java }
-class A { 90.java }
-class A { 92.java }
-class A { 95.java }
+class A { int a = 0xF_; }
+class A { float a = 1_f; }
+class A { double a = 0x1_p3; }
+class A { double a = 0x1p5000; }
+class A { double a = 0x1p-5000; }
+class A { int x² = 1; }
+class A { int ⓐ = 1; }
+interface A { int X; }
+@interface A { int X; }
+interface A { var a = 1; }
+package p;; record R(int a) {}
+import a.B;; record R(B a) {}
+; module m {}
+class A { } { }
+class A { } static { }
+<T> @N int f() {}
+int a, b;
+class A { void f() default Foo {} }
+class A { void f() { switch (x) { case foo() + "a": break; } } }
+module m { requires static static a; }
+module m { requires transitive transitive; }
+module m { provides a; }
+import a.b.c; class I {} module m { }

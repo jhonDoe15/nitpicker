@@ -10,7 +10,7 @@ import type {
 import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
-import { fieldOf, optionalText, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, messageOf, optionalText, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
 
 export type JavaFormatPlan = {
@@ -26,6 +26,8 @@ export type JavaFormatPlan = {
 export type JavaFormatAnswer = {
   readonly unformatted: readonly string[];
   readonly left: readonly string[];
+  /** Why the engine gave no answer. */
+  readonly reason?: string;
 };
 
 const ENGINE_FORMATTER: unknown = JSON.parse(
@@ -55,7 +57,7 @@ function leftToFormatter(
   log?.write(
     `nitpicker: the engine did not check the Java format, google-java-format does: ${reason}\n`,
   );
-  return { unformatted: [], left: files };
+  return { unformatted: [], left: files, reason };
 }
 
 function linesOf(file: string): string[] {
@@ -125,12 +127,16 @@ function* javaFormatSteps(
   if (!isPorted || plan.files.some((file) => LINE_BREAK.test(file))) {
     return { unformatted: [], left: plan.files };
   }
-  const binary = findEngine(environment);
-  if (binary === undefined) {
-    return leftToFormatter(plan, NO_ENGINE_REASON, log);
+  try {
+    const binary = findEngine(environment);
+    if (binary === undefined) {
+      return leftToFormatter(plan, NO_ENGINE_REASON, log);
+    }
+    const answer = yield* engineAnswer(plan, { binary, environment }, jdk);
+    return typeof answer === 'string' ? leftToFormatter(plan, answer, log) : answer;
+  } catch (error) {
+    return leftToFormatter(plan, messageOf(error), log);
   }
-  const answer = yield* engineAnswer(plan, { binary, environment }, jdk);
-  return typeof answer === 'string' ? leftToFormatter(plan, answer, log) : answer;
 }
 
 export function javaFormatOnEngine(

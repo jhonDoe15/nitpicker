@@ -1,5 +1,6 @@
 //! Whether Javadoc refers to a type, as `{@link}` and `@see` do. Where a comment is not plainly well formed, the
 //! answer is left open.
+use crate::java::formatter::syntax::{is_primitive, is_reserved};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -8,6 +9,27 @@ pub enum Mention {
     None,
     Unsure,
     Reference,
+}
+
+/// What a tag may refer to.
+#[derive(Clone, Copy)]
+enum Kind {
+    Any,
+    Type,
+    Member,
+}
+
+/// Whether a reference has a word of the language where a name goes; only parameters may be primitive.
+fn has_keyword(of_type: &str, member: &str) -> bool {
+    let words = |text: &str, reads: fn(&str) -> bool| text.split(|sign| !is_word_part(sign)).any(reads);
+    let (name, parameters) = member.split_at(member.find('(').unwrap_or(member.len()));
+    let is_keyword = |word: &str| is_reserved(word) && !is_primitive(word);
+    words(of_type, is_reserved) || words(name, is_reserved) || words(parameters, is_keyword)
+}
+
+/// Whether a comment has signs that change where its lines or words end.
+fn is_uncertain(comment: &str) -> bool {
+    comment.contains("\\u") || comment.replace("\r\n", "").contains('\r')
 }
 
 fn is_word_part(sign: char) -> bool {
@@ -57,6 +79,12 @@ impl<'c> Reader<'c> {
         }
     }
 
+    /// Reads no further.
+    fn leave(&mut self) {
+        self.unread(self.rest);
+        self.rest = "";
+    }
+
     fn skip_space(&mut self) {
         self.rest = self.rest.trim_start_matches(|sign: char| sign.is_ascii_whitespace());
     }
@@ -70,7 +98,7 @@ impl<'c> Reader<'c> {
         word
     }
 
-    fn reference(&mut self) {
+    fn reference(&mut self, kind: Kind) {
         static SHAPE: LazyLock<Regex> = LazyLock::new(|| {
             let name = r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*";
             let of_type = format!(r"{name}(?:<\s*{name}(?:\s*,\s*{name})*\s*>)?(?:\[\])*");
@@ -80,14 +108,18 @@ impl<'c> Reader<'c> {
         });
         static FIRST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[.\w$]+|#\w+").expect("pattern"));
         self.skip_space();
-        let Some(shape) = SHAPE.find(self.rest) else {
-            let line = self.rest.lines().next().unwrap_or_default();
-            self.unread(self.rest.split("\n@").next().unwrap_or(line));
-            return;
+        let shape = SHAPE.find(self.rest).map_or("", |shape| shape.as_str());
+        let text = shape.trim_end_matches(|sign: char| sign.is_ascii_whitespace() || sign == '}');
+        let (of_type, member) = text.split_at(text.find('#').unwrap_or(text.len()));
+        let is_whole = match kind {
+            Kind::Any => true,
+            Kind::Type => member.is_empty(),
+            Kind::Member => !member.is_empty() && self.rest[text.len()..].trim().is_empty(),
         };
-        let text = shape
-            .as_str()
-            .trim_end_matches(|sign: char| sign.is_ascii_whitespace() || sign == '}');
+        if text.is_empty() || !is_whole || has_keyword(of_type, member) {
+            self.leave();
+            return;
+        }
         let is_name = |part: regex::Match| part.as_str().split('.').next() == Some(self.name);
         if FIRST.find_iter(text).any(is_name) {
             self.note(if has_parameter_name(text, self.name) {
@@ -130,7 +162,7 @@ impl<'c> Reader<'c> {
         self.rest = &start[..start.len() - behind.len() - 1];
         match self.word() {
             "link" | "linkplain" => {
-                self.reference();
+                self.reference(Kind::Any);
                 self.text(false);
             }
             "value" => {
@@ -138,28 +170,47 @@ impl<'c> Reader<'c> {
                 if self.rest.starts_with('%') {
                     self.unread(self.rest);
                 } else if !self.rest.is_empty() {
-                    self.reference();
+                    self.reference(Kind::Member);
                 }
             }
             "code" | "literal" | "docRoot" => {}
             "snippet" | "inheritDoc" | "index" | "systemProperty" | "summary" | "return" | "" => self.unread(self.rest),
-            _ => self.text(false),
+            word if word.bytes().all(|sign| sign.is_ascii_alphanumeric()) => self.text(false),
+            _ => {
+                self.rest = &start[..start.len() - behind.len() - 1];
+                self.leave();
+            }
         }
         self.rest = behind;
     }
 
     fn block_tag(&mut self) {
         self.rest = &self.rest[1..];
+        let start = self.rest;
         match self.word() {
             "see" => {
+                let is_blank = self.rest.split('\n').next().is_none_or(|line| line.trim().is_empty());
                 self.skip_space();
-                if !self.rest.starts_with(['"', '<', '@']) && !self.rest.is_empty() {
-                    self.reference();
+                let is_tag = self.rest.starts_with('@');
+                if self.rest.starts_with(['"', '<']) || is_tag && !is_blank {
+                    self.leave();
+                } else if !is_tag && !self.rest.is_empty() {
+                    self.reference(Kind::Any);
                 }
             }
-            "throws" | "exception" | "uses" | "provides" => self.reference(),
+            "throws" | "exception" | "uses" | "provides" => self.reference(Kind::Type),
+            "param" => {
+                self.skip_space();
+                if !self.rest.starts_with(|sign: char| is_word_part(sign) || sign == '<') {
+                    self.leave();
+                }
+            }
             "serialField" => self.unread(self.rest.split('\n').next().unwrap_or_default()),
-            _ => {}
+            word if word.bytes().all(|sign| sign.is_ascii_alphanumeric()) => {}
+            _ => {
+                self.rest = start;
+                self.leave();
+            }
         }
     }
 
@@ -178,9 +229,8 @@ impl<'c> Reader<'c> {
                     self.inline_tag();
                     continue;
                 }
-                '<' if self.rest.starts_with("<!--") || self.is_tag_with_braces() => {
-                    self.unread(self.rest);
-                    self.rest = "";
+                '<' if self.rest.starts_with("<!") || self.is_tag_with_braces() => {
+                    self.leave();
                     return;
                 }
                 _ => {}
@@ -207,7 +257,10 @@ fn has_parameter_name(reference: &str, name: &str) -> bool {
 
 /// How the Javadoc comments of a file mention a name.
 pub fn of(name: &str, comments: &[&str]) -> Mention {
-    let mut found = Mention::None;
+    let mut found = match comments.iter().any(|comment| is_uncertain(comment)) {
+        true => Mention::Unsure,
+        false => Mention::None,
+    };
     for comment in comments.iter().filter(|comment| has_word(comment, name)) {
         let text = content(comment);
         let mut reader = Reader {
@@ -217,8 +270,8 @@ pub fn of(name: &str, comments: &[&str]) -> Mention {
         };
         reader.text(true);
         match reader.found {
-            Mention::Reference => return Mention::Reference,
-            Mention::Unsure => found = Mention::Unsure,
+            Mention::Reference if !is_uncertain(comment) => return Mention::Reference,
+            Mention::Reference | Mention::Unsure => found = Mention::Unsure,
             Mention::None => {}
         }
     }

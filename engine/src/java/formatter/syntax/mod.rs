@@ -1,9 +1,10 @@
-//! A syntax tree with the shapes the formatter's rules are written for. Reads Java up to version 25.
+//! A syntax tree with the shapes the formatter's rules are written for. Reads what the original reads on JDK 21 and
+//! later.
 mod parser;
 mod strict;
 mod walk;
 
-pub use parser::precedence;
+pub use parser::{is_primitive, is_reserved, precedence};
 pub use walk::flattened;
 
 use super::input::Input;

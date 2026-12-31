@@ -1,7 +1,12 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { FixInvocation } from '../../../../core/fix/typed/fix-types.mts';
+import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
+import { fakeFormatEngine } from '../../builds/format/test-support/fake-format-engine.mts';
 import { readWorkspaceFile, withWorkspace, writeWorkspaceFile } from './formatter-run.mts';
 import { javaFormat, unlessRefuted } from './java-format.mts';
 
+const projectWith = useTempProjects('nitpicker-java-format-fix-');
 const FORMATTED = 'class A {}\n';
 
 function formatting(changed: readonly string[]) {
@@ -28,6 +33,54 @@ describe('javaFormat', () => {
     const request = { classpath: [], java: 'java', executeFixCommand: () => '' };
 
     expect(() => javaFormat({ ...request, style: 'tabs' })).toThrow('tabs is not a Java formatter');
+  });
+
+  function formatWithEngine(names: readonly string[], status = 0) {
+    const passed: string[] = [];
+    const format = javaFormat({
+      style: 'google',
+      classpath: ['google.jar'],
+      java: 'java',
+      version: '1.35.0',
+      environment: fakeFormatEngine(projectWith({})),
+      executeFixCommand: ({ args }: FixInvocation) => {
+        const list = args.find((argument) => argument.startsWith('@'))?.slice(1);
+        const words = list === undefined ? args : readFileSync(list, 'utf8').split(/["\n]+/u);
+        const files = words.filter((word) => word.endsWith('.java'));
+        for (const file of files) {
+          passed.push(readFileSync(file, 'utf8'));
+          writeFileSync(file, 'formatter\n');
+        }
+        const stderr = status === 0 ? '' : `${String(files[0])}:1:1: error: bad`;
+        return { status, stdout: '', stderr };
+      },
+    });
+    const result = format(new Map(names.map((name) => [name, `source of ${name}\n`])));
+    return { ...result, passed };
+  }
+
+  it('gives the formatter only the files that the engine left, as they were', () => {
+    const { formatted, unformattable, passed } = formatWithEngine(['A.java', 'BLeft.java']);
+
+    expect(formatted).toEqual(
+      new Map([
+        ['A.java', 'engine\n'],
+        ['BLeft.java', 'formatter\n'],
+      ]),
+    );
+    expect(unformattable).toEqual([]);
+    expect(passed).toEqual(['source of BLeft.java\n']);
+  });
+
+  it('starts no formatter when the engine formats every file', () => {
+    const { formatted, passed } = formatWithEngine(['A.java']);
+
+    expect(formatted).toEqual(new Map([['A.java', 'engine\n']]));
+    expect(passed).toEqual([]);
+  });
+
+  it('names a file that neither can format', () => {
+    expect(formatWithEngine(['A.java', 'BLeft.java'], 1).unformattable).toEqual(['BLeft.java']);
   });
 });
 

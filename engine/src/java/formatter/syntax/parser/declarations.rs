@@ -63,7 +63,8 @@ impl<'t> Parser<'_, 't> {
     fn import(&mut self) -> Option<Node<'t>> {
         let start = self.start();
         self.expect("import")?;
-        if !self.takes("static") && self.is("module") && self.is_name_at(self.at + 1) {
+        self.takes("static");
+        if self.is("module") {
             return None;
         }
         let name = self.qualified()?;
@@ -100,13 +101,22 @@ impl<'t> Parser<'_, 't> {
             "uses" | "requires" => "",
             _ => return None,
         };
+        let mut modifiers = Vec::new();
         while word == "requires" && !self.is_at(self.at + 1, ";") && !self.is_at(self.at + 1, ".") {
-            matches!(self.any_word(), "static" | "transitive").then_some(())?;
+            let modifier = self.any_word();
+            (matches!(modifier, "static" | "transitive") && !modifiers.contains(&modifier)).then_some(())?;
+            modifiers.push(modifier);
+        }
+        if word == "requires" && self.is("transitive") {
+            return None;
         }
         let name = self.qualified()?;
         let mut items = Vec::new();
         if !separator.is_empty() && self.takes(separator) {
             items = self.separated(",", |parser| parser.qualified().map(|name| *name))?;
+        }
+        if word == "provides" && items.is_empty() {
+            return None;
         }
         self.expect(";")?;
         Some(Directive {

@@ -51,11 +51,11 @@ fn replacements(text: &str, options: Options) -> Option<Vec<Replacement>> {
         .then_some(found)
 }
 
-/// Whether some line is too long or may have a text block.
+/// Whether some line is too long, its line break included, or may have a text block.
 pub fn is_needed(text: &str, width: usize) -> bool {
     newlines::lines(text)
         .iter()
-        .any(|line| newlines::width(line.trim_end_matches(['\r', '\n'])) > width || line.contains(DELIMITER))
+        .any(|line| newlines::width(line) > width || line.contains(DELIMITER))
 }
 
 /// The laid out text with its strings written again; nothing when laying it out once more would change it.
