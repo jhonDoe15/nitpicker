@@ -3576,7 +3576,9 @@ on lab code and left to the engine; fixtures `objectdeserializationdetector_dese
 - REDOS (priority 2): a constant handed to `Pattern.compile(String)` or `String.matches(String)` whose text the
   check in `redos.rs` flags (a quantified group closed around another quantified group). The check reads the text
   character by character; on about 9,000 generated expressions it matches FindSecBugs but for one shape with
-  braces after a bracket (#3613). Hardened, see "Known differences from SpotBugs".
+  braces after a bracket (#3613). Hardened, see "Known differences from SpotBugs". It is also the `regexp` of a
+  `javax.validation.constraints.Pattern` or `jakarta` one on a field (priority 3, no line). Known upstream bug: there
+  FindSecBugs prints the class's name where the expression belongs; the engine prints the expression.
 - SAML_IGNORE_COMMENTS (priority 1): `setIgnoreComments(false)` on OpenSAML 2's `BasicParserPool` or
   `StaticBasicParserPool`, as the call names the class, with the constant `false` (a local holding it too).
 - `DESERIALIZATION_GADGET` is in `handled/` (see "Uploads, templates, permissions, redirects and entities").

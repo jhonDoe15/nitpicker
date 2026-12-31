@@ -153,6 +153,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   HttpResponseSplittingDetector: ['HTTP_RESPONSE_SPLITTING'],
   ObjectDeserializationDetector: ['OBJECT_DESERIALIZATION'],
   ReDosDetector: ['REDOS'],
+  RedosAnnotationDetector: ['REDOS'],
   SamlIgnoreCommentsDetector: ['SAML_IGNORE_COMMENTS'],
   CipherWithNoIntegrityDetector: ['ECB_MODE', 'PADDING_ORACLE', 'CIPHER_INTEGRITY'],
   CustomMessageDigestDetector: ['CUSTOM_MESSAGE_DIGEST'],

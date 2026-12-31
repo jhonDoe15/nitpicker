@@ -1,7 +1,7 @@
 //! REDOS, rebuilt from what SpotBugs 4.9.8 with FindSecBugs 1.14.0 reports on lab code and on thousands of generated
 //! regular expressions: a constant regular expression handed to `Pattern.compile(String)` or `String.matches(String)`
 //! (not the overloads with flags, `Pattern.matches`, `replaceAll` or `split`) whose text the check below flags, at
-//! priority 2, once per line and method.
+//! priority 2, once per line and method. And the `regexp` of a validation `@Pattern` on a field, at priority 3.
 //!
 //! The check reads the text character by character, not as a regular expression. A character right after a
 //! backslash is skipped, even when that backslash is itself escaped. `(` and `[` open a level; `)` and `]` close the
@@ -21,7 +21,9 @@
 use super::alike::read_alike;
 use super::capped::capped;
 use super::shape;
-use crate::engine::source::walk;
+use crate::engine::source::{ancestor, children, named_children, walk};
+use crate::java::helpers::{declarators, modifiers};
+use crate::java::types::scope::TYPE_DECLARATIONS;
 use crate::java::spotbugs::crypto::values::{Held, held};
 use crate::java::spotbugs::hardened;
 use crate::java::spotbugs::{Context, place};
@@ -30,6 +32,10 @@ use std::collections::HashMap;
 use tree_sitter::Node;
 
 pub const PATTERNS: &[&str] = &["REDOS"];
+const VALIDATIONS: &[&str] = &[
+    "javax.validation.constraints.Pattern",
+    "jakarta.validation.constraints.Pattern",
+];
 
 /// Whether FindSecBugs takes a regular expression's text as one that backtracks badly. Each level holds whether
 /// something inside it was closed with a quantifier.
@@ -128,6 +134,9 @@ pub fn redos(context: &Context) {
     let mut kept: Vec<(Node, usize, String, String, u8, String)> = Vec::new();
     let mut at: HashMap<(usize, String), usize> = HashMap::new();
     walk(context.file.tree.root_node(), |node| {
+        if node.kind() == "field_declaration" {
+            annotated(context, node);
+        }
         let Some(matched) = (node.kind() == "method_invocation")
             .then(|| compiles(context, node))
             .flatten()
@@ -172,6 +181,49 @@ pub fn redos(context: &Context) {
             priority,
             vec![listed],
         );
+    }
+}
+
+/// The `regexp` of the validation `@Pattern` on a field, which the value has to match as a whole. FindSecBugs gives
+/// these priority 3 and no line, and names the class in the message where the expression belongs, which is not copied.
+fn annotated(context: &Context, field: Node) {
+    let Some(modifiers) = modifiers(field) else {
+        return;
+    };
+    for annotation in children(modifiers) {
+        let pattern = annotation
+            .child_by_field_name("name")
+            .and_then(|name| context.resolver.class_name(field, context.text(name)))
+            .is_some_and(|name| VALIDATIONS.contains(&name.as_str()));
+        let value = annotation
+            .child_by_field_name("arguments")
+            .into_iter()
+            .flat_map(named_children)
+            .filter(|pair| pair.kind() == "element_value_pair")
+            .find(|pair| {
+                pair.child_by_field_name("key")
+                    .is_some_and(|key| context.text(key) == "regexp")
+            })
+            .and_then(|pair| pair.child_by_field_name("value"));
+        let Some(Held::Text(text)) = value.filter(|_| pattern).map(|value| held(context, value)) else {
+            continue;
+        };
+        let holder = ancestor(field, TYPE_DECLARATIONS);
+        let Some(own) = holder.and_then(|class| context.resolver.scope.names.get(&class.id())) else {
+            continue;
+        };
+        if !reported(&text, true) {
+            continue;
+        }
+        let listed = shown(&text);
+        for declarator in declarators(field) {
+            let Some(name) = declarator.child_by_field_name("name") else {
+                continue;
+            };
+            let place = place::member(context, own, context.text(name));
+            let (message, _) = said(&listed, None);
+            context.report_listed("REDOS", name, 0, message, place, 3, vec![listed.clone()]);
+        }
     }
 }
 

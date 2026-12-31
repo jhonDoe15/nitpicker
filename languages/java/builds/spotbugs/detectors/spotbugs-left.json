@@ -3,7 +3,6 @@
   "UnreadFields",
   "ReadOfInstanceFieldInMethodInvokedByConstructorInSuperclass",
   "FindNullDeref",
-  "RedosAnnotationDetector",
   "GoogleApiKeyDetector",
   "KotlinHardcodedPasswordEqualsDetector",
   "SslDisablerDetector",
