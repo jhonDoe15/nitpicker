@@ -59,7 +59,7 @@ describe('projects run at once', () => {
     ]);
     expect(comparable(parallel)).toEqual(comparable(sequential));
   });
-  it('names the shared typed server, run hosts and core share in each project job', async () => {
+  it('names the shared typed server, run hosts, core share and working tree in each project job', async () => {
     const root = monorepo();
     writeFiles(root, { 'web/src/a.ts': 'export const a = 2;\n', 'api/src/b.py': 'B = 2\n' });
     const jobs = path.join(root, '..', `${path.basename(root)}-jobs.jsonl`);
@@ -77,6 +77,7 @@ describe('projects run at once', () => {
     expect(lines.every((line) => line.includes('"NITPICKER_RUN_HOSTS":"'))).toBe(true);
     expect(lines.every((line) => line.includes('"NITPICKER_TYPED_SERVER":"'))).toBe(true);
     expect(lines.every((line) => line.includes('"NITPICKER_PROJECT_CORES":"4"'))).toBe(true);
+    expect(lines.every((line) => /"workingTree":"[0-9a-f]{64}"/u.test(line))).toBe(true);
   });
 
   it('reports a project whose worker stopped as an error of that project only', async () => {

@@ -120,6 +120,7 @@ describe('withSequentialRetry', () => {
 
   it.each([
     ['a build without threads', [], new Error('it does not compile')],
+    ['a build the user stopped', PARALLEL, Object.assign(new Error('^C'), { interrupted: true })],
     ['a build that ran out of time', PARALLEL, Object.assign(new Error('late'), { timedOut: {} })],
   ])('reports the failure of %s at once', (_name, threads, failure) => {
     const build = vi.fn(() => {

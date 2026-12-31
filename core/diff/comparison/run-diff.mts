@@ -46,7 +46,12 @@ const withPolicyFile: <T>(policy: unknown, operation: (file: unknown) => Promise
 export async function runQualityDiff(options: DiffOptions): Promise<DiffReport> {
   const settings = withDefaults(options);
   const startedAt = Date.now();
-  const stamp = runStamp({ ...settings, projectRoot: settings.headProjectRoot });
+  const { headProjectRoot, outputRoot, sharedHeadWorktree } = settings;
+  const stamp = runStamp({
+    projectRoot: headProjectRoot,
+    outputRoot,
+    sharedHead: sharedHeadWorktree,
+  });
   const comparison = resolveSnapshots(settings);
   const report = hasSameTree(settings.repositoryRoot, comparison.mergeBaseSha, comparison.headSha)
     ? noChangesReport({ ...settings, comparison, startedAt })

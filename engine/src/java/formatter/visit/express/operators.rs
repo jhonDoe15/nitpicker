@@ -1,4 +1,4 @@
-use crate::java::formatter::doc::{Fill, ZERO};
+use crate::java::formatter::doc::{AsLast, Fill, Manner, Opening, ZERO};
 use crate::java::formatter::input::newlines;
 use crate::java::formatter::syntax::{Child, Node, NodeKind, precedence};
 use crate::java::formatter::visit::Visitor;
@@ -11,7 +11,10 @@ impl<'t> Visitor<'_, 't> {
     pub fn expression(&mut self, node: &Node<'t>) {
         match &node.kind {
             NodeKind::Identifier(name) | NodeKind::Primitive(name) => self.token(name),
-            NodeKind::AnyPattern => self.token("_"),
+            NodeKind::AnyPattern => {
+                self.builder.has_failed |= self.is_palantir;
+                self.token("_");
+            }
             NodeKind::DefaultLabel => self.token("default"),
             NodeKind::Literal => self.literal(node),
             NodeKind::Call { .. } if self.log_statement(node) => {}
@@ -20,13 +23,20 @@ impl<'t> Visitor<'_, 't> {
             NodeKind::NewArray { .. } => self.new_array(node, false),
             NodeKind::Lambda { parameters, body } => self.lambda(parameters, body),
             NodeKind::Reference { on, types, name } => {
-                self.builder.open(self.plus(4));
+                self.builder
+                    .open(Opening::new(self.plus(4), Manner::InlineSuffix, AsLast::Inner));
                 self.scan(on);
+                if self.is_palantir {
+                    self.builder.open(ZERO);
+                }
                 self.builder.unified("");
                 self.signs("::");
                 let indent = self.plus(4);
                 self.type_arguments(types, indent);
                 self.token(name);
+                if self.is_palantir {
+                    self.builder.close();
+                }
                 self.builder.close();
             }
             NodeKind::Unary(sign, operand) => {
@@ -34,6 +44,7 @@ impl<'t> Visitor<'_, 't> {
                 let is_signed = matches!(operand.kind, NodeKind::Unary(..))
                     || matches!(operand.kind, NodeKind::Literal) && self.input.text[operand.start..].starts_with('-');
                 if matches!(*sign, "+" | "-") && is_signed {
+                    self.builder.has_failed |= self.is_palantir && matches!(operand.kind, NodeKind::Literal);
                     self.builder.space();
                 }
                 self.scan(operand);
@@ -44,7 +55,8 @@ impl<'t> Visitor<'_, 't> {
             }
             NodeKind::Binary(sign, ..) => self.binary(node, precedence(sign)),
             NodeKind::Assign(sign, target, value) => {
-                self.builder.open(self.plus(4));
+                let manner = Manner::InlinePrefix { keeps_indent: false };
+                self.builder.open(Opening::new(self.plus(4), manner, AsLast::Never));
                 self.scan(target);
                 self.builder.space();
                 self.signs(sign);
@@ -75,7 +87,8 @@ impl<'t> Visitor<'_, 't> {
                 self.builder.close();
             }
             NodeKind::Cast(of_type, value) => {
-                self.builder.open(self.plus(4));
+                let manner = Manner::BreakLast { keeps_indent: true };
+                self.builder.open(Opening::new(self.plus(4), manner, AsLast::Always));
                 self.token("(");
                 self.scan(of_type);
                 self.token(")");
@@ -106,7 +119,7 @@ impl<'t> Visitor<'_, 't> {
 
     fn literal(&mut self, node: &Node<'t>) {
         let text = &self.input.text[node.start..node.end];
-        if text.starts_with("\"\"\"") && is_flush_left(text) {
+        if !self.is_palantir && text.starts_with("\"\"\"") && is_flush_left(text) {
             let indent = crate::java::formatter::doc::Indent::Const(FAR_LEFT);
             self.builder.break_op(Fill::Unified, "", indent);
         }
@@ -130,7 +143,9 @@ impl<'t> Visitor<'_, 't> {
         else {
             return;
         };
-        self.builder.open(ZERO);
+        let as_last = if body.is_some() { AsLast::Always } else { AsLast::Simple };
+        let manner = Manner::BreakLast { keeps_indent: true };
+        self.builder.open(Opening::new(ZERO, manner, as_last));
         if let Some(outer) = outer {
             self.scan(outer);
             self.builder.unified("");
@@ -153,17 +168,59 @@ impl<'t> Visitor<'_, 't> {
         let (mut operands, mut signs) = (Vec::new(), Vec::new());
         collect(node, tightness, &mut operands, &mut signs);
         let is_short = self.has_only_short(operands.iter().copied());
-        let fill = if is_short { Fill::Independent } else { Fill::Unified };
-        self.builder.open(self.plus(4));
+        let is_text = self.is_palantir && self.has_string(node);
+        let keeps_lines = is_text && self.line_span(node) > 2;
+        let fill = if is_short || is_text {
+            Fill::Independent
+        } else {
+            Fill::Unified
+        };
+        self.builder
+            .open(Opening::new(self.plus(4), Manner::Break, AsLast::Simple));
+        let mut is_line_end = false;
         for (at, operand) in operands.iter().enumerate() {
             if at > 0 {
+                let fill = if keeps_lines && is_line_end {
+                    Fill::Unified
+                } else {
+                    fill
+                };
                 self.builder.break_op(fill, " ", ZERO);
                 self.signs(signs[at - 1]);
+                is_line_end = self.builder.is_at_line_end();
                 self.builder.space();
             }
             self.scan(operand);
+            is_line_end |= self.builder.is_at_line_end();
         }
         self.builder.close();
+    }
+
+    /// Whether a string literal is in the sum.
+    fn has_string(&self, node: &Node<'t>) -> bool {
+        let mut pending = vec![node];
+        while let Some(node) = pending.pop() {
+            match &node.kind {
+                NodeKind::Binary("+", left, right) => pending.extend([&**left, &**right]),
+                NodeKind::Literal if self.input.text[node.start..].starts_with('"') => return true,
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// From the line of the first token to that of the token at the end of the text of a node.
+    fn line_span(&self, node: &Node<'t>) -> usize {
+        let start = |at: usize| self.input.token_at(at).map(|token| self.input.toks[token.tok].start);
+        let last = (node.start..=node.end).rev().find_map(start);
+        let ends = start(node.start).zip(last);
+        ends.map_or(1, |(first, last)| newlines::count(&self.input.text[first..last]) + 1)
+    }
+
+    fn open_lambda_body(&mut self) {
+        let manner = Manner::BreakLast { keeps_indent: true };
+        self.builder.open(Opening::new(ZERO, manner, AsLast::Always));
+        self.builder.space();
     }
 
     fn lambda(&mut self, parameters: &[Node<'t>], body: &Child<'t>) {
@@ -180,8 +237,7 @@ impl<'t> Visitor<'_, 't> {
         self.builder.space();
         self.signs("->");
         if matches!(body.kind, NodeKind::Block { .. }) {
-            self.builder.open(ZERO);
-            self.builder.space();
+            self.open_lambda_body();
             self.inner_block(
                 body,
                 Block {
@@ -189,8 +245,12 @@ impl<'t> Visitor<'_, 't> {
                     ..Block::default()
                 },
             );
+        } else if self.is_palantir && matches!(body.kind, NodeKind::Switch(..)) {
+            self.open_lambda_body();
+            self.scan(body);
         } else {
-            self.builder.open(self.plus(4));
+            let manner = Manner::InlinePrefix { keeps_indent: false };
+            self.builder.open(Opening::new(self.plus(4), manner, AsLast::Simple));
             self.builder.unified(" ");
             self.scan(body);
         }

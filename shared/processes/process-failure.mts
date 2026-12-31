@@ -5,6 +5,8 @@ const NODE_NOTICE =
   /^\(node:\d+\) (?:\[DEP\d+\] )?(?!UnhandledPromiseRejection)[A-Za-z]*Warning: /u;
 const CARRIES_ERROR = /\b[A-Za-z]*Error\b/u;
 const TRACE_HINT = /^\(Use `node --trace-/u;
+const INTERRUPT_SIGNALS = new Set<unknown>(['SIGHUP', 'SIGINT', 'SIGTERM']);
+const INTERRUPT_STATUSES = new Set<unknown>([129, 130, 143]);
 const MILLISECONDS_PER_MINUTE = 60000;
 const MESSAGE_TAIL_LENGTH = 3000;
 
@@ -36,6 +38,10 @@ export function signalEnd(signal: string): string {
   return signal === 'SIGKILL'
     ? `was killed by SIGKILL (${KILL_REMEDY})`
     : `was terminated by ${signal}`;
+}
+
+export function wasInterrupted({ status, signal }: ProcessResult): boolean {
+  return INTERRUPT_SIGNALS.has(signal) || INTERRUPT_STATUSES.has(status);
 }
 
 export function describeProcessEnd(
