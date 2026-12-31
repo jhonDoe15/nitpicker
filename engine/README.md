@@ -649,6 +649,10 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   in a string, text block, character literal or comment, where the grammar would stop. A NUL in code leaves the
   file broken. So does a literal the grammar accepts but Java rejects (`'ab'`, `"\q"`, a line break after a
   backslash in a string), as it does for PMD and javac.
+- The grammar is a copy of tree-sitter-java with two forms of Java 25 added (`vendor/tree-sitter-java/`):
+  statements before `this(...)` or `super(...)`, and `import module`. `java.base` is the one module whose packages
+  the engine knows, so a file that imports another one is handed back. PMD's rules leave every file with an
+  `import module` to PMD.
 - The engine's findings in a file PMD could not read are dropped: PMD reports none there.
 - A project's own PMD ruleset goes through the split, all or nothing per module: its rules go to the engine
   vouched, and only when PMD loads every ruleset and the engine answers every rule of the module. Otherwise

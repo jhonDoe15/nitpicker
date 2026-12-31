@@ -85,3 +85,36 @@ fn an_import_of_an_unknown_module_hands_the_file_back() {
     assert_eq!(found(&report), Vec::<String>::new());
     assert!(report["handBacks"].to_string().contains("Late.java"), "{report}");
 }
+
+#[test]
+fn a_late_this_call_in_a_record_is_a_delegation_to_the_design_facts() {
+    let folder = std::env::temp_dir().join(format!("nitpicker-engine-java25-record-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("folder");
+    let source = "public record R(int a, int b) {\n  public R() {\n    var x = 1;\n    this(x, 2);\n  }\n}\n";
+    std::fs::write(folder.join("R.java"), source).expect("source");
+    std::fs::write(folder.join("files.txt"), "R.java\n").expect("list");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .current_dir(&folder)
+        .args([
+            "java-design-facts",
+            "--out",
+            "facts.json",
+            "--project",
+            ".",
+            "--files",
+            "files.txt",
+        ])
+        .output()
+        .expect("engine runs");
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let facts = std::fs::read_to_string(folder.join("facts.json")).expect("facts");
+    let facts: Value = serde_json::from_str(&facts).expect("JSON");
+    let constructor = facts["callables"]
+        .as_array()
+        .expect("callables")
+        .iter()
+        .find(|callable| callable["kind"] == "constructor")
+        .expect("constructor");
+    assert_eq!(constructor["params"], Value::Array(Vec::new()), "{constructor}");
+    let _ = std::fs::remove_dir_all(folder);
+}

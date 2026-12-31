@@ -141,7 +141,7 @@ fn register(project: &mut Project, unit: usize, tree: ast::Id, outer: Option<usi
 fn source(path: &std::path::PathBuf) -> Result<SourceFile, String> {
     let file = crate::engine::runner::parse(path, &Java).ok_or("cannot read or parse")?;
     if crate::java::grammar::modules::unknown_import(&file) {
-        Err("imports a module the engine cannot look into".to_string())
+        Err(crate::java::grammar::modules::UNKNOWN.to_string())
     } else if Java.broken(&file) {
         Err(match first_error_line(&file) {
             Some(line) => format!("syntax error at line {line}"),

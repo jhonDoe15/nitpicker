@@ -4,6 +4,9 @@
 use crate::engine::source::{SourceFile, children};
 use tree_sitter::Node;
 
+/// Why such a file is handed back.
+pub const UNKNOWN: &str = "imports a module the engine cannot look into";
+
 pub const JAVA_BASE: &[&str] = &[
     "java.io",
     "java.lang",
@@ -70,6 +73,13 @@ pub fn name<'f>(file: &'f SourceFile, import: Node) -> &'f str {
         .into_iter()
         .find(|part| matches!(part.kind(), "scoped_identifier" | "identifier"))
         .map_or("", |part| file.text_of(part))
+}
+
+/// Whether the file has an `import module`, which PMD's tree here does not carry as PMD's does.
+pub fn any_import(file: &SourceFile) -> bool {
+    children(file.tree.root_node())
+        .into_iter()
+        .any(|node| node.kind() == "module_import_declaration")
 }
 
 /// Whether the file imports a module whose packages the engine does not know.

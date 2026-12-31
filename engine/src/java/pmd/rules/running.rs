@@ -53,6 +53,7 @@ pub fn run(rules: &XPathRules, machine: &Machine, out: &mut Vec<Finding>) -> Vec
         rules,
         machine,
         quiet: Suppressions::of(machine.file, &rules.marker),
+        imports_module: crate::java::grammar::modules::any_import(machine.file),
         usages: OnceCell::new(),
         flow: OnceCell::new(),
     };
@@ -96,12 +97,17 @@ struct FileRun<'r, 'a, 't> {
     rules: &'r XPathRules,
     machine: &'r Machine<'a, 't>,
     quiet: Suppressions,
+    imports_module: bool,
     usages: OnceCell<Usages>,
     flow: OnceCell<Flow>,
 }
 
 impl<'a, 't> FileRun<'_, 'a, 't> {
     fn rule(&self, at: usize, rule: &Compiled, out: &mut Vec<Finding>) -> Ran {
+        if self.imports_module {
+            self.hand_back(&rule.name, out);
+            return Ran::handed_back("the file imports a module");
+        }
         if let Some(reason) = &self.rules.prepared.held[at] {
             self.hand_back(&rule.name, out);
             return Ran::handed_back(reason);

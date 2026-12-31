@@ -42,7 +42,7 @@ impl<'t> Builder<'_, 't> {
             }
             "package_declaration" => self.package(unit, node),
             "import_declaration" => self.import(unit, node),
-            "module_import_declaration" => {}
+            "module_import_declaration" => self.module_import(unit, node),
             kind if TYPE_DECLARATIONS.contains(&kind) && implicit.is_none() => {
                 self.type_declaration(unit, node, Place::Top);
             }
@@ -63,6 +63,16 @@ impl<'t> Builder<'_, 't> {
         self.set(id, "Name", text(&package));
         self.set(unit, "PackageName", text(&package));
         self.package_modifiers(id, node);
+    }
+
+    /// PMD's rules leave a file with such an import to PMD; custom rules see its name.
+    fn module_import(&mut self, unit: u32, node: Node<'t>) {
+        let id = self.at(unit, "ImportDeclaration", node);
+        let name = dotted_name(node).next().map_or_default(|name| self.joined(name));
+        self.set(id, "Static", flag(false));
+        self.set(id, "ImportOnDemand", flag(false));
+        self.set(id, "ImportedName", text(&name));
+        self.set(id, "PackageName", text(""));
     }
 
     fn import(&mut self, unit: u32, node: Node<'t>) {
