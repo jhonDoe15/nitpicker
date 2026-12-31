@@ -4,7 +4,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const LIBRARY: &[(&str, &str)] = &[
-    ("Gone", "package lib; @Deprecated(forRemoval = true) public class Gone {}"),
+    (
+        "Gone",
+        "package lib; @Deprecated(forRemoval = true) public class Gone {}",
+    ),
     (
         "Config",
         "package lib; import java.util.function.Consumer;
