@@ -389,7 +389,8 @@ Nuxt, Wasp and similar) have their own rules for names and are not read.
 `nitpicker-engine request-without-route --out <file> --project <folder> --files <list>` reads the requests of the
 listed files and the routes of the repository's Next.js apps. It reads the folders from the disk, from the nearest
 folder above `--project` that holds `.git`, because the list leaves out folders such as `build`, in which routes can
-live.
+live. It reads them only when a `package.json` at or above a listed file, inside that folder, lists `next`: without
+one, no listed file belongs to an app, so it reports nothing and reads no listed file either.
 
 An app is a package that depends on `next` and has a `next.config.*`, a script that runs Next.js, or an `app` or
 `pages` folder. Only requests in the files of an app are judged, and calls there to a function that hands its argument
