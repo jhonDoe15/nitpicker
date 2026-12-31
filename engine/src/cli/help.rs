@@ -263,6 +263,8 @@ nitpicker-engine token-copies --in <settings, one scan per line> [--out <file>]"
 nitpicker-engine typescript-convention-evidence --requests <file> [--out <file>]"),
     internal("typescript-knip-report", "knip's report of a workspace, one per knip config", "\
 nitpicker-engine typescript-knip-report --dir <workspace> --config <file>... [--loaded <file>] [--values <file>]"),
+    internal("typescript-module-links", "what each module imports, re-exports and reads, for the test-only export scan", "\
+nitpicker-engine typescript-module-links --request <file> --out <file>"),
     internal("typescript-loaded-folders", "the files that production code loads by a path it makes", "\
 nitpicker-engine typescript-loaded-folders --out <file> --project <folder> --files <list>"),
     internal("typescript-loaded-packages", "the packages that code loads by a name it makes", "\
