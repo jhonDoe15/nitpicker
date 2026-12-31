@@ -103,7 +103,8 @@ function shared(context: RustContext, workspace: CargoWorkspace): Diagnostic[] |
   }
   const { result, diagnostics } = build(context, workspace, { invocation });
   const complete =
-    result.status === 0 || (result.status === BUILD_FAILED && !invocation.blocks(result.stderr));
+    result.status === 0 ||
+    (result.status === BUILD_FAILED && !invocation.blocks(result.stderr, result.stdout));
   return complete ? [...diagnostics] : undefined;
 }
 

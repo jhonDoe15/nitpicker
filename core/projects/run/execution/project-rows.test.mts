@@ -69,4 +69,22 @@ describe('what a project run takes from the plan', () => {
       extrasOf(PROJECT, { comparison, analyzers: new Map() }).options,
     ]).toEqual([{ analyzerNames: ['knip'] }, {}]);
   });
+
+  it('hands the compared commits only to a project that shares the head checkout', () => {
+    const resolved = {
+      requestedBaseRef: 'main',
+      resolvedBaseSha: 'a',
+      mergeBaseSha: 'b',
+      headSha: 'c',
+    };
+    const worktree = { root: '/head', repositoryRoot: '/repo', commitSha: 'd', lockPath: '/lock' };
+    const run = {
+      comparison: { changed: [], resolved },
+      analyzers: new Map<string, readonly string[]>(),
+      sharedHead: { worktree, sharers: new Set(['web']) },
+    };
+
+    expect(extrasOf(PROJECT, run).cli.sharedComparison).toBe(resolved);
+    expect(extrasOf({ ...PROJECT, path: 'own' }, run).cli.sharedComparison).toBeUndefined();
+  });
 });

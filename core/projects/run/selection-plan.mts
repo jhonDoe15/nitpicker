@@ -31,11 +31,12 @@ export function comparisonOf(plan: MonorepoPlan, cli: SelectionCli): Comparison 
     return { changed: [] };
   }
   const { repositoryRoot } = plan;
-  const { base, mergeBaseSha } = comparisonBase({
+  const { base, resolved } = comparisonBase({
     repositoryRoot,
     configuredBase: plan.rootConfig.base,
     cli,
   });
+  const { mergeBaseSha } = resolved;
   const changed: readonly string[] = changedFiles({ repositoryRoot, mergeBaseSha });
   const { plan: basePlan, problem: basePlanProblem } = planInputsChanged({
     repositoryRoot,
@@ -44,7 +45,7 @@ export function comparisonOf(plan: MonorepoPlan, cli: SelectionCli): Comparison 
   })
     ? basePlanOf({ ...plan, mergeBaseSha })
     : { plan, problem: undefined };
-  return { base, mergeBaseSha, changed, basePlan, basePlanProblem };
+  return { base, resolved, changed, basePlan, basePlanProblem };
 }
 
 function foldersOf(plan: MonorepoPlan): ReadonlyMap<string, string> {
@@ -69,10 +70,10 @@ function choose(plan: MonorepoPlan, cli: SelectionCli, comparison: Comparison): 
     all: cli.options.all,
     rootConfigFiles: rootConfigFiles(plan),
     impactOf:
-      byChanges && comparison.mergeBaseSha !== undefined
+      byChanges && comparison.resolved !== undefined
         ? lockfileImpact({
             repositoryRoot: plan.repositoryRoot,
-            mergeBaseSha: comparison.mergeBaseSha,
+            mergeBaseSha: comparison.resolved.mergeBaseSha,
             projects: plan.projects,
           })
         : undefined,
