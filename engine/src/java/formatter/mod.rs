@@ -1,5 +1,5 @@
-//! `java-format`: google-java-format on the engine. A file that this formatter does not read stays unanswered, so that
-//! the caller can hand it to the original.
+//! `java-format`: google-java-format and palantir-java-format on the engine. A file that this formatter does not read
+//! stays unanswered, so that the caller can hand it to the original.
 mod command;
 mod doc;
 mod imports;
@@ -22,14 +22,41 @@ pub struct Options {
     pub javadoc: bool,
     /// Whether long strings and text blocks are written again.
     pub reflows: bool,
+    /// Whether the original is palantir-java-format.
+    pub is_palantir: bool,
     /// Whether the original runs on a JDK that reads `///` comments as Javadoc.
     pub has_markdown: bool,
 }
 
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            unit: 1,
+            width: 100,
+            javadoc: true,
+            reflows: true,
+            is_palantir: false,
+            has_markdown: true,
+        }
+    }
+}
+
+impl Options {
+    fn for_palantir(self) -> Self {
+        Options {
+            unit: 2,
+            width: 120,
+            javadoc: false,
+            is_palantir: true,
+            ..self
+        }
+    }
+}
+
 /// The laid out text of a file; nothing when the formatter does not read it.
 fn laid_out(text: &str, options: Options) -> Option<String> {
-    let input = Input::new(text)?;
-    if let Some(ordered) = modifiers::ordered(&input) {
+    let input = Input::read(text, options.is_palantir)?;
+    if let Some(ordered) = modifiers::ordered(&input, options.is_palantir) {
         return laid_out(&ordered, options);
     }
     if options.has_markdown && (0..input.toks.len()).any(|tok| input.of(tok).starts_with("///")) {
@@ -40,7 +67,7 @@ fn laid_out(text: &str, options: Options) -> Option<String> {
         return None;
     }
     let tree = syntax::parse(&input)?;
-    let mut visitor = visit::Visitor::new(&input, options.unit);
+    let mut visitor = visit::Visitor::new(&input, options.unit, options.is_palantir);
     visitor.file(&tree);
     let mut builder = visitor.builder;
     if builder.has_failed {
@@ -49,7 +76,7 @@ fn laid_out(text: &str, options: Options) -> Option<String> {
     let ops = builder.finished();
     let mut layout = doc::Layout::new(&input, options, &ops, builder.tags)?;
     layout.lay_out();
-    let mut output = Output::new(&input, &builder.blanks, &layout.taken);
+    let mut output = Output::new(&input, &builder.blanks, &layout.taken, options.is_palantir);
     layout.write(&mut output);
     Some(output.finished(newlines::guess_separator(text)))
 }
@@ -60,7 +87,7 @@ fn formatted(text: &str, options: Options) -> Option<String> {
         return Some(text.to_string());
     }
     let laid_out = laid_out(text, options)?;
-    let cleaned = imports::cleaned(&laid_out, options.unit == 2)?;
+    let cleaned = imports::cleaned(&laid_out, options.unit == 2 && !options.is_palantir)?;
     if options.reflows && strings::is_needed(&cleaned, options.width) {
         return strings::reflowed(&cleaned, options);
     }

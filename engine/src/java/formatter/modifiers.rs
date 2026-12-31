@@ -24,12 +24,12 @@ struct Modifier {
     last: usize,
 }
 
-/// Moves over one token, or over the three of `non-sealed`.
-fn next(input: &Input, at: &mut usize) -> Option<Modifier> {
+/// Moves over one token, or over the three of `non-sealed`, which palantir-java-format takes for other words.
+fn next(input: &Input, at: &mut usize, is_palantir: bool) -> Option<Modifier> {
     let of = |token: usize| input.tokens.get(token).map_or("", |token| input.of(token.tok));
     let first = *at;
     *at += 1;
-    let name = if of(first) == "non" {
+    let name = if of(first) == "non" && !is_palantir {
         *at += 1;
         if of(first + 1) != "-" {
             return None;
@@ -74,13 +74,16 @@ fn replacement(input: &Input, modifiers: &[Modifier]) -> String {
 }
 
 /// The text with its modifiers in order; nothing when they are.
-pub fn ordered(input: &Input) -> Option<String> {
+pub fn ordered(input: &Input, is_palantir: bool) -> Option<String> {
     let mut text = String::new();
     let mut taken = 0;
     let mut at = 0;
     while at < input.tokens.len() {
         let mut modifiers = Vec::new();
-        while let Some(modifier) = (at < input.tokens.len()).then(|| next(input, &mut at)).flatten() {
+        while let Some(modifier) = (at < input.tokens.len())
+            .then(|| next(input, &mut at, is_palantir))
+            .flatten()
+        {
             modifiers.push(modifier);
         }
         if modifiers.is_sorted_by_key(|modifier| modifier.rank) {

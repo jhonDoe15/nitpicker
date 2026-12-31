@@ -231,8 +231,8 @@ nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\
 nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] \
 [--release <n>]"),
-    internal("java-format", "the files that google-java-format would write in another way", "\
-nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp] [--formatter-jdk <n>] \
+    internal("java-format", "the files that google-java-format or palantir-java-format would write in another way", "\
+nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp | --palantir] [--formatter-jdk <n>] \
 [--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]
   --out gets the files as its --dry-run prints them, --left the ones it has to judge itself;
   --replace writes the formatted files, like its flag of that name"),

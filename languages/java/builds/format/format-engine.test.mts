@@ -70,17 +70,22 @@ describe('javaFormatOnEngine', () => {
     ]);
   });
 
-  it('knows the version that nitpicker pins', () => {
+  it.each([
+    ['google', []],
+    ['aosp', ['--aosp']],
+    ['palantir', ['--palantir']],
+  ])('knows the version that nitpicker pins for the style %s', (style, flags) => {
     const { plan, calls, answering, environment } = setup();
-    const version = formatterVersion('google', readPinnedTools(), undefined);
-    javaFormatOnEngine({ ...plan, version }, environment, { run: answering });
+    const version = formatterVersion(style, readPinnedTools(), undefined);
+    javaFormatOnEngine({ ...plan, style, version }, environment, { run: answering });
 
-    expect(calls).toHaveLength(1);
+    expect(calls).toEqual([['java-format', '--files', '--out', '--left', ...flags]]);
   });
 
   it.each([
-    ['another formatter', { style: 'palantir' }],
+    ['another formatter', { style: 'spring' }],
     ['a version that formats in another way', { version: '1.36.0' }],
+    ['a palantir version that formats in another way', { style: 'palantir', version: '2.91.0' }],
     ['an unknown version', { version: undefined }],
     ['a file name that a list cannot hold', { files: ['/p/A\nB.java'] }],
   ])('does not call the engine for %s', (_, change) => {
@@ -132,6 +137,18 @@ describe('javaFormatOnEngine without an answer', () => {
     expect(written).toEqual([
       `nitpicker: the engine did not check the Java format, google-java-format does: ${reason}\n`,
     ]);
+  });
+
+  it('names palantir-java-format where that is the formatter', () => {
+    const { plan } = setup();
+    const { written, log } = logged();
+    javaFormatOnEngine(
+      { ...plan, style: 'palantir', version: '2.90.0' },
+      { NITPICKER_ENGINE: 'off' },
+      { log },
+    );
+
+    expect(written.join('')).toContain('Java format, palantir-java-format does: ');
   });
 
   it('leaves every file to the formatter when the engine writes no lists', () => {

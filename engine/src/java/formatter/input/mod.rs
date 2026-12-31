@@ -43,6 +43,8 @@ pub struct Input<'t> {
     /// The first number and the one behind the last on each line.
     lines: Vec<Option<(usize, usize)>>,
     pub line_count: usize,
+    /// Whether a comment that starts with `/***` is Javadoc too, as palantir-java-format has it.
+    has_starred_javadoc: bool,
 }
 
 fn is_parameter_comment(text: &str) -> bool {
@@ -84,6 +86,10 @@ fn numbered(pieces: Vec<Piece>) -> Vec<Tok> {
 
 impl<'t> Input<'t> {
     pub fn new(text: &'t str) -> Option<Self> {
+        Self::read(text, false)
+    }
+
+    pub fn read(text: &'t str, has_starred_javadoc: bool) -> Option<Self> {
         let toks = numbered(lexer::pieces(text)?);
         let line_count = newlines::lines(text).len();
         let mut input = Input {
@@ -92,6 +98,7 @@ impl<'t> Input<'t> {
             tokens: Vec::new(),
             lines: Vec::new(),
             line_count,
+            has_starred_javadoc,
         };
         input.tokens = input.attached();
         input.lines = input.numbers_by_line();
@@ -104,7 +111,7 @@ impl<'t> Input<'t> {
 
     pub fn is_javadoc(&self, tok: usize) -> bool {
         let text = self.of(tok);
-        text.starts_with("/**") && !text.starts_with("/***") && text.len() > 4
+        text.starts_with("/**") && (self.has_starred_javadoc || !text.starts_with("/***")) && text.len() > 4
     }
 
     pub fn is_parameter_comment(&self, tok: usize) -> bool {

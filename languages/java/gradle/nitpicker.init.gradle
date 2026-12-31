@@ -1490,10 +1490,11 @@ allprojects {
                 ]
                 def leading = ['--dry-run'] + ([aosp: ['--aosp'], palantir: ['--palantir']][javaStyle] ?: []) +
                     javaFormatterFlags
-                def version = (javaFormatterVersion ?: pinned.googleJavaFormat).toString()
+                def pinnedVersion = javaStyle == 'palantir' ? pinned.palantirJavaFormat : pinned.googleJavaFormat
+                def version = (javaFormatterVersion ?: pinnedVersion).toString()
                 def enginePlan = new File(temporaryDir, 'java-format-engine-plan.json')
                 def engineAnswer = new File(temporaryDir, 'java-format-engine-answer.json')
-                def engineFormats = javaStyle in engineFormatter.styles && version in engineFormatter.versions
+                def engineFormats = engineFormatter.versions[javaStyle]?.contains(version)
                 // The formatter runs on a Gradle worker, so the project's other tool tasks run meanwhile.
                 toolHost.inWorker(task) { ExecOperations exec ->
                     def answer = [unformatted: [], left: files]
@@ -1515,7 +1516,7 @@ allprojects {
                         }
                         if (answer.reason != null) {
                             logger.warn('nitpicker: the engine did not check the Java format, ' +
-                                "google-java-format does: ${answer.reason}")
+                                "${formatterName} does: ${answer.reason}")
                         }
                     }
                     def unformatted = answer.unformatted.collect { "${it}\n" }.join('')

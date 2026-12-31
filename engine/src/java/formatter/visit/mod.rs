@@ -4,6 +4,7 @@ mod branches;
 mod declare;
 mod express;
 mod statements;
+mod switches;
 mod types;
 
 use super::doc::{Blank, Builder, Fill, Indent, Tag, ZERO};
@@ -23,15 +24,17 @@ pub struct Visitor<'i, 't> {
     pub builder: Builder<'i, 't>,
     pub input: &'i Input<'t>,
     pub unit: i32,
+    pub is_palantir: bool,
     type_annotations: HashSet<&'t str>,
 }
 
 impl<'i, 't> Visitor<'i, 't> {
-    pub fn new(input: &'i Input<'t>, unit: i32) -> Self {
+    pub fn new(input: &'i Input<'t>, unit: i32, is_palantir: bool) -> Self {
         Visitor {
-            builder: Builder::new(input),
+            builder: Builder::new(input, is_palantir),
             input,
             unit,
+            is_palantir,
             type_annotations: HashSet::new(),
         }
     }
@@ -107,6 +110,7 @@ impl<'i, 't> Visitor<'i, 't> {
             }
             self.builder.blank(Blank::Preserve);
             self.scan(import);
+            self.builder.has_failed |= self.is_palantir && self.builder.peek() == ";";
             self.builder.forced();
         }
         is_after_first |= !imports.is_empty();
@@ -128,12 +132,13 @@ impl<'i, 't> Visitor<'i, 't> {
     fn import(&mut self, name: &Child<'t>) {
         let text = &self.input.text[name.start..name.end];
         let simple = text.rsplit('.').next().unwrap_or(text);
-        if TYPE_ANNOTATIONS.contains(&text) {
+        if !self.is_palantir && TYPE_ANNOTATIONS.contains(&text) {
             self.type_annotations.insert(simple);
         }
         self.token("import");
         self.builder.space();
         if self.builder.peek() == "module" && !matches!(self.builder.peek_at(1), "." | ";") {
+            self.builder.has_failed |= self.is_palantir;
             self.token("module");
             self.builder.space();
         }
@@ -187,6 +192,7 @@ impl<'i, 't> Visitor<'i, 't> {
                 TypeKind::Record => self.record(declared),
                 TypeKind::Annotation => self.annotation_type(declared),
                 TypeKind::Implicit => {
+                    self.builder.has_failed |= self.is_palantir;
                     self.builder.open(self.plus(-2));
                     self.body(&declared.members, false, true);
                     self.builder.close();

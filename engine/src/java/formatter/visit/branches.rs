@@ -1,7 +1,8 @@
 use super::Visitor;
+use super::declare::variables::Declared;
 use super::statements::Block;
-use crate::java::formatter::doc::{Blank, Fill, ZERO};
-use crate::java::formatter::syntax::{Case, Child, Node, NodeKind};
+use crate::java::formatter::doc::{Fill, ZERO};
+use crate::java::formatter::syntax::{Child, Node, NodeKind};
 
 impl<'t> Visitor<'_, 't> {
     pub fn try_statement(&mut self, kind: &NodeKind<'t>) {
@@ -79,70 +80,44 @@ impl<'t> Visitor<'_, 't> {
         self.builder.close();
     }
 
-    pub fn switch(&mut self, on: &Node<'t>, cases: &[Case<'t>]) {
-        self.token("switch");
-        self.condition(on);
-        self.builder.space();
-        self.opening_brace();
-        self.builder.blank(Blank::No);
-        self.builder.open(self.plus(2));
-        for (at, case) in cases.iter().enumerate() {
-            if at > 0 {
-                self.builder.blank(Blank::Preserve);
-            }
-            self.case(case);
-        }
-        self.builder.close();
-        self.builder.forced();
-        self.builder.blank(Blank::No);
-        let indent = self.plus(4);
-        self.builder.token("}", indent, None);
-    }
-
-    fn case(&mut self, case: &Case<'t>) {
-        self.builder.forced();
-        self.builder.open(if case.is_rule { self.plus(4) } else { ZERO });
-        if case.labels.is_empty() {
-            self.token("default");
-        } else {
-            self.token("case");
+    fn catch_parameter(&mut self, node: &Node<'t>) {
+        let NodeKind::Variable(variable) = &node.kind else {
+            return;
+        };
+        let Some(Node {
+            kind: NodeKind::Union(types),
+            ..
+        }) = variable.of_type.as_deref()
+        else {
+            self.builder.fill("");
             self.builder.open(ZERO);
-            self.builder.space();
-            self.list(&case.labels, ",", Fill::Unified);
-            self.builder.close();
-        }
-        if let Some(guard) = &case.guard {
-            self.builder.fill(" ");
-            self.token("when");
-            self.builder.space();
-            self.scan(guard);
-        }
-        if !case.is_rule {
-            self.token(":");
-            self.builder.open(self.plus(2));
-            self.statements(&case.body);
-            self.builder.close();
+            self.scan(node);
             self.builder.close();
             return;
+        };
+        self.builder.open(ZERO);
+        self.builder.open(ZERO);
+        let on_type = self.modifiers(&variable.modifiers, false, None);
+        self.annotations(on_type, true);
+        for (at, alternative) in types.iter().enumerate() {
+            if at > 0 {
+                self.builder.unified(" ");
+                self.token("|");
+                self.builder.space();
+            }
+            if at + 1 < types.len() {
+                self.scan(alternative);
+                continue;
+            }
+            let (of_type, name) = (Some(alternative), variable.name);
+            self.declare(Declared {
+                of_type,
+                name,
+                ..Declared::default()
+            });
         }
-        self.builder.space();
-        self.signs("->");
-        if matches!(case.body[0].kind, NodeKind::Block { .. }) {
-            self.builder.close();
-            self.builder.space();
-            self.inner_block(
-                &case.body[0],
-                Block {
-                    collapses: true,
-                    ..Block::default()
-                },
-            );
-        } else {
-            self.builder.unified(" ");
-            self.scan(&case.body[0]);
-            self.builder.close();
-        }
-        self.builder.guess(";");
+        self.builder.close();
+        self.builder.close();
     }
 
     pub fn for_loop(&mut self, init: &[Node<'t>], condition: Option<&Child<'t>>, update: &[Node<'t>]) {

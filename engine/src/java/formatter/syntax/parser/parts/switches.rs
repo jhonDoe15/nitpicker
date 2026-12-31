@@ -15,6 +15,7 @@ impl<'t> Parser<'_, 't> {
     }
 
     pub fn case(&mut self, is_statement: bool) -> Option<Case<'t>> {
+        let start = self.start();
         let mut labels = Vec::new();
         self.case_arrow = self.arrow_behind_labels();
         if !self.takes("default") {
@@ -52,6 +53,7 @@ impl<'t> Parser<'_, 't> {
             self.expect(";")?;
         }
         Some(Case {
+            start,
             labels,
             guard,
             is_rule,

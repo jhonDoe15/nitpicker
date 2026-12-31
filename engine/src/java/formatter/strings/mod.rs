@@ -1,11 +1,13 @@
 //! String literals that are too long for their line, and text blocks.
 mod blocks;
 mod long;
+mod place;
 
 use super::Options;
 use super::input::{Input, newlines};
 use super::syntax::{self, Node, NodeKind, flattened};
 use long::Long;
+use place::Lines;
 
 const DELIMITER: &str = "\"\"\"";
 
@@ -33,13 +35,22 @@ fn replacements(text: &str, options: Options) -> Option<Vec<Replacement>> {
         .filter(|(_, (node, _))| is_string(&input, node))
     {
         if text[node.start..].starts_with(DELIMITER) {
-            found.push(blocks::indented(text, node, separator)?);
+            found.push(if options.is_palantir {
+                let lines = Lines {
+                    input: &input,
+                    nodes: &nodes,
+                };
+                blocks::moved(text, node, separator, lines.block_indent(at))?
+            } else {
+                blocks::indented(text, node, separator)?
+            });
         } else {
             let long = Long {
                 input: &input,
                 nodes: &nodes,
                 separator,
                 width: options.width,
+                is_palantir: options.is_palantir,
             };
             found.extend(long.wrapped(at)?);
         }
@@ -61,9 +72,25 @@ pub fn is_needed(text: &str, width: usize) -> bool {
 /// The laid out text with its strings written again; nothing when laying it out once more would change it.
 pub fn reflowed(text: &str, options: Options) -> Option<String> {
     let replacements = replacements(text, options)?;
-    if !replacements.is_empty() && super::laid_out(text, options)? != text {
+    if replacements.is_empty() {
+        return Some(text.to_string());
+    }
+    if super::laid_out(text, options)? != text {
         return None;
     }
+    let found = applied(text, replacements);
+    if !options.is_palantir {
+        return Some(found);
+    }
+    let again = super::laid_out(&found, options)?;
+    if again == found {
+        return Some(found);
+    }
+    let replacements = self::replacements(&again, options)?;
+    Some(applied(&again, replacements))
+}
+
+fn applied(text: &str, replacements: Vec<Replacement>) -> String {
     let mut found = String::new();
     let mut taken = 0;
     for replacement in replacements {
@@ -72,5 +99,5 @@ pub fn reflowed(text: &str, options: Options) -> Option<String> {
         taken = replacement.end;
     }
     found.push_str(&text[taken..]);
-    Some(found)
+    found
 }

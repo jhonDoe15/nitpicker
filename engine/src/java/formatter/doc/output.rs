@@ -13,10 +13,11 @@ pub struct Output<'i, 't> {
     pending: usize,
     input_line: usize,
     last: Option<usize>,
+    is_palantir: bool,
 }
 
 impl<'i, 't> Output<'i, 't> {
-    pub fn new(input: &'i Input<'t>, blanks: &'i HashMap<usize, Blank>, taken: &'i [bool]) -> Self {
+    pub fn new(input: &'i Input<'t>, blanks: &'i HashMap<usize, Blank>, taken: &'i [bool], is_palantir: bool) -> Self {
         let (lines, line, spaces) = (Vec::new(), String::new(), String::new());
         Output {
             input,
@@ -28,6 +29,7 @@ impl<'i, 't> Output<'i, 't> {
             pending: 0,
             input_line: 0,
             last: None,
+            is_palantir,
         }
     }
 
@@ -54,7 +56,9 @@ impl<'i, 't> Output<'i, 't> {
             let is_blank = self.passes_blank_line(first);
             let wanted = self.last.and_then(|last| self.blanks.get(&last)).unwrap_or(&Blank::No);
             let is_comment = text.starts_with("//") || text.starts_with("/*");
-            if is_blank && is_comment || wanted.is_wanted(self.taken).unwrap_or(is_blank) {
+            let is_wanted = wanted.is_wanted(self.taken).unwrap_or(is_blank);
+            let is_settled = is_comment && (is_blank || self.is_palantir);
+            if if is_settled { is_blank } else { is_wanted } {
                 self.pending += 1;
             }
         }
@@ -73,7 +77,8 @@ impl<'i, 't> Output<'i, 't> {
         let mut characters = text.chars().peekable();
         while let Some(character) = characters.next() {
             match character {
-                ' ' | '\t' => self.spaces.push(character),
+                ' ' => self.spaces.push(character),
+                '\t' if !self.is_palantir => self.spaces.push(character),
                 '\r' | '\n' => {
                     if character == '\r' {
                         characters.next_if_eq(&'\n');

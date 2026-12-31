@@ -1,7 +1,8 @@
-//! `java-format` against google-java-format 1.35.0. The files of `expected/java-format` are what the original's
-//! `--replace` writes for `fixtures/java-format/cases` in its own style, with `--aosp`, and with
-//! `--skip-javadoc-formatting --skip-reflowing-long-strings` (`plain`). The files of `fixtures/java-format/left` are
-//! for the original to judge.
+//! `java-format` against google-java-format 1.35.0 and palantir-java-format 2.90.0. The files of `expected/java-format`
+//! are what the original's `--replace` writes for `fixtures/java-format/cases`: google-java-format in its own style,
+//! with `--aosp`, and with `--skip-javadoc-formatting --skip-reflowing-long-strings` (`plain`), and
+//! palantir-java-format with `--palantir`. The files of `fixtures/java-format/left` are for the original to judge, and
+//! so are those of `left-palantir` with `--palantir`.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -102,6 +103,11 @@ fn writes_the_style_of_android() {
 }
 
 #[test]
+fn writes_the_style_of_palantir() {
+    assert_written_like("palantir", &["--palantir"]);
+}
+
+#[test]
 fn keeps_javadoc_and_long_strings_when_told_to() {
     assert_written_like("plain", &["--skip-javadoc-formatting", "--skip-reflowing-long-strings"]);
 }
@@ -114,13 +120,22 @@ fn writes_no_file_without_being_told_to() {
     assert!(!run.unformatted.contains(&"Formatted.java".to_owned()));
 }
 
-#[test]
-fn leaves_what_it_does_not_read_to_the_original() {
-    let run = run("left", "left", &["--replace"]);
-    let sources = files(&fixtures("left"));
+fn assert_left(name: &str, arguments: &[&str]) {
+    let run = run(name, name, &[arguments, &["--replace"]].concat());
+    let sources = files(&fixtures(name));
     assert!(run.left.iter().eq(sources.keys()), "{:?}", run.left);
     assert_eq!(run.unformatted, Vec::<String>::new());
     assert!(run.written == sources);
+}
+
+#[test]
+fn leaves_what_it_does_not_read_to_the_original() {
+    assert_left("left", &[]);
+}
+
+#[test]
+fn leaves_what_it_does_not_read_in_the_style_of_palantir() {
+    assert_left("left-palantir", &["--palantir"]);
 }
 
 /// `refused.txt` has one file a line, each an error of the original.

@@ -1,13 +1,15 @@
-use super::{Break, Fill, Indent, Op, Output, comments};
+use super::{Break, Fill, Op, Opening, Output, ZERO, comments};
 use crate::java::formatter::Options;
 use crate::java::formatter::input::{Input, Kind, newlines};
 
+/// How a text block starts. Its lines do not count for the width in palantir-java-format.
+const DELIMITER: &str = "\"\"\"";
 /// The width of what holds a line break.
 const UNFIT: usize = 1000;
 
-enum Doc {
+pub enum Doc {
     Level {
-        indent: Indent,
+        opening: Opening,
         docs: Vec<usize>,
         one_line: bool,
     },
@@ -30,10 +32,10 @@ struct State {
 
 /// The document of a text. Its columns depend on the breaks taken so far, so it is laid out from start to end once.
 pub struct Layout<'i, 't> {
-    input: &'i Input<'t>,
-    options: Options,
-    docs: Vec<Doc>,
-    widths: Vec<usize>,
+    pub input: &'i Input<'t>,
+    pub options: Options,
+    pub docs: Vec<Doc>,
+    pub widths: Vec<usize>,
     pub taken: Vec<bool>,
 }
 
@@ -65,16 +67,16 @@ impl<'i, 't> Layout<'i, 't> {
     /// Levels close before they are part of their parent, and what stands between two breaks belongs to the level that
     /// was open at the first of them.
     fn build(&mut self, ops: &[Op]) -> Option<()> {
-        let level = |indent| Doc::Level {
-            indent,
+        let level = |opening| Doc::Level {
+            opening,
             docs: Vec::new(),
             one_line: false,
         };
-        let mut stack = vec![self.push(level(super::ZERO))];
+        let mut stack = vec![self.push(level(ZERO.into()))];
         let mut current = stack[0];
         for op in ops {
             match *op {
-                Op::Open(indent) => stack.push(self.push(level(indent))),
+                Op::Open(opening) => stack.push(self.push(level(opening))),
                 Op::Close => {
                     let closed = stack.pop()?;
                     self.append(*stack.last()?, closed);
@@ -114,6 +116,7 @@ impl<'i, 't> Layout<'i, 't> {
                     continue;
                 }
                 Doc::Token(tok) => match self.input.of(*tok) {
+                    text if self.options.is_palantir && text.starts_with(DELIMITER) => DELIMITER.len(),
                     text if text.contains(['\n', '\r']) => UNFIT,
                     text => newlines::width(text),
                 },
@@ -132,17 +135,20 @@ impl<'i, 't> Layout<'i, 't> {
             Kind::LineComment | Kind::BlockComment if first.is_some() => newlines::width(&text[..first.unwrap_or(0)]),
             Kind::LineComment if !text.starts_with("// ") => newlines::width(text) + 1,
             Kind::LineComment => newlines::width(text),
-            Kind::BlockComment => newlines::width(&comments::parameter(self.input, tok).unwrap_or(text.to_string())),
+            Kind::BlockComment => newlines::width(&comments::flat(self.input, tok, &self.options)),
             _ if first.is_some() => UNFIT,
             _ => newlines::width(text),
         }
     }
 
-    fn width_of(&self, docs: &[usize]) -> usize {
+    pub fn width_of(&self, docs: &[usize]) -> usize {
         docs.iter().map(|doc| self.widths[*doc]).sum::<usize>().min(UNFIT)
     }
 
     pub fn lay_out(&mut self) {
+        if self.options.is_palantir {
+            return self.explore();
+        }
         let start = State {
             last_indent: 0,
             indent: 0,
@@ -159,12 +165,16 @@ impl<'i, 't> Layout<'i, 't> {
             ..state
         };
         match &mut self.docs[doc] {
-            Doc::Level { indent, docs, one_line } => {
+            Doc::Level {
+                opening,
+                docs,
+                one_line,
+            } => {
                 if next.column <= self.options.width {
                     *one_line = true;
                     return next;
                 }
-                let indent = state.indent.saturating_add(indent.resolve(&self.taken));
+                let indent = state.indent.saturating_add(opening.indent.resolve(&self.taken));
                 let docs = std::mem::take(docs);
                 let inner = State {
                     last_indent: indent,
@@ -231,6 +241,16 @@ impl<'i, 't> Layout<'i, 't> {
         state
     }
 
+    /// Keeps what was chosen for a document. A comment that no level laid out stays as it is.
+    pub fn settle(&mut self, doc: usize, is_one_line: bool, broken: Option<usize>, text: Option<String>) {
+        match &mut self.docs[doc] {
+            Doc::Level { one_line, .. } => *one_line = is_one_line,
+            Doc::Break { new_indent, .. } => *new_indent = broken,
+            Doc::Tok(tok, own) => *own = text.unwrap_or_else(|| comments::flat(self.input, *tok, &self.options)),
+            _ => {}
+        }
+    }
+
     pub fn write(&self, output: &mut Output) {
         self.write_doc(0, output);
     }
@@ -268,7 +288,7 @@ impl<'i, 't> Layout<'i, 't> {
                 *tok
             }
             Doc::Tok(tok, _) => {
-                text.push_str(&comments::flat(self.input, *tok));
+                text.push_str(&comments::flat(self.input, *tok, &self.options));
                 *tok
             }
         };

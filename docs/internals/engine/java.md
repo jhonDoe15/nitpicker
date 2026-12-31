@@ -120,14 +120,16 @@ A module that another module of the build uses may have callers that are not see
 
 When the engine is off or fails, the run says that these rules did not run and reports nothing for them.
 
-## google-java-format (`engine/src/java/formatter/`)
+## google-java-format and palantir-java-format (`engine/src/java/formatter/`)
 
-`nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp] [--formatter-jdk <n>]
-[--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]` says which Java files google-java-format 1.35.0
-would write in another way: their paths, one a line in the order of the list, as the original prints them with
-`--dry-run`. `--replace` writes the files as well. Releases 1.28.0 to 1.34.1 format 12,139 files of open-source libraries
-exactly like 1.35.0, and 1.24.0 and 1.36.0 and later do not, so those nine versions are the ones the engine answers for
-(`languages/java/builds/format/engine-formatter.json`).
+`nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp | --palantir]
+[--formatter-jdk <n>] [--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]` says which Java files
+google-java-format 1.35.0, or with `--palantir` palantir-java-format 2.90.0, would write in another way: their paths, one
+a line in the order of the list, as the original prints them with `--dry-run`. `--replace` writes the files as well.
+google-java-format's releases 1.28.0 to 1.34.1 format 12,139 files of open-source libraries
+exactly like 1.35.0, and 1.24.0 and 1.36.0 and later do not, so those nine versions are the ones the engine answers for.
+palantir-java-format 2.89.0 writes what 2.90.0 does; 2.88.0 and older place some lambdas differently, and 2.91.0 and newer
+keep `///` comments as they are. `languages/java/builds/format/engine-formatter.json` lists the versions of each style.
 
 **A file is answered only when the answer is certain.** Every step gives nothing for a file it does not fully read, and
 the path then goes to `--left`, for the original to judge. Nothing in the engine reports an unreadable file: the original
@@ -149,8 +151,23 @@ comments and blank lines around them, `syntax/` parses, `visit/` turns each cons
 levels, `doc/` chooses the breaks that fit and writes the text, `javadoc/` formats doc comments, `imports/` removes unused
 imports and orders the others, and `strings/` wraps long strings and indents text blocks, which lays the file out again.
 
+**palantir-java-format** started as a copy of google-java-format, so both share all steps, and `Options::is_palantir` picks
+where they differ:
+
+- **Breaks.** google-java-format breaks a level as soon as it does not fit. palantir-java-format tries, for a level that
+  does not fit, whether its last part can stay on the line while only what is inside it breaks, and keeps the better
+  result. `doc/explore/` holds this search: `Opening` says what a level may do, and `Slots` records what an attempt changed
+  so that it can be taken back.
+- **Constructs.** `visit/` gives other levels to method chains, lambdas, `switch` rules, annotations and records.
+- **Text.** The width is 120 columns and Javadoc is not formatted, a `/***` comment counts as Javadoc, `$NON-NLS-1$`
+  comments stay behind their line, and long strings are wrapped only when one is too long; the file is then laid out again.
+- **Left.** Besides the files above: a class without a declaration around it, a `_` pattern, a `;` alone in a class body or
+  right behind an import, and a sign in front of a negative literal. The original fails on most of these, and
+  writes the others in a way the port does not follow.
+
 `engine/tests/java_format.rs` compares the command with files that the original wrote. To renew them, run google-java-format
-1.35.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace`, with and without the flags named there.
+1.35.0 and palantir-java-format 2.90.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace` and the
+flags named there.
 
 ## Inline suppressions (`engine/src/java/suppressions/`)
 
