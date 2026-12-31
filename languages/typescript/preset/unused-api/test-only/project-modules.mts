@@ -15,7 +15,8 @@ import { codeExtensionNames } from '../../layout.mts';
 import { workspacePaths } from '../workspace/entries.mts';
 import type { PackagesInfo } from '../workspace/workspace-types.mts';
 import { moduleLinks } from './reexport-graph.mts';
-import type { ResolvedModule } from './typed/graph-types.mts';
+import { type EngineModule, engineFacts } from './engine/engine-modules.mts';
+import type { ModuleFacts, ResolvedModule } from './typed/graph-types.mts';
 
 type SourceFile = TypeScript.SourceFile;
 type Resolver = (specifier: string, containingFile: string) => string | undefined;
@@ -86,6 +87,16 @@ function parse(file: string): SourceFile {
   return ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
 }
 
+function resolvedLinks(links: ModuleFacts, file: string, resolve: Resolver): ResolvedModule {
+  const references = lazily(() => resolveSources(links.references, file, resolve));
+  return {
+    edges: resolveSources(links.edges, file, resolve),
+    get references() {
+      return references();
+    },
+  };
+}
+
 function readModule(file: string, resolve: Resolver): ResolvedModule {
   if (!isReadable(file)) {
     return NO_LINKS;
@@ -99,26 +110,53 @@ function readModule(file: string, resolve: Resolver): ResolvedModule {
     referenced: new Set(members.keys()),
     members,
   });
-  const references = lazily(() => resolveSources(links.references, file, resolve));
-  return {
-    edges: resolveSources(links.edges, file, resolve),
-    get references() {
-      return references();
-    },
-  };
+  return resolvedLinks(links, file, resolve);
 }
 
-export function projectModules(project: {
-  packagesInfo: PackagesInfo;
-  layout: Parameters<typeof workspacePaths>[1];
-}): (file: string) => ResolvedModule {
+function answeredModule(file: string, facts: EngineModule): ResolvedModule {
+  const members = new Map(
+    Object.entries(facts.members).map(([name, read]) => [name, read ?? undefined]),
+  );
+  const links = moduleLinks({ ...facts, referenced: members.keys(), members });
+  const sources = new Map(Object.entries(facts.sources));
+  return resolvedLinks(links, file, (specifier) => sources.get(specifier));
+}
+
+export function projectModules(
+  project: {
+    packagesInfo: PackagesInfo;
+    layout: Parameters<typeof workspacePaths>[1];
+  },
+  answered: ReadonlyMap<string, EngineModule> = new Map(),
+): (file: string) => ResolvedModule {
   const resolve = targetResolver(project);
   const modules = new Map<string, ResolvedModule>();
   return function moduleOf(file: string): ResolvedModule {
-    const known = modules.get(file) ?? readModule(path.normalize(file), resolve);
+    const normalized = path.normalize(file);
+    const facts = answered.get(normalized);
+    const known =
+      modules.get(file) ??
+      (facts === undefined ? readModule(normalized, resolve) : answeredModule(normalized, facts));
     modules.set(file, known);
     return known;
   };
+}
+
+export function answeredModules(
+  project: Parameters<typeof projectModules>[0],
+  files: readonly string[],
+): {
+  moduleOf: (file: string) => ResolvedModule;
+  modulesOf: (more: readonly string[]) => ResolvedModule[];
+} {
+  const facts = engineFacts(workspacePaths(project.packagesInfo.packages, project.layout));
+  facts.read(files);
+  const moduleOf = projectModules(project, facts.answered);
+  function modulesOf(more: readonly string[]): ResolvedModule[] {
+    facts.read(more);
+    return more.map(moduleOf);
+  }
+  return { moduleOf, modulesOf };
 }
 
 export function exportLineOf(file: string, name: string): number | undefined {

@@ -9,7 +9,7 @@ import { literalPrefix } from '../../../../../shared/paths/glob.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { ProductionLayout } from './typed/layout-views.mts';
 import { globMatcher, toPosix } from '../../layout.mts';
-import { exportLineOf, lazily, projectModules } from './project-modules.mts';
+import { exportLineOf, lazily, answeredModules } from './project-modules.mts';
 import { EVERYTHING, NAMED_EXPORTS, isCovered, reexportGraph } from './reexport-graph.mts';
 import type { Chain, GraphNode, Reference, ResolvedModule } from './typed/graph-types.mts';
 
@@ -54,7 +54,6 @@ export type Options = {
 
 export type KnipRuns = { readonly production: KnipReport; readonly entryExports: KnipReport };
 
-type ModuleOf = (file: string) => ResolvedModule;
 type Graph = ReturnType<typeof reexportGraph>;
 type Project = ReturnType<typeof projectOf>;
 
@@ -246,13 +245,13 @@ function needsProductionCheck(group: Group): boolean {
 
 function survivors(
   groups: readonly Group[],
-  { project, graph, moduleOf, testUsed, known, options }: ReexportScan & { readonly known: Known },
+  { project, graph, modulesOf, testUsed, known, options }: ReexportScan & { readonly known: Known },
 ): Group[] {
   const { files, productionFiles } = project;
   const { projectRoot, packagesInfo } = options;
   const surface = graph.surfaceOf(publicFilesOf({ files, ...options }));
   const productionUsed = lazily(() =>
-    graph.usedBy(productionFiles.flatMap((file) => moduleOf(file).references)),
+    graph.usedBy(modulesOf(productionFiles).flatMap(({ references }) => references)),
   );
   return groups
     .filter((group) => group.every(({ chain }) => isHostListed(chain, known.listed)))
@@ -267,22 +266,23 @@ export type ReexportScan = {
   readonly chains: readonly Chain[];
   readonly project: Project;
   readonly graph: Graph;
-  readonly moduleOf: ModuleOf;
+  readonly modulesOf: (files: readonly string[]) => ResolvedModule[];
   readonly testUsed: ReadonlySet<string>;
 };
 
 export function reexportScan(options: Options): ReexportScan | undefined {
   const walk = options.walk ?? codeFilesUnder;
-  const moduleOf = projectModules(options);
+  const entryFiles = entryFilesOf(options, walk);
+  const { moduleOf, modulesOf } = answeredModules(options, entryFiles);
   const graph = reexportGraph(moduleOf);
-  const reexports = entryFilesOf(options, walk).flatMap((file) => graph.chainsOf(file));
+  const reexports = entryFiles.flatMap((file) => graph.chainsOf(file));
   if (reexports.length === 0) {
     return undefined;
   }
   const project = projectOf(options, walk);
-  const testUsed = graph.usedBy(project.supportFiles.flatMap((file) => usesOf(moduleOf(file))));
+  const testUsed = graph.usedBy(modulesOf(project.supportFiles).flatMap(usesOf));
   const chains = reexports.filter(({ node }) => isTested(testUsed, node));
-  return chains.length === 0 ? undefined : { options, chains, project, graph, moduleOf, testUsed };
+  return chains.length === 0 ? undefined : { options, chains, project, graph, modulesOf, testUsed };
 }
 
 export function reexportedTestOnlyEntries(scan: ReexportScan, runs: KnipRuns): KnipItem[] {
