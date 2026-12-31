@@ -984,7 +984,9 @@ x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating,
 - The XPath evaluator (`src/java/pmd/xpath/`) answers most questions of a rule without a list (`quick/`): `walk.rs`
   judges the nodes of an axis one by one and stops at the first hit when a query only asks whether there is one,
   `compare.rs` compares an attribute with literals where the tree keeps it, and `names.rs` numbers node names so that a
-  node test compares two integers. A predicate that may read `position()` or `last()`, or that may give a number, goes
+  node test compares two integers. A step to the children of a large node that starts with `[@Name = <value>]`, for any attribute that
+  is a text and a value that does not read the node, takes them from a map (`eval/by_attribute.rs`), so a rule may ask
+  for a class's method by name at every call. The map only narrows: every predicate is still asked of what it gives. A predicate that may read `position()` or `last()`, or that may give a number, goes
   the long way (`predicates.rs`), and so does a rule whose reads are recorded (`vouched.rs`), so the record stays
   complete. A query that would fail on a node after its first hit no longer fails, and of two predicates that both
   fail another one may be named.

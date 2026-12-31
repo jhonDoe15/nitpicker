@@ -1,5 +1,6 @@
 //! Evaluates XPath expressions over the PMD-shaped tree of one file.
 mod axes;
+pub mod by_attribute;
 mod calls;
 mod conditions;
 mod expressions;
@@ -67,6 +68,7 @@ pub struct Machine<'a, 't> {
     pub seen: RefCell<Option<Seen>>,
     /// The context facts of the file (`facts/units/mod.rs`), built when a rule first asks for one.
     pub context: std::cell::OnceCell<super::facts::FileContext>,
+    pub children: by_attribute::Kept,
 }
 
 /// What a query asked of the attribute axis: each (node name, attribute name) pair, and whether it took
@@ -104,6 +106,7 @@ impl<'a, 't> Machine<'a, 't> {
             symbolic: std::cell::OnceCell::new(),
             seen: RefCell::new(None),
             context: std::cell::OnceCell::new(),
+            children: by_attribute::Kept::default(),
         }
     }
 

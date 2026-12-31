@@ -190,3 +190,59 @@ fn both_ways_find_the_same_nodes() {
         assert!(some > 300, "{some} queries found something");
     });
 }
+
+/// Methods `m0` to `m39`, each of the first ten twice with other parameters, and calls of some, one of them missing.
+fn many_methods() -> String {
+    let method = |at: usize| format!("  void m{at}(int a) {{ m{}(a); m{}(); }}\n", at + 1, at % 10);
+    let methods: String = (0..40).map(method).collect();
+    let overloads: String = (0..10).map(|at| format!("  void m{at}() {{ m{at}(1); }}\n")).collect();
+    format!("class A {{\n  int m1;\n{methods}{overloads}  class B {{ void m1() {{ }} }}\n}}\n")
+}
+
+#[test]
+fn children_are_the_same_by_an_attribute_as_one_by_one() {
+    let conditions = [
+        "[@Name = 'm3']",
+        "[@Name = ('m12', 'm3', 'gone', 'm3')]",
+        "[@Name = $name]",
+        "[@Name = $call/@MethodName][FormalParameters/@Size = 1]",
+        "[@Name = $call/@MethodName and @Arity = 0]",
+        "[@Name = $call/ancestor::ClassBody/FieldDeclaration/VariableDeclarator/VariableId/@Name]",
+        "[@Name = $none]",
+        "[@Name = 'm3'][@Name != $name]",
+        "[@Arity = 1]",
+        "[@Name = 'm3' or @Name = 'm4']",
+    ];
+    with_machine(&many_methods(), |machine| {
+        for condition in conditions {
+            for test in ["MethodDeclaration", "FieldDeclaration", "*"] {
+                if test == "FieldDeclaration" && condition.contains("Arity") {
+                    continue;
+                }
+                let step = format!("ancestor::ClassBody[1]/{test}{condition}");
+                for body in [step.clone(), format!("(.)[{step}]"), format!("(.)[count({step}) = 1]")] {
+                    let query = parsed(&format!(
+                        "//MethodCall/(let $call := ., $name := @MethodName, $none := () return {body})"
+                    ));
+                    let quick = nodes(machine, &query);
+                    machine.seen.replace(Some(Seen::default()));
+                    let long = nodes(machine, &query);
+                    machine.seen.replace(None);
+                    assert_eq!(quick, long, "{query:?}");
+                }
+            }
+        }
+    });
+}
+
+#[test]
+fn a_name_asked_for_again_does_not_visit_every_child() {
+    with_machine(&many_methods(), |machine| {
+        let body = Item::Node(nodes(machine, &parsed("//ClassBody"))[0]);
+        let Expr::Step(axis, test, predicates) = parsed("MethodDeclaration[@Name = ('m3', 'm12', 'gone')]") else {
+            panic!("a step");
+        };
+        let likely = machine.likely(&body, (axis, &test), &predicates, &mut Vec::new());
+        assert_eq!(likely.expect("narrowed").len(), 3);
+    });
+}
