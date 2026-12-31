@@ -146,7 +146,7 @@ impl<'c, 't> Build<'c, 't> {
             .collect();
         let last_import = all
             .iter()
-            .rposition(|part| part.kind() == "import_declaration")
+            .rposition(|part| matches!(part.kind(), "import_declaration" | "module_import_declaration"))
             .unwrap_or(0);
         let items: Vec<Node<'t>> = all
             .iter()
@@ -175,7 +175,7 @@ impl<'c, 't> Build<'c, 't> {
         for part in items.iter().filter(|part| part.kind() != "package_declaration") {
             match part.kind() {
                 kind if CLASSES.contains(&kind) => self.class(*part, 1, None),
-                "import_declaration" => self.import(*part),
+                "import_declaration" | "module_import_declaration" => self.import(*part),
                 ";" => self.push(1, "EMPTY_STATEMENT", Some(part.start_byte()), Some(*part)),
                 _ => self.give_up(line!()),
             }

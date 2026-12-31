@@ -158,12 +158,12 @@ fn read_method(ast: &Ast, info: &TypeInfo, tree: Id, components: &[Param]) -> Me
     }
 }
 
-/// Whether a constructor starts with `this(...)`.
+/// Whether a constructor calls `this(...)`, which Java 25 lets statements precede.
 fn delegates(ast: &Ast, body: Option<Id>) -> bool {
     let Some(Kind::Block(statements)) = body.map(|body| ast.kind(body)) else {
         return false;
     };
     statements
-        .first()
-        .is_some_and(|first| text::source_text(ast, *first).starts_with("this("))
+        .iter()
+        .any(|statement| text::source_text(ast, *statement).starts_with("this("))
 }

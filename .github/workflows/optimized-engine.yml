@@ -15,6 +15,7 @@ on:
       - 'engine/build.rs'
       - 'engine/rust-toolchain.toml'
       - 'engine/src/**'
+      - 'engine/vendor/**'
       - 'engine/stubs/**'
       - 'engine/tests/rules/**'
       - 'languages/java/gradle/*.xml'

@@ -214,11 +214,11 @@ fn code<'t>(class: Node<'t>, member: Node<'t>, statics: bool) -> Vec<Node<'t>> {
             };
             let mut parts = named_children(body);
             let mut out: Vec<Node> = Vec::new();
-            if parts
-                .first()
-                .is_some_and(|first| first.kind() == "explicit_constructor_invocation")
+            if let Some(at) = parts
+                .iter()
+                .position(|part| part.kind() == "explicit_constructor_invocation")
             {
-                out.push(parts.remove(0));
+                out.extend(parts.drain(..=at));
             }
             if !delegates(member) {
                 out.extend(initializers());

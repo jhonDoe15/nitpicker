@@ -1,6 +1,7 @@
 //! Which fields of a class something other than the written stores may set before a read.
 use super::super::super::Context;
 use crate::engine::source::{children, named_children};
+use crate::java::helpers::{constructor_call, is_this_call};
 use crate::java::types::expr::unwrap;
 use std::collections::HashSet;
 use tree_sitter::Node;
@@ -78,13 +79,6 @@ pub fn always_set(context: &Context, body: Node, name: &str, statics: bool) -> b
             let Some(block) = constructor.child_by_field_name("body") else {
                 return false;
             };
-            let first = named_children(block).into_iter().next();
-            let this = |first: Node| {
-                first
-                    .child_by_field_name("constructor")
-                    .is_some_and(|call| call.kind() == "this")
-            };
-            let delegates = first.is_some_and(|first| first.kind() == "explicit_constructor_invocation" && this(first));
-            delegates || sets(block)
+            constructor_call(block).is_some_and(is_this_call) || sets(block)
         })
 }

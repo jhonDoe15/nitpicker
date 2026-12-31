@@ -282,7 +282,7 @@ give that much.
   takes 9 s instead of 19 s on one, 53 s instead of 66 s on Backstage, and as long as before where many files are not
   formatted.
 - Follow-up: the engine now judges JSON too, so one command settles everything that does not go to Prettier.
-  Plain block-style YAML is settled there too: 33 of 53 YAML files on Backstage that used to reach Prettier.
+  Plain block-style YAML is settled there too: 37 of 53 YAML files on Backstage that used to reach Prettier.
   Projected for a full run: Backstage about 13 s less wall time, about 1 % of an 1,152 s run, and no clear change in
   CPU time (estimated: the formatting check measured on its own). Spring Boot: none, the Java run does not use
   Prettier. JSON and YAML: under 1 s on both (guess; no timing of their own).

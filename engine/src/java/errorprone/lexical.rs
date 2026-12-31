@@ -89,10 +89,12 @@ pub fn multiple_top_level_classes(context: &Context, root: Node) {
         "Expected at most one top-level class declaration, instead found: {}",
         names.join(", ")
     );
-    for declaration in declarations
-        .iter()
-        .filter(|part| part.kind() != "package_declaration" && part.kind() != "import_declaration")
-    {
+    for declaration in declarations.iter().filter(|part| {
+        !matches!(
+            part.kind(),
+            "package_declaration" | "import_declaration" | "module_import_declaration"
+        )
+    }) {
         let at = if super::shape::is_class(*declaration) {
             class_keyword(*declaration)
         } else {

@@ -3,6 +3,12 @@ Copyright (c) 2026 Noam G.O.Y
 
 This product includes software derived from the following works.
 
+tree-sitter-java (https://github.com/tree-sitter/tree-sitter-java)
+Copyright (c) 2017 Ayman Nadeem
+Licensed under the MIT License; a copy is in engine/licenses/tree-sitter-java-MIT.txt.
+
+  engine/vendor/tree-sitter-java/ is version 0.23.5 with two grammar rules changed for Java 25, as its README says.
+
 TypeScript (https://github.com/microsoft/TypeScript)
 Copyright (c) Microsoft Corporation.
 Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt.
