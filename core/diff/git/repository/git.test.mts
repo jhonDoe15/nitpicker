@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commit, fixtureGit, useGitFixtures } from '../test-support/git-repository.mts';
-import { captureWorkingTree, resolveComparison } from './git.mts';
+import { captureWorkingTree, resolveComparison, UNDECLARED_PROJECTS_FILE } from './git.mts';
 import { commitOf, resolveBase } from './base-ref.mts';
 import { GitCommandError, runGit } from './command.mts';
 
@@ -51,6 +51,20 @@ describe('captureWorkingTree', () => {
       expect(fixtureGit(repository.root, ['show', `${capturedSha}:a.txt`])).toBe('new\n');
     },
   );
+
+  it('leaves the list of undeclared projects that the run wrote out of the tree', () => {
+    const { root } = createGitRepository({ 'a.txt': 'old\n' });
+    const headSha = fixtureGit(root, ['rev-parse', 'HEAD']).trim();
+    const folder = path.join(root, 'reports', 'quality', 'diff');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, UNDECLARED_PROJECTS_FILE), 'svc/a (Gradle build)\n');
+
+    expect(captureWorkingTree(root, headSha)).toBe(headSha);
+    writeFileSync(path.join(root, UNDECLARED_PROJECTS_FILE), 'own\n');
+    expect(
+      fixtureGit(root, ['diff', '--name-only', headSha, captureWorkingTree(root, headSha)]),
+    ).toBe(`${UNDECLARED_PROJECTS_FILE}\n`);
+  });
 
   it('produces the same commit SHA for an unchanged dirty working tree', () => {
     const repository = createGitRepository({ 'a.txt': 'old\n' });

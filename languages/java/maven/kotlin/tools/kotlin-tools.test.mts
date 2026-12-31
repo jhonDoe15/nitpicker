@@ -47,7 +47,13 @@ function workspace(files: Readonly<Record<string, string>>): {
 
 type Tool = { readonly status?: number; readonly stdout?: string; readonly stderr?: string };
 
-function javaRunning(tool: Tool & { readonly writes?: string; readonly settings?: string } = {}) {
+function javaRunning(
+  tool: Tool & {
+    readonly writes?: string;
+    readonly text?: string;
+    readonly settings?: string;
+  } = {},
+) {
   const runs: string[] = [];
   const spawn: JavaSpawn = (_command, args) => {
     if (args.includes('-version')) {
@@ -59,7 +65,7 @@ function javaRunning(tool: Tool & { readonly writes?: string; readonly settings?
     const tokens = readFileSync(String(args[0]).slice(1), 'utf8');
     runs.push(tokens);
     if (tool.writes !== undefined) {
-      writeFileSync(tool.writes, 'written');
+      writeFileSync(tool.writes, tool.text ?? 'written');
     }
     return spawnResult({ status: 0, ...tool });
   };
@@ -199,6 +205,12 @@ describe('the Kotlin formatter check', () => {
       ktfmt: '',
       runs: 1,
     });
+  });
+
+  it('fails when ktlint crashed and left an empty report', () => {
+    expect(format('ktlint', { tool: { status: 1, text: '' } })).toThrow(
+      'ktlint failed with exit code 1',
+    );
   });
 
   it.each([false, true])(
