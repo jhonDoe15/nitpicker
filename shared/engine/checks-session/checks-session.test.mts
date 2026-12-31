@@ -1,9 +1,10 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../test-support/temp-projects.mts';
 import { findEngine } from '../engine-binary.mts';
-import { runEngineSync } from '../engine-run.mts';
+import { NOT_FINISHED, runEngineSync } from '../engine-run.mts';
 import { type ChecksSession, startChecksSession } from './checks-session.mts';
 import { sharedOrOwnRun } from './client.mts';
 import { CHECKS_SESSION_VARIABLE } from './protocol.mts';
@@ -47,6 +48,22 @@ describe.skipIf(binary === '')('a project-checks call of a monorepo run', () => 
     expect(readFileSync(shared.answer, 'utf8')).toBe(readFileSync(own.answer, 'utf8'));
     expect(readFileSync(shared.out, 'utf8')).toBe(readFileSync(own.out, 'utf8'));
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'gives up on a step that never ends and leaves no session',
+    () => {
+      const { call } = asked('overwritten-merge');
+      const source = path.join(path.dirname(call[2] ?? ''), 'src/a.ts');
+      rmSync(source);
+      execFileSync('mkfifo', [source]);
+      const session = startChecksSession({ ...process.env }, { fix: false });
+      const environment = { ...process.env, ...session.environment };
+      const ended = sharedOrOwnRun(call, { binary, environment, timeoutMs: 500 });
+      session.close();
+      expect(ended.stderr).toBe(NOT_FINISHED);
+      expect(existsSync(environment[CHECKS_SESSION_VARIABLE] ?? '')).toBe(false);
+    },
+  );
 
   it('runs in a process of its own when the session does not serve its command', () => {
     const { call, out } = asked('token-copies');

@@ -331,7 +331,8 @@ An `effects-module` line has no `files` or `parts`, and `store.effects` counts `
 A parallel monorepo run that does not fix files starts one session of its own (`shared/engine/checks-session/`,
 exported to the project workers as `NITPICKER_ENGINE_CHECKS`; #7407). The workers' `project-checks` calls go to it as
 `<id>.project-checks.json` requests. The session refuses a request whose steps
-name a command it does not serve, or a path that is not absolute (`src/pass/session.rs`). A worker starts a `project-checks` process of its own
+name a command it does not serve, or a path that is not absolute (`src/pass/session.rs`). A call the session does not answer within the engine's time limit fails as a process of its own would, and the run
+kills a session still busy when it ends. A worker starts a `project-checks` process of its own
 whenever the request is refused or fails, a step stops, the session does not answer, or the session was started from
 another engine binary. A `--fix` run starts no session. `NITPICKER_NO_ENGINE_SESSIONS` turns it off.
 

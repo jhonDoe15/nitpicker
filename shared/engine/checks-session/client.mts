@@ -2,7 +2,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'nod
 import path from 'node:path';
 import { TOOL_RUN_CEILING_MS } from '../../processes/deadlines.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../values/readers.mts';
-import { type EngineRun, type EngineStart, runEngineSync } from '../engine-run.mts';
+import { type EngineRun, type EngineStart, NOT_FINISHED, runEngineSync } from '../engine-run.mts';
 import { serving, waitUntil } from '../module/session/session-launch.mts';
 import { BINARY_FILE, CHECKS_SESSION_VARIABLE, ready } from './protocol.mts';
 
@@ -52,7 +52,16 @@ function answered(folder: string, answer: string, deadline: number): boolean {
   );
 }
 
-function served(folder: string, files: Files, call: Call): boolean {
+type Outcome = 'done' | 'refused' | 'late';
+
+function outcomeOf(answer: string, deadline: number): Outcome {
+  if (!existsSync(answer)) {
+    return Date.now() < deadline ? 'refused' : 'late';
+  }
+  return fieldOf(parseJson(readFileSync(answer, 'utf8')), 'status') === 'done' ? 'done' : 'refused';
+}
+
+function served(folder: string, files: Files, call: Call): Outcome {
   sent.requests += 1;
   const id = `${String(process.pid)}-${String(sent.requests)}-${String(Date.now())}`;
   const request = path.join(folder, `${id}.${REQUEST_SUFFIX}`);
@@ -61,12 +70,11 @@ function served(folder: string, files: Files, call: Call): boolean {
   writeFileSync(`${request}.part`, JSON.stringify({ ...files, crashes }));
   renameSync(`${request}.part`, request);
   const deadline = Date.now() + (call.timeoutMs ?? TOOL_RUN_CEILING_MS);
-  const isDone =
-    answered(folder, answer, deadline) &&
-    fieldOf(parseJson(readFileSync(answer, 'utf8')), 'status') === 'done';
+  answered(folder, answer, deadline);
+  const outcome = outcomeOf(answer, deadline);
   rmSync(answer, { force: true });
   rmSync(request, { force: true });
-  return isDone;
+  return outcome;
 }
 
 function sharedRun(argumentList: readonly string[], call: Call): EngineRun | undefined {
@@ -75,7 +83,11 @@ function sharedRun(argumentList: readonly string[], call: Call): EngineRun | und
   if (folder === undefined || linesOf(files.steps).some(namesRust)) {
     return undefined;
   }
-  const isDone = served(folder, files, call) && linesOf(files.out).every((line) => line === 'null');
+  const outcome = served(folder, files, call);
+  if (outcome === 'late') {
+    return { status: undefined, stdout: '', stderr: NOT_FINISHED };
+  }
+  const isDone = outcome === 'done' && linesOf(files.out).every((line) => line === 'null');
   return isDone ? { status: 0, stdout: '', stderr: '' } : undefined;
 }
 
