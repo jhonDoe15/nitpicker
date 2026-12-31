@@ -156,6 +156,8 @@ fn root_assignable<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, S
         return None;
     }
     match context.resolver.receiver(current)? {
+        // Asked first: what is written for the receiver may take inference the engine does not model.
+        Receiver::Value(kind) if never_takes(context, &kind, call) => None,
         Receiver::Value(kind) => Some((
             current,
             context.text(current).to_string(),
@@ -163,6 +165,15 @@ fn root_assignable<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, S
         )),
         Receiver::Static(_) => None,
     }
+}
+
+/// Whether the class of the call's result is known not to go into the receiver's class, whatever the type arguments.
+fn never_takes(context: &Context, receiver: &Type, call: Node) -> bool {
+    let index = context.resolver.index;
+    let (Type::Class(to, _), Some(Type::Class(from, _))) = (receiver, context.resolver.type_of(call)) else {
+        return false;
+    };
+    index.has(to) && index.complete(&from) && !index.is_subtype(&from, to)
 }
 
 /// Assignability that also compares type arguments: `Future<Void>` does not go into a `Future<String>`.

@@ -81,5 +81,7 @@
 ["cap/Inferred.java", "CheckReturnValue", 97, 63, "[CheckReturnValue] The result of `add(...)` must be used\n  Did you mean '@CanIgnoreReturnValue Base add(int value) {'?"],
 ["cap/Inferred.java", "CheckReturnValue", 98, 50, "[CheckReturnValue] The result of `add(...)` must be used\n  Did you mean '@CanIgnoreReturnValue Base add(int value) {' or 'Optional.of(s.get()).ifPresent(a -> a = a.add(46));'?"],
 ["cap/Inferred.java", "CheckReturnValue", 99, 58, "[CheckReturnValue] The result of `add(...)` must be used\n  Did you mean '@CanIgnoreReturnValue Base add(int value) {'?"],
-["cap/Inferred.java", "CheckReturnValue", 100, 59, "[CheckReturnValue] The result of `add(...)` must be used\n  Did you mean '@CanIgnoreReturnValue Base add(int value) {' or 'cb.applyToEither(cf, a -> a).thenAccept(a -> a = a.add(48));'?"]
+["cap/Inferred.java", "CheckReturnValue", 100, 59, "[CheckReturnValue] The result of `add(...)` must be used\n  Did you mean '@CanIgnoreReturnValue Base add(int value) {' or 'cb.applyToEither(cf, a -> a).thenAccept(a -> a = a.add(48));'?"],
+["cap/Members.java", "CheckReturnValue", 26, 109, "[CheckReturnValue] The result of `add(...)` must be used\n  Did you mean '@CanIgnoreReturnValue Member<T> add(String name) {'?"],
+["cap/Members.java", "CheckReturnValue", 36, 62, "[CheckReturnValue] The result of `add(...)` must be used\n  Did you mean '@CanIgnoreReturnValue Base add(int value) {'?"]
 ]
