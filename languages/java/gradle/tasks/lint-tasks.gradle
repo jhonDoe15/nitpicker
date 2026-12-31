@@ -92,8 +92,7 @@ gradle.ext.nitpickerProjectScript = { Project project ->
         doLast { task ->
             def compile = tasks.named('compileJava').get()
             def testSets = project.ext.nitpickerTestSourceSets().findAll { !project.ext.nitpickerOutsideBuild(it.allJava).isEmpty() }
-            def testCompiles = testSets.collect { tasks.named(it.compileJavaTaskName).get() }
-            def testClassDirs = testSets.collectMany { it.output.classesDirs.files }
+            def lintedTests = [] as Set
             def javac = compile.javaCompiler.orNull?.executablePath?.asFile ?: new File(javaHome, 'bin/javac')
             def lintDirectory = layout.buildDirectory.dir('nitpicker-lint').get().asFile
             def generated = compile.options.generatedSourceOutputDirectory.asFile.orNull
@@ -113,18 +112,20 @@ gradle.ext.nitpickerProjectScript = { Project project ->
                     compiler        : compilerOf(compile),
                     workDirectory   : new File(lintDirectory, 'work').absolutePath,
                     cacheDirectory  : lintDirectory.absolutePath,
-                ] + (testCompiles.isEmpty() ? ([:]) : [
-                    test            : [
-                        sources         : pathsOf(testSets.collectMany { project.ext.nitpickerOutsideBuild(it.allJava).files }.unique()),
-                        generatedSources: pathsOf(testCompiles.collect { it.options.generatedSourceOutputDirectory.asFile.orNull }
-                            .findAll { it != null }),
-                        classDirectory  : testCompiles[0].destinationDirectory.get().asFile.absolutePath,
-                        classpath       : pathsOf(testCompiles.collectMany { it.classpath.files }.unique()
-                            .findAll { !testClassDirs.contains(it) }),
-                        processorPath   : pathsOf(testCompiles.collectMany { it.options.annotationProcessorPath?.files ?: [] }.unique()),
-                        compiler        : compilerOf(testCompiles[0]),
-                    ],
-                ]),
+                    tests           : testSets.collect { set ->
+                        def testCompile = tasks.named(set.compileJavaTaskName).get()
+                        def written = testCompile.options.generatedSourceOutputDirectory.asFile.orNull
+                        [
+                            name            : set.name,
+                            sources         : pathsOf(project.ext.nitpickerOutsideBuild(set.allJava).files.findAll { lintedTests.add(it) }),
+                            generatedSources: written == null ? ([]) : [written.absolutePath],
+                            classDirectory  : testCompile.destinationDirectory.get().asFile.absolutePath,
+                            classpath       : pathsOf(testCompile.classpath.files),
+                            processorPath   : pathsOf(testCompile.options.annotationProcessorPath?.files ?: []),
+                            compiler        : compilerOf(testCompile),
+                        ]
+                    },
+                ],
             ])
             // The javac runs go to a Gradle worker, so the project's other tool tasks run meanwhile.
             def arguments = [reportDir.get().asFile.absolutePath] + (lintBaseline ? ([lintBaseline.toString()]) : [])

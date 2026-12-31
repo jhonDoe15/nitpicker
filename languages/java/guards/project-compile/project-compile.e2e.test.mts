@@ -45,11 +45,13 @@ describe.skipIf(!enabled)("the project's own compile", () => {
   });
 
   it('is taken from the build cache that the project filled without nitpicker', () => {
-    const compile = '> Task :silenced:compileJava';
+    const compiles = ['compileJava', 'compileTestJava'].map((task) => `> Task :silenced:${task}`);
+    const own = build(folder, 'own', [':silenced:testClasses']).split('\n');
+    const checked = build(folder, 'checked', ['-I', INIT_SCRIPT, ':silenced:nitpickerLint']);
 
-    expect(build(folder, 'own', [':silenced:classes'])).toMatch(new RegExp(`^${compile}$`, 'mu'));
-    expect(build(folder, 'checked', ['-I', INIT_SCRIPT, ':silenced:nitpickerLint'])).toContain(
-      `${compile} FROM-CACHE`,
+    expect(own).toEqual(expect.arrayContaining(compiles));
+    expect(checked.split('\n')).toEqual(
+      expect.arrayContaining(compiles.map((task) => `${task} FROM-CACHE`)),
     );
   }, 180_000);
 });

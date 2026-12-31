@@ -119,14 +119,13 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   once more with
   `-Xlint:rawtypes,unchecked,deprecation,removal,cast` and writes the warnings to
   `javac-lint.txt` in the report directory (tool `javac`, rule = lint category). It then lints the
-  test sources the same way, as one more compile of every test source set nitpicker treats as test
-  (`test`, `integrationTest`, any set a `Test` task runs) with their combined test compile class path
-  (the main classes on it), the processor path and compiler settings of the first of them (filtered
-  like the main ones) and `-Xlint:rawtypes,unchecked,removal,cast`, into `javac-lint-test.txt`, so a
+  test sources the same way, one source set at a time (`test`, `integrationTest`, any set a `Test` task
+  runs; a file in two sets only once), each with its own compile class path, processor path and compiler
+  settings (filtered like the main ones) and `-Xlint:rawtypes,unchecked,removal,cast`, into `javac-lint-test.txt`, so a
   raw type or unchecked cast in a test is reported as in main code; `deprecation` is left out
   there, because tests deliberately exercise deprecated and legacy framework APIs; the
-  test lint keeps its own base cache in `nitpicker-lint/test/`, and a test lint compile that fails
-  is a `javac/lint-not-run` notice with the identity `test-lint-not-run`, scoped to the test source
+  test lint keeps a base cache for each set in `nitpicker-lint/test/<set>/`, and a test lint compile that
+  fails leaves the findings of the other sets in place and is a `javac/lint-not-run` notice with the identity `test-lint-not-run`, scoped to the test source
   roots. Both reports also keep the warnings javac enables by default, including `javac/dep-ann`
   for missing `@Deprecated` annotations, `javac/strictfp` for redundant modifiers and
   `javac/synchronization` for locking on value-based instances (`javac/identity` when javac 25 or later runs the
@@ -140,8 +139,8 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   model) or hands files back, a separate javac lints it, on Gradle and Maven. On Gradle, nitpicker adds nothing to
   the project's own compile tasks: Gradle counts every action added to a task in its build cache key, so an
   addition would compile again what the project's own build has already stored.
-  On Maven the runner gets the module's test sources, test output directory
-  and `testCompile` settings. It compiles a copy in which every `@SuppressWarnings(...)` is blanked out (same
+  On Maven the test set is the module's test sources, test output directory
+  and `testCompile` settings. The separate javac compiles a copy in which every `@SuppressWarnings(...)` is blanked out (same
   lines and columns), with the project's compiler, release (or `-source`/`-target` from the source
   and target compatibility when no release is set) and compiler arguments (without `-Werror`,
   `-nowarn`, `-Xlint`, `-Xdiags`, `-XD`, `-Xplugin`, processor options and class or module paths),

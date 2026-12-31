@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
@@ -17,7 +17,14 @@ import { posix, stageSources } from '../javac/lint-staging.mts';
 import { filesEndingWith, writeLines } from '../../../../shared/filesystem.mts';
 import { withoutJvmNoise } from '../../../../shared/messages/jvm/jvm-noise.mts';
 import { type LintPlan, lintPlanOf } from '../typed/lint-plan.mts';
-import { asError, fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import {
+  asError,
+  fieldOf,
+  fieldsOf,
+  listOf,
+  textOf,
+  textsOf,
+} from '../../../../shared/values/readers.mts';
 
 type LintRun = {
   readonly reportDir: string;
@@ -232,34 +239,55 @@ function lintSourceSet(plan: LintPlan, { baselineRoot, files, engine }: SourceSe
   lintChanged(reports, { sources, kept, modular, failure: files.failure, engine });
 }
 
-function testPlan(planValue: unknown): LintPlan {
-  const { test, ...plan } = fieldsOf(planValue);
+function testPlan(planValue: unknown, set: unknown): LintPlan {
+  const { tests: _tests, ...plan } = fieldsOf(planValue);
+  const name = textOf(fieldOf(set, 'name'));
   return lintPlanOf({
     ...plan,
-    ...fieldsOf(test),
+    ...fieldsOf(set),
     lintCategories: TEST_CATEGORIES,
-    workDirectory: `${textOf(plan['workDirectory'])}-${TEST_LINT}`,
-    cacheDirectory: path.join(textOf(plan['cacheDirectory']), TEST_LINT),
+    workDirectory: `${textOf(plan['workDirectory'])}-${TEST_LINT}-${name}`,
+    cacheDirectory: path.join(textOf(plan['cacheDirectory']), TEST_LINT, name),
   });
 }
 
-export function runJavacLint(
-  planValue: unknown,
-  { reportDir, baselineRoot, engine }: LintRun,
-): void {
-  const main = {
+function joinedInto(target: string, parts: readonly string[]): void {
+  rmSync(target, { force: true });
+  const written = parts.filter((part) => existsSync(part));
+  if (written.length > 0) {
+    writeFileSync(target, written.map((part) => readFileSync(part, 'utf8')).join(''));
+  }
+}
+
+function lintTestSets(planValue: unknown, { reportDir, baselineRoot, engine }: LintRun): void {
+  const plans = listOf(fieldOf(planValue, 'tests')).map((set) => testPlan(planValue, set));
+  const reports = plans.map((plan) => ({
+    report: path.join(plan.cacheDirectory, TEST_REPORT),
+    failure: path.join(plan.cacheDirectory, TEST_FAILURE),
+  }));
+  for (const [at, files] of reports.entries()) {
+    const plan = plans[at];
+    if (plan !== undefined) {
+      mkdirSync(plan.cacheDirectory, { recursive: true });
+      lintSourceSet(plan, { baselineRoot, files, engine });
+    }
+  }
+  joinedInto(
+    path.join(reportDir, TEST_REPORT),
+    reports.map(({ report }) => report),
+  );
+  joinedInto(
+    path.join(reportDir, TEST_FAILURE),
+    reports.map(({ failure }) => failure),
+  );
+}
+
+export function runJavacLint(planValue: unknown, run: LintRun): void {
+  const { reportDir, baselineRoot, engine } = run;
+  const files = {
     report: path.join(reportDir, MAIN_REPORT),
     failure: path.join(reportDir, MAIN_FAILURE),
   };
-  const test = {
-    report: path.join(reportDir, TEST_REPORT),
-    failure: path.join(reportDir, TEST_FAILURE),
-  };
-  lintSourceSet(lintPlanOf(planValue), { baselineRoot, files: main, engine });
-  const tests = testPlan(planValue);
-  if (fieldOf(planValue, 'test') === undefined) {
-    clearReports(tests, test);
-    return;
-  }
-  lintSourceSet(tests, { baselineRoot, files: test, engine });
+  lintSourceSet(lintPlanOf(planValue), { baselineRoot, files, engine });
+  lintTestSets(planValue, run);
 }
