@@ -43,3 +43,9 @@ export function withCliDefaults(options: CliInput, host: Host): Omit<Cli, 'index
     runTasks: reportingProgress(options.runTasks ?? runScheduler, progress),
   };
 }
+
+export function turnOffStores(commandArguments: readonly string[], environment: object): void {
+  if (commandArguments.includes('--no-cache')) {
+    Object.assign(environment, { NITPICKER_JAVA_RESULT_STORE: 'off' });
+  }
+}
