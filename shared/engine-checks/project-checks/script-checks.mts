@@ -122,6 +122,12 @@ const CHECKS = [
     unchecked: 'Changes to Mongoose documents and Sequelize instances that are dropped',
     reads: SCRIPTS,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.hiddenJobFailure,
+    label: 'the check for queue consumers that hide their failure',
+    unchecked: 'Queue consumers that hide their failure',
+    reads: SCRIPTS,
+  },
 ];
 
 export function scriptCheckFindings(

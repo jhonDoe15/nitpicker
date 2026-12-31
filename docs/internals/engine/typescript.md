@@ -891,3 +891,36 @@ JSON field, for a model or schema with any plugin, for lean and raw rows, plain 
 a query option, a helper or a caller cannot be read. Where it cannot tell what a model does, it also stays silent: a
 `toJSON` that does more than delete and empty fields, a hook or method it cannot find, a column getter, and, for names
 ending in `id`, an association it cannot follow.
+
+## Queue consumers that hide their failure (`engine/src/typescript/hidden_failure/`)
+
+`nitpicker-engine hidden-job-failure --out <file> --project <folder> --files <list>` finds the queue consumers that
+hide the failure of their own work and then settle the message. It resolves names through imports, path aliases and
+the packages of the workspace, with the same files and names as `work-outlives-timeout`, without types. A finding sits
+on the word `catch`, or on the call of a function of the project that hides its failure (up to three calls deep).
+`data.subject` is `Class.method` for methods, otherwise the queue, subscription or consumer group, or the handler.
+
+A consumer (`consumers/`) is the function a queue library calls for a message. It is found through the package that a
+receiver comes from, also through a written type such as `private channel: Channel`, and through decorators,
+`aws-lambda` types and the `queue` method of a Cloudflare Worker.
+
+| Library                                                           | The message is settled when the consumer                     |
+| ----------------------------------------------------------------- | ------------------------------------------------------------ |
+| Bull, BullMQ, pg-boss, Bee-Queue, Agenda, `@RabbitSubscribe`      | returns (Bull with `done`: calls `done()` without an error)  |
+| KafkaJS                                                           | returns; with `autoCommit: false` or `eachBatchAutoResolve`  |
+|                                                                   | off, calls `commitOffsets` or `resolveOffset`                |
+| Lambda with SQS, Cloudflare Queues                                | returns                                                      |
+| amqplib, Pub/Sub, NestJS `@EventPattern` with a RabbitMQ or Kafka | calls `ack` or `commitOffsets` after the failure             |
+| context                                                           |                                                              |
+| sqs-consumer                                                      | returns the message, or `alwaysAcknowledge` is set           |
+
+A `catch` or `.catch` hides the failure when every statement in it only logs, formats, notes something on the job,
+settles the message, or keeps a value that ends only in a log or in the result. A project function that only does that
+counts as a log. The `try` must hold all the work of its path: awaited calls and calls whose result is unused, except
+logs, the queue's own calls and reads.
+
+It stays silent where the loss is acceptable or the code does not show enough (`losses/`): a `throw` after the `try`,
+one item of many within a job, a queue that is filled on a schedule, an acknowledgement before the work, a result that
+is read (`waitUntilFinished`, `returnvalue`, a `completed` listener), names such as analytics, metrics or cache, and
+`noAck`. Polling with `ReceiveMessageCommand`, `finally` without a `catch`, processors given as a file path, handlers
+that a base class calls, `Promise.allSettled` and Inngest, Trigger.dev, Temporal or Graphile Worker are not followed.
