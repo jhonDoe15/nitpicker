@@ -169,9 +169,9 @@ is made cheaper. Full runs below are single runs on one day, on a machine where 
 - **What our plugins add.** About 45% of the Gradle daemon's CPU, and about 20 s of configuration at the start of
   a Spring Boot run (#4849, both measured on an earlier commit).
 - **Rust.** The clippy commands of a Meilisearch run, one after another, take 343 s against 158 to 193 s for one
-  command over the workspace (measured). The difference is shared dependencies built once per feature set, so it
-  goes only if crates are linted with other features than today (#7034, #7048). Running several commands at once
-  does not help: they wait for the one build folder.
+  command over the workspace (measured). The difference was shared dependencies built once per feature set. The
+  crates of a run are now linted in one command with their features united (#7034). Running several commands at
+  once did not help: they wait for the one build folder.
 - **TypeScript.** The type server builds one program per package and takes about 505 CPU-s on Backstage; one
   type check of the whole workspace takes 12 (#3631). Loading fewer files of other packages is #6609.
 

@@ -1,5 +1,5 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { engineEnvironment } from '../../../../shared/engine/engine-environment.config.mts';
@@ -20,13 +20,15 @@ import {
 
 const LOAD_TIMEOUT_MS = 60_000;
 const RESULT_FILE = 'result.json';
+const LOADER_FILE = 'loader.mjs';
+const LOADER_MANIFEST = 'package.json';
 const MAX_RESULT_MB = 10;
 const BYTES_PER_MB = 1024 * 1024;
 const MAX_RESULT_BYTES = MAX_RESULT_MB * BYTES_PER_MB;
 const REPORT_PREAMBLE = [
   `for (const name of ${JSON.stringify(HOST_CI_OUTPUT_VARIABLES)}) delete process.env[name];`,
   "const { renameSync, writeFileSync } = await import('node:fs');",
-  'const [resultFile] = process.argv.splice(1, 1);',
+  'const [resultFile] = process.argv.splice(1, process.versions.deno === undefined ? 1 : 2).slice(-1);',
   'const report = (payload) => {',
   "  const partial = resultFile + '.partial';",
   '  writeFileSync(partial, JSON.stringify(payload));',
@@ -100,8 +102,19 @@ function reportedOutcome(
   return parsedJson(resultFile, `The loaded result of ${name}`);
 }
 
-function loaderArguments({ script, args }: ChildLoad, resultFile: string): string[] {
-  return ['--no-warnings', '--input-type=module', '--eval', script, resultFile, ...args];
+export function loaderArguments(
+  { script, args }: Pick<ChildLoad, 'script' | 'args'>,
+  directory: string,
+  versions: Partial<Record<string, string>> = process.versions,
+): string[] {
+  const resultFile = path.join(directory, RESULT_FILE);
+  if (versions['deno'] === undefined) {
+    return ['--no-warnings', '--input-type=module', '--eval', script, resultFile, ...args];
+  }
+  const loader = path.join(directory, LOADER_FILE);
+  writeFileSync(loader, script);
+  writeFileSync(path.join(directory, LOADER_MANIFEST), '{"type":"module"}');
+  return ['--no-warnings', loader, resultFile, ...args];
 }
 
 function spawnedOutcome(
@@ -110,7 +123,7 @@ function spawnedOutcome(
 ): unknown {
   const { name, projectRoot } = load;
   const resultFile = path.join(directory, RESULT_FILE);
-  const result = spawnSync(process.execPath, loaderArguments(load, resultFile), {
+  const result = spawnSync(process.execPath, loaderArguments(load, directory), {
     cwd: projectRoot,
     stdio: 'ignore',
     timeout: timeoutMs,
@@ -137,7 +150,7 @@ function removeResultFolder(directory: string): void {
 export function startInChild({ timeoutMs = LOAD_TIMEOUT_MS, ...load }: ChildLoad): () => unknown {
   const directory = resultFolder();
   const resultFile = path.join(directory, RESULT_FILE);
-  const ended = startEngine(loaderArguments(load, resultFile), {
+  const ended = startEngine(loaderArguments(load, directory), {
     binary: process.execPath,
     environment: engineEnvironment(),
     timeoutMs,

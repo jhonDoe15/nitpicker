@@ -135,13 +135,19 @@ When the engine is off or fails, the run says that these rules did not run and r
 ## google-java-format and palantir-java-format (`engine/src/java/formatter/`)
 
 `nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp | --palantir]
-[--formatter-jdk <n>] [--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]` says which Java files
-google-java-format 1.35.0, or with `--palantir` palantir-java-format 2.90.0, would write in another way: their paths, one
-a line in the order of the list, as the original prints them with `--dry-run`. `--replace` writes the files as well.
-google-java-format's releases 1.28.0 to 1.34.1 format 12,139 files of open-source libraries
-exactly like 1.35.0, and 1.24.0 and 1.36.0 and later do not, so those nine versions are the ones the engine answers for.
-palantir-java-format 2.89.0 writes what 2.90.0 does; 2.88.0 and older place some lambdas differently, and 2.91.0 and newer
-keep `///` comments as they are. `languages/java/builds/format/engine-formatter.json` lists the versions of each style.
+[--formatter-version <version>] [--formatter-jdk <n>] [--skip-javadoc-formatting] [--skip-reflowing-long-strings]
+[--replace]` says which Java files google-java-format 1.35.0, or with `--palantir` a release of palantir-java-format,
+2.90.0 unless `--formatter-version` names another, would write in another way: their paths, one a line in the order of the
+list, as the original prints them with `--dry-run`. `--replace` writes the files as well.
+
+`languages/java/builds/format/engine-formatter.json` lists the versions that the engine is asked for:
+
+- google-java-format 1.28.0 to 1.35.0. They format 12,139 files of open-source libraries alike, and 1.24.0 and 1.36.0 and
+  later do not.
+- palantir-java-format 2.89.0 to 2.103.0. Between them only two releases changed the output: since 2.91.0 a comment that
+  is broken repeats all its slashes and not two (`KEPT_SLASHES` in `doc/comments.rs`), and since 2.99.0 a `switch` that is
+  the value of a variable starts on the line of the `=` (`PLAIN_SWITCHES` in `visit/mod.rs`). 2.88.0 and older search for
+  line breaks in another way.
 
 **A file is answered only when the answer is certain.** Every step gives nothing for a file it does not fully read, and
 the path then goes to `--left`, for the original to judge. Nothing in the engine reports an unreadable file: the original
@@ -153,6 +159,8 @@ does, with javac's message. Left are:
 - `import module`, which JDKs before 25 do not read, and a file with a `///` comment, unless `--formatter-jdk` names a JDK before 23. From 23 on the original reads such a comment as Markdown;
 - a file that is not UTF-8;
 - Javadoc with something the port cannot tell for certain (`javadoc::is_ambiguous`);
+- a method reference whose type has an annotation, which palantir-java-format never writes and google-java-format writes
+  only for some types;
 - a file with more nesting than the parser follows;
 - a modifier list out of order with a line break behind a `/* name= */` comment in it, where the original fails;
 - a comment behind a last `};`, where the original adds a line;
@@ -183,7 +191,11 @@ where they differ:
 
 `engine/tests/java_format.rs` compares the command with files that the original wrote. To renew them, run google-java-format
 1.35.0 and palantir-java-format 2.90.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace` and the
-flags named there.
+flags named there, and each release that `expected/java-format/release-*` names on a copy of
+`engine/tests/fixtures/java-format/releases`. Before a newer release is added to `engine-formatter.json`, compare the
+published sources of `palantir-java-format` and `palantir-java-format-spi` with those of the last release listed, port what
+changed, and compare the output of both on real files. The engine fails for a version it does not know (`command.rs`), so an
+older engine never answers for a newer release.
 
 ## Inline suppressions (`engine/src/java/suppressions/`)
 
@@ -213,15 +225,26 @@ When the engine is off or fails, the run says that this check did not run and re
 
 ## PMD's rules with settings (`engine/src/java/pmd/coded/`)
 
-Projects set the properties of these rules to their own taste, so nitpicker's own rulesets leave them all off and the engine reads the properties as PMD does: `CommentSize`, `CommentContent`, `CommentRequired`, `CommentDefaultAccessModifier` (`comments/`), `FieldNamingConventions`, `ClassNamingConventions`, `MethodNamingConventions`, `LocalVariableNamingConventions`, `FormalParameterNamingConventions`, `LinguisticNaming` (`naming/`), `AtLeastOneConstructor`, `FieldDeclarationsShouldBeAtStartOfClass`, `OnlyOneReturn` (`shape/`), `LocalVariableCouldBeFinal`, `MethodArgumentCouldBeFinal` (`flow/`), `SignatureDeclareThrowsException` (`exceptions/`), `GodClass`, `DataClass` and `CouplingBetweenObjects` (`metrics/classes/`).
+Projects set the properties of these rules to their own taste, so nitpicker's own rulesets leave them all off and the engine reads the properties as PMD does: `CommentSize`, `CommentContent`, `CommentRequired`, `CommentDefaultAccessModifier` (`comments/`), `FieldNamingConventions`, `ClassNamingConventions`, `MethodNamingConventions`, `LocalVariableNamingConventions`, `FormalParameterNamingConventions`, `LinguisticNaming` (`naming/`), `AtLeastOneConstructor`, `FieldDeclarationsShouldBeAtStartOfClass`, `OnlyOneReturn` (`shape/`), `LocalVariableCouldBeFinal`, `MethodArgumentCouldBeFinal` (`flow/`), `SignatureDeclareThrowsException`, `ExceptionAsFlowControl`, `AvoidThrowingNullPointerException` (`exceptions/`), `GodClass`, `DataClass`, `CouplingBetweenObjects` (`metrics/classes/`), `ImmutableField`, `PrematureDeclaration`, `InsufficientStringBufferDeclaration` (`values/`), `InvalidJavaBean` (`beans/`), `ImplicitFunctionalInterface`, `UnitTestContainsTooManyAsserts`, `UnitTestAssertionsShouldIncludeMessage` (`bestpractices/`), `AvoidInstantiatingObjectsInLoops` (`loops/`) and `LoosePackageCoupling` (`imports/`).
 
 - **Properties.** `properties/mod.rs` lists what each rule reads and how. A property that is not listed, or a value that PMD would refuse or that the engine cannot read the same way (a pattern outside the Java patterns the engine translates, an empty name in a list, a pattern with `${`, which PMD fills in when it prints the pattern), hands the rule back to PMD.
 - **Comments** (`comments/list.rs`). Consecutive `///` lines are one comment, even with code between them, and it documents the declaration behind its first line; `CommentDefaultAccessModifier` reads each line by itself. A finding in a comment is reported at the comment's line, but PMD asks for `@SuppressWarnings` on the innermost node around it. A declaration counts from its documentation comment on; a package and a compact constructor don't, so an annotation on those does not silence their comment.
 - **Suppression.** `Hit.place` is where a finding is shown when that is not where its node starts. `NOPMD` goes by the shown line, annotations by the node.
 - **Coupled types** (`metrics/classes/coupling.rs`). PMD counts types, not names: `List<String>` and `List<Integer>` are two, `? extends Object` is `?`, type variables of different methods are different, and an inner class counts once per type arguments of the class around it. Types PMD cannot resolve go by the name as written.
-- **Fixtures.** `engine/tests/rules/tuned/` lists the rules at the defaults, with their properties set (`set.json`) and with checks switched off (`off.json`), so that every property is set in one of them; `engine/tests/expected/tuned/` is what PMD 7.16.0 reports for `engine/tests/fixtures/pmd-tuned/`.
+- **Fixtures.** `engine/tests/rules/tuned/` lists the rules at the defaults, with their properties set (`set.json`) and with checks switched off (`off.json`), so that every property is set in one of them; `engine/tests/expected/tuned/` is what PMD 7.16.0 reports for `engine/tests/fixtures/pmd-tuned/`. The rules in `values/`, `beans/`, `bestpractices/`, `loops/` and `imports/`, and the last two of `exceptions/`, have theirs in `usage/`.
+- **Assertions without a message.** `UnitTestAssertionsShouldIncludeMessage` needs to know which overload is called. When an argument of unknown type leaves several that fit equally well, PMD marks the choice as failed and says nothing, and so does the engine (`resolve_call_surely`).
 
-**Known upstream bug.** PMD takes a method for an override of a `static` interface method with the same signature, which Java does not inherit, so `CommentRequired` misses its missing comment. The engine reports it (`Overrides.java`).
+**Known difference (#7320).** `InsufficientStringBufferDeclaration` reads a constant of another source file only when it is made of string literals, so a buffer created from any other one is not reported.
+
+**Known upstream bugs** (for the rules in `usage/`: `expected/usage/defaults-pmd-wrong.json`, with what the engine reports in `defaults-pmd-missed.json`):
+
+- PMD takes a method for an override of a `static` interface method with the same signature, which Java does not inherit, so `CommentRequired` misses its missing comment. The engine reports it (`Overrides.java`).
+- `ImplicitFunctionalInterface` counts a private interface method as abstract. It misses an interface with one abstract and one private method, and reports one whose only method is private (`Funs.java`).
+- It counts an abstract `clone()` or `finalize()` as inherited from `Object`, although both are protected there. It misses an interface that has only that method, on which `javac` accepts `@FunctionalInterface`, and reports one that has a second abstract method (`Funs.java`).
+- It does not see that a default method implements a generic one whose type variable is bounded by a type variable of the interface (`AnswersBound` in `Funs.java`).
+- `UnitTestAssertionsShouldIncludeMessage` misses an assertion on some generic calls, lambdas and conditional expressions whose type PMD fails to infer and `javac` infers: 13 in Commons Lang and one in Kafka's clients (`Inferred.java`, `Chosen.java`).
+- `InsufficientStringBufferDeclaration` stops with an exception on an `append` in the selector of a `switch` statement (`Crash.java`), and drops the findings of the rule in that file.
+- `InsufficientStringBufferDeclaration` counts a `boolean` constant of a class file as one character.
 
 ## Checkstyle checks (`engine/src/java/checkstyle/`)
 

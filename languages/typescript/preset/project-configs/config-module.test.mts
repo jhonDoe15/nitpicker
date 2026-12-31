@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadInChild, readConfigObject } from './config-module.mts';
+import { loadInChild, loaderArguments, readConfigObject } from './config-module.mts';
 import { readStrykerProjectConfig, strykerProjectFile } from './stryker-project-config.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
 
@@ -122,5 +124,33 @@ describe('loading a project config module', () => {
     expect(strykerProjectFile(root)).toBe('.stryker.conf.json');
     expect(readStrykerProjectConfig(root)).toEqual({ concurrency: 4 });
     expect(strykerProjectFile(projectWith({ 'stryker.conf.json/a': 'x' }))).toBeUndefined();
+  });
+});
+
+describe('the arguments of the loader child', () => {
+  const load = { script: 'report({ value: 1 });', args: ['first'] };
+
+  it('passes the script to Node.js to evaluate', () => {
+    expect(loaderArguments(load, '/results', {})).toEqual([
+      '--no-warnings',
+      '--input-type=module',
+      '--eval',
+      load.script,
+      path.join('/results', 'result.json'),
+      'first',
+    ]);
+  });
+
+  it('writes the script to a module of a folder with a manifest for Deno', () => {
+    const root = projectWith({});
+
+    expect(loaderArguments(load, root, { deno: '2.9.6' })).toEqual([
+      '--no-warnings',
+      path.join(root, 'loader.mjs'),
+      path.join(root, 'result.json'),
+      'first',
+    ]);
+    expect(readFileSync(path.join(root, 'loader.mjs'), 'utf8')).toBe(load.script);
+    expect(readFileSync(path.join(root, 'package.json'), 'utf8')).toBe('{"type":"module"}');
   });
 });

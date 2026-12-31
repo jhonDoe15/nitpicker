@@ -85,11 +85,13 @@ describe('javaFormat', () => {
   });
 
   it('asks the engine for the style of palantir', () => {
-    const palantir = { style: 'palantir', version: '2.90.0' };
+    const palantir = { style: 'palantir', version: '2.99.0' };
     const { formatted, root } = formatWithEngine(['A.java'], 0, palantir);
 
     expect(formatted).toEqual(new Map([['A.java', 'engine\n']]));
-    expect(engineFlags(root)).toEqual(['--files', '--out', '--left', '--palantir', '--replace']);
+    expect(engineFlags(root)).toEqual([
+      ...['--files', '--out', '--left', '--formatter-version', '2.99.0', '--palantir', '--replace'],
+    ]);
   });
 
   it('names a file that neither can format', () => {

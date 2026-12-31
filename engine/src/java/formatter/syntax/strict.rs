@@ -220,6 +220,10 @@ fn is_allowed(node: &Node, parent: &Node) -> bool {
         NodeKind::Select(on, "this") => is_plain_name(on),
         NodeKind::Select(on, "super") => is_plain_name(on) && is_owner(node, parent),
         NodeKind::Identifier("super") => is_owner(node, parent),
+        NodeKind::Reference { on, .. } => !flattened(on)
+            .iter()
+            .any(|(node, _)| matches!(node.kind, NodeKind::Annotated(..))),
+        NodeKind::Call { on: None, name, .. } => *name != "yield",
         NodeKind::Call { on: Some(on), name, .. } => {
             *name != "this" && !(*name == "super" && matches!(on.kind, NodeKind::Identifier("super")))
         }

@@ -21,18 +21,16 @@ export function pairIndex<Item extends Sided>(
   return (pair) => byPair.get(pairKey(pair)) ?? [];
 }
 
-export function keepFirstPerPair<Item extends Sided>(
-  items: readonly Item[],
+export function firstPerPair<Item extends Sided>(
   same: (item: Item, kept: Item) => boolean,
-): Item[] {
-  const kept: Item[] = [];
+): (item: Item) => boolean {
   const byPair = new Map<string, Item[]>();
-  for (const item of items) {
+  return (item) => {
     const key = pairKey(item);
-    if (byPair.get(key)?.some((other) => same(item, other)) !== true) {
-      addToGroup(byPair, key, item);
-      kept.push(item);
+    if (byPair.get(key)?.some((other) => same(item, other)) === true) {
+      return false;
     }
-  }
-  return kept;
+    addToGroup(byPair, key, item);
+    return true;
+  };
 }
