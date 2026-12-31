@@ -269,8 +269,10 @@ describe('folders whose runner clears mocks between tests', () => {
   it('reads nothing from a file that is gone', () => {
     const file = `${projectWith({})}/gone.ts`;
 
-    expect(runnerReferences(file)).toMatchObject({ text: '', specifiers: [], paths: [] });
-    expect(runnerReferences(file).code()).toBe('');
+    const { code, ...read } = runnerReferences(file);
+
+    expect(read).toEqual({ text: '', specifiers: [], paths: [] });
+    expect(code()).toBe('');
   });
 
   it('turn the shared mock check off in those folders only', async () => {

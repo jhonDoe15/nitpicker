@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
+import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 const ts = typescriptApi();
 
@@ -17,17 +18,15 @@ function commentsAround(text: string, { pos, end }: TypeScript.Node): TypeScript
 export function commentFree(file: string, text: string): string {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
   const nodes: TypeScript.Node[] = [source];
-  const comments = new Map<number, number>();
   for (const node of nodes) {
-    for (const { pos, end } of commentsAround(text, node)) {
-      comments.set(pos, end);
-    }
-    for (const child of node.getChildren(source)) {
-      if (!isDocumentation(child)) {
-        nodes.push(child);
-      }
-    }
+    appendAll(
+      nodes,
+      node.getChildren(source).filter((child) => !isDocumentation(child)),
+    );
   }
+  const comments = new Map(
+    nodes.flatMap((node) => commentsAround(text, node)).map(({ pos, end }) => [pos, end]),
+  );
   let code = '';
   let copied = 0;
   for (const [start, end] of [...comments].toSorted(([left], [right]) => left - right)) {
