@@ -50,7 +50,7 @@ def reportedByCoverage = { Project project ->
     def pending = report == null ? ([]) : [report]
     while (!pending.isEmpty()) {
         def task = pending.remove(0)
-        task.taskDependencies.getDependencies(task).findAll { it.project == project && seen.add(it) }
+        task.taskDependencies.getDependencies(task).findAll { seen.add(it) }
             .each { pending << it }
     }
     seen.findAll { it instanceof Test && followed(it) }
