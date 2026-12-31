@@ -6,7 +6,7 @@ use super::{BOTH, class_use};
 use crate::engine::source::{children, walk};
 use crate::java::fields::Fields;
 use crate::java::types::expr::{Binding, unwrap};
-use crate::java::types::model::Type;
+use crate::java::types::model::{ClassInfo, Type, flag};
 use crate::java::types::project::jdk_major;
 use crate::java::types::scope::Resolver;
 use tree_sitter::Node;
@@ -200,18 +200,29 @@ fn deprecated(lint: &Lint, kind: &Type) -> bool {
 fn inside_generic(lint: &Lint, kind: &Type) -> bool {
     let mut found = false;
     named(kind, &mut |class| {
-        let inner = lint
-            .index
-            .get(class)
-            .is_some_and(|info| !info.is_interface && info.outer_instance != Some(false));
-        found |= inner
-            && outward(class).skip(1).any(|outer| {
-                lint.index
-                    .get(outer)
-                    .is_some_and(|info| !info.type_parameters.is_empty())
-            });
+        let mut levels = outward(class).peekable();
+        while let Some(inner) = levels.next() {
+            let Some(outer) = levels.peek().and_then(|outer| lint.index.get(outer)) else {
+                break;
+            };
+            if !has_outer_instance(lint, inner, outer) {
+                break;
+            }
+            found |= !outer.type_parameters.is_empty();
+        }
     });
     found
+}
+
+/// Whether a member class is an inner one: not so for an interface, an enum, a record, a class written `static` and
+/// any class of an interface.
+fn has_outer_instance(lint: &Lint, inner: &str, outer: &ClassInfo) -> bool {
+    !outer.is_interface
+        && lint.index.get(inner).is_some_and(|info| {
+            !info.is_interface
+                && info.flags & (flag::ENUM | flag::RECORD | flag::STATIC) == 0
+                && info.outer_instance != Some(false)
+        })
 }
 
 fn named(kind: &Type, visit: &mut dyn FnMut(&str)) {
