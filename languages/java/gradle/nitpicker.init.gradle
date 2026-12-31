@@ -48,7 +48,7 @@ def quickRun = nitpickerArgument('nitpicker.quick') == 'true'
 def mutationOff = nitpickerArgument('nitpicker.mutation') == 'off'
 def nitpickerStyle = {
     def file = nitpickerArgument('nitpicker.kotlin.styleFile')
-    file == null ? [:] : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
+    file == null ? ([:]) : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
 }
 
 def analysisRoot = gradle.startParameter.currentDir
@@ -454,7 +454,7 @@ def indexPlan = { Project root ->
 
 def testRetrySettings = {
     def file = gradle.startParameter.projectProperties['nitpicker.tests.settings']
-    file == null ? [:] : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
+    file == null ? ([:]) : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
 }
 
 def pinTestRetries = { Task testTask ->
@@ -530,9 +530,9 @@ def mainRulesOnMainSources = { File mainRules, File rulesetDir, boolean spring, 
     def ruleRef = { String path, String inner = '' -> "  <rule ref=\"${escapeXml(path)}\">${inner}</rule>".toString() }
     def main = mainRules.absolutePath
     def references = springData
-        ? [ruleRef(main, '<exclude name="IoCallInLoop"/>'),
+        ? ([ruleRef(main, '<exclude name="IoCallInLoop"/>'),
             "  <rule ref=\"${escapeXml(main)}/IoCallInLoop\"><properties>".toString()
-                + '<property name="springData" value="true"/></properties></rule>']
+                + '<property name="springData" value="true"/></properties></rule>'])
         : [ruleRef(main)]
     if (spring) {
         references += ruleRef(new File(springRules).absolutePath,
@@ -545,7 +545,7 @@ def mainRulesOnMainSources = { File mainRules, File rulesetDir, boolean spring, 
 }
 
 def testRulesOnTestSources = { File testRules, File rulesetDir, boolean spring, Collection<File> mainDirectories ->
-    def rules = [testRules] + (spring ? [new File(rulesetDir, 'spring-test-ruleset.xml')] : [])
+    def rules = [testRules] + (spring ? ([new File(rulesetDir, 'spring-test-ruleset.xml')]) : [])
     rulesetExcluding('nitpicker-tests', "Nitpicker's test-only rules on test sources only.",
         rules.collect { "  <rule ref=\"${escapeXml(it.absolutePath)}\"/>".toString() }, mainDirectories)
 }
@@ -711,7 +711,7 @@ allprojects {
             toolHost.java(project, [
                 java     : launcher,
                 jvmArgs  : [],
-                classpath: ((classes == null ? [] : [classes]) + libraries)*.absolutePath,
+                classpath: ((classes == null ? ([]) : [classes]) + libraries)*.absolutePath,
                 mainClass: classes == null ? source.absolutePath : source.name - '.java',
                 args     : arguments,
                 cwd      : projectDir.absolutePath,
@@ -866,7 +866,7 @@ allprojects {
             new File(directory, 'merge-plan.json').delete()
             def output = new File(directory, 'checkstyle.xml')
             def plan = new File(directory, 'plan.json')
-            def guards = ['checkstyle-all.xml'] + (task.name == 'checkstyleMain' ? ['checkstyle-main.xml'] : [])
+            def guards = ['checkstyle-all.xml'] + (task.name == 'checkstyleMain' ? (['checkstyle-main.xml']) : [])
             plan.text = groovy.json.JsonOutput.toJson([
                 source: task.ext.nitpickerBaseConfig.absolutePath,
                 output: output.absolutePath,
@@ -919,7 +919,7 @@ allprojects {
                 plan: { planCheckstyleEnginePass(checkstyleTask()) },
                 // Not after another Checkstyle task: that one waits for its engine step, so for this task too.
                 after: {
-                    !tasks.names.contains(name) ? [] : ([writeCheckstyleConfig] + checkstyleDependencies() +
+                    !tasks.names.contains(name) ? ([]) : ([writeCheckstyleConfig] + checkstyleDependencies() +
                         checkstyleTask().mustRunAfter.getDependencies(checkstyleTask()))
                         .findAll { !(it instanceof Checkstyle) }
                 }])
@@ -988,7 +988,7 @@ allprojects {
                 exclude { element -> onEngine.contains(element.file) }
                 inputs.dir(new File(initScriptDir, 'rules'))
                 def engineName = "nitpicker${task.name.capitalize()}Engine".toString()
-                task.ext.nitpickerEngineDependency = { tasks.names.contains(engineName) ? [engineName] : [] }
+                task.ext.nitpickerEngineDependency = { tasks.names.contains(engineName) ? ([engineName]) : [] }
                 dependsOn task.ext.nitpickerEngineDependency
                 doFirst {
                     def pass = checkstyleEnginePasses[task.name]?.getAndSet(null)
@@ -1067,7 +1067,7 @@ allprojects {
             [tasks.named('classes')] + testSourceSets().collect { tasks.named(it.classesTaskName) }
         }
         def analyzedClassDirs = {
-            kotlinPreset ? [tasks.named('compileJava').get().destinationDirectory.get().asFile]
+            kotlinPreset ? ([tasks.named('compileJava').get().destinationDirectory.get().asFile])
                 : sourceSets.main.output.classesDirs.files
         }
         def mutatedClassDirs = { sourceSets.main.output.classesDirs.files }
@@ -1160,8 +1160,8 @@ allprojects {
                 // The XPath rules run on nitpicker's engine when it is there; PMD then gets the rules it
                 // implements in Java, and the list of rulesets to run comes back in pmd-run-rulesets.txt.
                 engine: [
-                    rulesets: [pmdNitpickerRuleset] + (pmdProjectRuleset ? [pmdProjectRuleset] : []) + nitpickerExtras*.absolutePath,
-                    project: pmdProjectRuleset ? [pmdProjectRuleset] : [],
+                    rulesets: [pmdNitpickerRuleset] + (pmdProjectRuleset ? ([pmdProjectRuleset]) : []) + nitpickerExtras*.absolutePath,
+                    project: pmdProjectRuleset ? ([pmdProjectRuleset]) : [],
                     overlaid: (nitpickerArgument('nitpicker.pmd.overlaidRules') ?: '').tokenize(','),
                     pmdClasspath: configurations.nitpickerPmd.files*.absolutePath,
                     sources: lintedSources().collect { it.toString() },
@@ -1292,12 +1292,12 @@ allprojects {
                 def spotbugsReadsAll = {
                     System.getenv('NITPICKER_SPOTBUGS_JVM')?.trim() || javaCompiledElsewhere()
                 }
-                def left = kotlinPreset ? [cause: 'kotlin']
-                    : nitpickerArgument('nitpicker.spotbugs.settings') != null ? [cause: 'settings']
+                def left = kotlinPreset ? ([cause: 'kotlin'])
+                    : nitpickerArgument('nitpicker.spotbugs.settings') != null ? ([cause: 'settings'])
                     : !classDirs.contains(javaClasses) || (otherClasses && spotbugsReadsAll())
-                        ? [cause: 'classes', module: modulePath]
+                        ? ([cause: 'classes', module: modulePath])
                     : processorArgument != null
-                        ? [cause: 'processors', detail: processorArgument, module: modulePath] : null
+                        ? ([cause: 'processors', detail: processorArgument, module: modulePath]) : null
                 def leftPlan = new File(directory, 'spotbugs-left-plan.json')
                 if (left != null) {
                     leftPlan.text = groovy.json.JsonOutput.toJson([reportDir: directory.absolutePath] + left)
@@ -1321,13 +1321,13 @@ allprojects {
                     ])
                 }
                 // Generated classes are left out through a list GeneratedClasses writes from the class directories.
-                def generatedFilter = !analyzeGenerated && !generatedRoots.isEmpty() ? [
+                def generatedFilter = !analyzeGenerated && !generatedRoots.isEmpty() ? ([
                     list     : new File(directory, 'spotbugs-targets.txt'),
                     launcher : project.ext.nitpickerSourceJava().java,
                     arguments: classDirs.collectMany { ['--classes', it.absolutePath] } +
                         generatedRoots.collectMany { ['--generated', it.absolutePath] } +
                         handWrittenDirs(project, mainSources.files).collectMany { ['--written', it.absolutePath] },
-                ] : null
+                ]) : null
                 def auxiliaryFile = new File(directory, 'spotbugs-aux-classpath.txt')
                 // The engine arguments follow -pluginList: -omitVisitors names plugin detectors, which
                 // SpotBugs only knows once the plugin list is read.
@@ -1409,7 +1409,7 @@ allprojects {
                         def spotbugsArguments = { List added ->
                             leading + [plugins] + added +
                                 ['-exclude', exclude, '-output', sarif.absolutePath, '-sourcepath', sourcePath] +
-                                (loaded.isEmpty() ? [] : ['-auxclasspathFromFile', auxiliaryFile.absolutePath]) +
+                                (loaded.isEmpty() ? ([]) : ['-auxclasspathFromFile', auxiliaryFile.absolutePath]) +
                                 analyzed
                         }
                         if (left != null) {
@@ -1593,7 +1593,7 @@ allprojects {
                 def mainClasses = existing(sourceSets.main.output.classesDirs.files)
                 def unitTestSet = sourceSets.findByName('test')
                 def testClasses = existing(testSourceSets().collectMany { it.output.classesDirs.files })
-                def unitTestClasses = existing(unitTestSet == null ? [] : unitTestSet.output.classesDirs.files)
+                def unitTestClasses = existing(unitTestSet == null ? ([]) : unitTestSet.output.classesDirs.files)
                 def otherTestClasses = testClasses - unitTestClasses
                 def projectPath = existing(mainClasses + testClasses + sourceSets.main.compileClasspath.files
                     + testSourceSets().collectMany { it.compileClasspath.files })
@@ -1749,7 +1749,7 @@ allprojects {
                         }
                         def runtime = sourceSet == null ? null
                             : configurations.getByName(sourceSet.runtimeClasspathConfigurationName)
-                        def declared = runtime == null ? [] : declaredThrough(runtime)*.name
+                        def declared = runtime == null ? ([]) : declaredThrough(runtime)*.name
                         group = 'nitpicker'
                         dependsOn source.testClassesDirs
                         testClassesDirs = source.testClassesDirs
@@ -1892,7 +1892,7 @@ allprojects {
         // them before the tool tasks run, so the review rules can start during the build).
         project.ext.nitpickerReviewRoots = {
             def generatedRoot = layout.buildDirectory.get().asFile.toPath()
-            def kotlinRoots = !project.plugins.hasPlugin('org.jetbrains.kotlin.jvm') ? [] :
+            def kotlinRoots = !project.plugins.hasPlugin('org.jetbrains.kotlin.jvm') ? ([]) :
                 project.kotlin.sourceSets.main.kotlin.srcDirs.findAll {
                     it.exists() && it.toPath().startsWith(projectDir.toPath()) && !it.toPath().startsWith(generatedRoot)
                 }.sort().collect { relativeToRoot(it) }
@@ -1951,7 +1951,7 @@ allprojects {
                 def generatedRoot = layout.buildDirectory.get().asFile.toPath()
                 def sourceDirsOf = { set ->
                     def languages = set instanceof ExtensionAware
-                        ? ['kotlin', 'groovy'].collect { set.extensions.findByName(it) } : []
+                        ? (['kotlin', 'groovy']).collect { set.extensions.findByName(it) } : []
                     (set.allJava.srcDirs + languages.findAll { it instanceof SourceDirectorySet }
                         .collectMany { it.srcDirs })
                         .findAll { it.exists() && !it.toPath().startsWith(generatedRoot) && insideAnalysisRoot(it) }
@@ -1959,7 +1959,7 @@ allprojects {
                 }
                 def runTestClassDirs = tasks.withType(Test).findAll { it.name != 'nitpickerArchunit' }
                     .collectMany { it.testClassesDirs.files }
-                def unrunTestSourceSets = quickRun ? [] : testSourceSets()
+                def unrunTestSourceSets = quickRun ? ([]) : testSourceSets()
                     .findAll { set -> !set.output.classesDirs.files.any { runTestClassDirs.contains(it) } }
                     .collect { set -> [name: set.name, roots: sourceDirsOf(set).collect { relativeToRoot(it) }] }
                 reportDir.get().file('manifest.json').asFile.text = groovy.json.JsonOutput.toJson([
@@ -2021,7 +2021,7 @@ allprojects {
         def outsideMainClasses = {
             def declared = sourceSets.main.allJava.sourceDirectories.files
             def outside = outerClassesUnder(declared.findAll { !insideAnalysisRoot(it) })
-            def inside = outside.isEmpty() ? [] as Set
+            def inside = outside.isEmpty() ? ([]) as Set
                 : outerClassesUnder(declared.findAll { insideAnalysisRoot(it) })
             def ownPackages = packagesOf(outside) - packagesOf(inside)
             [classes: outside - inside, packages: ownPackages, inside: inside]
@@ -2150,7 +2150,7 @@ allprojects {
                 def kotlinSourceDirsOf = { String sourceSet ->
                     def generated = layout.buildDirectory.get().asFile.toPath()
                     def kotlinSourceSet = project.kotlin.sourceSets.findByName(sourceSet)
-                    (kotlinSourceSet == null ? [] : kotlinSourceSet.kotlin.srcDirs).findAll {
+                    (kotlinSourceSet == null ? ([]) : kotlinSourceSet.kotlin.srcDirs).findAll {
                         it.exists() && it.toPath().startsWith(projectDir.toPath()) && !it.toPath().startsWith(generated)
                     }.sort()
                 }
@@ -2227,7 +2227,7 @@ allprojects {
                             java     : new File(home, 'java').absolutePath,
                             classpath: configurations.nitpickerKotlinCompiler.files*.absolutePath + [classes.absolutePath],
                             args     : ["--excluded=${excluded.absolutePath}".toString()] +
-                                (publishesLibrary() ? ['--published'] : []) +
+                                (publishesLibrary() ? (['--published']) : []) +
                                 [metrics.absolutePath, facts.absolutePath, analysisRoot.absolutePath] + roots,
                         ])
                     }
@@ -2249,7 +2249,7 @@ allprojects {
                 project.apply(from: new File(initScriptDir, 'kotlin/kotlin-detekt.gradle'))
                 def compiledKotlinFiles = { String sourceSet ->
                     def kotlinSourceSet = project.kotlin.sourceSets.findByName(sourceSet)
-                    (kotlinSourceSet == null ? [] : kotlinSourceSet.kotlin.srcDirs).findAll { it.exists() }.sort()
+                    (kotlinSourceSet == null ? ([]) : kotlinSourceSet.kotlin.srcDirs).findAll { it.exists() }.sort()
                         .collectMany { dir -> outsideBuild(project, fileTree(dir) { include '**/*.kt' }).files.sort() }.unique()
                 }
                 project.ext.nitpickerKotlinLintSpecs = [
@@ -2272,7 +2272,7 @@ allprojects {
                      files: { compiledKotlinFiles('test') },
                      extraArguments: {
                          def friends = sourceSets.main.output.classesDirs.files.findAll { it.exists() }
-                         friends.isEmpty() ? [] : ["-Xfriend-paths=${friends.collect { it.absolutePath }.join(',')}".toString()]
+                         friends.isEmpty() ? ([]) : ["-Xfriend-paths=${friends.collect { it.absolutePath }.join(',')}".toString()]
                      },
                      libraries: {
                          def javaClasses = tasks.named('compileTestJava').get().destinationDirectory.get().asFile
