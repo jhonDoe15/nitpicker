@@ -1,8 +1,7 @@
-//! FindSecBugs' detectors of what a handler is given and hands out, each measured on test code: the two file name
-//! detectors and the Freemarker and Velocity template ones (`calls`), the two file permission ones (`permissions`),
-//! the unvalidated Spring redirect (`redirect`), the entity detector (`entities`) and the deserialization gadget one
-//! (`serial`);
-//! and the one of a text changed after validation (`validation`).
+//! FindSecBugs' detectors of what a handler is given and hands out, each measured on test code. `calls` holds the two
+//! file name detectors, the Freemarker and Velocity template ones, the JSP include and the expression view one;
+//! `permissions` the two file permission ones; `redirect` the unvalidated Spring redirect; `entities` the entity
+//! detector; `serial` the deserialization gadget; and `validation` the text changed after it was validated.
 mod calls;
 mod constants;
 mod entities;
@@ -94,7 +93,15 @@ pub fn handled<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
         &[serial::PATTERN, validation::PATTERN],
     ]
     .concat();
-    let marks = [calls::MARKS, redirect::MARKS, entities::MARKS, permissions::MARKS, serial::MARKS, validation::MARKS].concat();
+    let marks = [
+        calls::MARKS,
+        redirect::MARKS,
+        entities::MARKS,
+        permissions::MARKS,
+        serial::MARKS,
+        validation::MARKS,
+    ]
+    .concat();
     if !context.wants(&patterns) || !marks.iter().any(|mark| context.file.text.contains(*mark)) {
         return;
     }

@@ -28,6 +28,7 @@ fn text_of(context: &Context, node: Node) -> bool {
 
 fn joins(context: &Context, node: Node) -> bool {
     node.kind() == "binary_expression"
+        && context.resolver.constant_string(node).is_none()
         && node
             .child_by_field_name("operator")
             .is_some_and(|operator| context.text(operator) == "+")
@@ -37,11 +38,37 @@ fn joins(context: &Context, node: Node) -> bool {
 fn count<'a>(context: &Context<'a>, own: &str, node: Node<'a>, calls: &mut Calls) {
     match node.kind() {
         "class_body" => return,
-        "lambda_expression" | "method_reference" => {
+        "lambda_expression" => {
             calls.count += 1;
             return;
         }
-        "object_creation_expression" | "explicit_constructor_invocation" => calls.count += 1,
+        "method_reference" => {
+            let bound = node.named_child(0).is_some_and(|receiver| {
+                !matches!(receiver.kind(), "this" | "super") && context.resolver.type_of(receiver).is_some()
+            });
+            calls.count += 1 + usize::from(bound);
+            return;
+        }
+        "explicit_constructor_invocation" | "assert_statement" => calls.count += 1,
+        "object_creation_expression" => {
+            let outer = node.child(0).is_some_and(|first| first.kind() != "new");
+            calls.count += 1 + usize::from(outer);
+        }
+        "assignment_expression"
+            if node
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "+=")
+                && node
+                    .child_by_field_name("left")
+                    .is_some_and(|left| text_of(context, left)) =>
+        {
+            calls.count += 1;
+        }
+        "finally_clause" => {
+            for part in children(node) {
+                self::count(context, own, part, calls);
+            }
+        }
         "enhanced_for_statement" => {
             let listed = node
                 .child_by_field_name("value")
@@ -100,7 +127,11 @@ pub fn check<'a>(context: &Context<'a>, own: &str, class: Node<'a>) {
     if gadgets.is_empty() {
         return;
     }
-    let priority = if gadgets.iter().any(|calls| calls.reflective) { 2 } else { 3 };
+    let priority = if gadgets.iter().any(|calls| calls.reflective) {
+        2
+    } else {
+        3
+    };
     let line = class_first(context, own, class, &members).unwrap_or_else(|| context.line(class));
     context.report_listed(
         PATTERN,

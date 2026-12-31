@@ -12,6 +12,7 @@ public class Expressions {
         util.setValue(text, map, this, "v");
         util.getValue(text, map, this);
         util.compile(text);
+        util.compile(text, map);
         util.compile("a.b");
         util.getValue("a.b", map, this);
     }
@@ -27,6 +28,7 @@ public class Expressions {
     void seam(Log log, String text, Exception e) {
         log.info(text);
         log.error(text, e);
+        log.warn(text, e);
         log.info("user {0}", text);
         log.error("user " + text, e);
     }

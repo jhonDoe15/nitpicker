@@ -21,7 +21,16 @@ pub const INCLUDE: &str = "JSP_INCLUDE";
 const SPEL: &str = "SPEL_INJECTION";
 
 pub const PATTERNS: &[&str] = &[UPLOAD, FILENAMEUTILS, FREEMARKER, VELOCITY, INCLUDE, SPEL];
-pub const MARKS: &[&str] = &["getName", "FilenameUtils", "process", "Velocity", "JspRuntimeLibrary", "SpelView", "SPELVIEW", "spelview"];
+pub const MARKS: &[&str] = &[
+    "getName",
+    "FilenameUtils",
+    "process",
+    "Velocity",
+    "JspRuntimeLibrary",
+    "SpelView",
+    "SPELVIEW",
+    "spelview",
+];
 
 const ITEMS: &[&str] = &[
     "org.apache.commons.fileupload.FileItem",
@@ -90,9 +99,11 @@ fn spel<'a>(at: Node<'a>, line: usize) -> Found<'a> {
 
 /// The line of the `{` of an anonymous class or a constructor body, where javac puts an implicit `super()`.
 fn opening(context: &Context, holder: Node) -> usize {
-    let body = holder
-        .child_by_field_name("body")
-        .or_else(|| named_children(holder).into_iter().find(|part| part.kind() == "class_body"));
+    let body = holder.child_by_field_name("body").or_else(|| {
+        named_children(holder)
+            .into_iter()
+            .find(|part| part.kind() == "class_body")
+    });
     context.line(body.unwrap_or(holder))
 }
 
@@ -147,13 +158,7 @@ fn constructions<'a>(context: &Context<'a>, class: Node<'a>, method: &Compiled<'
     }
 }
 
-pub fn check<'a>(
-    context: &Context<'a>,
-    own: &str,
-    class: Node<'a>,
-    method: &Compiled<'a>,
-    found: &mut Vec<Found<'a>>,
-) {
+pub fn check<'a>(context: &Context<'a>, own: &str, class: Node<'a>, method: &Compiled<'a>, found: &mut Vec<Found<'a>>) {
     constructions(context, class, method, found);
     for node in method.nodes.iter().copied() {
         let Some(name) = node

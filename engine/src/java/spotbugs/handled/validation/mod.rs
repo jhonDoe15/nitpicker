@@ -7,7 +7,7 @@ use super::super::taint::lines::line as invoke_line;
 use super::Found;
 use super::calls::owner;
 use crate::engine::source::named_children;
-use crate::java::types::expr::unwrap;
+use crate::java::types::expr::{Binding, unwrap};
 use tree_sitter::Node;
 
 pub const PATTERN: &str = "MODIFICATION_AFTER_VALIDATION";
@@ -16,14 +16,23 @@ const CHANGES: &[&str] = &["replace", "replaceAll", "replaceFirst"];
 const MESSAGE: &str = "String is modified after validation and not before it. Tricky attackers may pass \
                        malicious strings which bypass validation.";
 
-/// The text of a value, a field of the class itself read by its name alone.
+/// The text of a value, and whether it names a field: one of the class itself read by its name, after `this.` or
+/// after the class's name is the same value, and a local or parameter of that name is another.
 fn written(context: &Context, own: &str, node: Node) -> String {
-    let text = context.text(unwrap(node)).split_whitespace().collect::<String>();
+    let value = unwrap(node);
+    let text = context.text(value).split_whitespace().collect::<String>();
     let class = own.rsplit(['.', '$']).next().unwrap_or(own);
     let short = ["this", class]
         .iter()
         .find_map(|prefix| text.strip_prefix(prefix)?.strip_prefix('.'));
-    short.map(str::to_string).unwrap_or(text)
+    if let Some(field) = short {
+        return format!("field {field}");
+    }
+    let bare = value.kind() == "identifier";
+    match bare && matches!(context.resolver.binding(value, &text), Some(Binding::Field(..))) {
+        true => format!("field {text}"),
+        false => text,
+    }
 }
 
 pub fn check<'a>(context: &Context<'a>, own: &str, method: &Compiled<'a>, found: &mut Vec<Found<'a>>) {
@@ -46,7 +55,12 @@ pub fn check<'a>(context: &Context<'a>, own: &str, method: &Compiled<'a>, found:
                 .child_by_field_name("left")
                 .or_else(|| node.child_by_field_name("name"));
             if let Some(target) = target {
-                let target = written(context, own, target);
+                let target = match node.kind() {
+                    "variable_declarator" if method.member.kind() != "class_declaration" => {
+                        context.text(target).to_string()
+                    }
+                    _ => written(context, own, target),
+                };
                 validated.retain(|value| *value != target);
             }
             continue;

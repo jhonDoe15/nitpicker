@@ -2990,18 +2990,12 @@ initializers too. Measured (`tests/fixtures/spotbugs/values_reads*`, `values_uni
 
 ### Hard-coded passwords and keys
 
-`src/java/spotbugs/values/secrets/` rebuilds `HARD_CODE_PASSWORD` and `HARD_CODE_KEY`, which four FindSecBugs
+`src/java/spotbugs/values/secrets/` rebuilds `HARD_CODE_PASSWORD` and `HARD_CODE_KEY`, which six FindSecBugs
 detectors report. Both run on the engine in real runs; `ConstantPasswordDetector`,
 `IntuitiveHardcodePasswordDetector` and `HardcodePasswordInMapDetector` are left out of SpotBugs (#2961).
 `PotentialValueTracker` declares these and the DES and weak-digest patterns but reported no row of its own on
 commons-lang, mybatis-3, jackson-databind or 163 lab fixtures; it is a silent pass now (#3086).
-`HardcodedPasswordEqualsDetector` and `JschPasswordDetector` are left out too (#3918).
-
-The two Kotlin detectors are ported (`secrets/kotlin.rs`, fixture `kotlin_calls`): `Intrinsics.areEqual` between a
-constant and a value named like a password, and `TuplesKt.to` of a key that names one with a constant value. They
-look for more words than the Java detectors above (`password`, `passwort`, `pwd`, `secretkey`, `heslo`, `clave`,
-`senha` and others). `GoogleApiKeyDetector` is left out with nothing in its place: it reported no row for keys of
-30 to 41 characters after `AIza`, as fields, return values, arguments or parts of a URL. Measured
+`HardcodedPasswordEqualsDetector` and `JschPasswordDetector` are left out too (#3918). Measured
 (`tests/fixtures/spotbugs/secrets_*`):
 
 - Each class is followed method by method: the static initializer, then the constructors and methods in source
@@ -3034,6 +3028,12 @@ look for more words than the Java detectors above (`password`, `passwort`, `pwd`
   `String.valueOf(char[])`, `Collections.singletonList` and `singletonMap`, methods of the file that return their
   argument and `getBytes().toString()`; the engine does not yet (#3941).
 - Not measured: fields of other files, sinks of libraries beyond the stubs in `secrets_libraries`.
+
+The two Kotlin detectors are ported (`secrets/kotlin.rs`, fixture `kotlin_calls`): `Intrinsics.areEqual` between a
+constant and a value named like a password, and `TuplesKt.to` of a key that names one with a constant value. They
+look for more words than the Java detectors above (`password`, `passwort`, `pwd`, `secretkey`, `heslo`, `clave`,
+`senha` and others). `GoogleApiKeyDetector` is left out with nothing in its place: it reported no row for keys of
+30 to 41 characters after `AIza`, as fields, return values, arguments or parts of a URL.
 
 ### Useless conditions
 
@@ -3440,15 +3440,19 @@ patterns and the two of the next section give 8,862 rows that match SpotBugs. Th
 
 #### Uploads, templates, permissions, redirects and entities (#2520)
 
-`handled/` holds eleven FindSecBugs detectors (fixtures `handled`, `handled_pages`, `gadgets` and `validation`); the module comments give what was measured:
+`handled/` holds twelve FindSecBugs detectors (fixtures `handled`,
+`handled_pages`, `gadgets` and `validation`); the module comments give what was measured:
 
 - `FILE_UPLOAD_FILENAME` (priority 2), `WEAK_FILENAMEUTILS` (3), `TEMPLATE_INJECTION_FREEMARKER` and
   `TEMPLATE_INJECTION_VELOCITY` (2), each a call judged by its class, its name and at most one constant argument.
-- `DESERIALIZATION_GADGET` (2 with a call on `Method` or `Constructor`, else 3): a serializable class whose `readObject` or
-  `readResolve`, or whose `invoke` as an `InvocationHandler`, makes more than three calls (#3612). Known difference: of the calls javac adds
-  by itself, those of `+` on text and of `for` over a collection are counted, and boxing, `switch` and
-  try-with-resources ones are not.
-- `JSP_INCLUDE` (1): a `JspRuntimeLibrary.include` of a path that is not a known text, even one joined from a text and a number.
+- `DESERIALIZATION_GADGET` (2 with a call on `Method` or `Constructor`, else 3): a serializable class whose `readObject`
+  or `readResolve`, or whose `invoke` as an `InvocationHandler`, makes more than three calls (#3612). Known difference:
+  of the calls javac adds by itself, those of `+` and `+=` on text, `for` over a collection, `assert`, `finally`
+  (twice), a bound method reference and `outer.new` are counted, and those of boxing, `switch`, `if` on a constant
+  and try-with-resources are not.
+- `SPEL_INJECTION` (2): a constructor of a `*SpelView` class, described with the other injection sinks.
+- `JSP_INCLUDE` (1): a `JspRuntimeLibrary.include` of a path that is not a known text, even
+  one joined from a text and a number.
 - `MODIFICATION_AFTER_VALIDATION` (3): a `replace`, `replaceAll` or `replaceFirst` of a `String` that
   `Pattern.matcher` was handed earlier in the method's code, whatever the branches. The two are matched by what is
   written, so two calls of one method count as one value, as in FindSecBugs.
@@ -3596,18 +3600,6 @@ configuration were not read. The twelve detectors of the crypto patterns are lef
 (#2959); `EsapiEncryptorDetector` and `PredictableRandomDetector` are left out too (#3917, #3913).
 `SSRFDetector` is left out: see "Detectors for Scala".
 
-### Detectors for Scala
-
-The engine reads Java sources only, so a detector that is left out no longer reports on Scala or Kotlin classes,
-whatever it reported there.
-
-- `XssMvcApiDetector` also fires on Java code that calls Play, and is ported: `SCALA_XSS_MVC_API` is an
-  `as(contentType)` on a `play.api.mvc.Result` whose content is not known to be safe, unless the type is a constant
-  other than `text/html` (fixture `play_results`). Known difference: two such calls on one line are one finding.
-- `SSRFDetector`'s `SCALA_PLAY_SSRF` gave no row on any lab (stubs, Play WS 2.5 and 2.8, the standalone client, Scala
-  class attributes), and `SslDisablerDetector` gave none on Java code, where its two patterns come from the engine's
-  other checks. Both are left out.
-
 - WEAK_MESSAGE_DIGEST_MD5 (priority 1) and WEAK_MESSAGE_DIGEST_SHA1 (priority 2): `MessageDigest.getInstance` and
   Commons Codec `DigestUtils.getDigest(String)` of a name that is `MD2`, `MD4`, `MD5` or `SHA`, `SHA1`, `SHA-1` in
   any case (the message shows it in capitals); `Signature.getInstance` judges the part before the first `with`
@@ -3656,6 +3648,18 @@ DigestUtils(…)`.
 Labs: 435 findings same, none missed or extra. On the comparison code bases, SARIF results: Nacos 2 / 0 / 0
 (WEAK_MESSAGE_DIGEST_MD5, BAD_HEXA_CONVERSION), commons-lang, guava, jackson-databind, javaparser-core and
 mybatis-3 0 / 0 / 0. Elasticsearch could not be built for this run.
+
+### Detectors for Scala
+
+The engine reads Java sources only, so a detector that is left out no longer reports on Scala or Kotlin classes,
+whatever it reported there.
+
+- `XssMvcApiDetector` also fires on Java code that calls Play, and is ported: `SCALA_XSS_MVC_API` is an
+  `as(contentType)` on a `play.api.mvc.Result` whose content is not known to be safe, unless the type is a constant
+  other than `text/html` (fixture `play_results`). Known difference: two such calls on one line are one finding.
+- `SSRFDetector`'s `SCALA_PLAY_SSRF` gave no row on any lab (stubs, Play WS 2.5 and 2.8, the standalone client, Scala
+  class attributes), and `SslDisablerDetector` gave none on Java code, where its two patterns come from the engine's
+  other checks. Both are left out.
 
 ### TLS patterns (FindSecBugs)
 

@@ -23,10 +23,10 @@ use super::capped::capped;
 use super::shape;
 use crate::engine::source::{ancestor, children, named_children, walk};
 use crate::java::helpers::{declarators, modifiers};
-use crate::java::types::scope::TYPE_DECLARATIONS;
 use crate::java::spotbugs::crypto::values::{Held, held};
 use crate::java::spotbugs::hardened;
 use crate::java::spotbugs::{Context, place};
+use crate::java::types::scope::TYPE_DECLARATIONS;
 use crate::typescript::rules::regexp::super_linear;
 use std::collections::HashMap;
 use tree_sitter::Node;
@@ -134,7 +134,10 @@ pub fn redos(context: &Context) {
     let mut kept: Vec<(Node, usize, String, String, u8, String)> = Vec::new();
     let mut at: HashMap<(usize, String), usize> = HashMap::new();
     walk(context.file.tree.root_node(), |node| {
-        if node.kind() == "field_declaration" {
+        let component = node.kind() == "formal_parameter"
+            && ancestor(node, TYPE_DECLARATIONS).is_some_and(|holder| holder.kind() == "record_declaration")
+            && ancestor(node, &["method_declaration", "constructor_declaration"]).is_none();
+        if node.kind() == "field_declaration" || component {
             annotated(context, node);
         }
         let Some(matched) = (node.kind() == "method_invocation")
@@ -190,11 +193,18 @@ fn annotated(context: &Context, field: Node) {
     let Some(modifiers) = modifiers(field) else {
         return;
     };
-    for annotation in children(modifiers) {
-        let pattern = annotation
+    let listed = children(modifiers);
+    let validates = |annotation: &Node| {
+        annotation
             .child_by_field_name("name")
             .and_then(|name| context.resolver.class_name(field, context.text(name)))
-            .is_some_and(|name| VALIDATIONS.contains(&name.as_str()));
+            .is_some_and(|name| VALIDATIONS.contains(&name.as_str()))
+    };
+    if listed.iter().filter(|annotation| validates(annotation)).count() > 1 {
+        return;
+    }
+    for annotation in listed {
+        let pattern = validates(&annotation);
         let value = annotation
             .child_by_field_name("arguments")
             .into_iter()
@@ -216,7 +226,11 @@ fn annotated(context: &Context, field: Node) {
             continue;
         }
         let listed = shown(&text);
-        for declarator in declarators(field) {
+        let named = match field.kind() {
+            "formal_parameter" => vec![field],
+            _ => declarators(field),
+        };
+        for declarator in named {
             let Some(name) = declarator.child_by_field_name("name") else {
                 continue;
             };
