@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
@@ -11,7 +11,7 @@ import { linkSentence } from '../../../../shared/messages/test-support/link-sent
 function toolConfigProperties(
   projectRoot: string,
   policy: Readonly<Record<string, unknown>>,
-  options: { readonly directory: string; readonly checkstyleBase?: string },
+  options: { readonly directory: string },
 ): string[] {
   return textsOf(callUntyped(untypedToolConfigProperties, projectRoot, policy, options));
 }
@@ -30,17 +30,6 @@ const RULESET = `<ruleset name="project" xmlns="http://pmd.sourceforge.net/rules
 </ruleset>`;
 const CHECKSTYLE =
   '<module name="Checker"><module name="LineLength"><property name="max" value="140"/></module></module>';
-const NITPICKER_CHECKSTYLE =
-  '<module name="Checker"><module name="LineLength"><property name="max" value="100"/></module></module>';
-const MERGED = (max: number) => `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN" "https://checkstyle.org/dtds/configuration_1_3.dtd">
-<module name="Checker">
-  <module name="LineLength">
-    <property name="max" value="${String(max)}"/>
-  </module>
-</module>
-`;
-
 describe('the Gradle properties of the project tool configs', () => {
   it("passes nothing by default, and the layered files of the head project's configs when opted in", () => {
     const head = projectWith({
@@ -48,8 +37,6 @@ describe('the Gradle properties of the project tool configs', () => {
       'config/checkstyle/checkstyle.xml': CHECKSTYLE,
     });
     const directory = path.join(head, 'layers');
-    const checkstyleBase = path.join(head, 'nitpicker-checkstyle.xml');
-    writeFileSync(checkstyleBase, NITPICKER_CHECKSTYLE);
 
     expect(toolConfigProperties('/base', { policyRoot: head }, { directory })).toEqual([]);
     expect(
@@ -59,7 +46,7 @@ describe('the Gradle properties of the project tool configs', () => {
           policyRoot: head,
           toolPrecedence: { pmd: ['project', 'nitpicker'], checkstyle: ['project'] },
         },
-        { directory, checkstyleBase },
+        { directory },
       ),
     ).toEqual([
       `-Pnitpicker.pmd.nitpickerRuleset=${path.join(directory, 'pmd-nitpicker.xml')}`,
@@ -67,9 +54,8 @@ describe('the Gradle properties of the project tool configs', () => {
       `-Pnitpicker.pmd.testRules=${path.join(directory, 'pmd-test-rules.xml')}`,
       `-Pnitpicker.pmd.mainRules=${path.join(directory, 'pmd-main-rules.xml')}`,
       `-Pnitpicker.checkstyle.projectConfig=${path.join(head, 'config/checkstyle/checkstyle.xml')}`,
-      `-Pnitpicker.checkstyle.mergedConfig=${path.join(directory, 'checkstyle-merged.xml')}`,
+      '-Pnitpicker.checkstyle.projectWins=true',
     ]);
-    expect(readFileSync(path.join(directory, 'checkstyle-merged.xml'), 'utf8')).toBe(MERGED(140));
     expect(readFileSync(path.join(directory, 'pmd-project.xml'), 'utf8')).toBe(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -139,10 +125,9 @@ describe('the Gradle properties of the project tool configs', () => {
     ]);
   });
 
-  it('merges with nitpicker first when the policy lists nitpicker before the project', () => {
+  it('lets nitpicker win when the policy lists nitpicker before the project', () => {
     const head = projectWith({
       'config/checkstyle/checkstyle.xml': CHECKSTYLE,
-      'nitpicker-checkstyle.xml': NITPICKER_CHECKSTYLE,
     });
     const directory = path.join(head, 'layers');
 
@@ -150,13 +135,24 @@ describe('the Gradle properties of the project tool configs', () => {
       toolConfigProperties(
         '/base',
         { policyRoot: head, toolPrecedence: { checkstyle: ['nitpicker', 'project'] } },
-        { directory, checkstyleBase: path.join(head, 'nitpicker-checkstyle.xml') },
+        { directory },
       ),
     ).toEqual([
       `-Pnitpicker.checkstyle.projectConfig=${path.join(head, 'config/checkstyle/checkstyle.xml')}`,
-      `-Pnitpicker.checkstyle.mergedConfig=${path.join(directory, 'checkstyle-merged.xml')}`,
+      '-Pnitpicker.checkstyle.projectWins=false',
     ]);
-    expect(readFileSync(path.join(directory, 'checkstyle-merged.xml'), 'utf8')).toBe(MERGED(100));
+  });
+
+  it('fails before the build for a project Checkstyle config without a Checker root', () => {
+    const head = projectWith({ 'config/checkstyle/checkstyle.xml': '<module name="TreeWalker"/>' });
+
+    expect(() =>
+      toolConfigProperties(
+        head,
+        { toolPrecedence: { checkstyle: ['project'] } },
+        { directory: path.join(head, 'layers') },
+      ),
+    ).toThrow('The Checkstyle config must have a Checker module at its root, not TreeWalker');
   });
 
   it("hands Gradle the SpotBugs settings layered from the head build's declarations", () => {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { QUERY_TEXT_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { sourceRunners } from '../test-support/source-runners.mts';
-import { findMalformedQueries } from './query-text.mts';
 
 const { java, kotlin } = sourceRunners({
-  find: findMalformedQueries,
-  pick: ({ kind }) => kind,
+  rule: QUERY_TEXT_RULE,
+  pick: (data) => data['name'],
   java: {
     file: 'Mapper.java',
     wrap: (body) => `class Mapper {\n  String build(String group) {\n${body}\n  }\n}\n`,

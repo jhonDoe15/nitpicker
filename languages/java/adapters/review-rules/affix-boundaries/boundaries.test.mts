@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseSource } from '../max-value-sums/source/source-file.mts';
+import { AFFIX_BOUNDARY_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { sourceRunners } from '../test-support/source-runners.mts';
-import { textOf } from '../token-calls/calls.mts';
 import { affixBoundaryRule } from './affix-boundaries.mts';
-import { findAffixChecks } from './affix-calls.mts';
-import { initializerOf } from './boundaries.mts';
 
 const { java } = sourceRunners({
-  find: findAffixChecks,
-  pick: ({ kind }) => kind,
+  rule: AFFIX_BOUNDARY_RULE,
+  pick: (data) => data['kind'],
   java: {
     file: 'Files.java',
     wrap: (body) =>
@@ -64,18 +61,9 @@ describe('a second call in the same condition', () => {
   });
 });
 
-describe('the start of an initializer', () => {
-  it('runs to the end of a file that does not close the statement', () => {
-    const source = parseSource('String root = base + "/"', { file: 'A.java', kotlin: false });
-    const range = initializerOf(source, 'root');
-    expect(range === undefined ? '' : textOf(source, range)).toBe('base+"/"');
-  });
-});
-
 describe('the advice for each kind of boundary', () => {
   it('names the whole-segment, host and origin forms', () => {
-    const advice = (kind: string, kotlin: boolean) =>
-      affixBoundaryRule.message({ line: 1, symbol: 'startsWith', key: 'k', kind }, kotlin);
+    const advice = (kind: string, kotlin: boolean) => affixBoundaryRule.message({ kind }, kotlin);
     expect(advice('prefix', false)).toBe(
       'A text prefix check also accepts siblings that only share the text (`/foo` matches ' +
         '`/foobar`). Compare whole segments: `x.equals(base) || x.startsWith(base + "/")`, or ' +

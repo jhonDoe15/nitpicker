@@ -1,6 +1,7 @@
 //! What holds the largest number across the project: the variables, fields, parameters and methods it reaches.
 use super::values::{Place, accessor_name, value_kind};
-use crate::java::review::source::{At, Frame, Source, Span, angle_step};
+use crate::java::members::angle_step;
+use crate::java::review::source::{At, Frame, Source, Span};
 use rustc_hash::FxHashMap;
 
 /// How often what one pass found is carried on through the project.

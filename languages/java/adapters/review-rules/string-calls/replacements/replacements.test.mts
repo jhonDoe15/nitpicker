@@ -1,9 +1,7 @@
 import { EXPANDING_REPLACEMENT_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { ruleLineRunners } from '../../test-support/scratch-scanner.mts';
-import { parseSource } from '../../max-value-sums/source/source-file.mts';
 import { readStringCallFindings } from '../string-calls.mts';
-import { findExpandingReplacements } from './replacements.mts';
 
 const { java, kotlin } = ruleLineRunners({
   prefix: 'nitpicker-jvm-replacement-',
@@ -139,13 +137,5 @@ describe('which calls expand their replacement', () => {
       kotlin('fun f(items: MutableList<String>, r: String) {\n  items.replaceAll { r }\n}'),
     ).toEqual([]);
     expect(kotlin('fun f(s: String, r: String) {\n  s.replaceAll("a", r)\n}')).toEqual([]);
-  });
-});
-
-describe('a source cut off inside a call', () => {
-  it('has no replacement to judge', () => {
-    const cut = parseSource('text.replaceAll(', { file: 'Fill.java', kotlin: false });
-
-    expect(findExpandingReplacements(cut)).toEqual([]);
   });
 });

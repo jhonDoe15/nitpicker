@@ -1,17 +1,24 @@
 # What FindSecBugs 1.14.0 makes of the results of JDK and servlet methods, measured by lab runs.
 # owner, method, erased parameter types, result (safe, tainted, or what it comes from: this, argN), flags:
-# mutates (a local the call is made on takes the result), spoils (mutable arguments become unknown), xss and crlf
-# (the result is encoded so that XSS or response splitting sinks do not report it; see mod.rs).
+# mutates (a local the call is made on takes the result), spoils (mutable arguments become unknown),
+# spoils-new (only a mutable argument that `new` made, and no call has added to since, becomes unknown), xss and crlf
+# (the result is encoded so that XSS or response splitting sinks do not report it; see mod.rs), url (the result is
+# encoded so that a request URL built from it is no parameter pollution), and exact (only for a
+# value whose static type is the class itself).
 # The rows of encoding libraries (OWASP Encoder, ESAPI, Commons Lang and Text, Spring, Guava) were measured by lab runs
 # that hand a tainted value to each public String method of theirs and read what an SQL, an XSS and a header sink
 # report; methods all three report as unknown have no row.
 # The Anorm and Scala rows were measured by lab runs on Anorm 2.5 and 2.7 and Scala 2.12 and 2.13 that hand a constant,
 # an unknown and a tainted query through them to an Anorm or Slick sink (List$.apply, Option and the other query
 # builders give unknown values).
+# The rows of the public classes of java.base and java.sql after the servlet and library ones were measured by lab
+# runs that hand each public method and constructor a safe, an unknown and a tainted value at every position and read what a log
+# call reports for the result, the receiver and each argument afterwards. A flag argN=argM says that argument N takes in
+# argument M. A method that SpotBugs treats as unlisted has a row only where a supertype has another one.
 # Methods not listed return unknown values and make mutable arguments unknown.
 java.lang.String	toString		this	
 java.lang.String	valueOf	long	safe	
-java.lang.String	valueOf	java.lang.Object	arg0	spoils
+java.lang.String	valueOf	java.lang.Object	arg0	spoils-new
 java.lang.String	valueOf	float	safe	
 java.lang.String	valueOf	double	safe	
 java.lang.String	valueOf	char	arg0	
@@ -48,7 +55,7 @@ java.lang.StringBuilder	append	java.lang.CharSequence	this+arg0	mutates
 java.lang.StringBuilder	append	java.lang.CharSequence,int,int	this+arg0	mutates
 java.lang.StringBuilder	append	java.lang.String	this+arg0	mutates
 java.lang.StringBuilder	append	java.lang.Object	this+arg0	mutates
-java.lang.StringBuilder	append	char	this+arg0	mutates
+java.lang.StringBuilder	append	char	this+arg0	
 java.lang.StringBuilder	append	int	this	mutates
 java.lang.StringBuilder	append	long	this	mutates
 java.lang.StringBuilder	append	float	this	mutates
@@ -80,7 +87,7 @@ java.lang.StringBuffer	append	int	this	mutates
 java.lang.StringBuffer	append	long	this	mutates
 java.lang.StringBuffer	append	float	this	mutates
 java.lang.StringBuffer	append	boolean	this	mutates
-java.lang.StringBuffer	append	char	this+arg0	mutates
+java.lang.StringBuffer	append	char	this+arg0	
 java.lang.StringBuffer	append	double	this	mutates
 java.lang.StringBuffer	append	java.lang.String	this+arg0	mutates
 java.lang.StringBuffer	append	java.lang.StringBuffer	this+arg0	mutates
@@ -112,14 +119,14 @@ java.lang.Integer	toString	int	safe
 java.lang.Integer	toString		safe	
 java.lang.Integer	toString	int,int	safe	
 java.lang.Integer	toHexString	int	safe	
-java.lang.Integer	resolveConstantDesc	java.lang.invoke.MethodHandles.Lookup	safe	
+java.lang.Integer	resolveConstantDesc	java.lang.invoke.MethodHandles.Lookup	safe	spoils
 java.lang.Integer	toOctalString	int	safe	
 java.lang.Integer	toBinaryString	int	safe	
 java.lang.Long	toString	long	safe	
 java.lang.Long	toString	long,int	safe	
 java.lang.Long	toString		safe	
 java.lang.Long	toHexString	long	safe	
-java.lang.Long	resolveConstantDesc	java.lang.invoke.MethodHandles.Lookup	safe	
+java.lang.Long	resolveConstantDesc	java.lang.invoke.MethodHandles.Lookup	safe	spoils
 java.lang.Long	toOctalString	long	safe	
 java.lang.Long	toBinaryString	long	safe	
 java.lang.Boolean	toString		safe	
@@ -127,10 +134,10 @@ java.lang.Character	getName	int	arg0
 java.lang.Character	toString	char	arg0	
 java.lang.Double	toString	double	safe	
 java.lang.Double	toString		safe	
-java.lang.Double	resolveConstantDesc	java.lang.invoke.MethodHandles.Lookup	safe	
+java.lang.Double	resolveConstantDesc	java.lang.invoke.MethodHandles.Lookup	safe	spoils
 java.util.Arrays	toString	java.lang.Object[]	arg0	
 java.lang.Enum	name		safe	
-java.lang.Enum	toString		safe	
+java.lang.Enum	toString		safe	exact
 java.lang.Class	getName		safe	
 java.lang.Class	toString		safe	
 java.lang.Class	getSimpleName		safe	
@@ -143,8 +150,8 @@ java.lang.System	lineSeparator		safe
 java.lang.System	setProperty	java.lang.String,java.lang.String	safe	
 java.lang.System	getenv	java.lang.String	arg0	
 java.lang.System	clearProperty	java.lang.String	safe	
-java.net.URLEncoder	encode	java.lang.String	arg0	xss,crlf
-java.net.URLEncoder	encode	java.lang.String,java.lang.String	arg0	xss,crlf
+java.net.URLEncoder	encode	java.lang.String	arg0	xss,crlf,url
+java.net.URLEncoder	encode	java.lang.String,java.lang.String	arg0	xss,crlf,url
 java.net.URLDecoder	decode	java.lang.String	arg0	
 java.net.URLDecoder	decode	java.lang.String,java.lang.String	arg0	
 java.lang.Object	toString		this	
@@ -157,7 +164,7 @@ java.util.Collection	add	java.lang.Object	this+arg0	mutates
 java.util.Collection	addAll	java.util.Collection	this+arg0	mutates
 java.util.Map	put	java.lang.Object,java.lang.Object	this+arg0+arg1	mutates
 java.util.Map	get	java.lang.Object	this	
-java.util.Collections	sort	java.util.List	safe	
+java.util.Collections	sort	java.util.List	unknown	spoils-new
 java.util.Arrays	asList	java.lang.Object[]	arg0	
 java.util.ArrayList	<init>		safe	
 java.util.ArrayList	<init>	java.util.Collection	arg0	
@@ -180,7 +187,7 @@ javax.servlet.http.HttpServletRequest	getServletPath		tainted
 javax.servlet.http.HttpServletRequest	getRemoteUser		tainted	
 javax.servlet.http.HttpServletRequest	getContextPath		safe	
 javax.servlet.http.Cookie	getValue		this	
-java.io.BufferedReader	readLine		this	
+java.io.BufferedReader	readLine		tainted	
 org.apache.commons.io.FilenameUtils	getName	java.lang.String	safe	
 java.lang.ClassLoader	getResource	java.lang.String	safe	
 java.lang.ClassLoader	getSystemResource	java.lang.String	safe	
@@ -205,7 +212,7 @@ org.owasp.encoder.Encode	forHtmlUnquotedAttribute	java.lang.String	arg0	xss
 org.owasp.encoder.Encode	forCssString	java.lang.String	arg0	xss
 org.owasp.encoder.Encode	forCssUrl	java.lang.String	arg0	xss
 org.owasp.encoder.Encode	forUri	java.lang.String	arg0	xss,crlf
-org.owasp.encoder.Encode	forUriComponent	java.lang.String	arg0	xss,crlf
+org.owasp.encoder.Encode	forUriComponent	java.lang.String	arg0	xss,crlf,url
 org.owasp.encoder.Encode	forXml	java.lang.String	arg0	xss
 org.owasp.encoder.Encode	forXmlContent	java.lang.String	arg0	xss
 org.owasp.encoder.Encode	forXmlAttribute	java.lang.String	arg0	xss
@@ -231,7 +238,7 @@ org.owasp.esapi.Encoder	encodeForDN	java.lang.String	arg0
 org.owasp.esapi.Encoder	encodeForXPath	java.lang.String	arg0	xss
 org.owasp.esapi.Encoder	encodeForXML	java.lang.String	arg0	xss
 org.owasp.esapi.Encoder	encodeForXMLAttribute	java.lang.String	arg0	xss
-org.owasp.esapi.Encoder	encodeForURL	java.lang.String	arg0	xss,crlf
+org.owasp.esapi.Encoder	encodeForURL	java.lang.String	arg0	xss,crlf,url
 org.owasp.esapi.Encoder	decodeFromURL	java.lang.String	arg0	
 org.apache.commons.lang.StringEscapeUtils	escapeJava	java.lang.String	arg0	xss
 org.apache.commons.lang.StringEscapeUtils	escapeJavaScript	java.lang.String	arg0	xss
@@ -272,8 +279,1043 @@ org.springframework.web.util.HtmlUtils	htmlEscapeHex	java.lang.String	arg0	xss
 org.springframework.web.util.HtmlUtils	htmlEscapeHex	java.lang.String,java.lang.String	arg0	xss
 org.springframework.web.util.HtmlUtils	htmlUnescape	java.lang.String	arg0	
 org.springframework.web.util.JavaScriptUtils	javaScriptEscape	java.lang.String	arg0	xss
-com.google.common.escape.Escaper	escape	java.lang.String	arg0	xss,crlf
+com.google.common.escape.Escaper	escape	java.lang.String	arg0	xss,crlf,url
 anorm.package$	SQL	java.lang.String	arg0	
 anorm.package$	sqlToSimple	anorm.SqlQuery	arg0	
 scala.collection.Seq$	apply	scala.collection.Seq	arg0	
 scala.Predef$	wrapRefArray	java.lang.Object[]	arg0	
+java.io.ByteArrayInputStream	<init>	byte[]	arg0	
+java.io.Console	readLine		tainted	
+java.io.Console	readLine	java.lang.String,java.lang.Object[]	tainted	
+java.io.DataInputStream	readLine		tainted	
+java.io.DataInputStream	readUTF		tainted	
+java.io.DataInputStream	readUTF	java.io.DataInput	tainted	
+java.io.File	createTempFile	java.lang.String,java.lang.String	arg0+arg1	
+java.io.File	createTempFile	java.lang.String,java.lang.String,java.io.File	arg0+arg1+arg2	
+java.io.File	getCanonicalPath		this	
+java.io.FileInputStream	<init>	java.lang.String	arg0	
+java.io.PrintStream	append	char	unknown	
+java.io.PrintStream	append	java.lang.CharSequence	unknown	spoils
+java.io.PrintStream	append	java.lang.CharSequence,int,int	unknown	spoils
+java.io.Writer	append	char	unknown	
+java.io.Writer	append	java.lang.CharSequence	unknown	spoils
+java.io.Writer	append	java.lang.CharSequence,int,int	unknown	spoils
+java.lang.Appendable	append	char	this	
+java.lang.Appendable	append	java.lang.CharSequence	this+arg0	mutates
+java.lang.Appendable	append	java.lang.CharSequence,int,int	this+arg0	mutates
+java.lang.Boolean	<init>	boolean	safe	
+java.lang.Boolean	<init>	java.lang.String	safe	
+java.lang.Boolean	valueOf	boolean	safe	
+java.lang.Boolean	valueOf	java.lang.String	safe	
+java.lang.Byte	<init>	byte	safe	
+java.lang.Byte	<init>	java.lang.String	safe	
+java.lang.Byte	decode	java.lang.String	safe	
+java.lang.Byte	toString		safe	
+java.lang.Byte	toString	byte	safe	
+java.lang.Byte	valueOf	byte	safe	
+java.lang.Byte	valueOf	java.lang.String	safe	
+java.lang.Byte	valueOf	java.lang.String,int	safe	
+java.lang.Class	getResourceAsStream	java.lang.String	arg0	mutates
+java.lang.ClassLoader	getResources	java.lang.String	safe	
+java.lang.ClassLoader	getSystemResources	java.lang.String	safe	
+java.lang.Double	<init>	double	safe	
+java.lang.Double	<init>	java.lang.String	safe	
+java.lang.Double	valueOf	double	safe	
+java.lang.Double	valueOf	java.lang.String	safe	
+java.lang.Float	<init>	double	safe	
+java.lang.Float	<init>	float	safe	
+java.lang.Float	<init>	java.lang.String	safe	
+java.lang.Float	resolveConstantDesc	java.lang.invoke.MethodHandles.Lookup	safe	spoils
+java.lang.Float	toHexString	float	safe	
+java.lang.Float	toString		safe	
+java.lang.Float	toString	float	safe	
+java.lang.Float	valueOf	float	safe	
+java.lang.Float	valueOf	java.lang.String	safe	
+java.lang.Integer	<init>	int	safe	
+java.lang.Integer	<init>	java.lang.String	safe	
+java.lang.Integer	decode	java.lang.String	safe	
+java.lang.Integer	getInteger	java.lang.String	safe	
+java.lang.Integer	getInteger	java.lang.String,int	safe	
+java.lang.Integer	getInteger	java.lang.String,java.lang.Integer	safe	
+java.lang.Integer	valueOf	int	safe	
+java.lang.Integer	valueOf	java.lang.String	safe	
+java.lang.Integer	valueOf	java.lang.String,int	safe	
+java.lang.Iterable	forEach	java.util.function.Consumer	this+arg0	mutates
+java.lang.Iterable	iterator		this	
+java.lang.Long	<init>	java.lang.String	safe	
+java.lang.Long	<init>	long	safe	
+java.lang.Long	decode	java.lang.String	safe	
+java.lang.Long	getLong	java.lang.String	safe	
+java.lang.Long	getLong	java.lang.String,java.lang.Long	safe	
+java.lang.Long	getLong	java.lang.String,long	safe	
+java.lang.Long	valueOf	java.lang.String	safe	
+java.lang.Long	valueOf	java.lang.String,int	safe	
+java.lang.Long	valueOf	long	safe	
+java.lang.Object	equals	java.lang.Object	unknown	
+java.lang.Package	getName		safe	
+java.lang.Package	toString		safe	
+java.lang.Short	<init>	java.lang.String	safe	
+java.lang.Short	<init>	short	safe	
+java.lang.Short	decode	java.lang.String	safe	
+java.lang.Short	toString		safe	
+java.lang.Short	toString	short	safe	
+java.lang.Short	valueOf	java.lang.String	safe	
+java.lang.Short	valueOf	java.lang.String,int	safe	
+java.lang.Short	valueOf	short	safe	
+java.lang.String	getBytes		this	
+java.lang.String	valueOf	char[]	arg0	
+java.lang.System	getenv		safe	
+java.lang.management.MemoryType	toString		this	
+java.lang.reflect.Constructor	toString		safe	
+java.lang.reflect.Executable	toGenericString		safe	
+java.lang.reflect.Field	toGenericString		safe	
+java.lang.reflect.Field	toString		safe	
+java.lang.reflect.Member	getName		safe	
+java.lang.reflect.Method	toString		safe	
+java.lang.reflect.Type	getTypeName		safe	
+java.math.BigDecimal	<init>	char[]	safe	spoils
+java.math.BigDecimal	<init>	char[],int,int	safe	spoils
+java.math.BigDecimal	<init>	char[],int,int,java.math.MathContext	safe	spoils
+java.math.BigDecimal	<init>	char[],java.math.MathContext	safe	spoils
+java.math.BigDecimal	<init>	double	safe	
+java.math.BigDecimal	<init>	double,java.math.MathContext	safe	spoils
+java.math.BigDecimal	<init>	int	safe	
+java.math.BigDecimal	<init>	int,java.math.MathContext	safe	spoils
+java.math.BigDecimal	<init>	java.lang.String	safe	
+java.math.BigDecimal	<init>	java.lang.String,java.math.MathContext	safe	spoils
+java.math.BigDecimal	<init>	java.math.BigInteger	safe	
+java.math.BigDecimal	<init>	java.math.BigInteger,int	safe	
+java.math.BigDecimal	<init>	java.math.BigInteger,int,java.math.MathContext	safe	spoils
+java.math.BigDecimal	<init>	java.math.BigInteger,java.math.MathContext	safe	spoils
+java.math.BigDecimal	<init>	long	safe	
+java.math.BigDecimal	<init>	long,java.math.MathContext	safe	spoils
+java.math.BigDecimal	abs		safe	
+java.math.BigDecimal	abs	java.math.MathContext	safe	spoils
+java.math.BigDecimal	add	java.math.BigDecimal	safe	
+java.math.BigDecimal	add	java.math.BigDecimal,java.math.MathContext	safe	spoils
+java.math.BigDecimal	divide	java.math.BigDecimal	safe	
+java.math.BigDecimal	divide	java.math.BigDecimal,int	safe	
+java.math.BigDecimal	divide	java.math.BigDecimal,int,int	safe	
+java.math.BigDecimal	divide	java.math.BigDecimal,int,java.math.RoundingMode	safe	spoils
+java.math.BigDecimal	divide	java.math.BigDecimal,java.math.MathContext	safe	spoils
+java.math.BigDecimal	divide	java.math.BigDecimal,java.math.RoundingMode	safe	spoils
+java.math.BigDecimal	divideToIntegralValue	java.math.BigDecimal	safe	
+java.math.BigDecimal	divideToIntegralValue	java.math.BigDecimal,java.math.MathContext	safe	spoils
+java.math.BigDecimal	max	java.math.BigDecimal	safe	
+java.math.BigDecimal	min	java.math.BigDecimal	safe	
+java.math.BigDecimal	movePointLeft	int	safe	
+java.math.BigDecimal	movePointRight	int	safe	
+java.math.BigDecimal	multiply	java.math.BigDecimal	safe	
+java.math.BigDecimal	multiply	java.math.BigDecimal,java.math.MathContext	safe	spoils
+java.math.BigDecimal	negate		safe	
+java.math.BigDecimal	negate	java.math.MathContext	safe	spoils
+java.math.BigDecimal	plus		safe	
+java.math.BigDecimal	plus	java.math.MathContext	safe	spoils
+java.math.BigDecimal	pow	int	safe	
+java.math.BigDecimal	pow	int,java.math.MathContext	safe	spoils
+java.math.BigDecimal	remainder	java.math.BigDecimal	safe	
+java.math.BigDecimal	remainder	java.math.BigDecimal,java.math.MathContext	safe	spoils
+java.math.BigDecimal	round	java.math.MathContext	safe	spoils
+java.math.BigDecimal	scaleByPowerOfTen	int	safe	
+java.math.BigDecimal	setScale	int	safe	
+java.math.BigDecimal	setScale	int,int	safe	
+java.math.BigDecimal	setScale	int,java.math.RoundingMode	safe	spoils
+java.math.BigDecimal	sqrt	java.math.MathContext	safe	spoils
+java.math.BigDecimal	stripTrailingZeros		safe	
+java.math.BigDecimal	subtract	java.math.BigDecimal	safe	
+java.math.BigDecimal	subtract	java.math.BigDecimal,java.math.MathContext	safe	spoils
+java.math.BigDecimal	toBigInteger		safe	
+java.math.BigDecimal	toBigIntegerExact		safe	
+java.math.BigDecimal	toEngineeringString		safe	
+java.math.BigDecimal	toPlainString		safe	
+java.math.BigDecimal	toString		safe	
+java.math.BigDecimal	ulp		safe	
+java.math.BigDecimal	unscaledValue		safe	
+java.math.BigDecimal	valueOf	double	safe	
+java.math.BigDecimal	valueOf	long	safe	
+java.math.BigDecimal	valueOf	long,int	safe	
+java.math.BigInteger	<init>	byte[]	safe	spoils
+java.math.BigInteger	<init>	byte[],int,int	safe	spoils
+java.math.BigInteger	<init>	int,byte[]	safe	spoils
+java.math.BigInteger	<init>	int,byte[],int,int	safe	spoils
+java.math.BigInteger	<init>	int,int,java.util.Random	safe	spoils
+java.math.BigInteger	<init>	int,java.util.Random	safe	spoils
+java.math.BigInteger	<init>	java.lang.String	safe	
+java.math.BigInteger	<init>	java.lang.String,int	safe	
+java.math.BigInteger	abs		safe	
+java.math.BigInteger	add	java.math.BigInteger	safe	
+java.math.BigInteger	and	java.math.BigInteger	safe	
+java.math.BigInteger	andNot	java.math.BigInteger	safe	
+java.math.BigInteger	clearBit	int	safe	
+java.math.BigInteger	divide	java.math.BigInteger	safe	
+java.math.BigInteger	flipBit	int	safe	
+java.math.BigInteger	gcd	java.math.BigInteger	safe	
+java.math.BigInteger	max	java.math.BigInteger	safe	
+java.math.BigInteger	min	java.math.BigInteger	safe	
+java.math.BigInteger	mod	java.math.BigInteger	safe	
+java.math.BigInteger	modInverse	java.math.BigInteger	safe	
+java.math.BigInteger	modPow	java.math.BigInteger,java.math.BigInteger	safe	
+java.math.BigInteger	multiply	java.math.BigInteger	safe	
+java.math.BigInteger	negate		safe	
+java.math.BigInteger	nextProbablePrime		safe	
+java.math.BigInteger	not		safe	
+java.math.BigInteger	or	java.math.BigInteger	safe	
+java.math.BigInteger	parallelMultiply	java.math.BigInteger	safe	
+java.math.BigInteger	pow	int	safe	
+java.math.BigInteger	probablePrime	int,java.util.Random	safe	spoils
+java.math.BigInteger	remainder	java.math.BigInteger	safe	
+java.math.BigInteger	setBit	int	safe	
+java.math.BigInteger	shiftLeft	int	safe	
+java.math.BigInteger	shiftRight	int	safe	
+java.math.BigInteger	sqrt		safe	
+java.math.BigInteger	subtract	java.math.BigInteger	safe	
+java.math.BigInteger	toString		this	
+java.math.BigInteger	valueOf	long	safe	
+java.math.BigInteger	xor	java.math.BigInteger	safe	
+java.net.HttpCookie	clone		this	
+java.net.ProxySelector	of	java.net.InetSocketAddress	unknown	
+java.net.URI	<init>	java.lang.String,java.lang.String,java.lang.String	arg0+arg1+arg2	
+java.net.URI	<init>	java.lang.String,java.lang.String,java.lang.String,int,java.lang.String,java.lang.String,java.lang.String	arg0+arg1+arg2+arg4+arg5+arg6	
+java.net.URI	<init>	java.lang.String,java.lang.String,java.lang.String,java.lang.String	arg0+arg1+arg2+arg3	
+java.net.URI	<init>	java.lang.String,java.lang.String,java.lang.String,java.lang.String,java.lang.String	arg0+arg1+arg2+arg3+arg4	
+java.net.URI	getAuthority		this	
+java.net.URI	getFragment		this	
+java.net.URI	getHost		this	
+java.net.URI	getPath		this	
+java.net.URI	getQuery		this	
+java.net.URI	getRawAuthority		this	
+java.net.URI	getRawFragment		this	
+java.net.URI	getRawPath		this	
+java.net.URI	getRawQuery		this	
+java.net.URI	getRawSchemeSpecificPart		this	
+java.net.URI	getRawUserInfo		this	
+java.net.URI	getScheme		this	
+java.net.URI	getSchemeSpecificPart		this	
+java.net.URI	getUserInfo		this	
+java.net.URI	normalize		this	
+java.net.URI	parseServerAuthority		this	
+java.net.URI	relativize	java.net.URI	this+arg0	
+java.net.URI	resolve	java.lang.String	this+arg0	
+java.net.URI	resolve	java.net.URI	this+arg0	
+java.net.URI	toASCIIString		this	
+java.net.URL	getAuthority		this	
+java.net.URL	getContent		tainted	
+java.net.URL	getContent	java.lang.Class[]	tainted	
+java.net.URL	getHost		this	
+java.net.URL	getProtocol		this	
+java.net.URL	getQuery		this	
+java.net.URL	getRef		this	
+java.net.URL	getUserInfo		this	
+java.net.URL	toExternalForm		this	
+java.nio.file.FileSystem	getSeparator		safe	
+java.nio.file.attribute.FileTime	toInstant		safe	
+java.security.DrbgParameters.Capability	toString		this	
+java.security.KeyStore	getCreationDate	java.lang.String	safe	
+java.security.KeyStoreSpi	engineGetCreationDate	java.lang.String	safe	
+java.security.MessageDigest	digest	byte[]	safe	
+java.security.MessageDigestSpi	clone		this	
+java.security.SignatureSpi	clone		this	
+java.security.Timestamp	getTimestamp		safe	
+java.sql.CallableStatement	getBigDecimal	int	safe	
+java.sql.CallableStatement	getBigDecimal	int,int	safe	
+java.sql.CallableStatement	getBigDecimal	java.lang.String	safe	
+java.sql.CallableStatement	getTime	int	safe	
+java.sql.CallableStatement	getTime	int,java.util.Calendar	safe	spoils
+java.sql.CallableStatement	getTime	java.lang.String	safe	
+java.sql.CallableStatement	getTime	java.lang.String,java.util.Calendar	safe	spoils
+java.sql.Date	toLocalDate		safe	
+java.sql.Date	toString		this	
+java.sql.ResultSet	getBigDecimal	int	safe	
+java.sql.ResultSet	getBigDecimal	int,int	safe	
+java.sql.ResultSet	getBigDecimal	java.lang.String	safe	
+java.sql.ResultSet	getBigDecimal	java.lang.String,int	safe	
+java.sql.ResultSet	getNString	int	tainted	
+java.sql.ResultSet	getNString	java.lang.String	tainted	
+java.sql.ResultSet	getString	int	tainted	
+java.sql.ResultSet	getString	java.lang.String	tainted	
+java.sql.ResultSet	getTime	int	safe	
+java.sql.ResultSet	getTime	int,java.util.Calendar	safe	spoils
+java.sql.ResultSet	getTime	java.lang.String	safe	
+java.sql.ResultSet	getTime	java.lang.String,java.util.Calendar	safe	spoils
+java.sql.SQLInput	readBigDecimal		safe	
+java.sql.SQLInput	readTime		safe	
+java.sql.SQLType	getVendorTypeNumber		safe	
+java.sql.Time	<init>	int,int,int	safe	
+java.sql.Time	<init>	long	safe	
+java.sql.Time	toLocalTime		safe	
+java.sql.Time	valueOf	java.lang.String	safe	
+java.sql.Time	valueOf	java.time.LocalTime	safe	
+java.sql.Timestamp	from	java.time.Instant	unknown	
+java.sql.Timestamp	toLocalDateTime		safe	
+java.sql.Timestamp	toString		this	
+java.text.BreakIterator	clone		this	
+java.text.CharacterIterator	clone		this	
+java.text.ChoiceFormat	<init>	double[],java.lang.String[]	safe	spoils
+java.text.ChoiceFormat	<init>	java.lang.String	safe	
+java.text.Collator	clone		this	
+java.text.CompactNumberFormat	clone		unknown	
+java.text.DateFormat	getDateInstance		safe	
+java.text.DateFormat	getDateInstance	int	safe	
+java.text.DateFormat	getDateInstance	int,java.util.Locale	safe	
+java.text.DateFormat	getDateTimeInstance		safe	
+java.text.DateFormat	getDateTimeInstance	int,int	safe	
+java.text.DateFormat	getDateTimeInstance	int,int,java.util.Locale	safe	
+java.text.DateFormat	getInstance		safe	
+java.text.DateFormat	getNumberFormat		safe	
+java.text.DateFormat	getTimeInstance		safe	
+java.text.DateFormat	getTimeInstance	int	safe	
+java.text.DateFormat	getTimeInstance	int,java.util.Locale	safe	
+java.text.DateFormat	parse	java.lang.String	safe	
+java.text.DateFormat	parse	java.lang.String,java.text.ParsePosition	safe	spoils
+java.text.DateFormat	setNumberFormat	java.text.NumberFormat	unknown	
+java.text.DateFormatSymbols	clone		this	
+java.text.DecimalFormat	<init>		safe	
+java.text.DecimalFormat	<init>	java.lang.String	safe	
+java.text.DecimalFormat	<init>	java.lang.String,java.text.DecimalFormatSymbols	safe	spoils
+java.text.DecimalFormatSymbols	clone		this	
+java.text.Format	clone		this	
+java.text.MessageFormat	<init>	java.lang.String	safe	
+java.text.MessageFormat	<init>	java.lang.String,java.util.Locale	safe	
+java.text.MessageFormat	format	java.lang.String,java.lang.Object[]	arg0+arg1	
+java.text.MessageFormat	setFormat	int,java.text.Format	unknown	
+java.text.MessageFormat	setFormatByArgumentIndex	int,java.text.Format	unknown	
+java.text.NumberFormat	getCompactNumberInstance		safe	
+java.text.NumberFormat	getCompactNumberInstance	java.util.Locale,java.text.NumberFormat.Style	safe	spoils
+java.text.NumberFormat	getCurrencyInstance		safe	
+java.text.NumberFormat	getCurrencyInstance	java.util.Locale	safe	
+java.text.NumberFormat	getInstance		safe	
+java.text.NumberFormat	getInstance	java.util.Locale	safe	
+java.text.NumberFormat	getIntegerInstance		safe	
+java.text.NumberFormat	getIntegerInstance	java.util.Locale	safe	
+java.text.NumberFormat	getNumberInstance		safe	
+java.text.NumberFormat	getNumberInstance	java.util.Locale	safe	
+java.text.NumberFormat	getPercentInstance		safe	
+java.text.NumberFormat	getPercentInstance	java.util.Locale	safe	
+java.text.SimpleDateFormat	<init>		safe	
+java.text.SimpleDateFormat	<init>	java.lang.String	safe	
+java.text.SimpleDateFormat	<init>	java.lang.String,java.text.DateFormatSymbols	safe	spoils
+java.text.SimpleDateFormat	<init>	java.lang.String,java.util.Locale	safe	
+java.text.SimpleDateFormat	get2DigitYearStart		safe	
+java.time.Duration	abs		safe	
+java.time.Duration	between	java.time.temporal.Temporal,java.time.temporal.Temporal	safe	spoils
+java.time.Duration	dividedBy	long	safe	
+java.time.Duration	from	java.time.temporal.TemporalAmount	safe	spoils
+java.time.Duration	minus	java.time.Duration	safe	
+java.time.Duration	minus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.Duration	minusDays	long	safe	
+java.time.Duration	minusHours	long	safe	
+java.time.Duration	minusMillis	long	safe	
+java.time.Duration	minusMinutes	long	safe	
+java.time.Duration	minusNanos	long	safe	
+java.time.Duration	minusSeconds	long	safe	
+java.time.Duration	multipliedBy	long	safe	
+java.time.Duration	negated		safe	
+java.time.Duration	of	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.Duration	ofDays	long	safe	
+java.time.Duration	ofHours	long	safe	
+java.time.Duration	ofMillis	long	safe	
+java.time.Duration	ofMinutes	long	safe	
+java.time.Duration	ofNanos	long	safe	
+java.time.Duration	ofSeconds	long	safe	
+java.time.Duration	ofSeconds	long,long	safe	
+java.time.Duration	parse	java.lang.CharSequence	safe	spoils
+java.time.Duration	plus	java.time.Duration	safe	
+java.time.Duration	plus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.Duration	plusDays	long	safe	
+java.time.Duration	plusHours	long	safe	
+java.time.Duration	plusMillis	long	safe	
+java.time.Duration	plusMinutes	long	safe	
+java.time.Duration	plusNanos	long	safe	
+java.time.Duration	plusSeconds	long	safe	
+java.time.Duration	toString		this	
+java.time.Duration	truncatedTo	java.time.temporal.TemporalUnit	safe	spoils
+java.time.Duration	withNanos	int	safe	
+java.time.Duration	withSeconds	long	safe	
+java.time.Instant	atOffset	java.time.ZoneOffset	safe	
+java.time.Instant	atZone	java.time.ZoneId	safe	spoils
+java.time.Instant	from	java.time.temporal.TemporalAccessor	safe	spoils
+java.time.Instant	minus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.Instant	minus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.Instant	minusMillis	long	safe	
+java.time.Instant	minusNanos	long	safe	
+java.time.Instant	minusSeconds	long	safe	
+java.time.Instant	now		safe	
+java.time.Instant	now	java.time.Clock	safe	spoils
+java.time.Instant	ofEpochMilli	long	safe	
+java.time.Instant	ofEpochSecond	long	safe	
+java.time.Instant	ofEpochSecond	long,long	safe	
+java.time.Instant	parse	java.lang.CharSequence	safe	spoils
+java.time.Instant	plus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.Instant	plus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.Instant	plusMillis	long	safe	
+java.time.Instant	plusNanos	long	safe	
+java.time.Instant	plusSeconds	long	safe	
+java.time.Instant	toString		this	
+java.time.Instant	truncatedTo	java.time.temporal.TemporalUnit	safe	spoils
+java.time.Instant	with	java.time.temporal.TemporalAdjuster	safe	spoils
+java.time.Instant	with	java.time.temporal.TemporalField,long	safe	spoils
+java.time.InstantSource	instant		safe	
+java.time.LocalDate	atStartOfDay		safe	
+java.time.LocalDate	atStartOfDay	java.time.ZoneId	safe	spoils
+java.time.LocalDate	atTime	int,int	safe	
+java.time.LocalDate	atTime	int,int,int	safe	
+java.time.LocalDate	atTime	int,int,int,int	safe	
+java.time.LocalDate	atTime	java.time.LocalTime	safe	
+java.time.LocalDate	atTime	java.time.OffsetTime	safe	
+java.time.LocalDate	datesUntil	java.time.LocalDate,java.time.Period	unknown	
+java.time.LocalDate	from	java.time.temporal.TemporalAccessor	safe	spoils
+java.time.LocalDate	minus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.LocalDate	minus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.LocalDate	minusDays	long	safe	
+java.time.LocalDate	minusMonths	long	safe	
+java.time.LocalDate	minusWeeks	long	safe	
+java.time.LocalDate	minusYears	long	safe	
+java.time.LocalDate	now		safe	
+java.time.LocalDate	now	java.time.Clock	safe	spoils
+java.time.LocalDate	now	java.time.ZoneId	safe	spoils
+java.time.LocalDate	of	int,int,int	safe	
+java.time.LocalDate	of	int,java.time.Month,int	safe	spoils
+java.time.LocalDate	ofEpochDay	long	safe	
+java.time.LocalDate	ofInstant	java.time.Instant,java.time.ZoneId	safe	spoils
+java.time.LocalDate	ofYearDay	int,int	safe	
+java.time.LocalDate	parse	java.lang.CharSequence	safe	spoils
+java.time.LocalDate	parse	java.lang.CharSequence,java.time.format.DateTimeFormatter	safe	spoils
+java.time.LocalDate	plus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.LocalDate	plus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.LocalDate	plusDays	long	safe	
+java.time.LocalDate	plusMonths	long	safe	
+java.time.LocalDate	plusWeeks	long	safe	
+java.time.LocalDate	plusYears	long	safe	
+java.time.LocalDate	toString		this	
+java.time.LocalDate	until	java.time.chrono.ChronoLocalDate	safe	spoils
+java.time.LocalDate	with	java.time.temporal.TemporalAdjuster	safe	spoils
+java.time.LocalDate	with	java.time.temporal.TemporalField,long	safe	spoils
+java.time.LocalDate	withDayOfMonth	int	safe	
+java.time.LocalDate	withDayOfYear	int	safe	
+java.time.LocalDate	withMonth	int	safe	
+java.time.LocalDate	withYear	int	safe	
+java.time.LocalDateTime	atOffset	java.time.ZoneOffset	safe	
+java.time.LocalDateTime	atZone	java.time.ZoneId	safe	spoils
+java.time.LocalDateTime	from	java.time.temporal.TemporalAccessor	safe	spoils
+java.time.LocalDateTime	minus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.LocalDateTime	minus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.LocalDateTime	minusDays	long	safe	
+java.time.LocalDateTime	minusHours	long	safe	
+java.time.LocalDateTime	minusMinutes	long	safe	
+java.time.LocalDateTime	minusMonths	long	safe	
+java.time.LocalDateTime	minusNanos	long	safe	
+java.time.LocalDateTime	minusSeconds	long	safe	
+java.time.LocalDateTime	minusWeeks	long	safe	
+java.time.LocalDateTime	minusYears	long	safe	
+java.time.LocalDateTime	now		safe	
+java.time.LocalDateTime	now	java.time.Clock	safe	spoils
+java.time.LocalDateTime	now	java.time.ZoneId	safe	spoils
+java.time.LocalDateTime	of	int,int,int,int,int	safe	
+java.time.LocalDateTime	of	int,int,int,int,int,int	safe	
+java.time.LocalDateTime	of	int,int,int,int,int,int,int	safe	
+java.time.LocalDateTime	of	int,java.time.Month,int,int,int	safe	spoils
+java.time.LocalDateTime	of	int,java.time.Month,int,int,int,int	safe	spoils
+java.time.LocalDateTime	of	int,java.time.Month,int,int,int,int,int	safe	spoils
+java.time.LocalDateTime	of	java.time.LocalDate,java.time.LocalTime	safe	
+java.time.LocalDateTime	ofEpochSecond	long,int,java.time.ZoneOffset	safe	
+java.time.LocalDateTime	ofInstant	java.time.Instant,java.time.ZoneId	safe	spoils
+java.time.LocalDateTime	parse	java.lang.CharSequence	safe	spoils
+java.time.LocalDateTime	parse	java.lang.CharSequence,java.time.format.DateTimeFormatter	safe	spoils
+java.time.LocalDateTime	plus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.LocalDateTime	plus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.LocalDateTime	plusDays	long	safe	
+java.time.LocalDateTime	plusHours	long	safe	
+java.time.LocalDateTime	plusMinutes	long	safe	
+java.time.LocalDateTime	plusMonths	long	safe	
+java.time.LocalDateTime	plusNanos	long	safe	
+java.time.LocalDateTime	plusSeconds	long	safe	
+java.time.LocalDateTime	plusWeeks	long	safe	
+java.time.LocalDateTime	plusYears	long	safe	
+java.time.LocalDateTime	toLocalDate		safe	
+java.time.LocalDateTime	toLocalTime		safe	
+java.time.LocalDateTime	toString		this	
+java.time.LocalDateTime	truncatedTo	java.time.temporal.TemporalUnit	safe	spoils
+java.time.LocalDateTime	with	java.time.temporal.TemporalAdjuster	safe	spoils
+java.time.LocalDateTime	with	java.time.temporal.TemporalField,long	safe	spoils
+java.time.LocalDateTime	withDayOfMonth	int	safe	
+java.time.LocalDateTime	withDayOfYear	int	safe	
+java.time.LocalDateTime	withHour	int	safe	
+java.time.LocalDateTime	withMinute	int	safe	
+java.time.LocalDateTime	withMonth	int	safe	
+java.time.LocalDateTime	withNano	int	safe	
+java.time.LocalDateTime	withSecond	int	safe	
+java.time.LocalDateTime	withYear	int	safe	
+java.time.LocalTime	atDate	java.time.LocalDate	safe	
+java.time.LocalTime	atOffset	java.time.ZoneOffset	safe	
+java.time.LocalTime	from	java.time.temporal.TemporalAccessor	safe	spoils
+java.time.LocalTime	minus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.LocalTime	minus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.LocalTime	minusHours	long	safe	
+java.time.LocalTime	minusMinutes	long	safe	
+java.time.LocalTime	minusNanos	long	safe	
+java.time.LocalTime	minusSeconds	long	safe	
+java.time.LocalTime	now		safe	
+java.time.LocalTime	now	java.time.Clock	safe	spoils
+java.time.LocalTime	now	java.time.ZoneId	safe	spoils
+java.time.LocalTime	of	int,int	safe	
+java.time.LocalTime	of	int,int,int	safe	
+java.time.LocalTime	of	int,int,int,int	safe	
+java.time.LocalTime	ofInstant	java.time.Instant,java.time.ZoneId	safe	spoils
+java.time.LocalTime	ofNanoOfDay	long	safe	
+java.time.LocalTime	ofSecondOfDay	long	safe	
+java.time.LocalTime	parse	java.lang.CharSequence	safe	spoils
+java.time.LocalTime	parse	java.lang.CharSequence,java.time.format.DateTimeFormatter	safe	spoils
+java.time.LocalTime	plus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.LocalTime	plus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.LocalTime	plusHours	long	safe	
+java.time.LocalTime	plusMinutes	long	safe	
+java.time.LocalTime	plusNanos	long	safe	
+java.time.LocalTime	plusSeconds	long	safe	
+java.time.LocalTime	toString		this	
+java.time.LocalTime	truncatedTo	java.time.temporal.TemporalUnit	safe	spoils
+java.time.LocalTime	with	java.time.temporal.TemporalAdjuster	safe	spoils
+java.time.LocalTime	with	java.time.temporal.TemporalField,long	safe	spoils
+java.time.LocalTime	withHour	int	safe	
+java.time.LocalTime	withMinute	int	safe	
+java.time.LocalTime	withNano	int	safe	
+java.time.LocalTime	withSecond	int	safe	
+java.time.MonthDay	atYear	int	safe	
+java.time.MonthDay	compareTo	java.time.MonthDay	unknown	
+java.time.MonthDay	from	java.time.temporal.TemporalAccessor	safe	spoils
+java.time.MonthDay	isAfter	java.time.MonthDay	unknown	
+java.time.MonthDay	isBefore	java.time.MonthDay	unknown	
+java.time.MonthDay	now		safe	
+java.time.MonthDay	now	java.time.Clock	safe	spoils
+java.time.MonthDay	now	java.time.ZoneId	safe	spoils
+java.time.MonthDay	of	int,int	safe	
+java.time.MonthDay	of	java.time.Month,int	safe	spoils
+java.time.MonthDay	parse	java.lang.CharSequence	safe	spoils
+java.time.MonthDay	parse	java.lang.CharSequence,java.time.format.DateTimeFormatter	safe	spoils
+java.time.MonthDay	toString		this	
+java.time.MonthDay	with	java.time.Month	safe	spoils
+java.time.MonthDay	withDayOfMonth	int	safe	
+java.time.MonthDay	withMonth	int	safe	
+java.time.OffsetDateTime	atZoneSameInstant	java.time.ZoneId	safe	spoils
+java.time.OffsetDateTime	atZoneSimilarLocal	java.time.ZoneId	safe	spoils
+java.time.OffsetDateTime	compareTo	java.time.OffsetDateTime	unknown	
+java.time.OffsetDateTime	from	java.time.temporal.TemporalAccessor	safe	spoils
+java.time.OffsetDateTime	getOffset		safe	
+java.time.OffsetDateTime	isAfter	java.time.OffsetDateTime	unknown	
+java.time.OffsetDateTime	isBefore	java.time.OffsetDateTime	unknown	
+java.time.OffsetDateTime	isEqual	java.time.OffsetDateTime	unknown	
+java.time.OffsetDateTime	minus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.OffsetDateTime	minus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.OffsetDateTime	minusDays	long	safe	
+java.time.OffsetDateTime	minusHours	long	safe	
+java.time.OffsetDateTime	minusMinutes	long	safe	
+java.time.OffsetDateTime	minusMonths	long	safe	
+java.time.OffsetDateTime	minusNanos	long	safe	
+java.time.OffsetDateTime	minusSeconds	long	safe	
+java.time.OffsetDateTime	minusWeeks	long	safe	
+java.time.OffsetDateTime	minusYears	long	safe	
+java.time.OffsetDateTime	now		safe	
+java.time.OffsetDateTime	now	java.time.Clock	safe	spoils
+java.time.OffsetDateTime	now	java.time.ZoneId	safe	spoils
+java.time.OffsetDateTime	of	int,int,int,int,int,int,int,java.time.ZoneOffset	safe	
+java.time.OffsetDateTime	of	java.time.LocalDate,java.time.LocalTime,java.time.ZoneOffset	safe	
+java.time.OffsetDateTime	of	java.time.LocalDateTime,java.time.ZoneOffset	safe	
+java.time.OffsetDateTime	ofInstant	java.time.Instant,java.time.ZoneId	safe	spoils
+java.time.OffsetDateTime	parse	java.lang.CharSequence	safe	spoils
+java.time.OffsetDateTime	parse	java.lang.CharSequence,java.time.format.DateTimeFormatter	safe	spoils
+java.time.OffsetDateTime	plus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.OffsetDateTime	plus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.OffsetDateTime	plusDays	long	safe	
+java.time.OffsetDateTime	plusHours	long	safe	
+java.time.OffsetDateTime	plusMinutes	long	safe	
+java.time.OffsetDateTime	plusMonths	long	safe	
+java.time.OffsetDateTime	plusNanos	long	safe	
+java.time.OffsetDateTime	plusSeconds	long	safe	
+java.time.OffsetDateTime	plusWeeks	long	safe	
+java.time.OffsetDateTime	plusYears	long	safe	
+java.time.OffsetDateTime	toInstant		safe	
+java.time.OffsetDateTime	toLocalDate		safe	
+java.time.OffsetDateTime	toLocalDateTime		safe	
+java.time.OffsetDateTime	toLocalTime		safe	
+java.time.OffsetDateTime	toOffsetTime		safe	
+java.time.OffsetDateTime	toString		this	
+java.time.OffsetDateTime	toZonedDateTime		safe	
+java.time.OffsetDateTime	truncatedTo	java.time.temporal.TemporalUnit	safe	spoils
+java.time.OffsetDateTime	with	java.time.temporal.TemporalAdjuster	safe	spoils
+java.time.OffsetDateTime	with	java.time.temporal.TemporalField,long	safe	spoils
+java.time.OffsetDateTime	withDayOfMonth	int	safe	
+java.time.OffsetDateTime	withDayOfYear	int	safe	
+java.time.OffsetDateTime	withHour	int	safe	
+java.time.OffsetDateTime	withMinute	int	safe	
+java.time.OffsetDateTime	withMonth	int	safe	
+java.time.OffsetDateTime	withNano	int	safe	
+java.time.OffsetDateTime	withOffsetSameInstant	java.time.ZoneOffset	safe	
+java.time.OffsetDateTime	withOffsetSameLocal	java.time.ZoneOffset	safe	
+java.time.OffsetDateTime	withSecond	int	safe	
+java.time.OffsetDateTime	withYear	int	safe	
+java.time.OffsetTime	atDate	java.time.LocalDate	safe	
+java.time.OffsetTime	compareTo	java.time.OffsetTime	unknown	
+java.time.OffsetTime	from	java.time.temporal.TemporalAccessor	safe	spoils
+java.time.OffsetTime	getOffset		safe	
+java.time.OffsetTime	isAfter	java.time.OffsetTime	unknown	
+java.time.OffsetTime	isBefore	java.time.OffsetTime	unknown	
+java.time.OffsetTime	isEqual	java.time.OffsetTime	unknown	
+java.time.OffsetTime	minus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.OffsetTime	minus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.OffsetTime	minusHours	long	safe	
+java.time.OffsetTime	minusMinutes	long	safe	
+java.time.OffsetTime	minusNanos	long	safe	
+java.time.OffsetTime	minusSeconds	long	safe	
+java.time.OffsetTime	now		safe	
+java.time.OffsetTime	now	java.time.Clock	safe	spoils
+java.time.OffsetTime	now	java.time.ZoneId	safe	spoils
+java.time.OffsetTime	of	int,int,int,int,java.time.ZoneOffset	safe	
+java.time.OffsetTime	of	java.time.LocalTime,java.time.ZoneOffset	safe	
+java.time.OffsetTime	ofInstant	java.time.Instant,java.time.ZoneId	safe	spoils
+java.time.OffsetTime	parse	java.lang.CharSequence	safe	spoils
+java.time.OffsetTime	parse	java.lang.CharSequence,java.time.format.DateTimeFormatter	safe	spoils
+java.time.OffsetTime	plus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.OffsetTime	plus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.OffsetTime	plusHours	long	safe	
+java.time.OffsetTime	plusMinutes	long	safe	
+java.time.OffsetTime	plusNanos	long	safe	
+java.time.OffsetTime	plusSeconds	long	safe	
+java.time.OffsetTime	toLocalTime		safe	
+java.time.OffsetTime	toString		this	
+java.time.OffsetTime	truncatedTo	java.time.temporal.TemporalUnit	safe	spoils
+java.time.OffsetTime	with	java.time.temporal.TemporalAdjuster	safe	spoils
+java.time.OffsetTime	with	java.time.temporal.TemporalField,long	safe	spoils
+java.time.OffsetTime	withHour	int	safe	
+java.time.OffsetTime	withMinute	int	safe	
+java.time.OffsetTime	withNano	int	safe	
+java.time.OffsetTime	withOffsetSameInstant	java.time.ZoneOffset	safe	
+java.time.OffsetTime	withOffsetSameLocal	java.time.ZoneOffset	safe	
+java.time.OffsetTime	withSecond	int	safe	
+java.time.Period	between	java.time.LocalDate,java.time.LocalDate	safe	
+java.time.Period	from	java.time.temporal.TemporalAmount	safe	spoils
+java.time.Period	minus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.Period	minusDays	long	safe	
+java.time.Period	minusMonths	long	safe	
+java.time.Period	minusYears	long	safe	
+java.time.Period	multipliedBy	int	safe	
+java.time.Period	negated		safe	
+java.time.Period	normalized		safe	
+java.time.Period	of	int,int,int	safe	
+java.time.Period	ofDays	int	safe	
+java.time.Period	ofMonths	int	safe	
+java.time.Period	ofWeeks	int	safe	
+java.time.Period	ofYears	int	safe	
+java.time.Period	parse	java.lang.CharSequence	safe	spoils
+java.time.Period	plus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.Period	plusDays	long	safe	
+java.time.Period	plusMonths	long	safe	
+java.time.Period	plusYears	long	safe	
+java.time.Period	toString		this	
+java.time.Period	withDays	int	safe	
+java.time.Period	withMonths	int	safe	
+java.time.Period	withYears	int	safe	
+java.time.Year	atDay	int	safe	
+java.time.Year	atMonth	int	safe	
+java.time.Year	atMonth	java.time.Month	safe	spoils
+java.time.Year	atMonthDay	java.time.MonthDay	safe	
+java.time.Year	compareTo	java.time.Year	unknown	
+java.time.Year	from	java.time.temporal.TemporalAccessor	safe	spoils
+java.time.Year	isAfter	java.time.Year	unknown	
+java.time.Year	isBefore	java.time.Year	unknown	
+java.time.Year	isValidMonthDay	java.time.MonthDay	unknown	
+java.time.Year	minus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.Year	minus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.Year	minusYears	long	safe	
+java.time.Year	now		safe	
+java.time.Year	now	java.time.Clock	safe	spoils
+java.time.Year	now	java.time.ZoneId	safe	spoils
+java.time.Year	of	int	safe	
+java.time.Year	parse	java.lang.CharSequence	safe	spoils
+java.time.Year	parse	java.lang.CharSequence,java.time.format.DateTimeFormatter	safe	spoils
+java.time.Year	plus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.Year	plus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.Year	plusYears	long	safe	
+java.time.Year	toString		this	
+java.time.Year	with	java.time.temporal.TemporalAdjuster	safe	spoils
+java.time.Year	with	java.time.temporal.TemporalField,long	safe	spoils
+java.time.YearMonth	atDay	int	safe	
+java.time.YearMonth	atEndOfMonth		safe	
+java.time.YearMonth	compareTo	java.time.YearMonth	unknown	
+java.time.YearMonth	from	java.time.temporal.TemporalAccessor	safe	spoils
+java.time.YearMonth	isAfter	java.time.YearMonth	unknown	
+java.time.YearMonth	isBefore	java.time.YearMonth	unknown	
+java.time.YearMonth	minus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.YearMonth	minus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.YearMonth	minusMonths	long	safe	
+java.time.YearMonth	minusYears	long	safe	
+java.time.YearMonth	now		safe	
+java.time.YearMonth	now	java.time.Clock	safe	spoils
+java.time.YearMonth	now	java.time.ZoneId	safe	spoils
+java.time.YearMonth	of	int,int	safe	
+java.time.YearMonth	of	int,java.time.Month	safe	spoils
+java.time.YearMonth	parse	java.lang.CharSequence	safe	spoils
+java.time.YearMonth	parse	java.lang.CharSequence,java.time.format.DateTimeFormatter	safe	spoils
+java.time.YearMonth	plus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.YearMonth	plus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.YearMonth	plusMonths	long	safe	
+java.time.YearMonth	plusYears	long	safe	
+java.time.YearMonth	toString		this	
+java.time.YearMonth	with	java.time.temporal.TemporalAdjuster	safe	spoils
+java.time.YearMonth	with	java.time.temporal.TemporalField,long	safe	spoils
+java.time.YearMonth	withMonth	int	safe	
+java.time.YearMonth	withYear	int	safe	
+java.time.ZoneOffset	from	java.time.temporal.TemporalAccessor	safe	spoils
+java.time.ZoneOffset	of	java.lang.String	safe	
+java.time.ZoneOffset	ofHours	int	safe	
+java.time.ZoneOffset	ofHoursMinutes	int,int	safe	
+java.time.ZoneOffset	ofHoursMinutesSeconds	int,int,int	safe	
+java.time.ZoneOffset	ofTotalSeconds	int	safe	
+java.time.ZoneOffset	toString		this	
+java.time.ZonedDateTime	from	java.time.temporal.TemporalAccessor	safe	spoils
+java.time.ZonedDateTime	getOffset		safe	
+java.time.ZonedDateTime	minus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.ZonedDateTime	minus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.ZonedDateTime	minusDays	long	safe	
+java.time.ZonedDateTime	minusHours	long	safe	
+java.time.ZonedDateTime	minusMinutes	long	safe	
+java.time.ZonedDateTime	minusMonths	long	safe	
+java.time.ZonedDateTime	minusNanos	long	safe	
+java.time.ZonedDateTime	minusSeconds	long	safe	
+java.time.ZonedDateTime	minusWeeks	long	safe	
+java.time.ZonedDateTime	minusYears	long	safe	
+java.time.ZonedDateTime	now		safe	
+java.time.ZonedDateTime	now	java.time.Clock	safe	spoils
+java.time.ZonedDateTime	now	java.time.ZoneId	safe	spoils
+java.time.ZonedDateTime	of	int,int,int,int,int,int,int,java.time.ZoneId	safe	spoils
+java.time.ZonedDateTime	of	java.time.LocalDate,java.time.LocalTime,java.time.ZoneId	safe	spoils
+java.time.ZonedDateTime	of	java.time.LocalDateTime,java.time.ZoneId	safe	spoils
+java.time.ZonedDateTime	ofInstant	java.time.Instant,java.time.ZoneId	safe	spoils
+java.time.ZonedDateTime	ofInstant	java.time.LocalDateTime,java.time.ZoneOffset,java.time.ZoneId	safe	spoils
+java.time.ZonedDateTime	ofLocal	java.time.LocalDateTime,java.time.ZoneId,java.time.ZoneOffset	safe	spoils
+java.time.ZonedDateTime	ofStrict	java.time.LocalDateTime,java.time.ZoneOffset,java.time.ZoneId	safe	spoils
+java.time.ZonedDateTime	parse	java.lang.CharSequence	safe	spoils
+java.time.ZonedDateTime	parse	java.lang.CharSequence,java.time.format.DateTimeFormatter	safe	spoils
+java.time.ZonedDateTime	plus	java.time.temporal.TemporalAmount	safe	spoils
+java.time.ZonedDateTime	plus	long,java.time.temporal.TemporalUnit	safe	spoils
+java.time.ZonedDateTime	plusDays	long	safe	
+java.time.ZonedDateTime	plusHours	long	safe	
+java.time.ZonedDateTime	plusMinutes	long	safe	
+java.time.ZonedDateTime	plusMonths	long	safe	
+java.time.ZonedDateTime	plusNanos	long	safe	
+java.time.ZonedDateTime	plusSeconds	long	safe	
+java.time.ZonedDateTime	plusWeeks	long	safe	
+java.time.ZonedDateTime	plusYears	long	safe	
+java.time.ZonedDateTime	toLocalDate		safe	
+java.time.ZonedDateTime	toLocalDateTime		safe	
+java.time.ZonedDateTime	toLocalTime		safe	
+java.time.ZonedDateTime	toOffsetDateTime		safe	
+java.time.ZonedDateTime	toString		this	
+java.time.ZonedDateTime	truncatedTo	java.time.temporal.TemporalUnit	safe	spoils
+java.time.ZonedDateTime	with	java.time.temporal.TemporalAdjuster	safe	spoils
+java.time.ZonedDateTime	with	java.time.temporal.TemporalField,long	safe	spoils
+java.time.ZonedDateTime	withDayOfMonth	int	safe	
+java.time.ZonedDateTime	withDayOfYear	int	safe	
+java.time.ZonedDateTime	withEarlierOffsetAtOverlap		safe	
+java.time.ZonedDateTime	withFixedOffsetZone		safe	
+java.time.ZonedDateTime	withHour	int	safe	
+java.time.ZonedDateTime	withLaterOffsetAtOverlap		safe	
+java.time.ZonedDateTime	withMinute	int	safe	
+java.time.ZonedDateTime	withMonth	int	safe	
+java.time.ZonedDateTime	withNano	int	safe	
+java.time.ZonedDateTime	withSecond	int	safe	
+java.time.ZonedDateTime	withYear	int	safe	
+java.time.ZonedDateTime	withZoneSameInstant	java.time.ZoneId	safe	spoils
+java.time.ZonedDateTime	withZoneSameLocal	java.time.ZoneId	safe	spoils
+java.time.format.DateTimeFormatter	toFormat		safe	
+java.time.format.DateTimeFormatter	toFormat	java.time.temporal.TemporalQuery	safe	spoils
+java.util.ArrayDeque	<init>	int	safe	
+java.util.ArrayDeque	<init>	java.util.Collection	arg0	
+java.util.ArrayList	<init>	int	safe	
+java.util.ArrayList	clone		this	
+java.util.BitSet	clone		this	
+java.util.Calendar	clone		this	
+java.util.Calendar	getDisplayName	int,int,java.util.Locale	safe	
+java.util.Calendar	getDisplayNames	int,int,java.util.Locale	safe	
+java.util.Calendar	getTime		safe	
+java.util.Calendar	toInstant		safe	
+java.util.Collection	contains	java.lang.Object	unknown	
+java.util.Collection	containsAll	java.util.Collection	unknown	
+java.util.Collection	remove	java.lang.Object	unknown	
+java.util.Collection	removeAll	java.util.Collection	unknown	
+java.util.Collection	removeIf	java.util.function.Predicate	unknown	
+java.util.Collection	retainAll	java.util.Collection	unknown	
+java.util.Collection	toArray		this	
+java.util.Collection	toArray	java.lang.Object[]	this	
+java.util.Collections	addAll	java.util.Collection,java.lang.Object[]	unknown	spoils-new,arg0=arg1
+java.util.Collections	asLifoQueue	java.util.Deque	arg0	spoils-new
+java.util.Collections	checkedCollection	java.util.Collection,java.lang.Class	arg0	spoils-new
+java.util.Collections	checkedList	java.util.List,java.lang.Class	arg0	spoils-new
+java.util.Collections	checkedMap	java.util.Map,java.lang.Class,java.lang.Class	arg0	spoils-new
+java.util.Collections	checkedNavigableMap	java.util.NavigableMap,java.lang.Class,java.lang.Class	arg0	spoils-new
+java.util.Collections	checkedNavigableSet	java.util.NavigableSet,java.lang.Class	arg0	spoils-new
+java.util.Collections	checkedQueue	java.util.Queue,java.lang.Class	arg0	spoils-new
+java.util.Collections	checkedSet	java.util.Set,java.lang.Class	arg0	spoils-new
+java.util.Collections	checkedSortedMap	java.util.SortedMap,java.lang.Class,java.lang.Class	arg0	spoils-new
+java.util.Collections	checkedSortedSet	java.util.SortedSet,java.lang.Class	arg0	spoils-new
+java.util.Collections	copy	java.util.List,java.util.List	unknown	spoils-new,arg0=arg1
+java.util.Collections	emptyEnumeration		safe	
+java.util.Collections	emptyIterator		safe	
+java.util.Collections	emptyListIterator		safe	
+java.util.Collections	emptyMap		safe	
+java.util.Collections	emptyNavigableMap		safe	
+java.util.Collections	emptyNavigableSet		safe	
+java.util.Collections	emptySet		safe	
+java.util.Collections	emptySortedMap		safe	
+java.util.Collections	emptySortedSet		safe	
+java.util.Collections	enumeration	java.util.Collection	arg0	spoils-new
+java.util.Collections	fill	java.util.List,java.lang.Object	unknown	spoils-new,arg0=arg1
+java.util.Collections	list	java.util.Enumeration	arg0	
+java.util.Collections	max	java.util.Collection	arg0	spoils-new
+java.util.Collections	max	java.util.Collection,java.util.Comparator	arg0	spoils-new
+java.util.Collections	min	java.util.Collection	arg0	spoils-new
+java.util.Collections	min	java.util.Collection,java.util.Comparator	arg0	spoils-new
+java.util.Collections	nCopies	int,java.lang.Object	arg1	
+java.util.Collections	newSetFromMap	java.util.Map	arg0	spoils-new
+java.util.Collections	replaceAll	java.util.List,java.lang.Object,java.lang.Object	unknown	spoils-new,arg0=arg2
+java.util.Collections	singleton	java.lang.Object	arg0	spoils-new
+java.util.Collections	singletonList	java.lang.Object	arg0	spoils-new
+java.util.Collections	singletonMap	java.lang.Object,java.lang.Object	arg0+arg1	spoils-new
+java.util.Collections	synchronizedCollection	java.util.Collection	arg0	spoils-new
+java.util.Collections	synchronizedList	java.util.List	arg0	spoils-new
+java.util.Collections	synchronizedMap	java.util.Map	arg0	spoils-new
+java.util.Collections	synchronizedNavigableMap	java.util.NavigableMap	arg0	spoils-new
+java.util.Collections	synchronizedNavigableSet	java.util.NavigableSet	arg0	spoils-new
+java.util.Collections	synchronizedSet	java.util.Set	arg0	spoils-new
+java.util.Collections	synchronizedSortedMap	java.util.SortedMap	arg0	spoils-new
+java.util.Collections	synchronizedSortedSet	java.util.SortedSet	arg0	spoils-new
+java.util.Collections	unmodifiableCollection	java.util.Collection	arg0	spoils-new
+java.util.Collections	unmodifiableList	java.util.List	arg0	spoils-new
+java.util.Collections	unmodifiableMap	java.util.Map	arg0	spoils-new
+java.util.Collections	unmodifiableNavigableMap	java.util.NavigableMap	arg0	spoils-new
+java.util.Collections	unmodifiableNavigableSet	java.util.NavigableSet	arg0	spoils-new
+java.util.Collections	unmodifiableSet	java.util.Set	arg0	spoils-new
+java.util.Collections	unmodifiableSortedMap	java.util.SortedMap	arg0	spoils-new
+java.util.Collections	unmodifiableSortedSet	java.util.SortedSet	arg0	spoils-new
+java.util.Date	<init>		safe	
+java.util.Date	<init>	int,int,int	safe	
+java.util.Date	<init>	int,int,int,int,int	safe	
+java.util.Date	<init>	int,int,int,int,int,int	safe	
+java.util.Date	<init>	java.lang.String	safe	
+java.util.Date	<init>	long	safe	
+java.util.Date	clone		this	
+java.util.Date	from	java.time.Instant	safe	
+java.util.Date	toInstant		safe	
+java.util.Date	toString		this	
+java.util.Deque	addFirst	java.lang.Object	this+arg0	mutates
+java.util.Deque	addLast	java.lang.Object	this+arg0	mutates
+java.util.Deque	descendingIterator		this	
+java.util.Deque	getFirst		this	
+java.util.Deque	getLast		this	
+java.util.Deque	offerFirst	java.lang.Object	this+arg0	mutates
+java.util.Deque	offerLast	java.lang.Object	this+arg0	mutates
+java.util.Deque	peekFirst		this	
+java.util.Deque	peekLast		this	
+java.util.Deque	pollFirst		this	
+java.util.Deque	pollLast		this	
+java.util.Deque	pop		this	
+java.util.Deque	push	java.lang.Object	this+arg0	mutates
+java.util.Deque	removeFirst		this	
+java.util.Deque	removeFirstOccurrence	java.lang.Object	unknown	
+java.util.Deque	removeLast		this	
+java.util.Deque	removeLastOccurrence	java.lang.Object	unknown	
+java.util.Dictionary	elements		this	
+java.util.Dictionary	get	java.lang.Object	this	
+java.util.Dictionary	keys		this	
+java.util.Dictionary	put	java.lang.Object,java.lang.Object	this+arg0+arg1	mutates
+java.util.Dictionary	remove	java.lang.Object	this	
+java.util.Enumeration	nextElement		this	
+java.util.GregorianCalendar	from	java.time.ZonedDateTime	unknown	
+java.util.GregorianCalendar	getGregorianChange		safe	
+java.util.GregorianCalendar	toZonedDateTime		safe	
+java.util.HashMap	<init>	int	safe	
+java.util.HashMap	<init>	int,float	safe	
+java.util.HashMap	<init>	java.util.Map	arg0	
+java.util.HashMap	clone		this	
+java.util.HashSet	<init>	int	safe	
+java.util.HashSet	<init>	int,float	safe	
+java.util.HashSet	<init>	java.util.Collection	arg0	
+java.util.HashSet	clone		this	
+java.util.Hashtable	<init>		safe	
+java.util.Hashtable	<init>	int	safe	
+java.util.Hashtable	<init>	int,float	safe	
+java.util.Hashtable	<init>	java.util.Map	arg0	
+java.util.Hashtable	clone		this	
+java.util.IdentityHashMap	<init>		safe	
+java.util.IdentityHashMap	<init>	int	safe	
+java.util.IdentityHashMap	<init>	java.util.Map	arg0	
+java.util.IdentityHashMap	clone		this	
+java.util.LinkedHashMap	<init>		safe	
+java.util.LinkedHashMap	<init>	int	safe	
+java.util.LinkedHashMap	<init>	int,float	safe	
+java.util.LinkedHashMap	<init>	int,float,boolean	safe	
+java.util.LinkedHashMap	<init>	java.util.Map	arg0	
+java.util.LinkedHashSet	<init>		safe	
+java.util.LinkedHashSet	<init>	int	safe	
+java.util.LinkedHashSet	<init>	int,float	safe	
+java.util.LinkedHashSet	<init>	java.util.Collection	arg0	
+java.util.LinkedList	<init>	java.util.Collection	arg0	
+java.util.LinkedList	clone		this	
+java.util.List	add	int,java.lang.Object	this+arg1	mutates
+java.util.List	addAll	int,java.util.Collection	this+arg1	mutates
+java.util.List	indexOf	java.lang.Object	unknown	
+java.util.List	lastIndexOf	java.lang.Object	unknown	
+java.util.List	listIterator		unknown	mutates
+java.util.List	listIterator	int	unknown	mutates
+java.util.List	remove	int	this	
+java.util.List	replaceAll	java.util.function.UnaryOperator	unknown	
+java.util.List	set	int,java.lang.Object	this+arg1	mutates
+java.util.List	sort	java.util.Comparator	unknown	
+java.util.List	subList	int,int	this	
+java.util.ListIterator	add	java.lang.Object	this+arg0	mutates
+java.util.ListIterator	previous		this	
+java.util.ListIterator	set	java.lang.Object	this+arg0	mutates
+java.util.Locale	clone		this	
+java.util.Map	compute	java.lang.Object,java.util.function.BiFunction	this+arg0+arg1	mutates
+java.util.Map	computeIfPresent	java.lang.Object,java.util.function.BiFunction	unknown	mutates
+java.util.Map	containsKey	java.lang.Object	unknown	
+java.util.Map	containsValue	java.lang.Object	unknown	
+java.util.Map	entrySet		this	
+java.util.Map	forEach	java.util.function.BiConsumer	this+arg0	mutates
+java.util.Map	getOrDefault	java.lang.Object,java.lang.Object	this+arg1	
+java.util.Map	merge	java.lang.Object,java.lang.Object,java.util.function.BiFunction	this+arg0+arg1+arg2	mutates
+java.util.Map	putAll	java.util.Map	this+arg0	mutates
+java.util.Map	putIfAbsent	java.lang.Object,java.lang.Object	this+arg0+arg1	mutates
+java.util.Map	remove	java.lang.Object	this	
+java.util.Map	remove	java.lang.Object,java.lang.Object	unknown	
+java.util.Map	replace	java.lang.Object,java.lang.Object	this+arg0+arg1	mutates
+java.util.Map	replace	java.lang.Object,java.lang.Object,java.lang.Object	this+arg0+arg2	mutates
+java.util.Map	replaceAll	java.util.function.BiFunction	this+arg0	mutates
+java.util.Map	values		this	
+java.util.Map.Entry	getKey		this	
+java.util.Map.Entry	getValue		this	
+java.util.Map.Entry	setValue	java.lang.Object	this+arg0	mutates
+java.util.NavigableSet	ceiling	java.lang.Object	this+arg0	
+java.util.NavigableSet	descendingIterator		this	
+java.util.NavigableSet	descendingSet		this	
+java.util.NavigableSet	floor	java.lang.Object	this+arg0	
+java.util.NavigableSet	headSet	java.lang.Object,boolean	this+arg0	
+java.util.NavigableSet	higher	java.lang.Object	this+arg0	
+java.util.NavigableSet	lower	java.lang.Object	this+arg0	
+java.util.NavigableSet	pollFirst		this	
+java.util.NavigableSet	pollLast		this	
+java.util.NavigableSet	subSet	java.lang.Object,boolean,java.lang.Object,boolean	this+arg0+arg2	
+java.util.NavigableSet	tailSet	java.lang.Object,boolean	this+arg0	
+java.util.PrimitiveIterator.OfDouble	next		safe	
+java.util.PrimitiveIterator.OfInt	next		safe	
+java.util.PrimitiveIterator.OfLong	next		safe	
+java.util.Properties	<init>		safe	
+java.util.Properties	<init>	int	safe	
+java.util.Properties	<init>	java.util.Properties	arg0	
+java.util.Properties	getProperty	java.lang.String	this	
+java.util.Properties	getProperty	java.lang.String,java.lang.String	this+arg1	
+java.util.Properties	load	java.io.InputStream	tainted	mutates
+java.util.Properties	load	java.io.Reader	tainted	mutates
+java.util.Properties	loadFromXML	java.io.InputStream	tainted	mutates
+java.util.Properties	propertyNames		this	
+java.util.Properties	setProperty	java.lang.String,java.lang.String	this+arg0+arg1	mutates
+java.util.Properties	stringPropertyNames		this	
+java.util.Queue	element		this	
+java.util.Queue	offer	java.lang.Object	this+arg0	mutates
+java.util.Queue	peek		this	
+java.util.Queue	poll		this	
+java.util.Queue	remove		this	
+java.util.ResourceBundle	getObject	java.lang.String	safe	
+java.util.ResourceBundle	getString	java.lang.String	safe	
+java.util.ResourceBundle	getStringArray	java.lang.String	safe	
+java.util.Scanner	<init>	java.io.File	tainted	
+java.util.Scanner	<init>	java.io.File,java.lang.String	tainted	
+java.util.Scanner	<init>	java.io.InputStream	tainted	
+java.util.Scanner	<init>	java.io.InputStream,java.lang.String	tainted	
+java.util.Scanner	<init>	java.lang.Readable	tainted	
+java.util.Scanner	<init>	java.lang.String	arg0	
+java.util.Scanner	<init>	java.nio.channels.ReadableByteChannel	tainted	
+java.util.Scanner	<init>	java.nio.channels.ReadableByteChannel,java.lang.String	tainted	
+java.util.Scanner	<init>	java.nio.file.Path	tainted	
+java.util.Scanner	<init>	java.nio.file.Path,java.lang.String	tainted	
+java.util.Scanner	next	java.lang.String	this	
+java.util.Scanner	next	java.util.regex.Pattern	this	
+java.util.Scanner	nextBigDecimal		safe	
+java.util.Scanner	nextBigInteger		safe	
+java.util.Scanner	nextBigInteger	int	safe	
+java.util.Scanner	nextLine		this	
+java.util.SortedSet	first		this	
+java.util.SortedSet	headSet	java.lang.Object	this+arg0	
+java.util.SortedSet	last		this	
+java.util.SortedSet	subSet	java.lang.Object,java.lang.Object	this+arg0+arg1	
+java.util.SortedSet	tailSet	java.lang.Object	this+arg0	
+java.util.Stack	<init>		safe	
+java.util.Stack	peek		this	
+java.util.Stack	pop		this	
+java.util.Stack	push	java.lang.Object	this+arg0	mutates
+java.util.Stack	search	java.lang.Object	unknown	
+java.util.StringTokenizer	<init>	java.lang.String	arg0	
+java.util.StringTokenizer	<init>	java.lang.String,java.lang.String	arg0	
+java.util.StringTokenizer	nextToken		this	
+java.util.StringTokenizer	nextToken	java.lang.String	this	
+java.util.TimeZone	clone		this	
+java.util.TreeMap	<init>		safe	
+java.util.TreeMap	<init>	java.util.Comparator	safe	
+java.util.TreeMap	<init>	java.util.Map	safe	
+java.util.TreeMap	<init>	java.util.SortedMap	safe	
+java.util.TreeMap	clone		this	
+java.util.TreeSet	<init>		safe	
+java.util.TreeSet	<init>	java.util.Collection	arg0	
+java.util.TreeSet	<init>	java.util.Comparator	safe	
+java.util.TreeSet	<init>	java.util.SortedSet	arg0	
+java.util.TreeSet	clone		this	
+java.util.UUID	randomUUID		safe	
+java.util.Vector	<init>		safe	
+java.util.Vector	<init>	int	safe	
+java.util.Vector	<init>	int,int	safe	
+java.util.Vector	<init>	java.util.Collection	arg0	
+java.util.Vector	addElement	java.lang.Object	this+arg0	mutates
+java.util.Vector	clone		this	
+java.util.Vector	copyInto	java.lang.Object[]	unknown	arg0=this
+java.util.Vector	elementAt	int	this	
+java.util.Vector	elements		this	
+java.util.Vector	firstElement		this	
+java.util.Vector	insertElementAt	java.lang.Object,int	this+arg0	mutates
+java.util.Vector	setElementAt	java.lang.Object,int	this+arg0	mutates
+java.util.WeakHashMap	<init>		safe	
+java.util.WeakHashMap	<init>	int	safe	
+java.util.WeakHashMap	<init>	int,float	safe	
+java.util.WeakHashMap	<init>	java.util.Map	arg0	
+java.util.concurrent.ConcurrentHashMap	keySet		unknown	
+java.util.concurrent.ConcurrentLinkedDeque	<init>		safe	
+java.util.concurrent.ConcurrentLinkedDeque	<init>	java.util.Collection	arg0	
+java.util.concurrent.ConcurrentNavigableMap	keySet		unknown	
+java.util.concurrent.ConcurrentSkipListMap	keySet		unknown	
+java.util.concurrent.ConcurrentSkipListSet	<init>		safe	
+java.util.concurrent.ConcurrentSkipListSet	<init>	java.util.Collection	arg0	
+java.util.concurrent.ConcurrentSkipListSet	<init>	java.util.Comparator	safe	
+java.util.concurrent.ConcurrentSkipListSet	<init>	java.util.SortedSet	arg0	
+java.util.concurrent.ConcurrentSkipListSet	headSet	java.lang.Object	unknown	spoils
+java.util.concurrent.ConcurrentSkipListSet	subSet	java.lang.Object,java.lang.Object	unknown	spoils
+java.util.concurrent.ConcurrentSkipListSet	tailSet	java.lang.Object	unknown	spoils
+java.util.concurrent.CopyOnWriteArrayList	<init>		safe	
+java.util.concurrent.CopyOnWriteArrayList	<init>	java.lang.Object[]	arg0	
+java.util.concurrent.CopyOnWriteArrayList	<init>	java.util.Collection	arg0	
+java.util.concurrent.CopyOnWriteArrayList	clone		this	
+java.util.concurrent.CopyOnWriteArraySet	<init>		safe	
+java.util.concurrent.CopyOnWriteArraySet	<init>	java.util.Collection	arg0	
+java.util.concurrent.DelayQueue	peek		unknown	
+java.util.concurrent.DelayQueue	poll		unknown	
+java.util.concurrent.DelayQueue	remove		unknown	
+java.io.LineNumberReader	readLine		unknown	
+java.util.AbstractMap.SimpleImmutableEntry	setValue	java.lang.Object	arg0	
+java.util.Collections	sort	java.util.List,java.util.Comparator	unknown	spoils-new
+java.util.Collections	binarySearch	java.util.List,java.lang.Object	unknown	spoils-new
+java.util.Collections	binarySearch	java.util.List,java.lang.Object,java.util.Comparator	unknown	spoils-new
+java.util.Collections	reverse	java.util.List	unknown	spoils-new
+java.util.Collections	shuffle	java.util.List	unknown	spoils-new
+java.util.Collections	shuffle	java.util.List,java.util.Random	unknown	spoils-new
+java.util.Collections	swap	java.util.List,int,int	unknown	spoils-new
+java.util.Collections	rotate	java.util.List,int	unknown	spoils-new
+java.util.Collections	indexOfSubList	java.util.List,java.util.List	unknown	spoils-new
+java.util.Collections	lastIndexOfSubList	java.util.List,java.util.List	unknown	spoils-new
+java.util.Collections	frequency	java.util.Collection,java.lang.Object	unknown	spoils-new
+java.util.Collections	disjoint	java.util.Collection,java.util.Collection	unknown	spoils-new

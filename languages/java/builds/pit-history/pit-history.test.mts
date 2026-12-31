@@ -3,8 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { writeFiles as write } from '../../../../core/diff/git/test-support/fixture-files.mts';
-import { gradleStages } from '../../adapters/gradle-wrapper/gradle-stages.mts';
-import { defined } from '../test-support/defined.mts';
+import { gradleArguments } from '../../adapters/gradle-wrapper/gradle-invocation.mts';
 import { INIT_SCRIPT } from '../../catalog/java-build.mts';
 import {
   PIT_HISTORY_DIRECTORY,
@@ -101,7 +100,7 @@ describe('pitHistoryProperties', () => {
 
   it.each(['head', 'base'])('reaches the Gradle run that mutates on %s', (snapshot) => {
     const { base, head } = snapshots();
-    const [stage] = gradleStages([], {
+    const args = gradleArguments([], {
       projectRoot: head,
       initScript: 'init.gradle',
       policy: { snapshot, baselineRoot: base },
@@ -109,7 +108,7 @@ describe('pitHistoryProperties', () => {
       testsSkipped: false,
     });
 
-    expect(defined(stage)().filter((argument) => argument.startsWith('-Pnitpicker.pit.'))).toEqual([
+    expect(args.filter((argument) => argument.startsWith('-Pnitpicker.pit.'))).toEqual([
       snapshot === 'head'
         ? `-Pnitpicker.pit.historyRoot=${base}`
         : '-Pnitpicker.pit.recordHistory=true',
