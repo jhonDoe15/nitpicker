@@ -101,7 +101,7 @@ one per step and reason, and a reason that holds for the whole run names no modu
 the init script writes `spotbugs-left-plan.json` (`reportDir`, `cause`, `detail`, `module`) and runs the
 `spotbugs-left` writer of `write-rules.mts` on it.
 
-A Java check that runs in the analyzer's own process (`shallow-module`, `near-duplicate-search`, `stated-values`,
+A Java check that runs in the analyzer's own process (`shallow-module`, `near-duplicate-report`, `stated-values`,
 `java-repeats`, and `java-review` and `java-reuse-rules` when they do not run in the process started ahead, which hands
 its notices back with its result) writes no file: `buildFindings` opens the scope described below with `withEngineNoticesSync` and adds
 its notices to the same run notes and findings.
@@ -120,7 +120,7 @@ building a JavaScript compiler program; `runTypedCheckParts` answers each part w
 `notice-scope.mts`),
 `typescript-structure` (`engineStepOutput` in `shared/engine/engine-files.mts` answers `UNANSWERED` before it lists
 the files, so the metrics have no functions or classes, the reuse facts are empty and the Node structure analyzer
-reads no file, not even one whose path holds a tab), `near-duplicate-search` (the near-duplicate check
+reads no file, not even one whose path holds a tab), `near-duplicate-report` (the near-duplicate check
 finds no pair), `shallow-module` (`modelDepth` gives no rows) and `call-sites` (`callRows` gives none, so the
 unused-result, needless-parameter, repeated-caller-step and unread-result-field rules find nothing). The hand-backs stay: a typed check whose config is not at the project root, exit status 3 (types
 unavailable) or no TypeScript 7 compiler runs on the JavaScript compiler, and, with the engine there, a file the
@@ -136,7 +136,7 @@ build tools get an environment without the engine's log, `NITPICKER_ENGINE_CRASH
 `lintWithOxlint`'s `parityOracle: 'original-plugins'` skips the engine and runs the rules
 ported from other tools in those tools: the parity tests use it as their oracle, and no run sets it. The other steps share one
 oracle: `withJavascriptOracle(run)` (`shared/engine/notices/javascript-oracle.mts`, an `AsyncLocalStorage` kept on
-`globalThis` like the notice scope) makes the typed checks, the structure engine and the near-duplicate search hand
+`globalThis` like the notice scope) makes the typed checks and the structure engine hand
 everything back to their JavaScript implementations while `run` runs; the parity tests compare the engine with it,
 and no run sets it. Tests that check the JavaScript implementations themselves run inside it too, so they cover that
 code whether or not the engine is there: the design facts helpers `factsOf` and `findingsOf`

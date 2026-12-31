@@ -1,7 +1,8 @@
 //! CheckReturnValue offers `x = x.call()` inside a lambda only when the lambda parameter's type is not a captured
 //! wildcard. Where that type comes from a generic method inferred over wildcard types, the engine infers it the way
-//! javac does. Rows of Error Prone 2.50.0 on `cap/Calls.java`, `cap/Inferred.java` and `cap/Arguments.java`;
-//! `cap/Undecided.java` holds a form the engine still hands back.
+//! javac does. Rows of Error Prone 2.50.0 on `cap/Calls.java`, `cap/Inferred.java`, `cap/Arguments.java` and
+//! `cap/Members.java`, where a result that cannot go back into the parameter needs no inference; `cap/Undecided.java`
+//! holds a form the engine still hands back.
 use std::path::Path;
 use std::process::Command;
 
@@ -15,10 +16,16 @@ fn lambda_parameters_of_generic_calls_over_wildcards_are_captured_where_javac_ca
     let dir = std::env::temp_dir().join(format!("nitpicker-engine-capture-inference-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("folder");
     let list = dir.join("sources.txt");
-    let mut sources: Vec<String> = ["Calls.java", "Inferred.java", "Arguments.java", "Undecided.java"]
-        .iter()
-        .map(|name| base.join("cap").join(name).display().to_string())
-        .collect();
+    let mut sources: Vec<String> = [
+        "Calls.java",
+        "Inferred.java",
+        "Arguments.java",
+        "Members.java",
+        "Undecided.java",
+    ]
+    .iter()
+    .map(|name| base.join("cap").join(name).display().to_string())
+    .collect();
     sources.extend(
         ["CheckReturnValue.java", "CanIgnoreReturnValue.java"]
             .iter()

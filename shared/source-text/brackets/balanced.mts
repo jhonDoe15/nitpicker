@@ -1,3 +1,5 @@
+import { balancedAt } from './matching-close.mts';
+
 export const PARENTHESES: readonly string[] = ['(', ')'];
 export const BRACES: readonly string[] = ['{', '}'];
 
@@ -13,12 +15,9 @@ export function depthChange(
 }
 
 export function balancedEnd(text: string, open: number, brackets: readonly string[]): number {
-  let depth = 0;
-  for (const [offset, character] of text.slice(open).split('').entries()) {
-    depth += depthChange(character, brackets[0], brackets[1]);
-    if (depth === 0) {
-      return open + offset;
-    }
+  if (!brackets.includes(text.charAt(open))) {
+    return Math.min(open, text.length);
   }
-  return text.length;
+  const end = balancedAt(text, open, brackets.join(''));
+  return end === -1 ? text.length : end;
 }

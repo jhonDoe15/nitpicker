@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeTree } from './tree/shape.mts';
 import { fileRequest } from './trees-request.mts';
-import { tokenLabel } from './search/tokens.mts';
-import { make } from './tree/nodes.mts';
 
 const REFUSED = 'The trees request must be { root, files } with text values';
 
@@ -47,11 +45,5 @@ describe('a tree sent by another process', () => {
     ['a name without a binding', { kind: 'name' }, 'a name needs binding bound or free'],
   ])('refuses %s', (_name, node, reason) => {
     expect(() => normalizeTree(node)).toThrow(`near-duplicate tree: ${reason}`);
-  });
-});
-
-describe('the label a node counts as', () => {
-  it('counts a literal of no stated kind as a bare literal', () => {
-    expect(tokenLabel(make('literal'))).toBe('l:');
   });
 });

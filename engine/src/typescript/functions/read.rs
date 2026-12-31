@@ -1,5 +1,4 @@
 //! Reads the functions of the files of a project. An imported name stands for the module it leads to.
-use crate::near::inline::Labelled;
 use crate::near::text::mapped_surrogates;
 use crate::near::tree::{Node, RawNode, Tree, from_unit_with, normalized, write_json};
 use crate::near::units::Unit;
@@ -27,7 +26,6 @@ struct RawUnit {
 
 /// A function and what the caller asks back about it. Lone surrogate halves are mapped as in `near::text`.
 pub struct Function {
-    pub id: String,
     pub file: String,
     pub name: String,
     pub is_final: bool,
@@ -49,7 +47,6 @@ impl Function {
     /// The function of a unit of this file, whose imported names stand for what `names` says.
     fn of(unit: &Unit, file: &str, names: &Names) -> Function {
         Function {
-            id: format!("{file}#{}", unit.name),
             file: file.to_string(),
             name: unit.name.clone(),
             is_final: unit.is_final,
@@ -69,15 +66,6 @@ impl Function {
             tokens: i64::try_from(self.tokens).unwrap_or(i64::MAX),
             is_final: self.is_final,
             tree: self.tree.clone(),
-        }
-    }
-
-    pub fn labelled(&self) -> Labelled<'_> {
-        Labelled {
-            file: &self.file,
-            name: &self.name,
-            is_final: self.is_final,
-            tree: &self.tree,
         }
     }
 
@@ -130,7 +118,6 @@ fn functions_with_halves(file: &SharedFile, display: &str, names: &Names) -> Res
     let written = file.units().iter().map(|unit| {
         let unit: RawUnit = deserialized(&mapped(serde_json::to_string(unit.as_ref()).expect("json")))?;
         Ok(Function {
-            id: format!("{display}#{}", unit.name),
             file: display.clone(),
             name: unit.name,
             is_final: unit.is_final,
