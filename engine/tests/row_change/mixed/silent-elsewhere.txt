@@ -1,0 +1,274 @@
+=== graphql resolver returns the row after save
+--- src/models/user.ts < mongoose
+--- src/resolvers.ts
+import { User } from './models/user';
+export const resolvers = {
+  Mutation: {
+    login: async (_, { id }) => {
+      const user = await User.findById(id);
+      user.token = sign(id);
+      await user.save();
+      return user;
+    },
+  },
+};
+=== nest resolver returns row
+--- src/models/user.ts < mongoose
+--- src/users.resolver.ts
+import { User } from './models/user';
+@Resolver()
+export class UsersResolver {
+  @Mutation()
+  async login(id) {
+    const user = await User.findById(id);
+    user.token = sign(id);
+    await user.save();
+    return user;
+  }
+}
+=== row put on req and read by the next middleware
+--- src/models/user.ts < mongoose
+--- src/auth.ts
+import { User } from './models/user';
+export async function auth(req, res, next) {
+  const user = await User.findById(req.session.id);
+  user.isAdmin = check(user);
+  await user.save();
+  req.user = user;
+  next();
+}
+=== row returned from a service after save
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function login(id) {
+  const user = await User.findById(id);
+  user.token = sign(id);
+  await user.save();
+  return user;
+}
+=== nest controller route used by another service class
+--- src/models/user.ts < mongoose
+--- src/users.controller.ts
+import { User } from './models/user';
+@Controller('u')
+export class UsersController {
+  @Get(':id')
+  async one(id) {
+    const user = await User.findById(id);
+    user.token = sign(id);
+    return user;
+  }
+  async other(id) {
+    const u = await this.one(id);
+    return u.token;
+  }
+}
+=== spread in schema
+--- src/models/user.js
+const mongoose = require('mongoose');
+const extra = require('./extra');
+const schema = new mongoose.Schema({ ...extra, name: String });
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  user.role = 'admin';
+  res.json(user);
+};
+=== read by destructured parameter
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+const mail = ({ token }) => send(token);
+export async function show(id) {
+  const user = await User.findById(id);
+  user.token = sign(id);
+  await user.save();
+  mail(user);
+}
+=== arguments after set then save
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findById(id);
+  user.token = sign(id);
+  await user.save();
+  const same = user.set('name', 'x');
+  log(same.token);
+}
+=== read through get with a variable
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id, key) {
+  const user = await User.findById(id);
+  user.token = sign(id);
+  await user.save();
+  return user.get(key);
+}
+=== read through Reflect get
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findById(id);
+  user.token = sign(id);
+  await user.save();
+  return user.$locals && Reflect.get(user, 'token');
+}
+=== saved flag used in the save callback
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id, res) {
+  const user = await User.findById(id);
+  user.token = sign(id);
+  user.save((err, doc) => res.json({ token: doc.token }));
+}
+=== sequelize save returns the instance
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id, res) {
+  const user = await User.findByPk(id);
+  user.token = sign(id);
+  const saved = await user.save();
+  res.json({ token: saved.token });
+}
+=== pre find hook deselects
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ name: String, password: String });
+schema.pre(/^find/, function () { this.select('-password'); });
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+};
+=== path select false
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ name: String, password: String });
+schema.path('password').select(false);
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+};
+=== field definition in a constant
+--- src/models/user.js
+const mongoose = require('mongoose');
+const secret = { type: String, select: false };
+const schema = new mongoose.Schema({ name: String, password: secret });
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+};
+=== method object form toJSON
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ name: String, password: String });
+schema.method({ toJSON: function () { const o = this.toObject(); delete o.password; return o; } });
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+};
+=== methods option toJSON
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ name: String, password: String }, { methods: { toJSON() { const o = this.toObject(); delete o.password; return o; } } });
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+};
+=== emptied with set object
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ name: String, password: String });
+
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  user.set({ password: undefined });
+  delete user.password;
+  res.json(user);
+};
+=== default scope lists the columns
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const User = sequelize.define('User', { name: DataTypes.STRING, password: DataTypes.STRING }, { defaultScope: { attributes: ['id', 'name'] } });
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findByPk(req.params.id);
+  delete user.password;
+  res.json(user);
+}
+=== default scope exclude from a constant
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+const HIDDEN = ['password'];
+export const User = sequelize.define('User', { name: DataTypes.STRING, password: DataTypes.STRING }, { defaultScope: { attributes: { exclude: HIDDEN } } });
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findByPk(req.params.id);
+  delete user.password;
+  res.json(user);
+}
+=== default scope added later
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const User = sequelize.define('User', { name: DataTypes.STRING, password: DataTypes.STRING });
+User.addScope('defaultScope', { attributes: { exclude: ['password'] } }, { override: true });
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findByPk(req.params.id);
+  delete user.password;
+  res.json(user);
+}
+=== emptied with setDataValue
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const User = sequelize.define('User', { name: DataTypes.STRING, password: DataTypes.STRING });
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findByPk(req.params.id);
+  user.setDataValue('password', undefined);
+  delete user.password;
+  res.json(user);
+}

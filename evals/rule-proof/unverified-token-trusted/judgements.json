@@ -1,0 +1,138 @@
+{
+  "7858f89c3225": {
+    "verdict": "true",
+    "reason": "The middleware loads whatever user the unchecked token names. The fix replaces the decode with a verify."
+  },
+  "65a17d9c3594": {
+    "verdict": "unrelated",
+    "reason": "Asks where the environment is read. It says nothing about the signature."
+  },
+  "6dda12c10c1a": {
+    "verdict": "true",
+    "reason": "No route or middleware of this server verifies a token. A token written by hand reaches the records of any user."
+  },
+  "bb282e3668e3": {
+    "verdict": "true",
+    "reason": "No route or middleware of this server verifies a token. A token written by hand reaches the records of any user."
+  },
+  "c9c75f4d4ade": {
+    "verdict": "true",
+    "reason": "No route or middleware of this server verifies a token. A token written by hand reaches the records of any user."
+  },
+  "db806378b873": {
+    "verdict": "true",
+    "reason": "No route or middleware of this server verifies a token. A token written by hand reaches the records of any user."
+  },
+  "08a5c9f0451c": {
+    "verdict": "true",
+    "reason": "No route or middleware of this server verifies a token. A token written by hand reaches the records of any user."
+  },
+  "266dbc5da9e8": {
+    "verdict": "true",
+    "reason": "No route or middleware of this server verifies a token. A token written by hand reaches the records of any user."
+  },
+  "de4ee33e4660": {
+    "verdict": "true",
+    "reason": "No route or middleware of this server verifies a token. A token written by hand reaches the records of any user."
+  },
+  "1ed92a9da831": {
+    "verdict": "true",
+    "reason": "No route or middleware of this server verifies a token. A token written by hand reaches the records of any user."
+  },
+  "69537afe8358": {
+    "verdict": "true",
+    "reason": "No route or middleware of this server verifies a token. A token written by hand reaches the records of any user."
+  },
+  "ba15811caec2": {
+    "verdict": "true",
+    "reason": "No route or middleware of this server verifies a token. A token written by hand reaches the records of any user."
+  },
+  "60846ab7d5a2": {
+    "verdict": "true",
+    "reason": "No route or middleware of this server verifies a token. A token written by hand reaches the records of any user."
+  },
+  "ba1db5f37da5": {
+    "verdict": "true",
+    "reason": "No route or middleware of this server verifies a token. A token written by hand reaches the records of any user."
+  },
+  "94e3e68c5acc": {
+    "verdict": "true",
+    "reason": "The route decodes the header token and nothing before it verifies one. A token written by hand is let in."
+  },
+  "5b3b2ddf93ee": {
+    "verdict": "true",
+    "reason": "The route decodes the header token and nothing before it verifies one. A token written by hand is let in."
+  },
+  "b628ef760891": {
+    "verdict": "true",
+    "reason": "The route decodes the header token and nothing before it verifies one. A token written by hand is let in."
+  },
+  "18f39b093eef": {
+    "verdict": "true",
+    "reason": "The route decodes the header token and nothing before it verifies one. A token written by hand is let in."
+  },
+  "06a9acbc2987": {
+    "verdict": "true",
+    "reason": "The route decodes the header token and nothing before it verifies one. A token written by hand is let in."
+  },
+  "ddfbbfaeaf62": {
+    "verdict": "true",
+    "reason": "The route decodes the header token and nothing before it verifies one. A token written by hand is let in."
+  },
+  "2e45de28e0f6": {
+    "verdict": "true",
+    "reason": "The route decodes the header token and nothing before it verifies one. A token written by hand is let in."
+  },
+  "0d39badce234": {
+    "verdict": "true",
+    "reason": "The route decodes the header token and nothing before it verifies one. A token written by hand is let in."
+  },
+  "955f31a2c479": {
+    "verdict": "true",
+    "reason": "The route decodes the header token and nothing before it verifies one. A token written by hand is let in."
+  },
+  "0e7491904373": {
+    "verdict": "true",
+    "reason": "The route decodes the header token and nothing before it verifies one. A token written by hand is let in."
+  },
+  "92f3415163f3": {
+    "verdict": "true",
+    "reason": "The route decodes the header token and nothing before it verifies one. A token written by hand is let in."
+  },
+  "5ebb4960ce35": {
+    "verdict": "true",
+    "reason": "The route decodes the header token and nothing before it verifies one. A token written by hand is let in."
+  },
+  "8bc1c2d9c7b6": {
+    "verdict": "true",
+    "reason": "The gateway reads the payload by hand and no adapter or guard verifies it before the connection is accepted."
+  },
+  "319246037583": {
+    "verdict": "true",
+    "reason": "The gateway reads the payload by hand and no adapter or guard verifies it before the connection is accepted."
+  },
+  "c2159bc0033b": {
+    "verdict": "true",
+    "reason": "No guard stands on this route and the service only decodes the token. A token written by hand is accepted."
+  },
+  "205db9840896": {
+    "verdict": "true",
+    "reason": "No guard stands on this route and the service only decodes the token. A token written by hand is accepted."
+  },
+  "c7adbf896f23": {
+    "verdict": "true",
+    "reason": "No guard stands on this route and the service only decodes the token. A token written by hand is accepted."
+  },
+  "da88f89dc519": {
+    "verdict": "true",
+    "reason": "No guard stands on this route and the service only decodes the token. A token written by hand is accepted."
+  },
+  "744956bcd2fc": {
+    "verdict": "true",
+    "reason": "No guard stands on this route and the service only decodes the token. A token written by hand is accepted."
+  },
+  "d5a9f810bd4e": {
+    "verdict": "true",
+    "reason": "No guard stands on this route and the service only decodes the token. A token written by hand is accepted."
+  }
+}

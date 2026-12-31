@@ -122,6 +122,18 @@ const CHECKS = [
     unchecked: 'Password hashes and other stored secrets that are sent to the client',
     reads: SCRIPTS,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.rowChangeWithoutEffect,
+    label: 'the check for changes to stored rows that have no effect',
+    unchecked: 'Changes to Mongoose documents and Sequelize instances that are dropped',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.unverifiedTokenTrusted,
+    label: 'the check for tokens that are trusted without their signature',
+    unchecked: 'Tokens that are decoded, never verified, and then trusted',
+    reads: SCRIPTS,
+  },
 ];
 
 export function scriptCheckFindings(

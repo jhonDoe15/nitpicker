@@ -4,9 +4,6 @@ export const load = (t: string) => JSON.parse(t) as Ev;
 === plus 2
 interface Ev { at: Date }
 export const load = (t: string) => { const raw = JSON.parse(t) as Ev; return Number(raw.at) || +raw.at; };
-=== error-body 2
-interface ApiError { message: string; timestamp?: Date }
-export const load = async (r: Response) => { const body = (await r.json()) as ApiError; throw new Error(body.message); };
 === optional-undefined 2
 type Msg = { kind: 'a'; n: number } | { kind: 'b'; at: Date };
 export const load = (t: string) => { const m = JSON.parse(t) as Msg; return m; };
@@ -38,14 +35,6 @@ export const POST = async (req: Request) => { const body: Partial<Ev> = await re
 === number-get 2
 interface Ev { id: string; at: Date }
 export const load = async (r: Response) => { const l = (await r.json()) as Ev[]; return l.map((e) => ({ ...e, ms: Date.parse(e.at as unknown as string) })); };
-=== store-load 2
-interface Saved { n: number; at: Date }
-export class Store { private read(): Saved { return JSON.parse(localStorage.getItem('x')!); }
- get() { const s = this.read(); return { ...s, at: new Date(s.at) }; } }
-=== two-fn 2
-interface Saved { n: number; at: Date }
-async function getJson(): Promise<Saved> { return (await fetch('/x')).json(); }
-export async function load() { const s = await getJson(); return { ...s, at: new Date(s.at) }; }
 === nested-fn-date-undefined 2
 interface Q { from?: Date; }
 export const load = (r: Request) => { const q = r.json() as Promise<Q>; return q; };

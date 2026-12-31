@@ -1,4 +1,5 @@
 mod arithmetic;
+mod branches;
 mod writes;
 
 pub(super) use arithmetic::{CAP, FLOOR, bounded};
@@ -6,8 +7,8 @@ pub(super) use arithmetic::{CAP, FLOOR, bounded};
 use super::{Machine, Rules};
 use crate::typescript::value_flow::{Field, Function, Object, Shape, Value, key_name};
 use oxc_ast::ast::{
-    ArrayExpressionElement, BinaryExpression, BinaryOperator, ChainElement, Expression, LogicalOperator,
-    ObjectExpression, ObjectPropertyKind, TemplateLiteral, UnaryOperator,
+    ArrayExpressionElement, BinaryExpression, BinaryOperator, ChainElement, Expression, ObjectExpression,
+    ObjectPropertyKind, TemplateLiteral, UnaryOperator,
 };
 use oxc_span::GetSpan;
 
@@ -132,23 +133,13 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 Value::shaped(Shape::Function(self.module, Function::Declared(function), None))
             }
             Expression::BinaryExpression(binary) => self.binary(binary),
-            Expression::LogicalExpression(logical) => {
-                let left = self.evaluate(&logical.left);
-                let right = self.evaluate(&logical.right);
-                match logical.operator {
-                    LogicalOperator::And => right,
-                    _ => fallback(left, &right),
-                }
-            }
-            Expression::ConditionalExpression(found) => {
-                self.evaluate(&found.test);
-                let then = self.evaluate(&found.consequent);
-                then.either(self.evaluate(&found.alternate))
-            }
+            Expression::LogicalExpression(logical) => self.logical(logical),
+            Expression::ConditionalExpression(found) => self.conditional(found),
             Expression::UnaryExpression(unary) => {
                 let value = self.evaluate(&unary.argument);
                 match unary.operator {
                     UnaryOperator::UnaryNegation | UnaryOperator::UnaryPlus => value,
+                    UnaryOperator::LogicalNot => self.rules.decided(&[&value]),
                     _ => Value::plain(),
                 }
             }
@@ -294,7 +285,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         self.rules.compare(equality, left, right);
         Value {
             stored: left.stored || right.stored,
-            ..Value::plain()
+            ..self.rules.decided(&[left, right])
         }
     }
 }

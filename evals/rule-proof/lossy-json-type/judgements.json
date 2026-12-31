@@ -19,10 +19,6 @@
     "verdict": "true",
     "reason": "The answer of the file host is cast to a type whose create_date is a Date; it is text."
   },
-  "86e75e2db079": {
-    "verdict": "true",
-    "reason": "The row or request body crosses HTTP as JSON, so the dates that the type promises are text."
-  },
   "8d0b09bbc5de": {
     "verdict": "true",
     "reason": "The row or request body crosses HTTP as JSON, so the dates that the type promises are text."
@@ -115,14 +111,6 @@
     "verdict": "true",
     "reason": "The row comes from the project's own API or a request body as JSON, so its dates are text under a type that says Date."
   },
-  "327d8815d9cf": {
-    "verdict": "true",
-    "reason": "The row comes from the project's own API or a request body as JSON, so its dates are text under a type that says Date."
-  },
-  "fc58f87f9456": {
-    "verdict": "true",
-    "reason": "The row comes from the project's own API or a request body as JSON, so its dates are text under a type that says Date."
-  },
   "06135665727d": {
     "verdict": "unrelated",
     "reason": "It bans every type assertion, right or wrong, and says nothing about the dates in the type."
@@ -150,5 +138,25 @@
   "766808c4e088": {
     "verdict": "same",
     "reason": "It asks for structuredClone in place of the round trip, which keeps the dates."
+  },
+  "bc202b575f79": {
+    "verdict": "true",
+    "reason": "The legacy state file is JSON, so startedAt, finishedAt and the click timestamps arrive as text under a type that says Date."
+  },
+  "bad00c6141aa": {
+    "verdict": "other",
+    "reason": "The fix turns startedAt and finishedAt of the legacy state file back into dates but leaves clicks.timestamp as text, so this is what is left of the problem and not the fixed part."
+  },
+  "749076a6b634": {
+    "verdict": "true",
+    "reason": "The nights answer is JSON and returned as it came, so date and sessionStartTime are text under a type that says Date."
+  },
+  "71d5874d6075": {
+    "verdict": "true",
+    "reason": "The stored states are JSON and handed out by a public method, so their dates are text under a type that says Date."
+  },
+  "ffa2ff112a96": {
+    "verdict": "true",
+    "reason": "The store keeps converted dates, but the same answer is also returned to the caller as it came, with text dates."
   }
 }

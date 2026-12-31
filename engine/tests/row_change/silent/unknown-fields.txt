@@ -1,0 +1,375 @@
+=== the code reads the value from the row afterwards
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findOne({ email: req.body.email });
+  user.token = sign(user._id);
+  res.json({ user, token: user.token });
+}
+export async function sorted() {
+  const users = await User.find();
+  users.forEach((user) => {
+    user.score = rank(user);
+  });
+  users.sort((left, right) => left.score - right.score);
+  return JSON.stringify(users);
+}
+export async function picked(req, res) {
+  const user = await User.findById(req.params.id);
+  user.online = true;
+  const { name, online } = user;
+  res.json({ name, online, user });
+}
+=== the row goes on to code that may read the value
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+import { render } from 'some-templates';
+export async function attach(req, _res, next) {
+  const user = await User.findById(req.session.userId);
+  user.sessionId = req.session.id;
+  req.user = user;
+  next();
+}
+export async function load(id) {
+  const user = await User.findById(id);
+  user.online = true;
+  return user;
+}
+export async function page(req, res) {
+  const user = await User.findById(req.params.id);
+  user.online = true;
+  await render(user);
+  res.json(user);
+}
+export async function view(req, res) {
+  const user = await User.findById(req.params.id);
+  user.online = true;
+  res.render('profile', { user });
+}
+=== the schema names the field, a virtual or a method
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema({ email: String, password: String, token: String });
+userSchema.virtual('fullName').set(function (value) {
+  this.email = value;
+});
+userSchema.add({ lastSeen: Date });
+export const User = model('User', userSchema);
+--- src/users.ts
+import { User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findById(req.params.id);
+  user.token = sign(user._id);
+  user.fullName = 'Ada Lovelace';
+  user.lastSeen = new Date();
+  user.$locals.requestId = req.id;
+  await user.save();
+  res.json(user);
+}
+=== the schema can have more fields than the file shows
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+import tokens from 'some-token-plugin';
+import { shared } from 'some-shared-fields';
+const userSchema = new Schema({ email: String });
+userSchema.plugin(tokens);
+export const User = model('User', userSchema);
+export const Admin = model('Admin', new Schema({ email: String, ...shared }));
+--- src/users.ts
+import { Admin, User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findById(req.params.id);
+  user.token = sign(user._id);
+  res.json(user);
+}
+export async function admin(req, res) {
+  const admin = await Admin.findById(req.params.id);
+  admin.token = sign(admin._id);
+  res.json(admin);
+}
+=== a discriminator adds fields
+--- src/models/event.ts
+import { model, Schema } from 'mongoose';
+export const Event = model('Event', new Schema({ kind: String }));
+export const Click = Event.discriminator('Click', new Schema({ url: String }));
+--- src/events.ts
+import { Event } from './models/event';
+export async function fix(id) {
+  const event = await Event.findById(id);
+  event.url = clean(event.url);
+  await event.save();
+}
+=== a loose schema takes unknown fields through set
+--- src/models/event.ts
+import { model, Schema } from 'mongoose';
+export const Event = model('Event', new Schema({ kind: String }, { strict: false }));
+--- src/events.ts
+import { Event } from './models/event';
+export async function mark(req, res) {
+  const event = await Event.findById(req.params.id);
+  event.set('seen', true);
+  await event.save();
+  res.json(event);
+}
+=== the answer names the fields itself
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findById(req.params.id);
+  const token = sign(user._id);
+  res.json({ ...user.toObject(), token });
+}
+export async function named(req, res) {
+  const user = await User.findById(req.params.id);
+  user.online = true;
+  res.json({ name: user.name });
+}
+=== a column, an association or an accessor of a Sequelize model
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { DataTypes, Model } from 'sequelize';
+import { sequelize } from '../connection';
+export class User extends Model {
+  set initials(value) {
+    this.setDataValue('name', value);
+  }
+}
+User.init({ name: DataTypes.STRING, token: DataTypes.STRING }, { sequelize });
+export class Post extends Model {}
+Post.init({ title: DataTypes.STRING }, { sequelize });
+User.hasMany(Post, { as: 'posts' });
+--- src/users.ts
+import { Post, User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findByPk(req.params.id);
+  user.token = sign(user.id);
+  user.initials = 'AL';
+  user.posts = await Post.findAll({ where: { userId: user.id } });
+  await user.save();
+  res.json(user);
+}
+=== a hook, a method or an own toJSON of the model reads the value
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema({ email: String, passwordHash: String });
+userSchema.pre('save', async function () {
+  if (this.plainPassword) this.passwordHash = await hash(this.plainPassword);
+});
+userSchema.methods.toJSON = function () {
+  return { ...this.toObject(), token: this.token };
+};
+export const User = model('User', userSchema);
+--- src/models/account.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const Account = sequelize.define('Account', { passwordHash: DataTypes.STRING });
+Account.beforeSave(async (account) => {
+  account.passwordHash = await hash(account.plainPassword);
+});
+--- src/users.ts
+import { Account } from './models/account';
+import { User } from './models/user';
+export async function change(req, res) {
+  const user = await User.findById(req.params.id);
+  user.plainPassword = req.body.password;
+  await user.save();
+  user.token = sign(user._id);
+  res.json(user);
+}
+export async function changeAccount(req) {
+  const account = await Account.findByPk(req.params.id);
+  account.plainPassword = req.body.password;
+  await account.save();
+}
+=== the schema takes its members from a class
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+import { UserClass } from 'our-shared-classes';
+const userSchema = new Schema({ email: String });
+userSchema.loadClass(UserClass);
+export const User = model('User', userSchema);
+--- src/users.ts
+import { User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findById(req.params.id);
+  user.token = sign(user._id);
+  res.json(user);
+}
+=== an association adds its foreign key to the model
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { Post } from './models/user';
+export async function give(req, res) {
+  const post = await Post.findByPk(req.params.id);
+  post.authorId = req.body.author;
+  await post.save();
+  res.json(post);
+}
+=== the library itself or an alias names the property
+--- src/connection.ts < connection
+--- src/models/account.ts < sequelize
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+export const User = model('User', new Schema({ n: { type: String, alias: 'name' } }));
+--- src/users.ts
+import mongoose from 'mongoose';
+import { User as Account } from './models/account';
+import { User } from './models/user';
+export async function clone(req, res) {
+  const user = await User.findById(req.params.id);
+  user._id = new mongoose.Types.ObjectId();
+  user.isNew = true;
+  user.name = 'Copy';
+  await user.save();
+  res.json(user);
+}
+export async function cloneAccount(id) {
+  const account = await Account.findByPk(id);
+  account.isNewRecord = true;
+  await account.save();
+}
+=== set with a path or an option that lets the value in
+--- src/connection.ts < connection
+--- src/models/account.ts < sequelize
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User as Account } from './models/account';
+import { User } from './models/user';
+export async function change(req, res) {
+  const user = await User.findById(req.params.id);
+  user.set('contact.phone', req.body.phone);
+  user.set('settings.theme', 'dark');
+  user.set('labels.home', 'yes');
+  user.set('token', req.token, { strict: false });
+  res.json(user);
+}
+export async function changeAccount(req, res) {
+  const account = await Account.findByPk(req.params.id);
+  account.set('settings.theme', 'dark');
+  account.set('token', req.token, { raw: true });
+  res.json(account);
+}
+=== a loose schema and a row that was made with the value
+--- src/models/event.ts
+import { model, Schema } from 'mongoose';
+export const Event = model('Event', new Schema({ kind: String }, { strict: false }));
+--- src/events.ts
+import { Event } from './models/event';
+export async function add(req) {
+  const event = new Event(req.body);
+  event.seen = true;
+  await event.save();
+}
+=== a transform or a virtual of the schema reads the value
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema(
+  { email: String },
+  {
+    toJSON: {
+      virtuals: true,
+      transform(doc, ret) {
+        ret.token = doc.token;
+      },
+    },
+  },
+);
+userSchema.virtual('distance').get(function () {
+  return this._distance;
+});
+export const User = model('User', userSchema);
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findById(req.params.id);
+  user.token = sign(user._id);
+  user._distance = 5;
+  res.json(user);
+}
+=== a hook in the options or an own toJSON of a Sequelize model reads the value
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const User = sequelize.define(
+  'User',
+  { email: DataTypes.STRING, password: DataTypes.STRING },
+  { hooks: { beforeSave: (user) => void (user.password = hash(user.plain)) } },
+);
+User.prototype.toJSON = function () {
+  const values = Object.assign({}, this.get());
+  delete values.password;
+  values.token = this.token;
+  return values;
+};
+--- src/users.ts
+import { User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findByPk(req.params.id);
+  user.plain = req.body.password;
+  await user.save();
+  user.token = sign(user.id);
+  delete user.password;
+  res.json(user);
+}
+=== a resolver, an interceptor or a view reads the returned row
+--- src/models/user.ts < mongoose
+--- src/users.resolver.ts
+import { Args, Query, Resolver } from '@nestjs/graphql';
+import { User } from './models/user';
+@Resolver()
+export class UsersResolver {
+  @Query(() => UserType)
+  async user(@Args('id') id: string) {
+    const user: any = await User.findById(id);
+    user.online = true;
+    return user;
+  }
+}
+--- src/users.controller.ts
+import { Controller, Get, Param, Render, UseInterceptors } from '@nestjs/common';
+import { SerializeInterceptor } from 'some-serializer';
+import { User } from './models/user';
+@Controller('users')
+export class UsersController {
+  @Get(':id')
+  @UseInterceptors(SerializeInterceptor)
+  async show(@Param('id') id: string) {
+    const user: any = await User.findById(id);
+    user.online = true;
+    return user;
+  }
+  @Get(':id/page')
+  @Render('user')
+  async page(@Param('id') id: string) {
+    const user: any = await User.findById(id);
+    user.online = true;
+    return user;
+  }
+}
+=== an interceptor for the whole NestJS app reads the returned row
+--- src/models/user.ts < mongoose
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { SerializeInterceptor } from 'some-serializer';
+import { AppModule } from './app.module';
+const app = await NestFactory.create(AppModule);
+app.useGlobalInterceptors(new SerializeInterceptor());
+await app.listen(3000);
+--- src/users.controller.ts
+import { Controller, Get, Param } from '@nestjs/common';
+import { User } from './models/user';
+@Controller('users')
+export class UsersController {
+  @Get(':id')
+  async show(@Param('id') id: string) {
+    const user: any = await User.findById(id);
+    user.online = true;
+    return user;
+  }
+}

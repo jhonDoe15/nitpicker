@@ -36,6 +36,16 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'The page shows only the name, so nobody notices, but everyone who opens the network tab can read the rest. A hash can be cracked and a reset token takes over the account.',
     'Leave the column out of the query (`omit`, `columns`, `select`, `attributes`), or send only the fields that the client needs.',
   ],
+  'row-change-without-effect': [
+    'A change to a Mongoose document or a Sequelize instance that the library drops: `delete user.password`, or `user.token = token` where the schema has no `token`.',
+    'The row is a wrapper that keeps the data inside, so the password is still sent and the token is neither sent nor saved, and nothing fails.',
+    'Change a plain copy, such as `user.toObject()` or `user.toJSON()`, or add the field to the schema.',
+  ],
+  'unverified-token-trusted': [
+    'A token the caller sends that is only decoded, never verified, and then says who the caller is or what they may do.',
+    'Decoding reads a token without looking at its signature, so anyone can write one with any user id or role. Everything works in tests, because real tokens decode too.',
+    'Verify the token with the key of whoever signed it, such as `verify` of `jsonwebtoken` or `jwtVerify` of `jose`, and use only what the check returns.',
+  ],
   'stale-prop-copy': [
     'A component that copies a prop into `useState`, rendered without a `key` where its parent can hand it another value while it stays on screen, such as an edit form beside a list of records.',
     'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',
@@ -47,7 +57,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Let the owning module change it through a function it exports, or work on a copy.',
   ],
   'lossy-json-type': [
-    'A value read with `.json()` or `JSON.parse` that is given a type with a `Date`, `Map` or `Set` in it.',
+    'A value read from JSON that is given a type with a `Date`, `Map`, `Set` or other thing JSON cannot hold in it, and is then used as one.',
     'JSON has no such values: the date arrives as a string and the map as a plain object, so the first `getTime()` or `has()` throws although the types are right.',
     'Convert the member where the value is read, such as `{ ...raw, at: new Date(raw.at) }`, or declare what JSON holds.',
   ],

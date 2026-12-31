@@ -611,10 +611,13 @@
                         "structure/skipped-month",
                         "payment-amount-from-request",
                         "structure/payment-amount-from-request",
+                        "unverified-token-trusted",
+                        "structure/unverified-token-trusted",
                         "lost-update",
                         "structure/lost-update",
                         "stored-secret-in-response",
-                        "structure/stored-secret-in-response"
+                        "structure/stored-secret-in-response",
+                        "row-change-without-effect"
                       ]
                     }
                   }
@@ -1890,8 +1893,10 @@
                     "ignored-falsy-value",
                     "skipped-month",
                     "payment-amount-from-request",
+                    "unverified-token-trusted",
                     "lost-update",
-                    "stored-secret-in-response"
+                    "stored-secret-in-response",
+                    "row-change-without-effect"
                   ]
                 }
               }
@@ -2213,8 +2218,10 @@
                     "ignored-falsy-value",
                     "skipped-month",
                     "payment-amount-from-request",
+                    "unverified-token-trusted",
                     "lost-update",
-                    "stored-secret-in-response"
+                    "stored-secret-in-response",
+                    "row-change-without-effect"
                   ]
                 }
               }
@@ -2397,10 +2404,13 @@
                           "structure/skipped-month",
                           "payment-amount-from-request",
                           "structure/payment-amount-from-request",
+                          "unverified-token-trusted",
+                          "structure/unverified-token-trusted",
                           "lost-update",
                           "structure/lost-update",
                           "stored-secret-in-response",
-                          "structure/stored-secret-in-response"
+                          "structure/stored-secret-in-response",
+                          "row-change-without-effect"
                         ]
                       },
                       "anyOf": [
@@ -2843,10 +2853,13 @@
                           "structure/skipped-month",
                           "payment-amount-from-request",
                           "structure/payment-amount-from-request",
+                          "unverified-token-trusted",
+                          "structure/unverified-token-trusted",
                           "lost-update",
                           "structure/lost-update",
                           "stored-secret-in-response",
-                          "structure/stored-secret-in-response"
+                          "structure/stored-secret-in-response",
+                          "row-change-without-effect"
                         ]
                       },
                       "anyOf": [
@@ -4442,10 +4455,13 @@
         "structure/skipped-month",
         "payment-amount-from-request",
         "structure/payment-amount-from-request",
+        "unverified-token-trusted",
+        "structure/unverified-token-trusted",
         "lost-update",
         "structure/lost-update",
         "stored-secret-in-response",
-        "structure/stored-secret-in-response"
+        "structure/stored-secret-in-response",
+        "row-change-without-effect"
       ]
     }
   }

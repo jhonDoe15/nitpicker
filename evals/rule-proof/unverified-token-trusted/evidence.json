@@ -1,0 +1,356 @@
+{
+  "id": "unverified-token-trusted",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 33,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "car-rental-protect-middleware",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "7858f89c3225",
+          "rule": "unverified-token-trusted",
+          "file": "Server/middleware/auth.js",
+          "line": 13,
+          "message": "`jwt.decode` reads the token without checking its signature, and what it says picks the records. Anyone can write such a token by hand. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "65a17d9c3594",
+          "rule": "nitpicker/no-process-access-outside-composition-root",
+          "file": "Server/middleware/auth.js",
+          "line": 13,
+          "message": "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "progress-tracker-routes",
+      "kind": "sample",
+      "total": 12,
+      "findings": [
+        {
+          "key": "6dda12c10c1a",
+          "rule": "unverified-token-trusted",
+          "file": "src/routes/auth.ts",
+          "line": 226,
+          "message": "`jwt.decode` reads the token without checking its signature, and its `id` picks the records. Anyone can write a token with any `id`. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "bb282e3668e3",
+          "rule": "unverified-token-trusted",
+          "file": "src/routes/auth.ts",
+          "line": 235,
+          "message": "`jwt.decode` reads the token without checking its signature, and its `id` picks the records. Anyone can write a token with any `id`. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "c9c75f4d4ade",
+          "rule": "unverified-token-trusted",
+          "file": "src/routes/auth.ts",
+          "line": 285,
+          "message": "`jwt.decode` reads the token without checking its signature, and its `id` picks the records. Anyone can write a token with any `id`. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "db806378b873",
+          "rule": "unverified-token-trusted",
+          "file": "src/routes/entries.ts",
+          "line": 13,
+          "message": "`jwt.decode` reads the token without checking its signature, and its `id` picks the records. Anyone can write a token with any `id`. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "08a5c9f0451c",
+          "rule": "unverified-token-trusted",
+          "file": "src/routes/entries.ts",
+          "line": 30,
+          "message": "`jwt.decode` reads the token without checking its signature, and its `id` decides who is let in. Anyone can write a token with any `id`. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "266dbc5da9e8",
+          "rule": "unverified-token-trusted",
+          "file": "src/routes/entries.ts",
+          "line": 47,
+          "message": "`jwt.decode` reads the token without checking its signature, and its `id` decides who is let in. Anyone can write a token with any `id`. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "de4ee33e4660",
+          "rule": "unverified-token-trusted",
+          "file": "src/routes/targets.ts",
+          "line": 17,
+          "message": "`jwt.decode` reads the token without checking its signature, and its `id` picks the records. Anyone can write a token with any `id`. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "1ed92a9da831",
+          "rule": "unverified-token-trusted",
+          "file": "src/routes/targets.ts",
+          "line": 45,
+          "message": "`jwt.decode` reads the token without checking its signature, and its `id` picks the records. Anyone can write a token with any `id`. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "69537afe8358",
+          "rule": "unverified-token-trusted",
+          "file": "src/routes/targets.ts",
+          "line": 88,
+          "message": "`jwt.decode` reads the token without checking its signature, and its `id` picks the records. Anyone can write a token with any `id`. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "ba15811caec2",
+          "rule": "unverified-token-trusted",
+          "file": "src/routes/targets.ts",
+          "line": 104,
+          "message": "`jwt.decode` reads the token without checking its signature, and its `id` picks the records. Anyone can write a token with any `id`. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "60846ab7d5a2",
+          "rule": "unverified-token-trusted",
+          "file": "src/routes/targets.ts",
+          "line": 119,
+          "message": "`jwt.decode` reads the token without checking its signature, and its `id` picks the records. Anyone can write a token with any `id`. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "ba1db5f37da5",
+          "rule": "unverified-token-trusted",
+          "file": "src/routes/targets.ts",
+          "line": 155,
+          "message": "`jwt.decode` reads the token without checking its signature, and its `id` picks the records. Anyone can write a token with any `id`. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "commune-route-handlers",
+      "kind": "sample",
+      "total": 12,
+      "findings": [
+        {
+          "key": "94e3e68c5acc",
+          "rule": "unverified-token-trusted",
+          "file": "app/api/channels/[channelId]/webhooks/[webhookId]/route.ts",
+          "line": 19,
+          "message": "`decodeJwt` reads the token without checking its signature, and its `id` decides who is let in. Anyone can write a token with any `id`. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "5b3b2ddf93ee",
+          "rule": "unverified-token-trusted",
+          "file": "app/api/channels/[channelId]/webhooks/route.ts",
+          "line": 38,
+          "message": "`decodeJwt` reads the token without checking its signature, and its `id` decides who is let in. Anyone can write a token with any `id`. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "b628ef760891",
+          "rule": "unverified-token-trusted",
+          "file": "app/api/github/activity/route.ts",
+          "line": 16,
+          "message": "`decodeJwt` reads the token without checking its signature, and every token that can be read is let in. Anyone can write such a token by hand. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "18f39b093eef",
+          "rule": "unverified-token-trusted",
+          "file": "app/api/github/builds/route.ts",
+          "line": 16,
+          "message": "`decodeJwt` reads the token without checking its signature, and every token that can be read is let in. Anyone can write such a token by hand. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "06a9acbc2987",
+          "rule": "unverified-token-trusted",
+          "file": "app/api/github/data/route.ts",
+          "line": 17,
+          "message": "`decodeJwt` reads the token without checking its signature, and every token that can be read is let in. Anyone can write such a token by hand. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "ddfbbfaeaf62",
+          "rule": "unverified-token-trusted",
+          "file": "app/api/github/integrations/route.ts",
+          "line": 17,
+          "message": "`decodeJwt` reads the token without checking its signature, and every token that can be read is let in. Anyone can write such a token by hand. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "2e45de28e0f6",
+          "rule": "unverified-token-trusted",
+          "file": "app/api/github/repos/route.ts",
+          "line": 13,
+          "message": "`decodeJwt` reads the token without checking its signature, and every token that can be read is let in. Anyone can write such a token by hand. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "0d39badce234",
+          "rule": "unverified-token-trusted",
+          "file": "app/api/gitlab/activity/route.ts",
+          "line": 16,
+          "message": "`decodeJwt` reads the token without checking its signature, and every token that can be read is let in. Anyone can write such a token by hand. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "955f31a2c479",
+          "rule": "unverified-token-trusted",
+          "file": "app/api/gitlab/data/route.ts",
+          "line": 17,
+          "message": "`decodeJwt` reads the token without checking its signature, and every token that can be read is let in. Anyone can write such a token by hand. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "0e7491904373",
+          "rule": "unverified-token-trusted",
+          "file": "app/api/gitlab/integrations/route.ts",
+          "line": 17,
+          "message": "`decodeJwt` reads the token without checking its signature, and every token that can be read is let in. Anyone can write such a token by hand. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "92f3415163f3",
+          "rule": "unverified-token-trusted",
+          "file": "app/api/gitlab/pipelines/route.ts",
+          "line": 16,
+          "message": "`decodeJwt` reads the token without checking its signature, and every token that can be read is let in. Anyone can write such a token by hand. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "5ebb4960ce35",
+          "rule": "unverified-token-trusted",
+          "file": "app/api/gitlab/repos/route.ts",
+          "line": 13,
+          "message": "`decodeJwt` reads the token without checking its signature, and every token that can be read is let in. Anyone can write such a token by hand. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "fixhub-gateways",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "8bc1c2d9c7b6",
+          "rule": "unverified-token-trusted",
+          "file": "apps/backend/src/modules/admin/gateways/admin-notifications.gateway.ts",
+          "line": 73,
+          "message": "The token is parsed by hand without checking its signature, and its `role` decides who is let in. Anyone can write a token with any `role`. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "319246037583",
+          "rule": "unverified-token-trusted",
+          "file": "apps/backend/src/modules/tracking/tracking.gateway.ts",
+          "line": 63,
+          "message": "The token is parsed by hand without checking its signature, and it becomes the signed-in user. Anyone can write such a token by hand. Check it with `jwtVerify` of `jose` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "shoplist-services",
+      "kind": "sample",
+      "total": 6,
+      "findings": [
+        {
+          "key": "c2159bc0033b",
+          "rule": "unverified-token-trusted",
+          "file": "src/app/auth/auth.service.ts",
+          "line": 191,
+          "message": "`this.jwtService.decode` reads the token without checking its signature, and its `email` picks the records. Anyone can write a token with any `email`. Check it with `verifyAsync` of `JwtService` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "205db9840896",
+          "rule": "unverified-token-trusted",
+          "file": "src/app/auth/auth.service.ts",
+          "line": 212,
+          "message": "`this.jwtService.decode` reads the token without checking its signature, and its `email` picks the records. Anyone can write a token with any `email`. Check it with `verifyAsync` of `JwtService` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "c7adbf896f23",
+          "rule": "unverified-token-trusted",
+          "file": "src/app/category/category.service.ts",
+          "line": 32,
+          "message": "`this.jwtService.decode` reads the token without checking its signature, and its `userId` picks the records. Anyone can write a token with any `userId`. Check it with `verifyAsync` of `JwtService` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "da88f89dc519",
+          "rule": "unverified-token-trusted",
+          "file": "src/app/category/category.service.ts",
+          "line": 57,
+          "message": "`this.jwtService.decode` reads the token without checking its signature, and its `userId` decides who is let in. Anyone can write a token with any `userId`. Check it with `verifyAsync` of `JwtService` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "744956bcd2fc",
+          "rule": "unverified-token-trusted",
+          "file": "src/app/payment-source/payment-source.service.ts",
+          "line": 119,
+          "message": "`this.jwtService.decode` reads the token without checking its signature, and its `userId` decides who is let in. Anyone can write a token with any `userId`. Check it with `verifyAsync` of `JwtService` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        },
+        {
+          "key": "d5a9f810bd4e",
+          "rule": "unverified-token-trusted",
+          "file": "src/app/payment-source/payment-source.service.ts",
+          "line": 149,
+          "message": "`this.jwtService.decode` reads the token without checking its signature, and its `userId` picks the records. Anyone can write a token with any `userId`. Check it with `verifyAsync` of `JwtService` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

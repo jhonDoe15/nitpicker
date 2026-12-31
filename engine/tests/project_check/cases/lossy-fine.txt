@@ -146,7 +146,7 @@ export function load<Set>(t: string) { return JSON.parse(t) as Set; }
 export namespace Cal { export interface Date { y: number } export const load = (t: string) => JSON.parse(t) as { at: Date }; }
 === reviver-wrapper
 interface Ev { at: Date }
-const parseWithDates = (t: string) => JSON.parse(t, (k, v) => v) as Ev;
+const parseWithDates = (t: string) => JSON.parse(t, (k, v) => (k === 'at' ? new Date(v) : v)) as Ev;
 export const load = (t: string): Ev => parseWithDates(t);
 === structured
 interface Ev { at: Date }
@@ -211,31 +211,9 @@ export const load = (t: string) => JSON.parse(t) as Ev;
 interface Ev { id: string }
 interface Ev { at: Date }
 export const load = (t: string) => JSON.parse(t) as Ev;
-=== let
-interface Ev { at: Date }
-export const load = async (r: Response) => { let e: Ev; e = await r.json(); return e; };
-=== nsimport
-import * as T from './t';
-export const load = async (r: Response) => (await r.json()) as T.Ev;
---- t.ts
-export interface Ev { at: Date }
-=== defexport
-import Ev from './t';
-export const load = async (r: Response) => (await r.json()) as Ev;
---- t.ts
-export default interface Ev { at: Date }
-=== defexport2
-import type Ev from './t';
-export const load = async (r: Response) => (await r.json()) as Ev;
---- t.ts
-interface Ev { at: Date }
-export default Ev;
 === used-as-key
 interface Ev { id: string; at: Date }
 export const load = (t: string) => (JSON.parse(t) as Ev[]).map((e) => String(e.at));
-=== indexed
-interface Ev { id: string; at: Date }
-export const load = (t: string) => JSON.parse(t) as Ev['at'];
 === mapped-fn
 interface Ev { id: string; at: Date; cb(): Date; f: () => Date }
 export const load = (t: string) => JSON.parse(t) as Pick<Ev, 'id'>;
@@ -243,17 +221,10 @@ export const load = (t: string) => JSON.parse(t) as Pick<Ev, 'id'>;
 interface Ev { id: string; at?: Date }
 interface Req { json(): Promise<any> }
 export const load = async (req: Req) => { const p = (await req.json()) as Partial<Ev>; if (p.at) p.at = new Date(p.at); return p; };
-=== generic-iface
-interface Page<T> { items: T[]; at: Date }
-interface Ev { at: Date }
-export const load = (t: string) => JSON.parse(t) as Page<Ev>;
 === date-usage-safe
 interface Ev { id: string; at: Date }
 export const load = (t: string) => { const e = JSON.parse(t) as Ev; return formatDate(e.at); };
 declare function formatDate(d: Date | string): string;
-=== react-comp
-interface Ev { id: string; at: Date }
-export function List() { const [e, setE] = useState<Ev[]>([]); useEffect(() => { fetch('/e').then((r) => r.json()).then((d) => setE(d as Ev[])); }, []); return e; }
 === hydrated-by-each
 interface Ev { id: string; at: Date }
 const DATE_FIELDS = ['at'] as const;

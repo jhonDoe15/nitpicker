@@ -234,26 +234,44 @@ variables in a row to follow is left alone too. It does not see `Object.assign({
 ## Types that JSON cannot hold (`engine/src/typescript/lossy_json/`)
 
 `nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>` reads the TypeScript files and reports a
-value from `<response>.json()` or `JSON.parse(text)` that is given a type with a `Date`, `Map`, `Set`, `ReadonlyMap` or
-`ReadonlySet` in it. The type is given by `as` or `<T>value`, by the declared type of the variable, or by the return type
-of the function (`Promise<T>` too), also when the value sits in a variable first or comes from
-`.then((response) => response.json())`. The type is followed through aliases, interfaces and what they extend, unions,
-intersections, arrays, the values of a `Record`, `Partial` and similar, and into the project's other modules.
+value read from JSON that is given a type with a member JSON cannot hold, when something uses that member or the value
+goes where it cannot be followed. Each finding has the function it stands in as `data.subject`.
+
+Where the type is given (`reads/`): `as` and `<T>value`; a declared variable, a later assignment and a field of the
+class; a return type; a typed parameter of the next `.then` step or of a function of the project; a `useState<T>` and its
+setter; the props of a page or component that gets `JSON.parse(JSON.stringify(x))`; and the type argument of a function
+of the project that returns what it read, of axios, ky, got, ofetch, SWR and TanStack Query.
+
+Which members (`types/`): `Date`, `Map`, `Set`, `ReadonlyMap`, `ReadonlySet`, `bigint`, `URL`, `RegExp`, `Uint8Array`, `Buffer` and Prisma's
+`Decimal`, and the methods of a class, followed through aliases, interfaces, generics, `Pick`, `Omit`, `Record`,
+`Partial`, indexed access, tuples, index signatures, classes, namespace and default imports, `z.infer`, Drizzle's
+`$inferSelect` and `InferSelectModel`, and the models of `schema.prisma`.
+
+What the value does next (`flow/`): each member is followed on its own through bindings, destructuring, spreads, list
+methods and callbacks, returns to the callers of private functions, and parameters of the project's functions. A method
+of a class counts only when it is called.
 
 It stays silent for:
 
-- a member whose type also allows something JSON holds, such as `string | Date`, and a cast of which only other members
-  are read;
-- a member that the code around it writes again, or hands to `new Date`, `new Map`, `new Set` or a function named after
-  dates;
-- a value handed to a reviver, to a function or class of the project that makes dates, maps or sets, or to a function
-  named after reviving, converting or parsing;
-- `.json()` of an own client: a receiver whose declared type is no response or request, or that was made with `new`;
-- files that use `superjson`, `devalue`, `class-transformer` or `serialize-javascript`.
+- a member that is written again, also in a loop over `Object.values`, or goes to `new Date`, `new Map`, `new Set`, a
+  schema, a date library or a function named after reviving, converting or parsing;
+- either side of a condition that asks the member with `typeof` or `instanceof`;
+- a method, when the value is put into an instance with `Object.assign(new User(), value)`;
+- a member nobody needs: the value is only logged, stored as JSON again, sent on, or other members are read, and a date
+  is only shown as text, checked for being there or compared with another one of the value;
+- a member whose type also allows something JSON holds, such as `string | Date`;
+- a reviver that makes the kind, or one whose code the project does not show, and a function handed to a reader of the
+  project that makes the kind;
+- a client made or called with `transformResponse`, `parseJson`, `parseResponse`, `responseType`, `onResponse` or an
+  adapter, and one that any file of the project gives a response interceptor that does more than handle errors, or
+  assigns `defaults.transformResponse` or `defaults.adapter`;
+- a database client that takes a date as text: Prisma, a Mongoose model, a TypeORM `Repository` and Supabase;
+- `.json()` of an own client, and the `queryFn` of a query hook that has a `select`.
 
-It does not read generic types, classes, mapped types, namespaces and the types of installed packages, types declared
-inside a function, nor values that reach their type through a library's type argument, such as `useSWR<Event>`. A
-function that converts what another one returns does not silence the other one: its declared type is still wrong.
+It does not read mapped and conditional types, types of installed packages or types declared inside a function. Angular's
+`HttpClient`, Nuxt's `useFetch`, `postMessage`, merged interfaces, overloads and generators are not followed.
+
+An exported function is reported although the callers in sight convert: the next caller trusts the type.
 
 ## Failed reads that look like nothing found (`engine/src/typescript/failures/`)
 
@@ -674,6 +692,28 @@ This is an interpreter over the syntax tree that other rules can use. It loads m
 runs a function with values of the rule's choosing, follows calls between files of the project up to a fixed depth and
 number of steps, and keeps for each value where in the request it came from and whether the server stored it. A rule
 implements `Rules` to see calls, comparisons, unreadable calls and the names that are read.
+Through default hooks a rule can also see branches and their arms, handlers of failures, writes, constructions and
+return values. An `if` that compares a parameter or a `const` text with a text written out runs only the arm that holds,
+and the function given to `new Promise` is run.
+
+## Tokens that are trusted without a check (`engine/src/typescript/unverified_tokens/`)
+
+`nitpicker-engine unverified-token-trusted --out <file> --project <folder> --files <list>` reads nothing further unless a
+listed file that is not a test may decode a token. It finds every way into the project (`entries/`) with what runs
+before the handler, and runs each through the value flow that payment amounts use (`run.rs`): the gates first, then the
+handler. A decoding call hands out claims that are marked with its number, and a verifying call, a lookup of the token
+or a hand-over to unreadable code marks the token as checked (`judge/`). Claims that reach a refusal, a choice, a
+record query, a new token or the user of the request are a finding unless the token was checked on that way. A function
+that only hands back what it decoded of its argument is reported where it is called.
+
+Ways in: Express, Fastify and Hono routes with what is registered before them, mounted routers, socket servers, NestJS
+handlers with global, class and method guards and interceptors, Next.js route handlers, pages, server actions and
+middleware, SvelteKit, workers, and functions given as `context`, `createContext`, `authorize` or `fetch`. A guard that
+lets open or unmarked handlers pass is left out for those. tRPC procedures are not entries: their context is.
+
+Not followed: pages that rely only on a middleware that picks the page, CQRS handlers, Remix and React Router loaders
+and actions, a `verify` that runs after the answer was sent, and whether a `verify` accepts `none` or ignores the
+expiry.
 
 ## Rules that ask about types (`engine/src/typescript/rules/typed/`)
 
@@ -866,3 +906,29 @@ that holds the row, and where a helper sends what it is given, on the argument o
 The rule is silent where the code does not show what is sent: options of a query from elsewhere, a function, middleware
 or interceptor that cannot be read and gets the row, keys that are worked out, a schema from a package, a route for
 development or other servers, and tests.
+
+## Changes to stored rows that have no effect (`engine/src/typescript/row_changes/`)
+
+`nitpicker-engine row-change-without-effect --out <file> --project <folder> --files <list>` reads the listed files that
+are not tests, all of them when one names `mongoose`, `sequelize` or `typegoose`, and none otherwise. A Mongoose
+document and a Sequelize instance keep their data inside, so `delete` of a stored field and a value under a name the
+model does not have change nothing that is sent or saved.
+
+It works in three steps:
+
+- `models/` builds every model first (schemas, NestJS and Typegoose classes, `define`, `init`,
+  `sequelize-typescript`), then applies what else the files do to them (`add`, `virtual`, plugins, hooks,
+  associations, `toJSON`).
+- `flow/` says what an expression stands for: a row, a list of rows, a plain object or unknown. It follows variables,
+  imports, returns and the arguments of every caller. A place that may hold a row or something else is unknown.
+- `judge/` reports a `delete`, `Reflect.deleteProperty`, assignment, `Object.assign` or `set`. A value under an unknown
+  name is reported only when nothing reads it and the whole row is then sent, turned into JSON, copied or saved.
+
+The library behaviours `delete-keeps-field` and `unknown-field-dropped` of `mongoose`, `sequelize` and
+`sequelize-core` (see library behaviours in `docs/internals.md`) say for which installed versions a finding holds.
+
+It stays silent when a query or the model leaves the field out, when the field is emptied as well, inside a `Mixed` or
+JSON field, for a model or schema with any plugin, for lean and raw rows, plain copies and other libraries, and whenever
+a query option, a helper or a caller cannot be read. Where it cannot tell what a model does, it also stays silent: a
+`toJSON` that does more than delete and empty fields, a hook or method it cannot find, a column getter, and, for names
+ending in `id`, an association it cannot follow.

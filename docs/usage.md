@@ -2333,6 +2333,12 @@ remove it. The same rules run on every preset whose column in the
 - `request-without-route` (TypeScript and JavaScript): a request from a Next.js app to an address of its own that
   no route serves, or with a method that the route refuses. Forms, helper objects and `Request` objects are not
   followed.
+- `row-change-without-effect` (TypeScript and JavaScript): a change to a Mongoose document or a Sequelize instance
+  that the library drops, such as `delete user.password` before the user is sent, or `user.token = token` where the
+  model has no `token`. Plain copies, lean and raw rows, and code that does not show what it holds are left alone.
+- `unverified-token-trusted` (TypeScript and JavaScript): a token from the caller that is decoded, never verified,
+  and then decides who is let in, picks records, goes into a new token or session, or becomes the signed-in user, so
+  anyone can write one. Guards and middleware that verify before the handler are followed.
 - `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
   the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
   showing, and saving, the first record.
@@ -2340,8 +2346,8 @@ remove it. The same rules run on every preset whose column in the
   key to two halves of one condition, such as the start and the end of a period, so only the last one is left.
 - `overwritten-merge` (TypeScript and JavaScript): a value made from `options.headers` or `props.className` that
   `...options` or `{...props}` after it sets again, so what was merged in is thrown away.
-- `lossy-json-type` (TypeScript): a value read with `.json()` or `JSON.parse` whose declared type has a `Date`,
-  `Map` or `Set` in it, which JSON cannot hold, so the first method called on it throws.
+- `lossy-json-type` (TypeScript): a value read from JSON whose declared type has a `Date`, `Map`, `Set`, `bigint`,
+  `URL` or another thing JSON cannot hold, or a method of a class, and which is then used as one or handed on.
 - `failed-read-as-empty` (TypeScript and JavaScript): a read whose failure becomes `[]`, `null` or another empty
   value, where later code takes that for "nothing found": it skips a removal and claims success, makes a second row,
   or replaces what is stored. Throwing on, an answer that says it failed, stopping the work and a typed result are
