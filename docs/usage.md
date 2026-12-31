@@ -4812,7 +4812,9 @@ about 70% less CPU time than tsgolint, the program that ran these rules before. 
 tsrs is a release candidate; nitpicker pins its exact version. Its findings differ a little, because it
 follows newer releases of tsgolint than the one nitpicker installs. On those packages 75 of about 11,100
 findings were new and 23 were gone. One difference is known to be wrong: `no-unnecessary-type-assertion`
-misses a cast that does nothing on a call of a generic function.
+misses a cast that does nothing on a call of a generic function. When the engine runs that rule itself, it
+does not judge `x!` after `if (typeof x !== 'function') { this.skip(); }` in a `function`: the answer there
+changed from run to run.
 
 By itself, `no-deprecated` in this linter reports `computed` in `use({ type: 'member', computed: true })`
 even when only the type with `type: 'enum'` deprecates it. nitpicker's engine finds these keys and drops
