@@ -18,6 +18,8 @@ fancy-regex = "0.14"
 walkdir = "2"
 toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }
 zip = { version = "9.8.1", default-features = false, features = ["deflate"] }
+flate2 = { version = "1.1", default-features = false }
+crc32fast = "1.5"
 oxc_allocator = "0.159.0"
 oxc_parser = "0.159.0"
 oxc_ast = { version = "0.159.0", features = ["serialize"] }

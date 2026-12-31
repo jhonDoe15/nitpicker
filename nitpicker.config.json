@@ -119,6 +119,11 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-whole-list-json-text",
+      "paths": ["languages/typescript/preset/unused-api/test-only/engine/engine-scan.mts"],
+      "reason": "The engine reads its request as one JSON object, and the lists name the files of one package."
+    },
+    {
       "rule": "nitpicker/no-unsafe-path-join",
       "paths": ["languages/typescript/preset/structure/limits/forms/test-support/limit-cases.mts"],
       "reason": "Test support: the joined name is one of the case file names written in the tests beside it."
@@ -514,6 +519,11 @@
       "rule": "nitpicker/no-node-process-per-test",
       "paths": ["scripts/ci/affected-suite.test.mts"],
       "reason": "The test runs the job script under a real node process inside a copy of the sparse checkout the path-only workflows use; an in-process import would resolve files that checkout does not contain and prove nothing."
+    },
+    {
+      "rule": "stability-direction",
+      "paths": ["shared/processes"],
+      "reason": "shared/engine gained the caller of a run's engine session, which starts and reaches a process through the helpers of shared/processes; the rise in its instability (0.001) comes from edges to that stable folder, not to code that changes often."
     },
     {
       "rule": "stability-direction",

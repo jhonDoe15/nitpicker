@@ -1,0 +1,1 @@
+package m2; class Mid2 extends Base { Object q() { return ow; } }

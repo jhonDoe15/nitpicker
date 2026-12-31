@@ -35,7 +35,6 @@ const STYLE_AND_DECLARATIONS: readonly string[] = [
   'FinalizerNullsFields',
   'FindEmptySynchronizedBlock',
   'FindFinalizeInvocations',
-  'FindMaskedFields',
   'FindRoughConstants',
   'FindUncalledPrivateMethods',
   'OverridingMethodsMustInvokeSuperDetector',
@@ -129,4 +128,27 @@ export const FILTERED_PATTERNS: readonly string[] = [
 export const HIDDEN_AT_MEDIUM: readonly string[] = [
   'PA_PUBLIC_MUTABLE_OBJECT_ATTRIBUTE',
   'DM_FP_NUMBER_CTOR',
+  'NM_CONFUSING',
+  'DE_MIGHT_DROP',
+  'MF_METHOD_MASKS_FIELD',
 ];
+
+export const FILTERED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
+  CookieReadDetector: ['COOKIE_USAGE'],
+  JaxRsEndpointDetector: ['JAXRS_ENDPOINT'],
+  JaxWsEndpointDetector: ['JAXWS_ENDPOINT'],
+  ServletEndpointDetector: [
+    'SERVLET_CONTENT_TYPE',
+    'SERVLET_HEADER',
+    'SERVLET_HEADER_REFERER',
+    'SERVLET_HEADER_USER_AGENT',
+    'SERVLET_PARAMETER',
+    'SERVLET_QUERY_STRING',
+    'SERVLET_SERVER_NAME',
+    'SERVLET_SESSION_ID',
+  ],
+  SpringCsrfProtectionDisabledDetector: ['SPRING_CSRF_PROTECTION_DISABLED'],
+  SpringCsrfUnrestrictedRequestMappingDetector: ['SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING'],
+  SpringMvcEndpointDetector: ['SPRING_ENDPOINT'],
+  Struts2EndpointDetector: ['STRUTS2_ENDPOINT'],
+};

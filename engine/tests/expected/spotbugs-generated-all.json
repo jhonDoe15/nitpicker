@@ -34,5 +34,17 @@
   "ES_COMPARING_PARAMETER_STRING_WITH_EQ",
   18,
   "Comparison of String parameter using == or != in p.HolderFiller.same2(String)"
+ ],
+ [
+  "p/Dto.java",
+  "UWF_UNWRITTEN_FIELD",
+  18,
+  "Unwritten field: p.Dto.when"
+ ],
+ [
+  "p/Holder.java",
+  "UWF_UNWRITTEN_FIELD",
+  17,
+  "Unwritten field: p.Holder.label"
  ]
 ]

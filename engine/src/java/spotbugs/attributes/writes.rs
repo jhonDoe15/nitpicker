@@ -141,7 +141,7 @@ pub fn self_assigns(context: &Context, assignment: Node) -> bool {
 }
 
 /// The member of a class body that holds a node, and whether a lambda lies in between.
-fn member_of(node: Node) -> Option<(Node, bool)> {
+pub fn member_of(node: Node) -> Option<(Node, bool)> {
     let mut lambda = false;
     let mut current = node;
     loop {

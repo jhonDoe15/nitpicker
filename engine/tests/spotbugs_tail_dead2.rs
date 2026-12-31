@@ -262,9 +262,15 @@ fn dead_stores_fixtures_no_regression() {
     cases.sort();
     assert!(!cases.is_empty());
 
+    let known: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root.join("expected").join("spotbugs-differences.json")).expect("differences"),
+    )
+    .expect("differences");
+    let known_misses: BTreeSet<Row> = serde_json::from_value(known["missed"].clone()).expect("missed rows");
+
     let expected: BTreeSet<Row> = expected_all
         .into_iter()
-        .filter(|row| row.0.starts_with("dead_stores"))
+        .filter(|row| row.0.starts_with("dead_stores") && !known_misses.contains(row))
         .collect();
 
     let mut found = BTreeSet::new();

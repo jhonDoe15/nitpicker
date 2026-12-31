@@ -6,6 +6,10 @@ import { temporaryProjectMaker } from '../../../../../core/test-support/temporar
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { SPOTBUGS_NOTICE } from '../../../builds/test-support/engine-writing.mts';
+import {
+  OWN_SETTINGS_REASON,
+  SPOTBUGS_ENGINE_SARIF,
+} from '../../../builds/spotbugs/results/spotbugs-engine-notice.mts';
 import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { GRADLE_STEP_TIMEOUT_MS } from '../../test-support/gradle-e2e.mts';
 
@@ -20,6 +24,8 @@ const SHOP: Readonly<Record<string, string>> = {
   'src/main/java/demo/Shop.java':
     'package demo;\n\npublic final class Shop {\n  public Price price() {\n    return new Price(5);\n  }\n}\n',
 };
+const KOTLIN_BUILD =
+  "plugins { id 'java'; id 'org.jetbrains.kotlin.jvm' version '2.4.21' }\nrepositories { mavenCentral() }\n";
 const SHOP_TEST: Readonly<Record<string, string>> = {
   'src/test/java/demo/ShopCheck.java':
     'package demo;\n\nfinal class ShopCheck {\n  Price price() {\n    return new Shop().price();\n  }\n}\n',
@@ -177,6 +183,13 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
       expect(noticeIn(root, 'joint')).toEqual(
         ranInstead('in module joint, SpotBugs reads class folders that compileJava does not write'),
       );
+
+      const joint = noticeIn(root, 'joint');
+      runTask(root, {
+        task: 'nitpickerSpotbugs',
+        properties: ['-Pnitpicker.kotlin=true', '--rerun-tasks'],
+      });
+      expect(noticeIn(root, 'joint')).toEqual(joint);
     },
     TEST_TIMEOUT_MS,
   );
@@ -192,16 +205,51 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
         task: 'nitpickerSpotbugs',
         properties: [`-Pnitpicker.spotbugs.settings=${settings}`],
       });
-      expect(noticeIn(root, '.')).toEqual(
-        ranInstead('the run uses SpotBugs settings of the project'),
-      );
+      expect(noticeIn(root, '.')).toEqual(ranInstead(OWN_SETTINGS_REASON));
 
+      runTask(root, { task: 'nitpickerSpotbugs', properties: ['-Pnitpicker.kotlin=true'] });
+      expect(noticeIn(root, '.')).toBeUndefined();
+
+      writeFileSync(path.join(root, 'build.gradle'), KOTLIN_BUILD);
       runTask(root, { task: 'nitpickerSpotbugs', properties: ['-Pnitpicker.kotlin=true'] });
       expect(noticeIn(root, '.')).toEqual(
         ranInstead(
-          'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
+          'in module shop, SpotBugs reads the Java classes of a Kotlin module next to the Kotlin ones',
         ),
       );
+    },
+    TEST_TIMEOUT_MS,
+  );
+});
+
+const TILL =
+  'package demo;\n\npublic final class Till {\n  final class Slot {\n    int coins;\n  }\n}\n';
+
+function innerClassesIn(root: string, module: string): number {
+  const file = path.join(root, module, 'build', 'nitpicker', SPOTBUGS_ENGINE_SARIF);
+  return readFileSync(file, 'utf8').split('"ruleId":"SIC_INNER_SHOULD_BE_STATIC"').length - 1;
+}
+
+describe.skipIf(!enabled)('the Java version the engine gets for a Gradle module', () => {
+  it(
+    'is the one the module compiles for, not the one of the JDK',
+    (context) => {
+      context.skip(findEngine(process.env) === undefined, 'the engine reports the inner class');
+      const root = project({
+        'settings.gradle': "rootProject.name = 'tills'\ninclude 'release', 'source', 'newest'\n",
+        'build.gradle':
+          "subprojects {\n  apply plugin: 'java'\n  repositories { mavenCentral() }\n}\n",
+        'release/build.gradle': "tasks.named('compileJava') { options.release = 17 }\n",
+        'source/build.gradle': "java { sourceCompatibility = '17' }\n",
+        'release/src/main/java/demo/Till.java': TILL,
+        'source/src/main/java/demo/Till.java': TILL,
+        'newest/src/main/java/demo/Till.java': TILL,
+      });
+
+      runTask(root, { task: 'nitpickerSpotbugs' });
+
+      const found = ['release', 'source', 'newest'].map((module) => innerClassesIn(root, module));
+      expect(found).toEqual([1, 1, 0]);
     },
     TEST_TIMEOUT_MS,
   );

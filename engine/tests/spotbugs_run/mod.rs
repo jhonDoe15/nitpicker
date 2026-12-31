@@ -5,6 +5,7 @@ pub fn lines(rule: &str, files: &[(&str, &str)]) -> Vec<(String, u64)> {
     lines_with(rule, files, &[])
 }
 
+/// `{root}` in a flag stands for the folder the sources are written to.
 pub fn lines_with(rule: &str, files: &[(&str, &str)], flags: &[&str]) -> Vec<(String, u64)> {
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -20,7 +21,7 @@ pub fn lines_with(rule: &str, files: &[(&str, &str)], flags: &[&str]) -> Vec<(St
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--out"])
         .arg(&out)
-        .args(flags)
+        .args(flags.iter().map(|flag| flag.replace("{root}", &dir.to_string_lossy())))
         .status()
         .expect("engine runs");
     assert!(status.success());

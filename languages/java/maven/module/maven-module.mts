@@ -222,8 +222,13 @@ function moduleAnalysis(request: ModuleRequest & Together): ModuleAnalysis<Modul
     kotlin,
   );
   const written = { ...manifest, ...kotlin.manifest };
+  const stored =
+    quick && module.kotlin === undefined && Object.keys(kotlin.manifest).length === 0
+      ? { ...request, reportDir }
+      : undefined;
   return {
     tasks,
+    stored,
     finish: () => {
       writeManifest({
         reportDir,

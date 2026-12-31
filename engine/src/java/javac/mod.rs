@@ -111,6 +111,15 @@ impl<'t> Names<'t> {
         found.into_iter().map(|kind| kind.map(|kind| kind.erased())).collect()
     }
 
+    /// The nodes that declare the variables a lambda takes from around it, in the order its hidden method has them,
+    /// and whether each takes two slots.
+    pub fn lambda_captured(&self, resolver: &Resolver, lambda: Node<'t>) -> Vec<(usize, bool)> {
+        captures::of_lambda(resolver, self, lambda)
+            .into_iter()
+            .map(|(declared, kind)| (declared.id(), matches!(kind, Some(Type::Primitive("long" | "double")))))
+            .collect()
+    }
+
     /// What the compiler adds after the declared parameters of every constructor of a local class: the
     /// variables its body takes from the method. Nothing for a class that is not local.
     pub fn local_class_extras(&self, resolver: &Resolver, declaration: Node<'t>) -> Vec<Option<Type>> {

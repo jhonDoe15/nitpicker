@@ -11,6 +11,7 @@ mod statements;
 #[cfg(test)]
 mod tests;
 mod units;
+pub mod ahead;
 pub mod whole;
 
 use crate::engine::report;

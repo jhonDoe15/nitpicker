@@ -12,13 +12,9 @@
 //!   wait (`returns::Wait::Useless`). The body of a lambda is a method of its own here, as it is to SpotBugs:
 //!   an object made there and only changed is reported (UC_USELESS_OBJECT only).
 //! - UC_USELESS_OBJECT_STACK: the same objects made and changed in one statement, `new ArrayList<String>().add(x);`.
-//! - UC_USELESS_VOID_METHOD: a `void` method that holds nothing but such objects and the calls changing them
-//!   (arguments without calls), with the conditions and counting loops around them, on the line of the closing
-//!   brace. Only the plain collections and `StringBuilder`, for
-//!   which SpotBugs gives medium priority; for arrays, `LinkedList` and methods with nothing but unused values it
-//!   gives other priorities that are not learned yet, so the engine does not report those methods.
+//! - UC_USELESS_VOID_METHOD: `nothing.rs`.
 use super::super::{Context, lombok, names, place, returns};
-use super::nested;
+use super::{nested, nothing};
 use crate::engine::finding::Finding;
 use crate::engine::source::{ancestor, children, named_children, parent, walk};
 use crate::java::types::expr::Binding;
@@ -60,28 +56,16 @@ const MUTATORS: &[&str] = &[
     "set",
 ];
 
-fn mutates(context: &Context, call: Node) -> bool {
+pub(super) fn mutates(context: &Context, call: Node) -> bool {
     call.child_by_field_name("name")
         .is_some_and(|name| MUTATORS.contains(&context.text(name)))
 }
 
-/// The ones whose useless methods SpotBugs gives medium priority.
-const MEDIUM: &[&str] = &[
-    "java.util.ArrayList",
-    "java.util.HashMap",
-    "java.util.TreeMap",
-    "java.util.HashSet",
-    "java.util.Vector",
-    "java.util.ArrayDeque",
-    "java.lang.StringBuilder",
-];
-
-struct Useless<'a> {
-    name: String,
-    value: Node<'a>,
-    uses: Vec<Node<'a>>,
-    medium: bool,
-    array: bool,
+pub(super) struct Useless<'a> {
+    pub(super) name: String,
+    pub(super) value: Node<'a>,
+    pub(super) uses: Vec<Node<'a>>,
+    pub(super) array: bool,
 }
 
 pub fn member<'a>(context: &Context<'a>, member: Node<'a>) {
@@ -108,15 +92,15 @@ pub fn member<'a>(context: &Context<'a>, member: Node<'a>) {
             vec![label.clone()],
         );
     }
-    let locked = empty_locked(context, member, body).then_some(body);
-    if let Some(first) = only_useless(context, member, body, &useless).or(locked) {
+    let locked = empty_locked(context, member, body).then_some((body, 2));
+    if let Some((first, priority)) = nothing::only_useless(context, member, body, &useless).or(locked) {
         context.report_listed(
             VOID,
             first,
             context.line_at(body.end_byte() - 1),
             format!("Method {label} seems to be useless"),
             place::function(&label),
-            2,
+            priority,
             vec![label.clone()],
         );
     }
@@ -424,7 +408,7 @@ fn tracked_value(context: &Context, declaration: Node, value: Node) -> bool {
     }
 }
 
-fn made_of_tracked(context: &Context, creation: Node) -> bool {
+pub(super) fn made_of_tracked(context: &Context, creation: Node) -> bool {
     if creation.child_by_field_name("object").is_some()
         || children(creation).iter().any(|part| part.kind() == "class_body")
     {
@@ -478,13 +462,10 @@ fn judge<'a>(context: &Context<'a>, body: Node<'a>, name: String, value: Node<'a
     if !ok || uses.is_empty() || (!array && !uses.iter().any(|call| mutates(context, *call))) {
         return None;
     }
-    let medium = !array
-        && matches!(context.resolver.type_of(value), Some(Type::Class(class, _)) if MEDIUM.contains(&class.as_str()));
     Some(Useless {
         name,
         value,
         uses,
-        medium,
         array,
     })
 }
@@ -528,116 +509,4 @@ fn empty_locked(context: &Context, member: Node, body: Node) -> bool {
         .is_some_and(|written| written.kind() == "void_type");
     let empty = named_children(body).iter().all(|part| part.kind().ends_with("comment"));
     void && empty && lombok::annotated(context, member, "Synchronized")
-}
-
-/// The first value of a `void` method whose body is only followed objects and calls changing them, with the
-/// conditions and counting loops around them.
-fn only_useless<'a>(
-    context: &Context<'a>,
-    member: Node<'a>,
-    body: Node<'a>,
-    useless: &[Useless<'a>],
-) -> Option<Node<'a>> {
-    let void = member
-        .child_by_field_name("type")
-        .is_some_and(|written| written.kind() == "void_type");
-    if member.kind() != "method_declaration" || !void || crate::java::helpers::has_modifier(member, "synchronized") {
-        return None;
-    }
-    if useless.is_empty() || useless.iter().any(|found| found.array || !found.medium) {
-        return None;
-    }
-    let statements: Vec<Node> = named_children(body)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .collect();
-    let first = statements
-        .first()
-        .filter(|first| first.kind() == "local_variable_declaration")?;
-    if !statements.iter().all(|statement| plain(context, *statement, useless)) {
-        return None;
-    }
-    children(*first)
-        .into_iter()
-        .find(|part| part.kind() == "variable_declarator")?
-        .child_by_field_name("value")
-}
-
-/// Whether an expression runs no code of its own: no calls, `new`, stores or lambdas.
-fn simple(node: Node) -> bool {
-    let mut simple = true;
-    walk(node, |part| {
-        simple &= !matches!(
-            part.kind(),
-            "method_invocation"
-                | "object_creation_expression"
-                | "array_creation_expression"
-                | "assignment_expression"
-                | "update_expression"
-                | "lambda_expression"
-                | "method_reference"
-        );
-    });
-    simple
-}
-
-/// Whether a statement only makes followed objects, changes them, or decides whether to (`if`, a loop counting an
-/// `int` up or down) around such statements.
-fn plain<'a>(context: &Context<'a>, statement: Node<'a>, useless: &[Useless<'a>]) -> bool {
-    let inner = |part: Option<Node<'a>>| part.is_none_or(|part| plain(context, part, useless));
-    match statement.kind() {
-        "local_variable_declaration" => children(statement)
-            .into_iter()
-            .filter(|part| part.kind() == "variable_declarator")
-            .all(|declarator| {
-                let name = declarator.child_by_field_name("name").map(|name| context.text(name));
-                useless.iter().any(|found| {
-                    Some(found.name.as_str()) == name
-                        && declarator
-                            .child_by_field_name("value")
-                            .is_some_and(|value| value.id() == found.value.id())
-                })
-            }),
-        "expression_statement" => {
-            let call = named_children(statement)
-                .into_iter()
-                .find(|part| !part.kind().ends_with("comment"));
-            call.is_some_and(|call| {
-                let mine = useless
-                    .iter()
-                    .any(|found| found.uses.iter().any(|used| used.id() == call.id()));
-                mine && mutates(context, call) && call.child_by_field_name("arguments").is_none_or(simple)
-            })
-        }
-        "return_statement" => named_children(statement)
-            .iter()
-            .all(|part| part.kind().ends_with("comment")),
-        "block" => named_children(statement)
-            .into_iter()
-            .filter(|part| !part.kind().ends_with("comment"))
-            .all(|part| plain(context, part, useless)),
-        "if_statement" => {
-            let condition = statement.child_by_field_name("condition");
-            condition.is_some_and(simple)
-                && inner(statement.child_by_field_name("consequence"))
-                && inner(statement.child_by_field_name("alternative"))
-        }
-        "for_statement" => {
-            let counter = |part: Option<Node>| part.is_none_or(simple);
-            let init = statement.child_by_field_name("init");
-            let ints = init.is_none_or(|init| {
-                init.kind() == "local_variable_declaration"
-                    && children(init).iter().any(|part| part.kind() == "integral_type")
-                    && simple(init)
-            });
-            let update = statement.child_by_field_name("update");
-            let counts = update.is_none_or(|update| {
-                update.kind() == "update_expression" && children(update).iter().any(|part| part.kind() == "identifier")
-            });
-            ints && counts
-                && counter(statement.child_by_field_name("condition"))
-                && inner(statement.child_by_field_name("body"))
-        }
-        _ => false,
-    }
 }
