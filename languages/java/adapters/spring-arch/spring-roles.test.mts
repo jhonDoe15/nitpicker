@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validateConfig } from '../../../../core/configuration/validate.mts';
 import { readRunnerPolicy } from '../java-runner.mts';
-import { gradleStages } from '../gradle-wrapper/gradle-stages.mts';
+import { gradleArguments } from '../gradle-wrapper/gradle-invocation.mts';
 import { springRolesFact, writeSpringRoles } from '../../catalog/settings/spring-roles.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 
@@ -84,14 +84,14 @@ describe('Spring role mappings', () => {
       'controller=com.acme.Endpoint\nservice=com.acme.UseCase\nservice=com.acme.Job\n',
     );
     expect(writeSpringRoles(undefined, directory)).toBeUndefined();
-    const [stage] = gradleStages([], {
+    const args = gradleArguments([], {
       projectRoot: directory,
       initScript: 'init.gradle',
       policy: { springRoles: ROLES },
       directory: path.join(directory, 'gradle'),
       testsSkipped: false,
     });
-    expect(stage?.().filter((argument) => argument.startsWith('-Pnitpicker.spring.'))).toEqual([
+    expect(args.filter((argument) => argument.startsWith('-Pnitpicker.spring.'))).toEqual([
       `-Pnitpicker.spring.roles=${path.join(directory, 'gradle', 'spring-roles.txt')}`,
     ]);
   });

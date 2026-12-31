@@ -224,10 +224,6 @@ function argumentValue(args: string[], name: string) {
 }
 
 function writeProperties(run: Run, args: string[]) {
-  const exported = argumentValue(args, '-Pnitpicker.checkstyle.exportConfig');
-  if (exported !== undefined) {
-    put(run, exported, '<module name="Checker"/>');
-  }
   const styleFile = argumentValue(args, '-Pnitpicker.kotlin.styleFile');
   if (styleFile !== undefined) {
     put(run, 'build/style-file.json', bytes(run, styleFile));

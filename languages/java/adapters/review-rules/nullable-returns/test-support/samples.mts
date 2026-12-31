@@ -1,4 +1,8 @@
-import { nullableReturnUses } from '../nullable-returns.mts';
+import { PROJECT, useTempProjects } from '../../test-support/temp-projects.mts';
+import { readNullableReturnFindings } from '../nullable-returns.mts';
+
+const ROOT = 'src/main/java/';
+const projectWith = useTempProjects('nitpicker-nullable-');
 
 export const MARK = '// flagged';
 
@@ -6,9 +10,24 @@ function flagged(text: string): number[] {
   return text.split('\n').flatMap((line, index) => (line.includes(MARK) ? [index + 1] : []));
 }
 
-export function reported(files: Readonly<Record<string, string>>): string[] {
-  const sources = Object.entries(files).map(([file, text]) => ({ file, text }));
-  return nullableReturnUses(sources).map(({ file, line }) => `${file}:${String(line)}`);
+type Files = Readonly<Record<string, string>>;
+
+function findingsIn(files: Files) {
+  const placed = Object.entries(files).map(([file, text]) => [`${ROOT}${file}`, text] as const);
+  const root = projectWith(Object.fromEntries(placed));
+  return readNullableReturnFindings(root, { projects: [PROJECT], kotlin: false });
+}
+
+export function reported(files: Files): string[] {
+  return findingsIn(files).map(
+    ({ path, location }) => `${path.replace(ROOT, '')}:${String(location.line)}`,
+  );
+}
+
+export function messages(files: Files): string[] {
+  return findingsIn(files).map(({ message }) =>
+    message.replaceAll(ROOT, '').replace(/ If this is intended, add .*$/u, ''),
+  );
 }
 
 export function flaggedReport(text: string): { found: string[]; marked: string[] } {

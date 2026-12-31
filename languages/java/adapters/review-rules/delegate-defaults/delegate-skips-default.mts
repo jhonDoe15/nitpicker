@@ -1,9 +1,6 @@
+import { listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { DELEGATE_SKIPS_DEFAULT_RULE } from '../../../catalog/rules/review-rule-names.mts';
-import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-import { indexOf } from '../type-declarations/type-index.mts';
-import { wrappersIn } from './wrappers.mts';
-import type { ParsedTypes } from '../type-declarations/declarations.mts';
-import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
+import { ruleReader } from '../engine-rows/rule-reader.mts';
 
 function skipMessage(contract: string, delegate: string, missing: string): string {
   return (
@@ -13,24 +10,25 @@ function skipMessage(contract: string, delegate: string, missing: string): strin
   );
 }
 
-function namesOf(missing: readonly string[]): string {
-  const names = missing.map((key) => `\`${key.slice(0, key.indexOf('/'))}()\``).join(', ');
+function namesOf(missing: readonly unknown[]): string {
+  const names = missing.map((name) => `\`${textOf(name)}()\``).join(', ');
   return `method${missing.length === 1 ? '' : 's'} ${names}`;
 }
 
-export function delegateSkipsDefaultIn(parsed: readonly ParsedTypes[]): ReviewFinding[] {
-  const finding = findingFactory();
-  const types = parsed.flatMap((each) => each.types);
-  return wrappersIn(types, indexOf(types)).map(({ type, delegate, contract, missing }) =>
-    finding({
-      rule: DELEGATE_SKIPS_DEFAULT_RULE,
-      file: type.file,
-      line: type.line,
-      symbol: type.name,
-      key: `${type.file}:${type.name}`,
-      message: skipMessage(contract.name, delegate.name, namesOf(missing)),
-    }),
-  );
-}
+export const readDelegateDefaultFindings = ruleReader(
+  DELEGATE_SKIPS_DEFAULT_RULE,
+  ({ file, data }) => {
+    const name = textOf(data['name']);
+    return {
+      symbol: name,
+      key: `${file}:${name}`,
+      message: skipMessage(
+        textOf(data['contract']),
+        textOf(data['delegate']),
+        namesOf(listOf(data['missing'])),
+      ),
+    };
+  },
+);
 
 export const DELEGATE_SKIPS_DEFAULT_ALLOWED = skipMessage('<Interface>', '<delegate>', 'methods');

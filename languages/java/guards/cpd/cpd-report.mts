@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { rootsScope } from '../../builds/paths/module-path.mts';
 import { reportRootPattern } from '../../builds/tools/tool-commands.mts';
-import { childrenNamed, parseXml } from '../../../../shared/ingest/report-records.mts';
+import { childrenNamed, type XmlElement } from '../../../../shared/ingest/report-records.mts';
 import { signalEnd } from '../../../../shared/processes/process-failure.mts';
 import { listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
@@ -57,21 +57,21 @@ function failedRun(status: string): string {
   return /^SIG[A-Z0-9]+$/u.test(status) ? signalEnd(status) : `could not run (${status})`;
 }
 
-function lexErrors(xml: string): string[] {
-  return childrenNamed(parseXml(xml), 'error').map(
+function lexErrors(report: XmlElement): string[] {
+  return childrenNamed(report, 'error').map(
     (error) => `${textOf(error.attrs['filename'])}: ${textOf(error.attrs['msg'])}`,
   );
 }
 
 export function skippedPaths(
   reportRoot: string,
-  { projectRoot, xml }: { readonly projectRoot: string; readonly xml: string },
+  { projectRoot, report }: { readonly projectRoot: string; readonly report: XmlElement },
 ): CpdFinding[] {
   const file = path.join(reportRoot, CPD_SKIPPED);
   const unread = existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/u) : [];
   const lines = [
     ...new Set(
-      [...unread, ...lexErrors(xml)]
+      [...unread, ...lexErrors(report)]
         .filter((line) => line.trim() !== '')
         .map((line) => line.replaceAll(`${projectRoot}${path.sep}`, '')),
     ),

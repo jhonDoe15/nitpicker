@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseAnalyzerReport } from '../../../core/diff/comparison/finding-schema.mts';
+import { parseXml } from '../../../shared/ingest/report-records.mts';
 import { coveredByCpd, cpdClones, readCpdFindings, tokenShape } from './cpd-duplicates.mts';
 import { isAccessorOnly, isDataTable } from './cpd/boilerplate.mts';
 
@@ -168,8 +169,8 @@ describe('cpdClones', () => {
       clone({ file: TEST_A, line: 1, endLine: 3 }),
     ];
 
-    expect(cpdClones(report(duplication(7, sides)), root)).toEqual(expected);
-    expect(cpdClones(report(duplication(7, sides.toReversed())), root)).toEqual(expected);
+    expect(cpdClones(parseXml(report(duplication(7, sides))), root)).toEqual(expected);
+    expect(cpdClones(parseXml(report(duplication(7, sides.toReversed()))), root)).toEqual(expected);
   });
 
   it('reads the columns CPD reports and shapes the text by its tokens alone', () => {
@@ -183,7 +184,7 @@ describe('cpdClones', () => {
       ]),
     );
 
-    const [clone] = cpdClones(xml, root);
+    const [clone] = cpdClones(parseXml(xml), root);
 
     expect(clone?.first).toEqual({ file: MAIN_A, line: 1, endLine: 3, column: 12, endColumn: 2 });
     expect(clone?.shape).toBe('(){(,,,.);}');

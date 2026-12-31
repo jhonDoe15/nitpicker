@@ -1,7 +1,6 @@
 //! `no-malformed-query-text`: query text that is malformed once its literal parts are joined, a comparison with no
 //! operand, an INSERT with fewer values than columns, or two fragments that run two words together.
-mod text;
-
+use crate::query_text::{OPAQUE, Problem, is_full_query, message, query_text_problem, run_together};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::patterns::syntax::operands_of;
 use crate::typescript::rules::secrets::nodes::string_key;
@@ -9,7 +8,6 @@ use crate::typescript::rules::support::nodes::is_concatenation;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::quasi_text;
 use std::borrow::Cow;
-use text::{OPAQUE, Problem, is_full_query, message, query_text_problem, run_together};
 
 const RULE: &str = "no-malformed-query-text";
 const FINAL_PARENTS: [&str; 4] = [

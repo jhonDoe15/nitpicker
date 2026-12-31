@@ -4,6 +4,7 @@
 //! it. They answer from the source and the crate model; where neither says, a
 //! hint is `Unknown` or a fact is absent, and a rule does not report.
 mod context;
+pub(in crate::rust) mod declared;
 mod hints;
 mod paths;
 pub(in crate::rust) mod scopes;

@@ -1,26 +1,40 @@
 //! The source rules of Java and Kotlin that read tokens and need no build (`java-review`). The engine finds; the
 //! TypeScript side in `languages/java/adapters/review-rules/` words the messages. `docs/internals/engine/java.md`
 //! describes the request and the rows.
+mod call_texts;
+mod copied_constants;
 mod copied_tests;
+mod delegate_defaults;
 mod fixed_delays;
+mod hidden_fields;
 mod max_values;
+mod mutating_methods;
 mod null_branches;
+mod nullable_returns;
+mod round_trips;
+mod self_recursion;
 mod source;
+mod spring_contexts;
+mod string_calls;
 #[cfg(test)]
 mod tests;
+mod types;
 mod value_checks;
 
 use crate::cli::args::{self, Args};
 use crate::java::tokens;
 use rayon::prelude::*;
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use source::Source;
 use std::io::Write;
+use std::sync::Arc;
 
 /// The rules by their names in reports.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub enum Check {
+    CopiedConstantInTest,
     CopyPastedTest,
     MaxValueOverflow,
     UninjectableDelay,
@@ -31,6 +45,22 @@ pub enum Check {
     IndexBoundOffByOne,
     BackoffShiftOverflow,
     WallClockElapsed,
+    SelfRecursion,
+    PatternTranslation,
+    ExpandingReplacement,
+    UnescapedHtmlValue,
+    NullableReturnUse,
+    AffixWithoutBoundary,
+    AffixRemovedByReplace,
+    CaseMismatchedLookup,
+    PreconditionMessageNamesOtherValue,
+    MalformedQueryText,
+    UnpagedListing,
+    UntestedRoundTrip,
+    SpringContextPerMockSet,
+    MutatingMethodInDomain,
+    DelegateSkipsDefaultMethod,
+    HiddenInheritedField,
 }
 
 #[derive(Deserialize)]
@@ -38,12 +68,26 @@ struct Request {
     checks: Vec<Check>,
 }
 
+/// The rules a file is listed for. Rules that read tests skip other folders than each other, so they list their own.
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+enum Part {
+    Main,
+    Test,
+    Constants,
+    ConstantTests,
+    RoundTripTests,
+    ContextTests,
+}
+
 #[derive(Deserialize)]
 struct Listed {
     path: String,
     display: String,
+    part: Part,
+    /// The module of the build that a test of `context-tests` belongs to.
     #[serde(default)]
-    test: bool,
+    module: usize,
 }
 
 impl Listed {
@@ -55,6 +99,7 @@ impl Listed {
 /// A production file, read for the rules that look at the methods of a file.
 pub struct Main<'a> {
     pub display: &'a str,
+    pub text: &'a str,
     pub source: Source<'a>,
 }
 
@@ -82,6 +127,16 @@ fn file_rows(main: &Main, wanted: &[Check]) -> Rows {
         let found = fixed_delays::rows(main.display, &main.source);
         rows.extend(found.into_iter().map(|row| (Check::UninjectableDelay, row)));
     }
+    rows.extend(call_texts::rows(main.display, &main.source, wanted));
+    rows.extend(string_calls::rows(main.display, &main.source, wanted));
+    if wanted.contains(&Check::SelfRecursion) {
+        let found = self_recursion::rows(main.display, &main.source);
+        rows.extend(found.into_iter().map(|row| (Check::SelfRecursion, row)));
+    }
+    if wanted.contains(&Check::MutatingMethodInDomain) {
+        let found = mutating_methods::rows(main);
+        rows.extend(found.into_iter().map(|row| (Check::MutatingMethodInDomain, row)));
+    }
     if wanted.contains(&Check::NullBranchFallThrough) {
         let found = null_branches::rows(main.display, &main.source);
         rows.extend(found.into_iter().map(|row| (Check::NullBranchFallThrough, row)));
@@ -90,28 +145,52 @@ fn file_rows(main: &Main, wanted: &[Check]) -> Rows {
 }
 
 /// The rows of all wanted rules, those of one rule in the order the files are listed.
-fn review(files: &[(Listed, String)], wanted: &[Check]) -> Rows {
+fn review(files: &[File], wanted: &[Check]) -> Rows {
     let main: Vec<Main> = files
         .par_iter()
-        .filter(|(listed, _)| !listed.test && wanted.iter().any(|check| *check != Check::CopyPastedTest))
+        .filter(|(listed, _)| listed.part == Part::Main)
         .map(|(listed, text)| Main {
             display: &listed.display,
+            text,
             source: Source::read(text, listed.is_kotlin()),
         })
         .collect();
     let mut rows: Rows = main.par_iter().flat_map_iter(|main| file_rows(main, wanted)).collect();
-    if wanted.contains(&Check::MaxValueOverflow) {
-        rows.extend(
-            max_values::rows(&main)
-                .into_iter()
-                .map(|row| (Check::MaxValueOverflow, row)),
-        );
+    let mut add = |check: Check, find: &dyn Fn() -> Vec<Row>| {
+        if wanted.contains(&check) {
+            rows.extend(find().into_iter().map(|row| (check, row)));
+        }
+    };
+    add(Check::MaxValueOverflow, &|| max_values::rows(&main));
+    add(Check::NullableReturnUse, &|| nullable_returns::rows(&main));
+    add(Check::UntestedRoundTrip, &|| {
+        let tests: Vec<&str> = part_of(files, Part::RoundTripTests).map(|(_, text)| &**text).collect();
+        round_trips::rows(&main, &tests)
+    });
+    if wanted.contains(&Check::DelegateSkipsDefaultMethod) || wanted.contains(&Check::HiddenInheritedField) {
+        let types = types::declared(&main);
+        let index = types::Index::new(&types);
+        add(Check::DelegateSkipsDefaultMethod, &|| {
+            delegate_defaults::rows(&main, &index)
+        });
+        add(Check::HiddenInheritedField, &|| hidden_fields::rows(&main, &index));
     }
+    add(Check::SpringContextPerMockSet, &|| {
+        let tests = part_of(files, Part::ContextTests).map(|(listed, text)| spring_contexts::Test {
+            display: &listed.display,
+            text,
+            module: listed.module,
+        });
+        spring_contexts::rows(&tests.collect::<Vec<_>>())
+    });
+    add(Check::CopiedConstantInTest, &|| {
+        copied_constants::rows(&texts_of(files, Part::Constants), &texts_of(files, Part::ConstantTests))
+    });
     if wanted.contains(&Check::CopyPastedTest) {
         rows.par_extend(
             files
                 .par_iter()
-                .filter(|(listed, _)| listed.test)
+                .filter(|(listed, _)| listed.part == Part::Test)
                 .flat_map_iter(|(listed, text)| {
                     let tokens = tokens::tokenize(text, listed.is_kotlin());
                     copied_tests::rows(&listed.display, &tokens, listed.is_kotlin())
@@ -120,6 +199,43 @@ fn review(files: &[(Listed, String)], wanted: &[Check]) -> Rows {
         );
     }
     rows
+}
+
+type File = (Listed, Arc<str>);
+
+fn part_of(files: &[File], part: Part) -> impl Iterator<Item = &File> {
+    files.iter().filter(move |(listed, _)| listed.part == part)
+}
+
+fn texts_of(files: &[File], part: Part) -> Vec<copied_constants::Text<'_>> {
+    part_of(files, part)
+        .map(|(listed, text)| copied_constants::Text {
+            display: &listed.display,
+            text,
+            kotlin: listed.is_kotlin(),
+        })
+        .collect()
+}
+
+/// The text of each listed file, read once however many parts list it.
+fn read_texts(listed: Vec<Listed>) -> Vec<File> {
+    let paths: FxHashSet<&str> = listed.iter().map(|listed| listed.path.as_str()).collect();
+    let texts: FxHashMap<String, Arc<str>> = paths
+        .into_par_iter()
+        .map(|path| {
+            (
+                path.to_string(),
+                Arc::from(String::from_utf8_lossy(&args::read_bytes(path))),
+            )
+        })
+        .collect();
+    listed
+        .into_iter()
+        .map(|listed| {
+            let text = Arc::clone(&texts[&listed.path]);
+            (listed, text)
+        })
+        .collect()
 }
 
 fn read_line<T: for<'d> Deserialize<'d>>(line: &str) -> T {
@@ -142,15 +258,7 @@ pub fn run(rest: &[String]) {
         args::fail("java-review: the input is empty")
     };
     let Request { checks } = read_line(first);
-    let files: Vec<(Listed, String)> = listed
-        .par_iter()
-        .map(|line| {
-            let listed: Listed = read_line(line);
-            let bytes = args::read_bytes(&listed.path);
-            let text = String::from_utf8_lossy(&bytes).into_owned();
-            (listed, text)
-        })
-        .collect();
+    let files = read_texts(listed.par_iter().map(|line| read_line(line)).collect());
     let rows = review(&files, &checks);
     let mut sink = args::sink(out.as_deref());
     crate::cli::typescript::write_header(&mut sink, "java-review");

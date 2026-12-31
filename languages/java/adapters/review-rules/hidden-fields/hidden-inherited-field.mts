@@ -1,14 +1,8 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { HIDDEN_INHERITED_FIELD_RULE } from '../../../catalog/rules/review-rule-names.mts';
-import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-import { indexOf } from '../type-declarations/type-index.mts';
-import { hidingsIn } from './hidings.mts';
-import { inheritedFields } from './inherited-fields.mts';
-import { lineAt } from './own-regions.mts';
-import type { HidingKind } from './hidings.mts';
-import type { ParsedTypes } from '../type-declarations/declarations.mts';
-import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
+import { ruleReader } from '../engine-rows/rule-reader.mts';
 
-function hideMessage(kind: HidingKind, name: string, owner: string): string {
+function hideMessage(kind: string, name: string, owner: string): string {
   return (
     `The ${kind} \`${name}\` has the name of the field \`${name}\` that this class inherits from ` +
     `\`${owner}\` and also uses, so the short name \`${name}\` means two things in one class. ` +
@@ -17,28 +11,13 @@ function hideMessage(kind: HidingKind, name: string, owner: string): string {
   );
 }
 
-export function hiddenInheritedFieldsIn(parsed: readonly ParsedTypes[]): ReviewFinding[] {
-  const finding = findingFactory();
-  const index = indexOf(parsed.flatMap(({ types }) => types));
-  return parsed.flatMap(({ source, types }) =>
-    types
-      .filter(({ kind, superclass }) => kind === 'class' && superclass !== undefined)
-      .flatMap((type) => {
-        const inherited = inheritedFields(type, index);
-        return inherited.size === 0
-          ? []
-          : hidingsIn(source, type, inherited).map((hiding) =>
-              finding({
-                rule: HIDDEN_INHERITED_FIELD_RULE,
-                file: type.file,
-                line: lineAt(source, hiding.index, type.line),
-                symbol: hiding.name,
-                key: `${type.file}:${type.name}:${hiding.scope}:${hiding.name}`,
-                message: hideMessage(hiding.kind, hiding.name, hiding.inherited.owner.name),
-              }),
-            );
-      }),
-  );
-}
+export const readHiddenFieldFindings = ruleReader(HIDDEN_INHERITED_FIELD_RULE, ({ file, data }) => {
+  const name = textOf(data['name']);
+  return {
+    symbol: name,
+    key: `${file}:${textOf(data['type'])}:${textOf(data['scope'])}:${name}`,
+    message: hideMessage(textOf(data['kind']), name, textOf(data['owner'])),
+  };
+});
 
 export const HIDDEN_INHERITED_FIELD_ALLOWED = hideMessage('variable', '<name>', '<Superclass>');
