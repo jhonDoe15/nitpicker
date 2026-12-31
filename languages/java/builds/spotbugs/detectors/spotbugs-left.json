@@ -10,7 +10,6 @@
   "SSRFDetector",
   "XssMvcApiDetector",
   "KotlinHardcodePasswordInMapDetector",
-  "ModificationAfterValidationDetector",
   "InitializeNonnullFieldsInConstructor",
   "SynchronizationOnSharedBuiltinConstant",
   "InfiniteRecursiveLoop",

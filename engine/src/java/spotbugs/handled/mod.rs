@@ -1,13 +1,15 @@
 //! FindSecBugs' detectors of what a handler is given and hands out, each measured on test code: the two file name
 //! detectors and the Freemarker and Velocity template ones (`calls`), the two file permission ones (`permissions`),
 //! the unvalidated Spring redirect (`redirect`), the entity detector (`entities`) and the deserialization gadget one
-//! (`serial`).
+//! (`serial`);
+//! and the one of a text changed after validation (`validation`).
 mod calls;
 mod constants;
 mod entities;
 mod permissions;
 mod redirect;
 mod serial;
+mod validation;
 
 use super::Context;
 use super::idioms::{Compiled, compiled};
@@ -67,7 +69,7 @@ fn report(context: &Context, method: &Compiled, found: Vec<Found>) {
         }
         let priority = match one.pattern {
             calls::INCLUDE => 1,
-            calls::FILENAMEUTILS => 3,
+            calls::FILENAMEUTILS | validation::PATTERN => 3,
             _ => 2,
         };
         let place = super::place::function(&method.label);
@@ -89,10 +91,10 @@ pub fn handled<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
         redirect::PATTERNS,
         entities::PATTERNS,
         permissions::PATTERNS,
-        &[serial::PATTERN],
+        &[serial::PATTERN, validation::PATTERN],
     ]
     .concat();
-    let marks = [calls::MARKS, redirect::MARKS, entities::MARKS, permissions::MARKS, serial::MARKS].concat();
+    let marks = [calls::MARKS, redirect::MARKS, entities::MARKS, permissions::MARKS, serial::MARKS, validation::MARKS].concat();
     if !context.wants(&patterns) || !marks.iter().any(|mark| context.file.text.contains(*mark)) {
         return;
     }
@@ -122,6 +124,7 @@ pub fn handled<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
                 redirect::check(context, method, &mut found);
             }
             entities::check(context, method, &mut found);
+            validation::check(context, &own, method, &mut found);
             report(context, method, found);
         }
     }

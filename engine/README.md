@@ -3437,7 +3437,7 @@ patterns and the two of the next section give 8,862 rows that match SpotBugs. Th
 
 #### Uploads, templates, permissions, redirects and entities (#2520)
 
-`handled/` holds ten FindSecBugs detectors (fixtures `handled`, `handled_pages` and `gadgets`); the module comments give what was measured:
+`handled/` holds eleven FindSecBugs detectors (fixtures `handled`, `handled_pages`, `gadgets` and `validation`); the module comments give what was measured:
 
 - `FILE_UPLOAD_FILENAME` (priority 2), `WEAK_FILENAMEUTILS` (3), `TEMPLATE_INJECTION_FREEMARKER` and
   `TEMPLATE_INJECTION_VELOCITY` (2), each a call judged by its class, its name and at most one constant argument.
@@ -3446,6 +3446,9 @@ patterns and the two of the next section give 8,862 rows that match SpotBugs. Th
   by itself, those of `+` on text and of `for` over a collection are counted, and boxing, `switch` and
   try-with-resources ones are not.
 - `JSP_INCLUDE` (1): a `JspRuntimeLibrary.include` of a path that is not a known text, even one joined from a text and a number.
+- `MODIFICATION_AFTER_VALIDATION` (3): a `replace`, `replaceAll` or `replaceFirst` of a `String` that
+  `Pattern.matcher` was handed earlier in the method's code, whatever the branches. The two are matched by what is
+  written, so two calls of one method count as one value, as in FindSecBugs.
 - `OVERLY_PERMISSIVE_FILE_PERMISSION` (2): a permission or a `chmod` command that grants every user access.
 - `SPRING_UNVALIDATED_REDIRECT` (2): a `redirect:` target joined to a value, in a class with a request mapping.
 - `ENTITY_LEAK` and `ENTITY_MASS_ASSIGNMENT` (2): a persistence class returned or taken by a request mapping method.

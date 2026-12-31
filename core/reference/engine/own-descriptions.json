@@ -100,6 +100,7 @@
     "OGNL_INJECTION": "An OGNL expression or property built from a value the code does not control.",
     "SEAM_LOG_INJECTION": "A Seam log message built from a value the code does not control, which Seam evaluates as an expression.",
     "DESERIALIZATION_GADGET": "A readObject or invocation handler that does enough to serve as a gadget when a crafted stream is read.",
+    "MODIFICATION_AFTER_VALIDATION": "A value changed after it was validated, so the checked text is not the text used.",
     "EL_INJECTION": "An Expression Language expression created from a value the code does not control.",
     "EXTERNAL_CONFIG_CONTROL": "A database catalog chosen by a value the code does not control.",
     "FORMAT_STRING_MANIPULATION": "A format string taken from request input.",
