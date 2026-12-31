@@ -1,4 +1,6 @@
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
+import { exceptionMatcher } from '../../../../shared/rules/exceptions.mts';
+import { RULE_IDS } from '../../../../shared/policy.mts';
 import {
   projectCheckFindings,
   type ProjectCheck,
@@ -11,9 +13,7 @@ import { noteNoEngine, structureEngine } from '../../../../shared/engine/engine-
 import { NOT_FOUND } from '../../../../shared/engine/engine-run.mts';
 import type { EngineQuestion } from '../../../../shared/engine/model/engine-answers.mts';
 import type { NoticeStep } from '../../../../shared/engine/notices/engine-notices.mts';
-import {
-  noteFailedEngine,
-} from '../../../../shared/engine/notices/notice-scope.mts';
+import { noteFailedEngine } from '../../../../shared/engine/notices/notice-scope.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { withFrozenProject } from '../../../../shared/project-files/scope/frozen-checks.mts';
 import { uniqueFindings } from '../../../../shared/rules/reuse/reuse-finding.mts';
@@ -106,11 +106,15 @@ function runnerCheck(
 
 function functionsCheck(request: ProjectCheckRequest): ProjectCheck {
   const { exceptions, analyzerName, environment } = request;
+  const isExcepted = exceptionMatcher(exceptions);
   return switchedCheck(environment, {
     step: FUNCTIONS_STEP,
-    question: functionsQuestion(request),
+    question: functionsQuestion(
+      request,
+      request.files.filter((file) => isExcepted(RULE_IDS.nearDuplicate, file)),
+    ),
     findingsIn: (answer) => {
-      const { units, nearDuplicates } = functionsIn(answer, environment);
+      const { units, nearDuplicates, reported } = functionsIn(answer, environment);
       return sharedFactFindings(
         { nearDuplicateUnits: units },
         {
@@ -119,6 +123,7 @@ function functionsCheck(request: ProjectCheckRequest): ProjectCheck {
           policy: { exceptions },
           rules: FUNCTION_RULES,
           nearDuplicates,
+          reportedNearDuplicates: reported,
           withoutEngine: 'notice',
         },
       );

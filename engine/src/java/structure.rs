@@ -10,6 +10,7 @@ use crate::engine::report;
 use crate::engine::source::Up;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::Java;
+use rayon::prelude::*;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -39,7 +40,8 @@ pub type Described = Result<(Vec<Value>, Value, Vec<Value>), String>;
 
 pub fn run(args: &[String]) {
     let call = prepare(args);
-    let described = call.files.iter().map(|(path, relative)| read(path, relative)).collect();
+    let files = call.files.par_iter();
+    let described = files.map(|(path, relative)| read(path, relative)).collect();
     call.write(described);
 }
 

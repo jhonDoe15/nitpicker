@@ -1,7 +1,11 @@
 import type { FixOptions } from '../../../../core/fix/run-fix.mts';
 import type { FixInvocation } from '../../../../core/fix/typed/fix-types.mts';
 
-const ENVIRONMENT = { NITPICKER_GRADLE: '', NITPICKER_MAVEN: 'fake-mvn' };
+const ENVIRONMENT = {
+  NITPICKER_GRADLE: '',
+  NITPICKER_MAVEN: 'fake-mvn',
+  NITPICKER_ENGINE: 'off',
+};
 
 type JavaFixRun = {
   readonly root: string;

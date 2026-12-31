@@ -14,6 +14,7 @@ mod facts;
 pub(crate) mod fields;
 mod flow;
 pub mod forbidden_apis;
+pub mod formatter;
 mod git_environment;
 pub(crate) mod grammar;
 pub(crate) mod helpers;
@@ -67,6 +68,7 @@ impl Java {
             Box::new(visibility::VisibilityModifier),
         ];
         rules.push(Box::new(checkstyle::Checkstyle));
+        rules.extend(checkstyle::layout::rules());
         rules.extend(naming::rules());
         rules.extend(statements::rules());
         rules.extend(pmd_sample::rules());

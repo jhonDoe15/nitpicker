@@ -7,7 +7,7 @@ import { RULE_IDS } from '../../policy.mts';
 import { skippedPairFindings } from '../crashes/skipped-pairs.mts';
 import { isLeftToCloneAnalyzer } from './clones/clone-analyzer.mts';
 import { copyGroups, type CopyCheck } from './groups/copy-groups.mts';
-import { engineMatches, engineReport } from './report/engine-report.mts';
+import { answeredReport, engineMatches, engineReport } from './report/engine-report.mts';
 import { groupFinding } from './report/group-finding.mts';
 import { unitIdOf } from './unit-id.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
@@ -59,6 +59,7 @@ export type NearDuplicateSearch = {
   readonly exactCopies?: 'reported' | 'left-to-duplicate-clone';
   readonly onSkipped?: (skipped: SkippedPair) => void;
   readonly searched?: SearchedSets | undefined;
+  readonly reported?: unknown;
 };
 
 type MatchOptions = Pick<RuleContext, 'isExcepted'> & NearDuplicateSearch;
@@ -170,6 +171,8 @@ export function nearDuplicateFindings(
   const staysHere =
     search.search !== undefined || search.proveLogic !== undefined || search.searched !== undefined;
   const exactCopiesReported = search.exactCopies === WITH_CLONES.exactCopies;
-  const reported = staysHere ? undefined : engineReport(units, context, exactCopiesReported);
+  const reported =
+    answeredReport(search.reported, context.analyzerName) ??
+    (staysHere ? undefined : engineReport(units, context, exactCopiesReported));
   return reported ?? javascriptFindings(units, context, search);
 }

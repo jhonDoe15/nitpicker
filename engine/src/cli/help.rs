@@ -79,6 +79,9 @@ nitpicker-engine rust-structure <folder>... | --files <list> [--test-files] [--o
   --test-files    only {testFiles}: the files that another of the files declares as a test module
   {summary, functions: [{source, function, start, end, lines, parameters, statements, maxControlNesting,
   cyclomatic, cognitive, test}], unparsed: [{file, reason}]}"),
+    public("oxlint", "oxlint's own command line, without JavaScript plugins", "\
+nitpicker-engine oxlint [oxlint flags] <file or folder>...
+  takes the flags of oxlint itself; `nitpicker-engine oxlint --help` lists them"),
     public("rust-reuse", "near-duplicate units of each Rust file, as JSON lines", "\
 nitpicker-engine rust-reuse <folder>... | --files <list> [--out <file>]"),
     public("list-rules", "the rules --rules can name: id, language, group, what they need, description", "\
@@ -228,10 +231,15 @@ nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\
 nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] \
 [--release <n>]"),
+    internal("java-format", "the files that google-java-format would write in another way", "\
+nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp] [--formatter-jdk <n>] \
+[--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]
+  --out gets the files as its --dry-run prints them, --left the ones it has to judge itself;
+  --replace writes the formatted files, like its flag of that name"),
     internal("java-design-facts", "the modules, types and callables of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
     internal("typescript-functions", "the functions that may be copies or repeat a branch, as JSON lines", "\
-nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>"),
+nitpicker-engine typescript-functions --project <folder> --in <file> --out <file> [--excepted <file>]"),
     internal("typescript-renamed", "copies of files with their names and values blanked, for the copy detector", "\
 nitpicker-engine typescript-renamed --files <list> --tree <folder> [--drop-rows] [--out <file>]"),
     internal("settled-files", "the files that Prettier does not have to judge", "\

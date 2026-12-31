@@ -55,15 +55,13 @@ const JEST_RULES_NATIVE_WITH_SAME_MESSAGE: ReadonlySet<string> = new Set([
 ]);
 export const PARITY_BRIDGED_RULES: ReadonlySet<string> = new Set([
   '@typescript-eslint/no-unused-private-class-members',
+  'preserve-caught-error',
   'vitest/expect-expect',
   'vitest/no-conditional-expect',
   'vitest/no-conditional-in-test',
   'vitest/no-focused-tests',
   'vitest/no-identical-title',
   'vitest/valid-expect',
-]);
-export const OXLINT_REJECTED_DEFAULT_RULES: ReadonlySet<string> = new Set([
-  'preserve-caught-error',
 ]);
 const NEVER_MATCHING_PATTERN = '[^\\s\\S]';
 const ESLINT_DEFAULTS_FOR_NATIVE_RULES = new Map<string, Readonly<Record<string, string>>>([

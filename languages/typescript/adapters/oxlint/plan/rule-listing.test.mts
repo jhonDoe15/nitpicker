@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { called, transpiled } from '../test-support/analyzer-views.mts';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
@@ -13,6 +15,7 @@ import { environmentWithoutGit } from '../../../../../shared/test-support/enviro
 
 const PACKAGE_ROOT = realpathSync(path.resolve(import.meta.dirname, '../../../../..'));
 const LISTING_MODULE = 'languages/typescript/adapters/oxlint/plan/rule-listing.mjs';
+const NO_RULES_CONFIG = 'languages/typescript/adapters/oxlint/plan/no-rules.json';
 const COMPILER_FOLDERS = 'core/tooling/compilers/compiler-folders.json';
 const HERMETIC_GIT = {
   ...environmentWithoutGit(),
@@ -36,7 +39,7 @@ function installedInIgnoredFolder(clone: string) {
   writeFileSync(path.join(clone, '.gitignore'), 'node_modules\n');
   const installed = path.join(clone, 'node_modules/nitpicker');
   for (const [file, contents] of importClosure(
-    [LISTING_MODULE, 'package.json', COMPILER_FOLDERS],
+    [LISTING_MODULE, NO_RULES_CONFIG, 'package.json', COMPILER_FOLDERS],
     PACKAGE_ROOT,
   )) {
     const shipped = path.join(installed, file.replace(/\.mts$/u, '.mjs'));
@@ -54,17 +57,29 @@ describe('the oxlint rule listing', () => {
   beforeAll(() => {
     clone = mkdtempSync(path.join(tmpdir(), 'nitpicker-hook-clone-'));
     installed = installedInIgnoredFolder(clone);
+    writeFileSync(path.join(clone, 'oxlint.config.ts'), 'export default {};\n');
   });
 
   afterAll(() => {
     rmSync(clone, { recursive: true, force: true });
   });
 
-  it('lists the rules from a copy inside a folder its git clone ignores, as pre-commit installs it', async () => {
+  async function listsRules(environment: Environment): Promise<boolean> {
     const listing: unknown = await import(pathToFileURL(path.join(installed, LISTING_MODULE)).href);
+    const rules: unknown = await called(fieldOf(listing, 'listNativeRules'), [environment]);
+    return listOf(rules).some((rule) => fieldOf(rule, 'value') === 'no-debugger');
+  }
 
-    const rules: unknown = await called(fieldOf(listing, 'listNativeRules'), []);
-
-    expect(listOf(rules).some((rule) => fieldOf(rule, 'value') === 'no-debugger')).toBe(true);
+  it('lists the rules from a copy inside a folder its git clone ignores, as pre-commit installs it', async () => {
+    expect(await listsRules(process.env)).toBe(true);
   });
+
+  it.skipIf(findEngine(process.env) === undefined)(
+    "lists them on the engine beside a project's TypeScript oxlint config",
+    async () => {
+      const engine = String(findEngine(process.env));
+
+      expect(await listsRules({ ...process.env, NITPICKER_ENGINE: engine })).toBe(true);
+    },
+  );
 });

@@ -24,27 +24,28 @@ count as an answer.
 
 ### With a release build, truly cold
 
-Round 7 as of 8ea22428c5, with an engine built like a release (link-time optimization and profile recording):
+The engine is built like a release, with link-time optimization and profile recording. Truly cold means no copy of the
+repository, no compile cache of Node and no file in memory. The second line has everything merged up to cc24148564.
 
-| Run                                                               | Wall time              | CPU seconds | Instructions |
-| ----------------------------------------------------------------- | ---------------------- | ----------- | ------------ |
-| Truly cold: no checkout, no Node compile cache, no file in memory | 1 min 32 s, 1 min 30 s | 251, 247    | 492, 493 G   |
-| Right after it, everything warm                                   | 1 min 14 s             | 233         | 478 G        |
-| For comparison: warm, engine without a release's optimizations    | 1 min 20 s, 1 min 22 s | 292         | 575 G        |
+| State                       | Truly cold, two runs   | Warm       | CPU seconds, cold | Instructions, cold |
+| --------------------------- | ---------------------- | ---------- | ----------------- | ------------------ |
+| Round 7 (8ea22428c5)        | 1 min 32 s, 1 min 30 s | 1 min 14 s | 251, 247          | 492, 493 G         |
+| Everything up to cc24148564 | 1 min 35 s, 1 min 34 s | 1 min 20 s | 258, 265          | 508, 510 G         |
 
-- Other programs compiled beside these runs and the machine was swapping, so the wall times are upper limits. A second
-  set of three runs, under more memory pressure, did the same work (492, 493 and 479 G) in 1 min 37 s and 2 min 20 s
-  cold and 1 min 51 s warm. A quiet machine is still needed for a wall time to rely on.
-- The release build saves about 59 CPU seconds (20 %) but only 6 to 8 s of wall time.
-- A cold start cost 16 to 18 s in the first set. The checks start after 19 s instead of 9, because the copy of the repository is written
-  first. The lint engine then needs 4 to 7 s more to start and runs 10 s longer.
-- The lint engine alone takes 91 to 94 CPU seconds, more than a third of the run. In the cold runs it decides the end.
-- In four of the six runs the unused code, duplicate and coding standards checks started only when lint and structure gave
-  back memory, and the run went on for 11 to 17 s after the lint engine. In the two others they did not wait. This wait
-  is the cheapest thing left to look at.
-- No tool failed. Four enforceable findings of the earlier round 7 runs are gone and two are new, the lost ones all in
-  files that changed between the two.
-- Work merged after 8ea22428c5 is not in these numbers.
+- Only the first cold run of the second line had the machine to itself. Other programs compiled beside the rest, so
+  compare instructions first. A repeat of the first line while the machine was swapping took 1 min 37 s and 2 min 20 s
+  for the same 493 G.
+- The release build does the warm run in 478 G instead of 575 (17 % less), but saves only 6 to 8 s of wall time.
+- A cold start costs about 15 s. The checks start after 18 s instead of 9 to 11, because the copy of the repository is
+  written first, and the lint engine then takes longer to start.
+- The lint engine takes 92 to 104 CPU seconds, more than a third of the run, and ends a few seconds before it.
+- The second line does 3 % more work. The lint call grew by 12 G and formatting by 9 G. The lint and its type check no
+  longer share one program, because that could change findings (#7167), and more files go to Prettier after a review.
+  Taking out two lint shortcuts that cost more than they saved gave back 3 G.
+- In four of nine runs the unused code, duplicate and coding standards checks waited until lint or structure gave back
+  memory, and the run went on for 11 to 17 s after the lint engine.
+- No tool failed. The second line has 49 enforceable findings more than the first, in code that changed or in package
+  cycles through it, and four less, all in files that changed.
 
 How far these numbers can be trusted:
 
@@ -95,7 +96,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Share one parse between engine commands                                           | Not done. Syntax trees can't cross threads, so five commands would need a rewrite for about 3 CPU s                                                                               |
 | Port Prettier's YAML and remaining JSON handling                                  | Not worth it for about 1.2 CPU s                                                                                                                                                  |
 | Update jscpd from 5.0.16 to 5.5.0 while linking it                                | Ruled out. It changes findings, here from 3 to 21. The crates of 5.0.16 are linked instead                                                                                        |
-| Link oxlint 1.88 into the engine                                                  | Dropped. Saves about 0.1 CPU s per call for about 90 more crates and 15 MB. Version 1.98 also loses 26 and adds 102 of about 15,700 findings on other code                        |
+| Link oxlint into the engine                                                       | Dropped with 1.88.0 (about 0.1 CPU s per call), reopened to have one tool and done with 1.100.0 (#7174): 97 more crates, the Linux engine 134 to 161 MB                           |
 | Cut the largest structure command (`typescript-runner`)                           | Dropped. 13.6 of 23 CPU s, about 45 % of it typed checks, no large waste. No symbols ahead: no gain. Facts in memory: 0.5 s at most                                               |
 | Give structure's memory back once its engine call has ended                       | Not done. The check ends about 1 s after its engine call since the structure checks became one call                                                                               |
 | Lower what the small checks reserve                                               | Not done. No gain measured here, and on other projects some of them use close to what they reserve                                                                                |
@@ -291,4 +292,4 @@ give that much.
 - Get the changed workflows green. Their first run in CI found four causes: the wait left over from the merge, Rust code
   that was not formatted, jobs that now need an engine and did not get one, and the Windows path limit. The jobs that
   start the check with the engine off (old C libraries, container samples) still need one.
-- Measure the work merged after 8ea22428c5 the same way.
+- Clean up the new findings, and measure again on a machine that runs nothing else.

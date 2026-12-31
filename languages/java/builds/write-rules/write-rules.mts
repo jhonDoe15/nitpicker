@@ -36,6 +36,7 @@ import { writtenEmptySpotbugsReport } from '../spotbugs/detectors/spotbugs-plan.
 import { checkstyleEnginePlanOf, checkstyleOnEngine } from '../checkstyle/checkstyle-engine.mts';
 import { springArchEnginePlanOf, springArchOnEngine } from '../spring-arch/spring-arch-engine.mts';
 import { classEdgesOnEngine, classEdgesPlanOf } from '../classes/class-edges-engine.mts';
+import { writeJavaFormatAnswer } from '../format/format-engine.mts';
 import { forbiddenApisOnEngine, forbiddenApisPlanOf } from '../forbidden/forbidden-engine.mts';
 import { optionalText } from '../../../../shared/values/readers.mts';
 import { runGradleFamilies } from '../engine-families/gradle-families.mts';
@@ -165,6 +166,12 @@ const WRITERS = new Map<string, (plan: RulesPlan) => void>([
     'class-edges-engine',
     (plan) => {
       classEdgesOnEngine(classEdgesPlanOf(plan), process.env, { log: process.stderr });
+    },
+  ],
+  [
+    'java-format-engine',
+    (plan) => {
+      writeJavaFormatAnswer(plan, process.env, { log: process.stderr });
     },
   ],
   ['checkstyle-config', writeCheckstyleConfig],

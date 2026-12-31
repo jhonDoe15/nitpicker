@@ -18,7 +18,7 @@ export function toolSlots(cpus = availableParallelism(), memory = plannedMemory(
   return Math.max(1, Math.min(cpus, byMemory));
 }
 
-function heapBytes(jvmArgs: readonly string[]): number | undefined {
+export function heapBytes(jvmArgs: readonly string[]): number | undefined {
   const sizes = jvmArgs.flatMap((flag) => {
     const [, size, unit = ''] = HEAP_LIMIT.exec(flag) ?? [];
     return size === undefined

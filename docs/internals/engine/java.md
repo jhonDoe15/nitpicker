@@ -120,6 +120,38 @@ A module that another module of the build uses may have callers that are not see
 
 When the engine is off or fails, the run says that these rules did not run and reports nothing for them.
 
+## google-java-format (`engine/src/java/formatter/`)
+
+`nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp] [--formatter-jdk <n>]
+[--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]` says which Java files google-java-format 1.35.0
+would write in another way: their paths, one a line in the order of the list, as the original prints them with
+`--dry-run`. `--replace` writes the files as well. Releases 1.28.0 to 1.34.1 format 12,139 files of open-source libraries
+exactly like 1.35.0, and 1.24.0 and 1.36.0 and later do not, so those nine versions are the ones the engine answers for
+(`languages/java/builds/format/engine-formatter.json`).
+
+**A file is answered only when the answer is certain.** Every step gives nothing for a file it does not fully read, and
+the path then goes to `--left`, for the original to judge. Nothing in the engine reports an unreadable file: the original
+does, with javac's message. Left are:
+
+- a file that the engine's parser, or `syntax/strict.rs` behind it, refuses. The parser reads what javac 21 reads and
+  must never read more, because the original fails on such a file. `strict.rs` holds what javac's parser refuses although
+  it has the shape of Java, such as an expression that is no statement or a constructor with another name;
+- `import module`, which JDKs before 25 do not read, and a file with a `///` comment, unless `--formatter-jdk` names a JDK before 23. From 23 on the original reads such a comment as Markdown;
+- a file that is not UTF-8;
+- Javadoc with something the port cannot tell for certain (`javadoc::is_ambiguous`);
+- a file with more nesting than the parser follows;
+- a long string where the original fails on its own result. Known upstream bugs: it takes the `\t` in `\\t` for a tab and
+  may break the line between the two backslashes, and it splits a literal that is an operand of another operator
+  (`(Object) "long"`), sees that this changes the code, and gives up.
+
+The steps are those of the original: `modifiers.rs` orders modifiers, `input/` splits the text into tokens with the
+comments and blank lines around them, `syntax/` parses, `visit/` turns each construct into a document of breaks and
+levels, `doc/` chooses the breaks that fit and writes the text, `javadoc/` formats doc comments, `imports/` removes unused
+imports and orders the others, and `strings/` wraps long strings and indents text blocks, which lays the file out again.
+
+`engine/tests/java_format.rs` compares the command with files that the original wrote. To renew them, run google-java-format
+1.35.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace`, with and without the flags named there.
+
 ## Inline suppressions (`engine/src/java/suppressions/`)
 
 `java-suppressions --in <file> [--out <file>]` finds the annotations of Java sources that silence PMD, SpotBugs or Error Prone. The TypeScript side (`languages/java/adapters/suppressions/`) lists the files, words the messages and builds the identities.
@@ -130,3 +162,18 @@ When the engine is off or fails, the run says that these rules did not run and r
 - **Invalid source:** an annotation without its `)` is read up to the last UTF-16 unit of the file. A `\u` escape that names half a surrogate pair reads as U+FFFD, which only a message that quotes it can show.
 
 When the engine is off or fails, the run says that this check did not run and reports nothing for it.
+
+## Checkstyle checks (`engine/src/java/checkstyle/`)
+
+Rule `Checkstyle` answers the checks of the Google configuration that stay on for formatted code, and of `rules/checkstyle-*.xml`. Rules `CheckstyleLayout2`, `CheckstyleLayout4` and `CheckstyleLayout` answer the 13 layout checks that `java.formatter: none` adds: with `Indentation` at two or four spaces, and without it for files indented with tabs. `checkstyleShare` (`languages/java/builds/checkstyle/checkstyle-share.mts`) picks the rules by comparing the configuration with the ones nitpicker writes, and drops the rows of checks the configuration does not hold. A file the engine cannot read the way Checkstyle does gets one row of rule `CheckstyleUnparsed` and goes to Checkstyle.
+
+Checkstyle is LGPL, so the checks are written from its documentation and from what it prints and reports, never from its source.
+
+- **Syntax tree** (`tree/`): the tokens, nesting and positions that `checkstyle -t` prints, built from the parsed file. The layout checks read it, since Checkstyle defines them on these tokens.
+- **Layout** (`layout/`): braces, blanks around tokens, blanks in parentheses, generics and tabs; `text/` holds `UnusedImports`, which counts names in Javadoc as uses, and `JavadocTagContinuationIndentation`.
+- **Indentation** (`indentation/`): walks the tree down with the columns that the lines of each construct may start at (`Levels`). A line is reported once: the first report of a line wins, so the order of the checks is part of the behaviour. A construct checks its own tokens and lines before the constructs inside it. Columns are counted with tabs expanded to every eighth column. A line that the end of a text block starts is left out, as the `SuppressionXpathSingleFilter` of nitpicker's configuration does.
+- **Fixtures** (`engine/tests/fixtures/checkstyle-layout/`): short snippets with one line at an odd column each. The expected rows are what Checkstyle 13.5.0 reports for them with the configuration nitpicker writes.
+
+A file that starts with a byte order mark is not sent to the engine: Checkstyle cannot parse it and reports only its tabs. It goes to Checkstyle when it holds a tab and the configuration checks tabs, and has no findings otherwise.
+
+**Known differences (#7252).** On about 12,800 copies of modern Java with one random edit each, about 40 of 250,000 findings differ, all on code split, joined or commented where nobody does by hand. On unchanged projects (jsoup, Commons Lang, Guava, Kafka and Spring Boot, at both widths) every finding is the same.
