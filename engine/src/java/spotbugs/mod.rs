@@ -26,6 +26,7 @@ mod flow;
 mod folds;
 pub(super) mod formats;
 pub mod halts;
+mod handled;
 mod handlers;
 mod held;
 mod idioms;
@@ -431,6 +432,7 @@ impl FileRule for SpotBugs {
         crypto::crypto(&context, &declared, &self.crypto);
         tls::tls(&context, &declared);
         misused::misused(&context, &declared);
+        handled::handled(&context, &declared);
         practice::practice(&context, &declared);
         cookies::cookies(&context, &declared);
         xml::xml(&context, &declared);

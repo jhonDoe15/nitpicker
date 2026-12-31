@@ -580,7 +580,7 @@ error. The PMD, SpotBugs and Spring architecture steps also need a JDK with a `j
 engine is found.
 
 | Tool                                                                         | On the engine                                                                                                                                                                       | The tool still starts when                                                                                                                                                                                                                                                  | Why                                                                                 |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | PMD | XPath rules of every ruleset and the Java rules ported to Rust (`PORTED_RULES` in `languages/java/builds/rulesets/engine/ported/pmd-ported-rules.mts`), vouched for a project's own rulesets | a rule is neither, a project rule uses what the engine does not vouch for, a project changes the message of a ported rule or the properties of one outside `TUNED_RULES`, a ruleset fails to load or the engine hands a rule back; with `UnnecessaryPmdSuppression` on, one rule left to PMD sends them all | PMD is skipped when every rule of the module runs on the engine |
 | CPD                                                                          | the whole duplicate search (`cpd.xml`)                                                                                                                                              | the engine hands the module back (exit status 3)                                                                                                                                                                                                                            | none left                                                                           |
 | Checkstyle                                                                   | the bundled configuration with the guard checks                                                                                                                                     | the project adds its own configuration, or for the files the engine cannot parse (only those files)                                                                                                                                                                         | Checkstyle is skipped when the engine answers every file                            |
@@ -597,6 +597,7 @@ engine is found.
 | repeated definitions, colliding names, copied neighbours and near duplicates in Java and Kotlin | `java-reuse-rules`: `duplicate-definition`, `exported-name-collision`, `sibling-copy-edit`, `near-duplicate`, the rules of `condition-rules` and what `shared-used-by-one-feature` and `public-alternative-bypass` read | never: no other tool has them; with the engine off they leave a notice |  |
 | the annotations that silence PMD, SpotBugs or Error Prone                    | `java-suppressions`: reported as `InlineSuppression`                                                                                                                                | never: with the engine off they leave a notice                                                                                                                                                                                                                              |
 | `decided-condition` and `shorter-condition` for Java, Kotlin, Python, Go and Rust, `integer-slip` for Java, Kotlin and Go, `result-slip` and `duplicate-branch` for every language but Rust | `condition-rules` (for Java and Kotlin inside `java-reuse-rules`): conditions that are decided or have a shorter form, numbers that are misread and branches that do the same                                                                                                              | never: no other tool has it; with the engine off it leaves a notice                                                                                                                                                                                                         |
+| which declared dependencies a module's classes use                                                                                                                                          | `java-class-usage`: the names in the class files against the entries of each dependency's archives, for every module in one call                                                                                        | the engine is off, has no binary, cannot read a class folder or report, or fails                                                                                                                                                                                                                            | none left                                                                           |
 | annotation facts of class path jars (test-only classes, unbound Spring keys) | `java-jar-annotations`: meta-annotations and the Spring property keys, read from the class files                                                                                    | the engine is off, has no binary, leaves a jar out (it cannot read the archive or a class) or fails                                                                                                                                                                         | none left                                                                           |
 | the formatter, detekt, Kotlin PSI                                            | nothing                                                                                                                                                                             | always                                                                                                                                                                                                                                                                      | not moved                                                                           |
 
@@ -1535,10 +1536,8 @@ idle compiler, or starts another when none is idle, and one compiler stays idle 
 with their call. Compilers of the linked release that are open at once ask one session, whatever their projects are, so
 a program that loads beside others reuses the files they hold parsed, such as the library and dependency files of a
 monorepo's packages; each still has a program, checkers and a snapshot of its own, released when it stops. A session one
-of them failed in takes no new compilers. A project whose configs extend each other in a circle loads in a session of its own. A
-snapshot is released only while no program loads in the session (`types/loads.rs`): a load holds the config it extends
-but not yet the configs above that one, and fails when the last program that holds those goes. Once two
-snapshots wait for that, further loads wait until they are gone. A compiler over a pipe shares nothing and parses its program from nothing. The
+of them failed in takes no new compilers. A project whose configs extend each other in a circle loads in a session of its own.
+A compiler over a pipe shares nothing and parses its program from nothing. The
 compiler's JSON-RPC mode
 (`--api --async`) takes several callers, but tsrs starts a thread for every question there, which made a question
 cost about four times as much. A call that leaves its compiler unfit (a type check that failed part way) stops it. A
@@ -3429,6 +3428,24 @@ patterns and the two of the next section give 8,862 rows that match SpotBugs. Th
   to `System.out`, `System.err`, or through a writer made in the same method into a `StringWriter` or
   `ByteArrayOutputStream`, because none of them reaches a client by itself. One written to memory stays when the method
   uses a servlet response.
+
+#### Uploads, templates, permissions, redirects and entities (#2520)
+
+`handled/` holds eight FindSecBugs detectors (fixture `handled`); the module comments give what was measured:
+
+- `FILE_UPLOAD_FILENAME` (priority 2), `WEAK_FILENAMEUTILS` (3), `TEMPLATE_INJECTION_FREEMARKER` and
+  `TEMPLATE_INJECTION_VELOCITY` (2), each a call judged by its class, its name and at most one constant argument.
+- `OVERLY_PERMISSIVE_FILE_PERMISSION` (2): a permission or a `chmod` command that grants every user access.
+- `SPRING_UNVALIDATED_REDIRECT` (2): a `redirect:` target joined to a value, in a class with a request mapping.
+- `ENTITY_LEAK` and `ENTITY_MASS_ASSIGNMENT` (2): a persistence class returned or taken by a request mapping method.
+
+Known differences, also with `--spotbugs-exact`:
+
+- FindSecBugs misses a redirect written with `+` in a class compiled for Java 9 or later; the engine reports it.
+- FindSecBugs judges `PosixFilePermissions.fromString` by the last constant the method loaded; the engine judges the
+  argument, and reports nothing for one that is no constant.
+
+The hardened engine also leaves out a redirect whose `+` joins the prefix to numbers only.
 
 #### Assertions, resource lookups, unsafe settings and tags (#2520)
 

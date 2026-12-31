@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { writtenFile } from '../../../../../shared/engine/engine-run.mts';
 import { CAST_PATTERNS } from '../casts/spotbugs-casts-placed.mts';
+import { HANDLED_DETECTORS } from '../handled/spotbugs-handled-placed.mts';
 import { COMPARATOR_DETECTORS } from '../equality/spotbugs-equality-placed.mts';
 import {
   OBLIGATION_PATTERNS,
@@ -222,13 +223,10 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   RuntimeExceptionCapture: ['REC_CATCH_EXCEPTION'],
   EsapiEncryptorDetector: ['ESAPI_ENCRYPTOR'],
   InsecureSmtpSslDetector: ['INSECURE_SMTP_SSL'],
-  ImproperHandlingUnicodeDetector: ['IMPROPER_UNICODE'],
-  ErrorMessageExposureDetector: ['INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE'],
-  AnonymousLdapDetector: ['LDAP_ANONYMOUS'],
-  UnsafeJacksonDeserializationDetector: ['JACKSON_UNSAFE_DESERIALIZATION'],
   PermissiveCORSDetector: ['PERMISSIVE_CORS'],
   CorsRegistryCORSDetector: ['PERMISSIVE_CORS'],
   XmlInjectionDetector: ['POTENTIAL_XML_INJECTION'],
+  ...HANDLED_DETECTORS,
   TDesUsageDetector: ['TDES_USAGE'],
   ...PRACTICE_DETECTORS,
   ...STATIC_DETECTORS,

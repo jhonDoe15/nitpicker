@@ -4950,7 +4950,7 @@ how long mutation takes, not its findings.
 
 With the `native` engine, the type check and the type-aware checks on nitpicker's engine run tsrs,
 a Rust port of TypeScript 7 that pins one TypeScript version and answers exactly like it, with
-less CPU and memory. nitpicker installs `tsrs@7.1.0-rc.3` as a
+less CPU and memory. nitpicker installs `tsrs@7.1.0-rc.4` as a
 dependency, which pins TypeScript 7.1.1-rc, the version nitpicker's engine speaks. To run
 TypeScript 7 (`tsgo`) instead:
 
@@ -5346,7 +5346,9 @@ npx nitpicker aggregate --input-root shards --shard-count 3
   ESLint among them): three quarters of the memory less 1.5 GB for each other analyzer that can run at
   once (counting at most 4 when the variable is unset), unless `NODE_OPTIONS` already sets `--max-old-space-size`, and a 64 MB young generation
   (`--max-semi-space-size=64`, which cuts garbage collection time on large programs) unless
-  `NODE_OPTIONS` already sets one. The built-in TypeScript analyzers also carry a memory estimate for
+  `NODE_OPTIONS` already sets one. The Java and Kotlin analyzer and the Node processes it starts, the build
+  and its Node tasks among them, get 16 MB instead, Node's own default on 64-bit machines, which keeps
+  memory low while the build runs. The built-in TypeScript analyzers also carry a memory estimate for
   their whole process tree (the TypeScript API servers and linters they start included): a base per
   process, for the type check, the structure checks and the lint pass also a program floor when the
   project or a covering ancestor has a `tsconfig.json`, and a part that grows with the source files

@@ -75,7 +75,8 @@ fn normalized(pattern: &str) -> Result<String, String> {
         }
     }
     let path: PathBuf = parts.into_iter().collect();
-    Ok(path.to_str().filter(|path| !path.is_empty()).unwrap_or(".").to_string())
+    let path = path.to_str().filter(|path| !path.is_empty()).unwrap_or(".");
+    Ok(path.replace(std::path::MAIN_SEPARATOR, "/"))
 }
 
 fn object(value: Option<&Value>, name: &str) -> Result<Map<String, Value>, String> {
@@ -139,6 +140,7 @@ mod tests {
             ("./src/", "src"),
             (".", "."),
             ("a/../b", "b"),
+            ("src/test", "src/test"),
             ("../a", "../a"),
             ("./", "."),
         ] {

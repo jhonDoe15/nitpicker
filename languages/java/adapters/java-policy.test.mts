@@ -49,7 +49,8 @@ describe('the Java configuration of an analyzer', () => {
       legacyInventory: 'legacy.json',
     });
 
-    const { args } = configured.createInvocation(context());
+    const { args, semiSpaceMegabytes } = configured.createInvocation(context());
+    expect(semiSpaceMegabytes).toBe(16);
     const parsed = parseJavaRunnerArguments(args.slice(1));
 
     expect(parsed['projectRoot']).toBe('/p');

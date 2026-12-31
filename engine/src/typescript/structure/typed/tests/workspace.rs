@@ -215,3 +215,20 @@ fn importers_are_the_scripts_components_and_pages_that_name_the_package_in_any_w
         ]
     );
 }
+
+#[test]
+fn a_folder_listed_outside_a_repository_leaves_installed_packages_out() {
+    let case = case(
+        "packages/app",
+        &[
+            ("packages/app/index.ts", ""),
+            ("packages/lib/index.ts", ""),
+            ("packages/lib/node_modules/dep/index.ts", ""),
+            ("node_modules/hoisted/index.ts", ""),
+        ],
+        &json!({}),
+    );
+    let top = case.top.display().to_string();
+    let listed = case.places().listed(&top, &|_| false).expect("the files");
+    assert_eq!(listed, ["packages/app/index.ts", "packages/lib/index.ts"]);
+}
