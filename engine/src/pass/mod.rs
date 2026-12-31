@@ -2,11 +2,13 @@
 //! parsed once, whichever of the checks look at it, and each check then answers from what it kept of the files.
 mod command;
 mod opened;
+mod session;
 #[cfg(test)]
 mod tests;
 
 pub use command::{run, step};
 pub use opened::{Opened, opened};
+pub use session::SESSION_UNITS;
 
 use rayon::prelude::*;
 use std::collections::BTreeMap;

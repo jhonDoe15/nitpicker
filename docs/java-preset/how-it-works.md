@@ -241,8 +241,10 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   testing included, so both build tools share one scheduler. PIT runs once for each test task, and the reports
   are merged. The findings are
   meant to be the same as those of the Gradle tasks. The Gradle tasks still check the project, with a run note that
-  says why, when it does not compile, when Gradle cannot answer for another reason, or when a project has
-  classes of Kotlin, Groovy or Scala. The Kotlin preset always uses the Gradle tasks. While the checks run, their reports are in
+  says why, when it does not compile or when Gradle cannot answer for another reason. In a quick run, classes of
+  Kotlin, Groovy or Scala next to the Java ones are analyzed as the tasks analyze them; a full run of such a project
+  still uses the Gradle tasks. A project whose Error Prone plugins need a newer Error Prone than nitpicker's fails
+  (#7472). The Kotlin preset always uses the Gradle tasks. While the checks run, their reports are in
   `target/nitpicker` of each project and of the checked folder; the run removes them at the end.
 - **Isolated Projects.** When the build's `gradle.properties` or the one in the Gradle user home
   turns Isolated Projects on (`org.gradle.isolated-projects`, or its earlier name

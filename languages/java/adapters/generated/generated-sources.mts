@@ -13,7 +13,7 @@ import { configuredGeneratedDirectories, isConfiguredGenerated } from './generat
 
 const SOURCE_FILE = /\.(?:java|kt)$/u;
 const BUILD_OUTPUT = new RegExp(ROOT_RULES.buildOutput, 'u');
-const VENDORED_FOLDERS = new Set(['json-shade', 'shaded', 'vendored', 'third_party', 'thirdparty']);
+const VENDORED_FOLDERS = new Set(ROOT_RULES.vendoredFolders);
 const PACKAGE_ROOTS = new Set(['java', 'kotlin']);
 
 function isVendoredFolder(file: string): boolean {
@@ -22,8 +22,7 @@ function isVendoredFolder(file: string): boolean {
   return vendored !== -1 && !folders.slice(0, vendored).some((folder) => PACKAGE_ROOTS.has(folder));
 }
 
-const GENERATED_LOOKING =
-  /(?:^|\/)(?:generated|generated-sources|generated-test-sources|gen)\/|(?:^|\/)src\/[^/]+\/generated\//u;
+const GENERATED_LOOKING = new RegExp(ROOT_RULES.generatedLooking, 'u');
 
 function hasMarkedHead(text: string, file: string): boolean {
   return (
