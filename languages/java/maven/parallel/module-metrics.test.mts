@@ -134,8 +134,6 @@ describe('runJdeps', () => {
     });
     const module = {
       basedir: root,
-      sourceRoots: [],
-      outsideSourceRoots: [],
       outputDirectory: path.join(root, 'classes'),
       testOutputDirectory: path.join(root, 'tests'),
     };

@@ -38,25 +38,30 @@ function moduleReports(directory: string): Record<string, string> {
 }
 
 describe('answeredReportReader', () => {
-  it('places the findings of a shared source folder from the checked folder', () => {
-    const root = projectWith({
-      ...moduleReports('user'),
-      [SHARED]: 'package demo;\n',
-      [`${REPORTS}/duplicates.json`]: EMPTY_RUN,
-    });
-    const user = path.join(root, 'user');
-    const modules = [
-      { path: ':renamed', directory: user },
-      { path: ':unaffected', directory: path.join(root, 'other') },
-    ];
+  it.each([':renamed', ':'])(
+    'places the findings of a shared folder from the checked folder: %s',
+    (name) => {
+      const root = projectWith({
+        ...moduleReports('user'),
+        [SHARED]: 'package demo;\n',
+        [`${REPORTS}/duplicates.json`]: EMPTY_RUN,
+      });
+      const user = path.join(root, 'user');
+      const modules = [
+        { path: name, directory: user },
+        { path: ':unaffected', directory: path.join(root, 'other') },
+      ];
 
-    const { findings } = answeredReportReader(modules)(root, [user], {
-      reportDirectory: REPORTS,
-      quick: true,
-    });
+      const { findings } = answeredReportReader(modules)(root, [user], {
+        reportDirectory: REPORTS,
+        quick: true,
+      });
 
-    expect(
-      findings.filter(({ tool }) => tool === 'structure').map((found) => [found.rule, found.path]),
-    ).toEqual([['class-methods-limit', SHARED]]);
-  });
+      expect(
+        findings
+          .filter(({ tool }) => tool === 'structure')
+          .map((found) => [found.rule, found.path]),
+      ).toEqual([['class-methods-limit', SHARED]]);
+    },
+  );
 });

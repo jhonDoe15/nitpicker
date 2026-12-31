@@ -51,22 +51,35 @@ describe('affectedModules', () => {
     expect(affected(['src/main/java/demo/Root.java'])).toBeUndefined();
   });
 
-  it('adds the modules that read a changed file from another folder', () => {
-    const modules: readonly JavaModule[] = [
-      { dir: 'core', hasSources: true, requires: [], folders: ['core/src/main/java'] },
-      {
-        dir: 'app',
-        hasSources: true,
-        requires: [],
-        folders: ['app/src', 'core/src/kit', 'common'],
-      },
-      { dir: 'cli', hasSources: true, requires: [], folders: ['core/src/main/java', 'common'] },
+  describe('with source folders that several modules read', () => {
+    const module = (dir: string, folders: Partial<JavaModule>): JavaModule => ({
+      dir,
+      hasSources: true,
+      requires: [],
+      ...folders,
+    });
+    const sharing = [
+      module('.', { sourceFolders: ['.', 'common'] }),
+      module('core', { sourceFolders: ['core/src/main/java'] }),
+      module('app', { sourceFolders: ['core/src/kit', 'common'], resourceFolders: ['files'] }),
+      module('cli', { sourceFolders: ['core/src/main/java'], resourceFolders: ['.', 'core'] }),
     ];
 
-    expect(affected(['core/src/kit/Kit.java'], modules)).toEqual(['app']);
-    expect(affected(['common/Shared.java'], modules)).toEqual(['app', 'cli']);
-    expect(affected(['core/src/main/java/Core.java'], modules)).toEqual(['cli', 'core']);
-    expect(affected(['core/build.gradle'], modules)).toEqual(['core']);
+    it('adds every reader to the module that holds the file', () => {
+      expect(affected(['core/src/kit/Kit.java'], sharing)).toEqual(['.', 'app', 'core']);
+      expect(affected(['core/src/main/java/Core.java'], sharing)).toEqual(['.', 'cli', 'core']);
+    });
+
+    it('takes the readers alone for a file that no module holds', () => {
+      expect(affected(['common/Shared.java'], sharing)).toEqual(['.', 'app']);
+      expect(affected(['files/a.properties'], sharing)).toEqual(['app']);
+    });
+
+    it('ignores a resource folder that holds other modules, and never narrows by one', () => {
+      expect(affected(['core/pom.xml'], sharing.slice(1))).toEqual(['core']);
+      expect(affected(['pom.xml'], sharing)).toBeUndefined();
+      expect(affected(['README.md'], sharing)).toBeUndefined();
+    });
   });
 
   it('counts the sources of a root module that has some', () => {

@@ -4,6 +4,7 @@ import {
   affectedModules,
   type JavaModule,
 } from '../../builds/change-scope/affected/affected-modules.mts';
+import type { SourceFolders } from '../compile-sets/answered-sets.mts';
 
 export type ScopeModule = {
   readonly coordinates: string;
@@ -12,7 +13,11 @@ export type ScopeModule = {
   readonly requires: readonly string[];
   readonly sourceRoots?: readonly string[];
   readonly testSourceRoots?: readonly string[];
+  readonly outsideSourceRoots?: readonly string[];
   readonly resourceRoots?: readonly string[];
+  readonly answered?:
+    | { readonly sets: readonly SourceFolders[]; readonly otherSets: readonly SourceFolders[] }
+    | undefined;
 };
 type ScopeRequest<T extends ScopeModule> = {
   readonly modules: readonly T[];
@@ -42,16 +47,30 @@ export function isInside(root: string, directory: string): boolean {
   );
 }
 
+function answeredFolders({ answered }: ScopeModule, list: keyof SourceFolders): string[] {
+  return [...(answered?.sets ?? []), ...(answered?.otherSets ?? [])].flatMap((set) => set[list]);
+}
+
 function graphOf(modules: readonly ScopeModule[], projectRoot: string): JavaModule[] {
   const dirs = new Map(
     modules.map((module) => [module.coordinates, posix(projectRoot, module.basedir)]),
   );
+  function relative({ basedir }: ScopeModule, folders: readonly string[]): string[] {
+    return folders.map((folder) => posix(projectRoot, path.resolve(basedir, folder)));
+  }
   return modules.map((module) => ({
     dir: posix(projectRoot, module.basedir),
     hasSources: module.packaging !== 'pom',
-    folders: [module.sourceRoots, module.testSourceRoots, module.resourceRoots]
-      .flatMap((roots = []) => roots)
-      .map((root) => posix(projectRoot, path.resolve(module.basedir, root))),
+    sourceFolders: relative(module, [
+      ...(module.sourceRoots ?? []),
+      ...(module.testSourceRoots ?? []),
+      ...(module.outsideSourceRoots ?? []),
+      ...answeredFolders(module, 'sourceRoots'),
+    ]),
+    resourceFolders: relative(module, [
+      ...(module.resourceRoots ?? []),
+      ...answeredFolders(module, 'resourceRoots'),
+    ]),
     requires: module.requires.flatMap((coordinates) => {
       const dir = dirs.get(coordinates);
       return dir === undefined ? [] : [dir];

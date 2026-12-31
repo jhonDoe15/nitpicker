@@ -28,7 +28,6 @@ export type AnsweredModule = {
 };
 export type GradleSet = AnsweredSet & {
   readonly runtimeClasspath: string[];
-  readonly outsideFolders: string[];
 };
 /** A project without the `java` plugin, such as a platform. It is not checked, but changes in it reach its users. */
 export type OtherProject = Pick<
