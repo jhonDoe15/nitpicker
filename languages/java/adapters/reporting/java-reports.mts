@@ -14,6 +14,8 @@ import { errorProneFindings } from '../errorprone/java-errorprone.mts';
 import { readCommentFindings } from '../comments/comment-findings.mts';
 import { readInlineSuppressionFindings } from '../suppressions/java-suppressions.mts';
 import { readGuardFindings } from '../../guards/index.mts';
+import { dependencyUsageOf } from '../../guards/dependencies.mts';
+import type { DependencyUsage } from '../../builds/classes/usage/engine-usage.mts';
 import { withEffectsFindings } from '../effects/effects-findings.mts';
 import { readJavaStructureFindings } from '../metrics/java-structure.mts';
 import { testRunFindings } from '../test-runs/test-run-findings.mts';
@@ -71,6 +73,7 @@ type ModuleRun = ReportRun & {
   options: ReportPolicy;
   nullFacts: () => NullFacts;
   startup: () => StartupFacts;
+  dependencyUsage: DependencyUsage;
 };
 type JavaReadout = { readonly findings: JavaFinding[]; readonly imports: unknown };
 
@@ -244,7 +247,9 @@ function moduleRunOf(
   const startup = moduleStartupFacts(projectRoot, options, [
     ...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots')),
   ]);
-  return { manifest, modules, options, nullFacts, startup, ...reportRun(projectRoot) };
+  const dependencyUsage = dependencyUsageOf(modules.map((module) => module.reportRoot));
+  const run = { manifest, modules, options, nullFacts, startup, dependencyUsage };
+  return { ...run, ...reportRun(projectRoot) };
 }
 
 function springFindingsOf(projectRoot: string, run: ModuleRun): ModuleFinish {
