@@ -12,6 +12,7 @@ apply(from: new File(scriptDirectory, '../state/build-logic-tests.gradle'))
 if (argument('nitpicker.tests') != null) {
     apply(from: new File(scriptDirectory, 'answered-tests.gradle'))
 }
+apply(from: new File(scriptDirectory, '../state/included-builds.gradle'))
 
 def projectRepositories = [allowed: true]
 settingsEvaluated { settings ->
@@ -165,6 +166,19 @@ def writeModule = { Project project ->
     ]), 'UTF-8')
 }
 
+def unreadProjects = { Project root ->
+    def answered = { Project project -> insideAnalysisRoot(project.projectDir) && project.plugins.hasPlugin('java') }
+    def withCode = root.allprojects.findAll {
+        !answered(it) && (it.plugins.hasPlugin('java') || it.file('src').directory)
+    }
+    def required = root.allprojects.collectEntries { [it.path, requiredProjects(it)] }
+    def included = gradle.includedBuilds.collect { build ->
+        [path: "included:${build.name}".toString(),
+            requires: gradle.ext.nitpickerIncludedBuildReach.call(root, build, required)]
+    }
+    withCode.collect { [path: it.path, requires: required[it.path]] } + included.findAll { !it.requires.empty }
+}
+
 def buildAsked = new java.util.concurrent.atomic.AtomicBoolean()
 def writeBuildFacts = { Project project ->
     def tools = new groovy.json.JsonSlurper().parse(toolsFile, 'UTF-8').collectEntries { name, coordinates ->
@@ -184,8 +198,10 @@ def writeBuildFacts = { Project project ->
         insideAnalysisRoot(it.projectDir) && !it.plugins.hasPlugin('java')
     }
     new File(answerFolder, 'other-projects.json').setText(json(withoutJava.collect {
-        [path: it.path, directory: it.projectDir.absolutePath, requires: requiredProjects(it)]
+        [path: it.path, directory: it.projectDir.absolutePath, requires: requiredProjects(it),
+            buildDirectory: it.layout.buildDirectory.get().asFile.absolutePath]
     }), 'UTF-8')
+    new File(answerFolder, 'unread-projects.json').setText(json(unreadProjects(project.rootProject)), 'UTF-8')
 }
 
 allprojects { project ->

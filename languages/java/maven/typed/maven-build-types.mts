@@ -54,8 +54,6 @@ export type MavenPresetOptions = {
 };
 type ModulesListener = (modules: readonly MavenModule[]) => void;
 export type MavenPresetRun = {
-  /** The Gradle project path of each module folder, when Gradle answered for the modules. */
-  readonly gradlePaths?: Readonly<Record<string, string>> | undefined;
   readonly moduleDirs: string[];
   readonly testsFailures: unknown[];
   readonly formatAdvice: unknown;
@@ -71,6 +69,8 @@ export type Prepared = {
   readonly modules: MavenModule[];
   readonly reactor: MavenModule[];
   readonly built: MavenModule[];
+  /** Projects with code that no check reads. */
+  readonly unread?: readonly Pick<MavenModule, 'coordinates' | 'requires'>[];
   readonly scope: ReturnType<typeof mavenScope<MavenModule>>;
   readonly kotlin: KotlinSetup;
   readonly since: number;

@@ -15,7 +15,7 @@ const failing =
 function answered(root: string) {
   const tests = { tasks: [{ name: 'test', results: path.join(root, 'results') }], archunit: [] };
   const fields = answeredModuleFields(root, { name: 'app', sets: [{ name: 'main' }], tests });
-  const [app] = answeredModules({ projectRoot: root, modules: [moduleOf(fields)] }, {});
+  const [app] = answeredModules({ projectRoot: root, modules: [moduleOf(fields)], others: [] }, {});
   if (app === undefined) {
     throw new Error('no module');
   }

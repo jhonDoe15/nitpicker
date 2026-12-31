@@ -15,7 +15,7 @@ function modulesOf(
   ...fields: readonly Record<string, unknown>[]
 ): ReturnType<typeof answeredModules> {
   return answeredModules(
-    { projectRoot: '/p', modules: fields.map(moduleOf) },
+    { projectRoot: '/p', modules: fields.map(moduleOf), others: [] },
     { PATH: '/bin', JAVA_HOME: '/jdks/other' },
   );
 }
@@ -110,7 +110,7 @@ it.each([
     },
   });
 
-  const [app] = answeredModules({ projectRoot: '/p', modules: [moduleOf(fields)], run }, {});
+  const [app] = answeredModules({ projectRoot: '/p', modules: [moduleOf(fields)], others: [], run }, {});
 
   expect([
     app?.module.answered?.mutationRuns?.map(({ name }) => name),

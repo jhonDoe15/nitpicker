@@ -1,5 +1,9 @@
 import path from 'node:path';
-import type { AnsweredModule, GradleSet } from '../../builds/gradle-answer/read-answer.mts';
+import type {
+  AnsweredModule,
+  GradleSet,
+  OtherProject,
+} from '../../builds/gradle-answer/read-answer.mts';
 import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import type { JavaEnvironment } from '../../adapters/typed/java-values.mts';
 import type { AnalyzedModule } from '../typed/maven-build-types.mts';
@@ -8,8 +12,10 @@ import type { AnsweredParts, MavenModule, ResolvedClasspaths } from '../typed/ma
 type Answered = {
   readonly projectRoot: string;
   readonly modules: readonly AnsweredModule[];
+  readonly others: readonly OtherProject[];
   readonly run?: 'quick' | 'full';
 };
+type BuildFolders = Pick<AnsweredParts, 'projectRoot' | 'buildFolders'>;
 type Sets = { readonly main: GradleSet; readonly tests: readonly GradleSet[] };
 
 const NO_TESTS = 'no-test-classes';
@@ -33,9 +39,14 @@ function reportFolders({ tests }: AnsweredModule): [string, string][] {
   ].toSorted((left, right) => left[1].localeCompare(right[1]));
 }
 
-function answeredParts(answer: AnsweredModule, run: Answered['run']): AnsweredParts {
+function answeredParts(
+  answer: AnsweredModule,
+  build: BuildFolders,
+  run: Answered['run'],
+): AnsweredParts {
   const tasks = answer.tests?.tasks ?? [];
   return {
+    ...build,
     sets: answer.sets,
     otherSets: answer.otherSets,
     writtenFolders: answer.writtenFolders,
@@ -47,7 +58,11 @@ function answeredParts(answer: AnsweredModule, run: Answered['run']): AnsweredPa
   };
 }
 
-function describeModule(answer: AnsweredModule, run: Answered['run']): MavenModule {
+function describeModule(
+  answer: AnsweredModule,
+  build: BuildFolders,
+  run: Answered['run'],
+): MavenModule {
   const { directory, buildDirectory } = answer;
   const { main, tests } = setsOf(answer);
   const test = tests.find((set) => set.name === 'test') ?? tests[0];
@@ -78,7 +93,7 @@ function describeModule(answer: AnsweredModule, run: Answered['run']): MavenModu
     compiler: { ...main.compiler, test: test?.compiler },
     requires: answer.requires,
     kotlin: undefined,
-    answered: answeredParts(answer, run),
+    answered: answeredParts(answer, build, run),
   };
 }
 
@@ -123,8 +138,10 @@ export function answeredModules(
   answered: Answered,
   environment: JavaEnvironment,
 ): (AnalyzedModule & { readonly environment: JavaEnvironment })[] {
-  return answered.modules.map((module) => ({
-    module: describeModule(module, answered.run),
+  const { projectRoot, modules, others } = answered;
+  const buildFolders = [...modules, ...others].map(({ buildDirectory }) => buildDirectory);
+  return modules.map((module) => ({
+    module: describeModule(module, { projectRoot, buildFolders }, answered.run),
     classpaths: classpathsOf(answered, module),
     environment: { ...environment, JAVA_HOME: module.javaHome },
   }));

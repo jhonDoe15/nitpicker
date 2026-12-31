@@ -7,6 +7,10 @@ export type JavaModule = {
   readonly dir: string;
   readonly hasSources: boolean;
   readonly requires: readonly string[];
+  /** The source folders of the module, which can lie in another module's folder. */
+  readonly sourceFolders?: readonly string[];
+  /** Its resource folders; undefined when the build tool doesn't list every folder the module reads. */
+  readonly resourceFolders?: readonly string[];
 };
 
 function ownerOf(file: string, modules: readonly JavaModule[]): JavaModule | undefined {
@@ -18,6 +22,33 @@ function ownerOf(file: string, modules: readonly JavaModule[]): JavaModule | und
   }
   const root = modules.find((module) => module.dir === ROOT);
   return root?.hasSources === true && SOURCE_ROOT.test(file) ? root : undefined;
+}
+
+function holds(folder: string, file: string): boolean {
+  return folder === ROOT || file.startsWith(`${folder}/`);
+}
+
+function reads(folders: readonly string[] | undefined, file: string): boolean {
+  return folders?.some((folder) => holds(folder, file)) === true;
+}
+
+function readersOf(file: string, modules: readonly JavaModule[]): readonly JavaModule[] {
+  function isBroad(folder: string, own: string): boolean {
+    return (
+      folder === ROOT ||
+      modules.some(({ dir }) => dir !== own && (dir === folder || holds(folder, dir)))
+    );
+  }
+  const readers = modules.filter(({ dir, sourceFolders = [], resourceFolders = [] }) =>
+    reads(
+      [...sourceFolders, ...resourceFolders].filter((folder) => !isBroad(folder, dir)),
+      file,
+    ),
+  );
+  const owner = ownerOf(file, modules);
+  return owner === undefined
+    ? readers.filter(({ resourceFolders }) => resourceFolders !== undefined)
+    : [owner, ...readers, ...modules.filter((module) => reads(module.sourceFolders, file))];
 }
 
 function dependentsOf(modules: readonly JavaModule[]): Map<string, string[]> {
@@ -40,16 +71,12 @@ export function affectedModules({
   if (changedFiles === undefined || changedFiles.length === 0) {
     return undefined;
   }
-  const owners = changedFiles.map((file) => ownerOf(file, modules));
-  const dirs: string[] = [];
-  for (const owner of owners) {
-    if (owner === undefined) {
-      return undefined;
-    }
-    dirs.push(owner.dir);
+  const readers = changedFiles.map((file) => readersOf(file, modules));
+  if (readers.some((found) => found.length === 0)) {
+    return undefined;
   }
   const dependents = dependentsOf(modules);
-  const affected = new Set(dirs);
+  const affected = new Set(readers.flat().map(({ dir }) => dir));
   for (const dir of affected) {
     for (const dependent of textsOf(dependents.get(dir))) {
       affected.add(dependent);

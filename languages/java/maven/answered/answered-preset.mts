@@ -46,7 +46,7 @@ function removeIfEmpty(directory: string): void {
   }
 }
 
-function withoutCode({ path: coordinates, directory, requires }: OtherProject): ScopeModule {
+function unchecked({ path: coordinates, directory, requires }: OtherProject) {
   return { coordinates, basedir: directory, packaging: 'pom', requires };
 }
 
@@ -57,12 +57,12 @@ function prepared(
 ): Prepared {
   const { policy = {}, environment = runnerEnvironment() } = options;
   const everything = answeredModules(
-    { projectRoot, modules: answer.modules, run: policy.quick === true ? 'quick' : 'full' },
+    { projectRoot, ...answer, run: policy.quick === true ? 'quick' : 'full' },
     environment,
   );
   const reactor = everything.map(({ module }) => module);
   const scope = mavenScope<ScopeModule>({
-    modules: [...reactor, ...answer.others.map(withoutCode)],
+    modules: [...reactor, ...answer.others.map(unchecked)],
     projectRoot,
     mavenRoot: projectRoot,
     changedFiles: policy.changedFiles,
@@ -80,6 +80,7 @@ function prepared(
     modules,
     reactor,
     built: reactor,
+    unread: answer.unread.map(({ path: coordinates, requires }) => ({ coordinates, requires })),
     scope: {
       ...scope,
       reported: modules,
@@ -125,9 +126,6 @@ export function runAnsweredPreset(
     );
     return {
       ...finished,
-      gradlePaths: Object.fromEntries(
-        answer.modules.map((module) => [module.directory, module.path]),
-      ),
       complete: finished.complete && isOneProjectBuild(projectRoot, answer.modules.length),
       unseenModules: finished.unseenModules || isPartOfLargerBuild(projectRoot),
     };

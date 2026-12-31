@@ -10,6 +10,7 @@ import {
 } from '../../builds/gradle-answer/own-runner.mts';
 import { failedModuleFindings } from '../../maven/reactor/failed-modules.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
+import { answeredReportReader } from '../../maven/answered/answered-report.mts';
 import { detectJavaBuild } from '../../catalog/java-build.mts';
 import { mavenReportProjects, mergedRoots } from '../../builds/java-modules.mts';
 import { startAfterBuild } from '../../builds/reuse-ahead/after-build/after-build.mts';
@@ -91,6 +92,7 @@ function gradleProjectFindings(
   try {
     return mavenFindings(projectRoot, options, {
       ...steps,
+      readModuleReport: answeredReportReader(answer.modules),
       runMavenPreset: (root, preset) => runAnsweredPreset(root, { ...preset, answer, timedOut }),
     });
   } finally {
@@ -156,7 +158,6 @@ function reportsAfterMavenExited(
   const read = steps.readModuleReport(projectRoot, moduleDirs, {
     ...readOptions(options.policy),
     ...joins,
-    gradlePaths: run.gradlePaths,
     formatAdvice: run.formatAdvice,
     reportDirectory: MAVEN_REPORT_DIRECTORY,
     completeBuild: run.complete,

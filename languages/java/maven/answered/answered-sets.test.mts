@@ -20,7 +20,7 @@ const SETS = [
 
 function moduleIn(root: string): MavenModule {
   const modules = [moduleOf(answeredModuleFields(root, { name: 'p', sets: SETS }))];
-  const [only] = answeredModules({ projectRoot: root, modules }, {});
+  const [only] = answeredModules({ projectRoot: root, modules, others: [] }, {});
   if (only === undefined) {
     throw new Error('no module');
   }

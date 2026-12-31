@@ -11,7 +11,7 @@ import { withoutRouteFields } from '../../../../core/exceptions/test-support/rou
 import type { TrackedFinding } from '../../../../core/diff/comparison/model/finding-types.mts';
 import { findingsOf, trackedFindingsOf, type JavaFinding } from '../typed/java-values.mts';
 import { defined } from '../../builds/test-support/defined.mts';
-import { namedInModule, prefixedFinding, readModuleReport } from './module-report.mts';
+import { prefixedFinding, readModuleReport } from './module-report.mts';
 import { registerTemporaryRoots } from '../../../../core/test-support/temporary-roots.mts';
 
 const ROUTE =
@@ -494,26 +494,3 @@ describe('readModuleReport', () => {
     ]);
   });
 });
-
-it.each([
-  [undefined, '.', 'app', 'status:Killed'],
-  [':app', '.', '.', 'status:Killed@:app'],
-  [':', '.', '.', 'status:Killed'],
-  [':app', 'A.java', 'app/A.java', 'status:Killed'],
-])(
-  'names a finding of the Gradle project %s at %s as the Gradle tasks do',
-  (project, at, expected, identity) => {
-    const finding = {
-      tool: 'pit',
-      rule: 'mutation-summary',
-      path: at,
-      identity: 'status:Killed',
-      message: 'Killed mutants',
-      classification: 'descriptive',
-    };
-
-    const named = namedInModule(finding, 'app', project);
-
-    expect([named.path, named.identity]).toEqual([expected, identity]);
-  },
-);

@@ -36,6 +36,9 @@ export const INJECTIONS: readonly string[] = [
   'BEAN_PROPERTY_INJECTION',
   'SPRING_FILE_DISCLOSURE',
   'STRUTS_FILE_DISCLOSURE',
+  'REQUESTDISPATCHER_FILE_DISCLOSURE',
+  'JSP_INCLUDE',
+  'XSS_JSP_PRINT',
   'FORMAT_STRING_MANIPULATION',
   'TRUST_BOUNDARY_VIOLATION',
   'POTENTIAL_XML_INJECTION',
@@ -104,6 +107,12 @@ export const TAINT_PLACED: Readonly<Record<string, Placed>> = {
   BEAN_PROPERTY_INJECTION: { text: 'JavaBeans Property Injection', levels: INJECTION_LEVELS },
   SPRING_FILE_DISCLOSURE: { text: 'Spring File Disclosure', levels: INJECTION_LEVELS },
   STRUTS_FILE_DISCLOSURE: { text: 'Struts File Disclosure', levels: INJECTION_LEVELS },
+  REQUESTDISPATCHER_FILE_DISCLOSURE: {
+    text: 'RequestDispatcher File Disclosure',
+    levels: INJECTION_LEVELS,
+  },
+  JSP_INCLUDE: { text: 'Dynamic JSP inclusion', levels: INJECTION_LEVELS },
+  XSS_JSP_PRINT: { text: 'Potential XSS in JSP', levels: INJECTION_LEVELS },
   FORMAT_STRING_MANIPULATION: { text: 'Format String Manipulation', levels: INJECTION_LEVELS },
   TRUST_BOUNDARY_VIOLATION: { text: 'Trust Boundary Violation', levels: INJECTION_LEVELS },
   POTENTIAL_XML_INJECTION: {
