@@ -76,6 +76,15 @@ export const LIBRARY_RULES: readonly RuleText[] = [
     reportOnly: true,
   },
   {
+    rule: 'not-found-never-returned',
+    summary:
+      'An error of `execute` (sqlx) that is checked for `RowNotFound`, inline or by a function handed the error and its answer.',
+    why: 'An update or delete that matches no row succeeds with no changed rows, so the "not found" answer is never given and the caller is told that it worked.',
+    allowed:
+      'Check `rows_affected()`, or use `fetch_one` (with `RETURNING` for a write, where the database has it), which does fail with `RowNotFound`.',
+    reportOnly: true,
+  },
+  {
     rule: 'no-formatted-sql-query',
     summary:
       'Text put between the quotes of an SQL string with `format!`, `+` or `push_str` (sqlx, tokio-postgres, postgres, deadpool-postgres, rusqlite, diesel).',

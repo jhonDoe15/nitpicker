@@ -1,3 +1,4 @@
+import { localFeatures } from './local-features.mts';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -277,5 +278,165 @@ describe('a failed shared run', () => {
     const blocks = blocksOf({ name: 'app', members, builtOn: new Set(['app']) });
 
     expect(['', 'error: failed to run custom build command'].map(blocks)).toEqual([true, true]);
+  });
+});
+
+function localPackage(name: string, dependencies: readonly unknown[] = []) {
+  return {
+    name,
+    manifestPath: path.join(folder(name), 'Cargo.toml'),
+    edition: '2021',
+    targets: [{ kinds: ['lib'], srcPath: path.join(folder(name), 'src/lib.rs') }],
+    featureInputs: { dependencies, features: { default: ['basic'], basic: [], extra: [] } },
+  };
+}
+
+function dependsOn(name: string) {
+  return {
+    name,
+    path: folder(name),
+    kind: null,
+    target: null,
+    optional: false,
+    uses_default_features: true,
+    features: [],
+  };
+}
+
+describe('planning from workspace metadata', () => {
+  it('asks Cargo once across groups even as more crates use each set of features', () => {
+    const crates = Array.from({ length: 12 }, (_, i) => `crate${String(i).padStart(2, '0')}`);
+    const packages = crates.map((name, i) =>
+      localPackage(name, [{ ...dependsOn('common'), features: i % 2 === 0 ? [] : ['extra'] }]),
+    );
+    const local = { ...workspace, packages: [...packages, localPackage('common')] };
+    const environment = runProjectsEnvironment(crates.map(folder));
+    const calls: string[][] = [];
+    const tree = (selection: readonly string[]) => {
+      calls.push([...selection]);
+      const extra = selection.includes('crate01') ? ',extra' : '';
+      const roots = selection.map((name) => `0${name} v1 (${folder(name)})\tbasic,default`);
+      return {
+        ...passed,
+        stdout: [...roots, `1common v1 (${folder('common')})\tbasic,default${extra}`, ''].join(
+          '\n',
+        ),
+      };
+    };
+    const groups = [0, 1].map((parity) => crates.filter((_, i) => i % 2 === parity));
+    for (const [i, name] of crates.entries()) {
+      const { context } = contextOf(name, { environment, replies: { clippy: passed, tree } });
+      expect(sharedInvocation(context, local)?.selection).toEqual(
+        groups[i % 2]?.flatMap((item) => ['-p', item]),
+      );
+    }
+    expect(calls).toEqual([crates]);
+  });
+
+  it('uses Cargo for individual crates when predicted keys or features disagree', () => {
+    const packages = ['app', 'base'].map((name) => localPackage(name));
+    const app = `0app v1 (${folder('app')})\tbasic,default`;
+    for (const stdout of [
+      '0app v1\tbasic,default',
+      app,
+      `${app}\n0base v1 (${folder('base')})\tother`,
+    ]) {
+      const environment = runProjectsEnvironment(names.map(folder));
+      const tree = () => ({ ...passed, stdout });
+      const { context, calls } = contextOf('app', {
+        environment,
+        replies: { clippy: passed, tree },
+      });
+      expect(sharedInvocation(context, { ...workspace, packages })?.selection).toEqual([
+        '-p',
+        'app',
+        '-p',
+        'base',
+      ]);
+      expect(calls).toHaveLength(3);
+    }
+  });
+
+  it('rechecks an overridden path even when the combined features match', () => {
+    const packages = [
+      localPackage('app', [dependsOn('common')]),
+      localPackage('base', [{ ...dependsOn('common'), features: ['basic'] }]),
+      localPackage('common'),
+    ];
+    const tree = (selection: readonly string[]) => {
+      const roots = selection.map((name) => `0${name} v1 (${folder(name)})\tbasic,default`);
+      const active = selection.includes('base') ? 'basic,default' : 'default';
+      return {
+        ...passed,
+        stdout: [...roots, `1common v1 (${folder('override')})\t${active}`, ''].join('\n'),
+      };
+    };
+    const environment = runProjectsEnvironment(names.map(folder));
+    const { context, calls } = contextOf('app', { environment, replies: { clippy: passed, tree } });
+    expect(sharedInvocation(context, { ...workspace, packages })).toBeUndefined();
+    expect(calls).toHaveLength(3);
+  });
+
+  it('rechecks an override that makes apparently conflicting requests compatible', () => {
+    const packages = [
+      localPackage('app', [{ ...dependsOn('base'), features: ['extra'] }]),
+      localPackage('base'),
+    ];
+    const environment = runProjectsEnvironment(names.map(folder));
+    const tree = (selection: readonly string[]) => ({
+      ...passed,
+      stdout: selection
+        .map((name) => `0${name} v1 (${folder('override')})\tbasic,default`)
+        .join('\n'),
+    });
+    const { context, calls } = contextOf('app', { environment, replies: { clippy: passed, tree } });
+    expect(sharedInvocation(context, { ...workspace, packages })?.selection).toEqual([
+      '-p',
+      'app',
+      '-p',
+      'base',
+    ]);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('combines requests on separate paths and follows cyclic feature aliases once', () => {
+    const common = localPackage('common');
+    const packages = [
+      localPackage('app', [
+        dependsOn('base'),
+        { ...dependsOn('common'), uses_default_features: false, features: ['extra'] },
+      ]),
+      localPackage('base', [dependsOn('common')]),
+      {
+        ...common,
+        featureInputs: {
+          dependencies: [],
+          features: { default: ['basic'], basic: ['default'], extra: [] },
+        },
+      },
+    ];
+    const alone = localFeatures({ ...workspace, packages }, ['app']);
+    expect(alone?.alone[0]?.features.get('common')).toBe('basic,default,extra');
+  });
+
+  it('leaves external, conditional, optional and forwarded features to Cargo', () => {
+    const edge = dependsOn('common');
+    const common = localPackage('common');
+    for (const change of [
+      { name: 'external' },
+      { path: root },
+      { kind: 'dev' },
+      { target: 'cfg(unix)' },
+      { optional: true },
+      { uses_default_features: undefined },
+      { features: ['dep:other'] },
+    ]) {
+      const packages = [localPackage('app', [{ ...edge, ...change }]), common];
+      expect(localFeatures({ ...workspace, packages }, ['app'])).toBeUndefined();
+    }
+    expect(localFeatures({ ...workspace, packages: [localPackage('3d')] }, ['3d'])).toBeUndefined();
+    expect(localFeatures(workspace, ['missing'])).toBeUndefined();
+    const macro = { ...common, targets: [{ kinds: ['proc-macro'], srcPath: 'lib.rs' }] };
+    expect(localFeatures({ ...workspace, packages: [macro] }, ['common'])).toBeUndefined();
   });
 });

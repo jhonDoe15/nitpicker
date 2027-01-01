@@ -1,0 +1,60 @@
+{
+  "id": "not-found-never-thrown-java",
+  "comparedWith": "the other effects rules",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 2,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "return-404-for-a-missing-article",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "9b723961c45b",
+          "rule": "NotFoundNeverThrown",
+          "file": "src/main/java/by/andd3dfx/clientcursor/services/impl/ArticleService.java",
+          "line": 59,
+          "message": "ArticleService.delete|ArticleRepository",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "delete-a-product",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "d7b7ae3d8bda",
+          "rule": "NotFoundNeverThrown",
+          "file": "src/main/java/com/evilcorp/bloom/service/ProductService.java",
+          "line": 71,
+          "message": "ProductService.deleteById|ProductRepo",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

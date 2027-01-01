@@ -36,9 +36,10 @@ function fakeCargo(root: string, outputs: Readonly<Record<string, ProcessResult>
 describe('analyzeRustSnapshot', () => {
   it('turns the format check and the clippy build into findings', () => {
     const root = project();
+    writeFiles(root, { 'src/generated/pbjson.rs': 'pub fn g() {}\n' });
     const cargo = fakeCargo(root, {
       metadata: result(metadataJson(root)),
-      fmt: result(`${root}/src/lib.rs\n`, 1),
+      fmt: result(`${root}/src/lib.rs\n${root}/src/generated/pbjson.rs\n`, 1),
       clippy: result(
         compilerMessage({
           level: 'warning',
@@ -281,7 +282,11 @@ const PARTS_SOURCE = [
 
 function partsProject(): string {
   const root = temporaryRoot();
-  writeFiles(root, { 'src/lib.rs': PARTS_SOURCE, 'tests/it.rs': 'fn setup() {}\n' });
+  writeFiles(root, {
+    'src/lib.rs': PARTS_SOURCE,
+    'src/generated/pbjson.rs': 'pub fn decode(a: bool) -> u8 {\n    if a { 1 } else { 2 }\n}\n',
+    'tests/it.rs': 'fn setup() {}\n',
+  });
   return root;
 }
 
@@ -306,6 +311,14 @@ function reportOf(root: string): string {
             [[2, 8, 2, 9, 1, 0, 0, 4, 0]],
           ),
           withFile('src/lib.rs', [[6, 5, 6, 19, 1, 0, 0, 0]], []),
+          withFile(
+            'src/generated/pbjson.rs',
+            [
+              [1, 1, 3, 2, 1, 0, 0, 0],
+              [2, 12, 2, 13, 0, 0, 0, 0],
+            ],
+            [[2, 8, 2, 9, 1, 0, 0, 4, 0]],
+          ),
           withFile('tests/it.rs', [[1, 1, 1, 14, 1, 0, 0, 0]], []),
         ],
       },

@@ -1,0 +1,150 @@
+{
+  "1810eb8adfec": {
+    "verdict": "true",
+    "reason": "`delete_user` executes an `DELETE` and maps `RowNotFound` to `DBError::AccountNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "9e8c8dd9d3b6": {
+    "verdict": "true",
+    "reason": "`get_email` was changed from `fetch_one` to `execute`; an unknown name now succeeds with no row, so `DBError::AccountNotFound` is never returned."
+  },
+  "ebd9b7c3fa3f": {
+    "verdict": "true",
+    "reason": "`update_email` executes an `UPDATE` and maps `RowNotFound` to `DBError::AccountNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "11cffd801e0d": {
+    "verdict": "true",
+    "reason": "`update_password` executes an `UPDATE` and maps `RowNotFound` to `DBError::AccountNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "6baaa4e78bc1": {
+    "verdict": "true",
+    "reason": "`update_username` executes an `UPDATE` and maps `RowNotFound` to `DBError::AccountNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "9c2bb76e974d": {
+    "verdict": "true",
+    "reason": "`update_secret` executes an `UPDATE` and maps `RowNotFound` to `DBError::AccountNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "dddf27ebd8b1": {
+    "verdict": "true",
+    "reason": "`create_captcha` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::AccountNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "b2fe8e1b73f2": {
+    "verdict": "true",
+    "reason": "`update_captcha_metadata` executes an `UPDATE` and maps `RowNotFound` to `DBError::CaptchaNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "80e491c935e6": {
+    "verdict": "true",
+    "reason": "`update_captcha_key` executes an `UPDATE` and maps `RowNotFound` to `DBError::CaptchaNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "214acb3e6885": {
+    "verdict": "true",
+    "reason": "`delete_captcha_levels` executes an `DELETE` and maps `RowNotFound` to `DBError::CaptchaNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "b702d8f54519": {
+    "verdict": "true",
+    "reason": "`delete_captcha` executes an `DELETE` and maps `RowNotFound` to `DBError::CaptchaNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "9d9226f72d46": {
+    "verdict": "true",
+    "reason": "`add_traffic_pattern` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::CaptchaNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "b64b6394f9c1": {
+    "verdict": "true",
+    "reason": "`delete_traffic_pattern` executes an `DELETE` and maps `RowNotFound` to `DBError::TrafficPatternNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "e9dc10b551b6": {
+    "verdict": "true",
+    "reason": "`mark_notification_read` executes an `UPDATE` and maps `RowNotFound` to `DBError::NotificationNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "9251e89fdc86": {
+    "verdict": "true",
+    "reason": "`record_fetch` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::CaptchaNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "f274807319f3": {
+    "verdict": "true",
+    "reason": "`record_solve` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::CaptchaNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "13700c194796": {
+    "verdict": "true",
+    "reason": "`record_confirm` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::CaptchaNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "d2701086ef7d": {
+    "verdict": "true",
+    "reason": "`analysis_save` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::CaptchaNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "ae9070d3b08f": {
+    "verdict": "true",
+    "reason": "`analytics_create_psuedo_id_if_not_exists` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::CaptchaNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "9b77e496057a": {
+    "verdict": "true",
+    "reason": "`update_max_nonce_for_level` executes an `UPDATE` and maps `RowNotFound` to `DBError::CaptchaNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "5a6cce6a2e88": {
+    "verdict": "true",
+    "reason": "`get_max_nonce_for_level` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::CaptchaNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "1b81f2ba9163": {
+    "verdict": "true",
+    "reason": "`delete_user` executes an `DELETE` and maps `RowNotFound` to `DBError::AccountNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "1a65d95d15bb": {
+    "verdict": "true",
+    "reason": "`update_email` executes an `UPDATE` and maps `RowNotFound` to `DBError::AccountNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "5ab7893c6d5c": {
+    "verdict": "true",
+    "reason": "`update_password` executes an `UPDATE` and maps `RowNotFound` to `DBError::AccountNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "559ca0890dc6": {
+    "verdict": "true",
+    "reason": "`update_username` executes an `UPDATE` and maps `RowNotFound` to `DBError::AccountNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "6cb69d49cea3": {
+    "verdict": "true",
+    "reason": "`update_secret` executes an `UPDATE` and maps `RowNotFound` to `DBError::AccountNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "a6e15348acfb": {
+    "verdict": "true",
+    "reason": "`create_captcha` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::AccountNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "3bd3d1ac4d59": {
+    "verdict": "true",
+    "reason": "`update_captcha_key` executes an `UPDATE` and maps `RowNotFound` to `DBError::CaptchaNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "54e5a8584848": {
+    "verdict": "true",
+    "reason": "`delete_captcha_levels` executes an `DELETE` and maps `RowNotFound` to `DBError::CaptchaNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "31141894339d": {
+    "verdict": "true",
+    "reason": "`delete_traffic_pattern` executes an `DELETE` and maps `RowNotFound` to `DBError::TrafficPatternNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "62d80f2747db": {
+    "verdict": "true",
+    "reason": "`mark_notification_read` executes an `UPDATE` and maps `RowNotFound` to `DBError::NotificationNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "4651957666ff": {
+    "verdict": "true",
+    "reason": "`record_fetch` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::CaptchaNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "4b9ed0b7a3aa": {
+    "verdict": "true",
+    "reason": "`record_solve` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::CaptchaNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "88bdabe35042": {
+    "verdict": "true",
+    "reason": "`analysis_save` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::CaptchaNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "a3d9bb2533d5": {
+    "verdict": "true",
+    "reason": "`analytics_create_psuedo_id_if_not_exists` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::CaptchaNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  },
+  "097655907782": {
+    "verdict": "true",
+    "reason": "`update_max_nonce_for_level` executes an `UPDATE` and maps `RowNotFound` to `DBError::CaptchaNotFound`. With no matching row it succeeds, so the caller is told it worked."
+  },
+  "3e3ee44a2ec8": {
+    "verdict": "true",
+    "reason": "`get_max_nonce_for_level` executes an `INSERT`. `execute` never returns `RowNotFound`, so the `DBError::CaptchaNotFound` mapping is dead: a missing parent row is at most a constraint error."
+  }
+}

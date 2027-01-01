@@ -1,13 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commit, fixtureGit, useGitFixtures } from '../test-support/git-repository.mts';
-import { captureWorkingTree, resolveComparison } from './git.mts';
+import { IndexCopyError, captureWorkingTree, resolveComparison, withCopiedIndex } from './git.mts';
 import { commitOf, resolveBase } from './base-ref.mts';
 import { GitCommandError } from './command.mts';
 
-const { createGitRepository } = useGitFixtures();
+const { createGitRepository, temporaryRoot } = useGitFixtures();
 
 const SECOND = Date.UTC(2026, 0, 1) / 1000;
 
@@ -54,6 +54,63 @@ describe('captureWorkingTree', () => {
 
     expect(first).not.toBe(headSha);
     expect(second).toBe(first);
+  });
+
+  it('leaves split-index shared files untouched in the repository', () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 10 }, (_, index) => [`f${String(index)}.txt`, `v0-${String(index)}\n`]),
+    );
+    const repository = createGitRepository(files);
+    fixtureGit(repository.root, ['config', 'core.splitIndex', 'true']);
+    fixtureGit(repository.root, ['update-index', '--split-index']);
+    fixtureGit(repository.root, ['config', 'splitIndex.maxPercentChange', '0']);
+    fixtureGit(repository.root, ['config', 'splitIndex.sharedIndexExpire', 'now']);
+    const sharedBefore = readdirSync(path.join(repository.root, '.git')).filter((name) =>
+      name.startsWith('sharedindex.'),
+    );
+    writeFileSync(path.join(repository.root, 'f0.txt'), 'dirty\n');
+
+    const capturedSha = captureWorkingTree(repository.root, repository.baseSha);
+
+    expect(fixtureGit(repository.root, ['show', `${capturedSha}:f0.txt`])).toBe('dirty\n');
+    expect(
+      readdirSync(path.join(repository.root, '.git')).filter((name) =>
+        name.startsWith('sharedindex.'),
+      ),
+    ).toEqual(sharedBefore);
+    expect(fixtureGit(repository.root, ['status', '--short'])).toBe(' M f0.txt\n');
+  });
+});
+
+describe('withCopiedIndex', () => {
+  it('removes its temporary folder and leaves a missing custom index uncreated', () => {
+    const repository = createGitRepository({ 'a.txt': 'a\n' });
+    const missingIndex = path.join(temporaryRoot('nitpicker-missing-index-'), 'index');
+
+    const copyPath = withCopiedIndex(repository.root, missingIndex, (_run, temporaryIndexPath) => {
+      expect(existsSync(path.dirname(temporaryIndexPath))).toBe(true);
+      expect(existsSync(temporaryIndexPath)).toBe(false);
+      return temporaryIndexPath;
+    });
+
+    expect(copyPath).not.toBe(missingIndex);
+    expect(existsSync(missingIndex)).toBe(false);
+    expect(existsSync(path.dirname(copyPath))).toBe(false);
+  });
+
+  it('throws IndexCopyError pointing at the source path when copying fails', () => {
+    const repository = createGitRepository({ 'a.txt': 'a\n' });
+    const invalidIndex = path.join(repository.root, 'a.txt', 'index');
+
+    let caught: unknown;
+    try {
+      withCopiedIndex(repository.root, invalidIndex, () => 'unreachable');
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(IndexCopyError);
+    expect(caught instanceof IndexCopyError ? caught.path : undefined).toBe(invalidIndex);
   });
 });
 

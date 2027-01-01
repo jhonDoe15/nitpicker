@@ -101,6 +101,7 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
   ],
   ['LostUpdate', { method: METHOD, value: '<Entity>.<number>', library: 'jpa', reason: 'none' }],
   ['LastDayLeftOut', { method: METHOD, value: '<Entity>.<time>', reason: 'picked' }],
+  ['NotFoundNeverThrown', { method: METHOD, repository: '<Repository>' }],
   ['StaticIoAccess', { method: METHOD, holder: HOLDER, kind: 'remote', path: PATH }],
 ];
 const WHY =

@@ -2,6 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { runNoteEntries } from '../../../../../core/diff/comparison/run-notes/run-notes.mts';
+import { renderSnapshotConsole } from '../../../../../core/diff/reporting/summary.mts';
 import { errorPronePlanNotes } from './plan-notes.mts';
 
 const roots: string[] = [];
@@ -118,13 +120,38 @@ describe('errorPronePlanNotes', () => {
     const [note] = errorPronePlanNotes([{ dir: 'core', reportRoot: root }], '/repo');
 
     expect(note?.message).toBe(
-      'Error Prone did not start for main of module core. The engine cannot check 11 of its files exactly for ' +
+      'Not checked: Error Prone did not start for main of module core. ' +
+        'The engine cannot check 11 of its files exactly for ' +
         'the checks named, so those checks were not run there: core/src/F0.java (FormatString, MissingFail), ' +
         `${handedBack
           .slice(1, 10)
           .map((_, index) => `core/src/F${String(index + 1)}.java (MissingFail)`)
           .join(', ')} and 1 more.`,
     );
+  });
+
+  it('limits each handed-back file to ten check names', () => {
+    const checks = Array.from({ length: 11 }, (_, index) => `Check${String(index)}`);
+    const root = reportRoot([
+      {
+        set: 'main',
+        plan: 'none',
+        files: 0,
+        of: 1,
+        handedBack: [{ file: 'A.java', checks }],
+      },
+    ]);
+
+    expect(errorPronePlanNotes([{ dir: '.', reportRoot: root }])).toEqual([
+      {
+        tool: 'errorprone',
+        message:
+          'Not checked: Error Prone did not start for main of the project. ' +
+          'The engine cannot check 1 of its files exactly for the checks named, ' +
+          'so those checks were not run there: A.java (' +
+          'Check0, Check1, Check2, Check3, Check4, Check5, Check6, Check7, Check8, Check9 and 1 more).',
+      },
+    ]);
   });
 
   it('keeps the file names as given without a project folder and shows a missing file as empty', () => {
@@ -144,9 +171,37 @@ describe('errorPronePlanNotes', () => {
       {
         tool: 'errorprone',
         message:
-          'Error Prone did not start for main of module core. The engine cannot check 2 of its files exactly for ' +
+          'Not checked: Error Prone did not start for main of module core. ' +
+          'The engine cannot check 2 of its files exactly for ' +
           'the checks named, so those checks were not run there: core/src/A.java (MissingFail),  ().',
       },
+    ]);
+  });
+
+  it('puts only the hand-back that did not start Error Prone in the console summary', () => {
+    const root = reportRoot([
+      {
+        set: 'main',
+        plan: 'none',
+        reason: 'handed back',
+        files: 0,
+        of: 2,
+        checks: [],
+        handedBack: [{ file: '/repo/core/src/A.java', checks: ['MissingFail'] }],
+      },
+      { set: 'test', plan: 'none', reason: 'the engine ran every check', files: 0, of: 4 },
+    ]);
+    const runNotes = errorPronePlanNotes([{ dir: 'core', reportRoot: root }], '/repo');
+    const notes = runNoteEntries(new Map([['java', { runNotes }]]), 'head');
+
+    const rendered = renderSnapshotConsole(
+      { summary: {}, toolErrors: [], findings: [], notes },
+      { color: false, details: false },
+    );
+
+    expect(rendered.split('\n').filter((line) => line.includes('Error Prone'))).toEqual([
+      'Not checked: Error Prone did not start for main of module core. The engine cannot check 1 of its files ' +
+        'exactly for the checks named, so those checks were not run there: core/src/A.java (MissingFail).',
     ]);
   });
 

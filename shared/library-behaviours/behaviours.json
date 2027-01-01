@@ -1,4 +1,31 @@
 {
+  "sqlx/execute-never-row-not-found": {
+    "ecosystem": "cargo",
+    "library": "sqlx",
+    "versions": ">=0.5.0 <0.10.0",
+    "behaviour": "execute succeeds with no changed rows when no row matches; only fetch_one reports RowNotFound",
+    "otherwise": "no other version was checked",
+    "source": "every Error::RowNotFound in sqlx-core and the drivers of 0.5.13, 0.6.3, 0.7.4, 0.8.0, 0.8.6 and 0.9.0",
+    "rules": ["rust-rules/not-found-never-returned"]
+  },
+  "spring-data-jdbc/delete-by-id-ignores-missing": {
+    "ecosystem": "maven",
+    "library": "org.springframework.data:spring-data-jdbc",
+    "versions": ">=2.4.0",
+    "behaviour": "deleteById does nothing when no row has the id",
+    "otherwise": "no version before 2.4 was checked",
+    "source": "no EmptyResultDataAccessException in the jars of 2.4.18, 3.0.0, 3.4.2 and 4.0.0",
+    "rules": ["effects/NotFoundNeverThrown"]
+  },
+  "spring-data-jpa/delete-by-id-ignores-missing": {
+    "ecosystem": "maven",
+    "library": "org.springframework.data:spring-data-jpa",
+    "versions": ">=3.0.2",
+    "behaviour": "deleteById does nothing when no row has the id",
+    "otherwise": "up to 3.0.1 it throws EmptyResultDataAccessException",
+    "source": "SimpleJpaRepository.deleteById of 2.7.18, 3.0.0, 3.0.1, 3.0.2, 3.4.0, 3.5.0 and 4.0.0",
+    "rules": ["effects/NotFoundNeverThrown"]
+  },
   "mikro-orm/find-joins-collections": {
     "ecosystem": "npm",
     "library": "@mikro-orm/core",
@@ -141,7 +168,7 @@
     "behaviour": "save() counts a @VersionColumn up and never compares it",
     "otherwise": "not checked",
     "source": "two parallel saves on 0.2.45, 0.3.27 and 1.1.4",
-    "rules": ["structure/lost-update"]
+    "rules": ["structure/lost-update", "eslint/nitpicker/no-unversioned-orm-entity"]
   },
   "sequelize/model-update-ignores-version": {
     "ecosystem": "npm",

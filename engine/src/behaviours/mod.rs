@@ -83,16 +83,18 @@ pub fn beside_declaration(id: &str, declaration_file: &str) -> Answer {
     )
 }
 
-/// The answer for the Maven library whose jar has this manifest; a jar of another artifact says nothing.
+/// The answer for the Maven library whose jar has this manifest; a jar of another artifact says nothing. A title
+/// such as `Spring Data JPA` names the artifact `spring-data-jpa`.
 pub fn by_manifest(id: &str, manifest: &str) -> Answer {
     let behaviour = behaviour(id, "maven");
-    let artifact = behaviour.library.rsplit(':').next().unwrap_or_default();
+    let artifact = behaviour.library.rsplit(':').next();
     let field = |name: &str| {
         manifest
             .lines()
             .find_map(|line| line.strip_prefix(name)?.strip_prefix(": "))
     };
-    let version = field("Implementation-Version").filter(|_| field("Implementation-Title") == Some(artifact));
+    let title = field("Implementation-Title").map(|title| title.to_lowercase().replace(' ', "-"));
+    let version = field("Implementation-Version").filter(|_| title.as_deref() == artifact);
     range::answer(&behaviour.versions, version)
 }
 
@@ -117,5 +119,13 @@ mod manifests {
         assert_eq!(answer(own, "5.3.31.RELEASE"), Answer::Unknown);
         assert_eq!(answer("Implementation-Title: my-app\r\n", "6.2.1"), Answer::Unknown);
         assert_eq!(answer("", "6.2.1"), Answer::Unknown);
+    }
+
+    #[test]
+    fn a_title_written_with_spaces_names_the_artifact() {
+        let id = "spring-data-jpa/delete-by-id-ignores-missing";
+        let manifest = |version| format!("Implementation-Title: Spring Data JPA\nImplementation-Version: {version}\n");
+        assert_eq!(by_manifest(id, &manifest("3.0.2")), Answer::Holds);
+        assert_eq!(by_manifest(id, &manifest("3.0.1")), Answer::Differs);
     }
 }

@@ -57,7 +57,11 @@ fn read(project: &Path, relative: &str, listing: bool) -> Result<Option<Stated>,
     let Some(text) = crate::engine::source::read_text(&path) else {
         return Err(lost("cannot read"));
     };
-    if facts::is_generated(&text) {
+    let generated = match family {
+        Family::Rust => facts::is_generated_rust(relative, &text),
+        Family::Script | Family::Java => facts::is_generated(&text),
+    };
+    if generated {
         return Ok(None);
     }
     let mut stated = Stated::new(relative, family, facts::package_of(project, relative));

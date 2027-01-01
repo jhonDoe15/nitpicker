@@ -1,17 +1,23 @@
 import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { writeFiles } from '../../../../diff/git/test-support/fixture-files.mts';
 import { serviceMonorepoFiles } from '../../test-support/service-monorepo.mts';
 import {
   useMonorepoFixtures,
+  projectFiles,
   violation,
   type MonorepoRun,
 } from '../../test-support/monorepo-harness.mts';
 import { statusList } from '../../test-support/status-list.mts';
 import { diskHint } from '../../../../../shared/messages/disk/disk-hint.mts';
 import { loadLanguages } from '../../../../languages/language-table.mts';
+
+vi.mock('node:os', async (original) => ({
+  ...(await original<typeof import('node:os')>()),
+  availableParallelism: () => 4,
+}));
 
 await loadLanguages(['java', 'python', 'go']);
 
@@ -40,6 +46,37 @@ function comparable(result: MonorepoRun) {
 }
 
 describe('projects run at once', () => {
+  it('automatically runs large script packages in workers with the same findings as a serial run', async () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 501 }, (_, index) => [`src/f${String(index)}.ts`, 'export {};\n']),
+    );
+    const root = repository({
+      'nitpicker.config.json': JSON.stringify({ projects: ['web', 'admin'] }),
+      ...projectFiles('web', { 'package.json': '{"name":"web"}', ...files }),
+      ...projectFiles('admin', { 'package.json': '{"name":"admin"}', ...files }),
+      'web/src/f0.ts': violation('web-finding'),
+      'admin/src/f0.ts': violation('admin-finding'),
+    });
+    const progress: string[] = [];
+    const serial = await run(root, ['--all', '--jobs', '1'], { withoutBase: true });
+    const parallel = await run(root, ['--all'], {
+      withoutBase: true,
+      projectWorker: WORKER,
+      progress: { write: (text) => progress.push(text) },
+    });
+
+    expect(parallel.err).toBe('');
+    expect(progress.slice(0, 2)).toEqual([
+      'nitpicker: [web] started\n',
+      'nitpicker: [admin] started\n',
+    ]);
+    expect(serial.exitCode).toBe(1);
+    expect(parallel.exitCode).toBe(serial.exitCode);
+    expect(parallel.json('web/findings.json')).toEqual(serial.json('web/findings.json'));
+    expect(parallel.json('admin/findings.json')).toEqual(serial.json('admin/findings.json'));
+    expect(parallel.json('summary.json').projects).toEqual(serial.json('summary.json').projects);
+  });
+
   it('prints the same blocks, summary and exit code as a run one project at a time', async () => {
     const root = monorepo();
     writeFiles(root, {

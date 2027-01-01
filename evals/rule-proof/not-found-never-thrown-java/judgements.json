@@ -1,0 +1,10 @@
+{
+  "9b723961c45b": {
+    "verdict": "true",
+    "reason": "`ArticleService.delete` turns `EmptyResultDataAccessException` into `ArticleNotFoundException`. `deleteById` of this Spring Data JPA ignores a missing id, so deleting an unknown article succeeds."
+  },
+  "d7b7ae3d8bda": {
+    "verdict": "true",
+    "reason": "`ProductService` answers `EmptyResultDataAccessException` from `deleteById`. The Spring Data JDBC repository deletes with a plain statement and never raises it, so an unknown product is reported as deleted."
+  }
+}

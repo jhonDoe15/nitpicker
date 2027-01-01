@@ -4,6 +4,8 @@ import type { MonorepoCli, ProjectRow } from '../../project-types.mts';
 
 const SMALL_TYPESCRIPT_RUN = 12;
 const CPUS_PER_PROJECT = 4;
+const CPUS_PER_SCRIPT_PROJECT = 2;
+const SCRIPT_PRESETS = new Set(['typescript', 'javascript']);
 const SMALL_PROJECT_FILES = 100;
 const MEDIUM_PROJECT_FILES = 500;
 
@@ -14,7 +16,10 @@ function sizedWeight(row: ProjectRow, slots: number): number {
   if (files <= SMALL_PROJECT_FILES) {
     return 1;
   }
-  return Math.min(slots, files <= MEDIUM_PROJECT_FILES ? 2 : CPUS_PER_PROJECT);
+  const maximum = SCRIPT_PRESETS.has(row.project.preset)
+    ? CPUS_PER_SCRIPT_PROJECT
+    : CPUS_PER_PROJECT;
+  return Math.min(slots, files <= MEDIUM_PROJECT_FILES ? 2 : maximum);
 }
 
 export type PackageChecks = 'local' | 'single' | 'parallel';
@@ -25,7 +30,7 @@ export function packageChecksOf(
   cpus = availableParallelism(),
 ): PackageChecks {
   const packages = rows.filter(
-    ({ selection, project }) => selection.selected && project.preset === 'typescript',
+    ({ selection, project }) => selection.selected && SCRIPT_PRESETS.has(project.preset),
   );
   if (packages.length <= SMALL_TYPESCRIPT_RUN) {
     return 'local';

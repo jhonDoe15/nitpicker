@@ -1,5 +1,5 @@
 //! `no-stale-retry-after-conflict`: a retry after an optimistic-lock conflict that saves an entity loaded
-//! before the retried scope (every attempt fails the same way), or one re-read inside it without the change.
+//! before the retried scope (every attempt writes the same stale values), or one re-read inside it without the change.
 use super::module_scope::uses_typeorm;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
@@ -17,8 +17,8 @@ use std::cell::RefCell;
 
 const RULE: &str = "no-stale-retry-after-conflict";
 const CONFLICT: &str = "OptimisticLockVersionMismatchError";
-const STALE: &str = "This retry after an optimistic-lock conflict saves `{{entity}}`, which was loaded before the retried scope and carries the old version: every attempt fails the same way. Retry the whole read-modify-write: re-read the row by id and re-apply the change inside the retried scope (`retry(async () => { const row = await repo.findOneByOrFail({ id }); row.status = next; return repo.save(row); })`). An exception fits only when the retry is not meant for a version conflict.";
-const LOST: &str = "This retry after an optimistic-lock conflict saves `{{entity}}` as it was re-read, without re-applying the change: the update is lost. Retry the whole read-modify-write: re-read the row by id and re-apply the change inside the retried scope (`retry(async () => { const row = await repo.findOneByOrFail({ id }); row.status = next; return repo.save(row); })`). An exception fits only when the retry is not meant for a version conflict.";
+const STALE: &str = "This retry after an optimistic-lock conflict saves `{{entity}}`, which was loaded before the retried scope. TypeORM's `save` never throws `OptimisticLockVersionMismatchError`: it overwrites a newer row, and a retry for another reason writes the same stale values again. Retry the whole read-modify-write and make the write notice the conflict: re-read the row inside the retried scope, re-apply the change, `update` only the changed columns with the old version in the condition (a version among the new values stops TypeORM counting it up), and throw the conflict error when `affected` is 0. An exception fits only when the retry is not meant for a version conflict.";
+const LOST: &str = "This retry after an optimistic-lock conflict saves `{{entity}}` as it was re-read, without re-applying the change: the update is lost. TypeORM's `save` never throws `OptimisticLockVersionMismatchError`, so this retry does not see a conflict. Retry the whole read-modify-write and make the write notice the conflict: re-read the row inside the retried scope, re-apply the change, `update` only the changed columns with the old version in the condition (a version among the new values stops TypeORM counting it up), and throw the conflict error when `affected` is 0. An exception fits only when the retry is not meant for a version conflict.";
 
 pub(super) struct Check<'c, 'a, 'v> {
     pub(super) types: &'c RefCell<Types>,

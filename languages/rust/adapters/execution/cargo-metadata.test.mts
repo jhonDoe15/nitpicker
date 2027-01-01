@@ -51,3 +51,11 @@ describe('readWorkspace', () => {
     });
   });
 });
+
+it('keeps the dependency and feature declarations for planning shared clippy runs', () => {
+  const features = { default: ['logging'], logging: [] };
+  const dependencies = [{ name: 'common', features: ['extra'] }];
+  const metadata = { packages: [{ name: 'app', features, dependencies }] };
+  const workspace = readWorkspace(contextReplying(JSON.stringify(metadata)));
+  expect(workspace.packages[0]?.featureInputs).toEqual({ features, dependencies });
+});

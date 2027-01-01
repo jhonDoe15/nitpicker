@@ -1,20 +1,23 @@
-//! `no-unversioned-orm-entity`: an entity that is loaded, changed and saved again without a version column lets
-//! the later of two concurrent requests silently overwrite the earlier one.
+//! `no-unversioned-orm-entity`: an entity that is loaded, changed and saved again, with no version column that
+//! the save compares, lets the later of two concurrent requests silently overwrite the earlier one.
 use super::writes::{home_of, is_flush, is_load, is_saved_through, names_of, references_of};
+use crate::behaviours::{Answer, for_source};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::versions::Form;
+use std::path::Path;
 
 const RULE: &str = "no-unversioned-orm-entity";
+const SAVE_IGNORES_VERSION: &str = "typeorm/save-ignores-version-column";
 const EXCEPTION: &str = "An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer.";
 const SAME_ROW: &str =
     "so two requests that update the same row both succeed and the later one silently overwrites the earlier one.";
 
 fn message(form: Form, entity: &str) -> String {
-    let (column, advice) = match form {
+    let (missing, advice) = match form {
         Form::Typeorm => (
-            "a version column",
-            "Add `@VersionColumn() version!: number` to the entity: TypeORM then fails the stale save with an error.",
+            "a lock or a compared version",
+            "TypeORM's `save` does not compare a `@VersionColumn`. Change the number with `increment` or `decrement`, load the row with `lock: { mode: 'pessimistic_write' }` inside a transaction, or `update` only the changed columns with the old value or version in the condition and check `affected` (a version among the new values stops TypeORM counting it up).",
         ),
         Form::Mikro => (
             "a version property",
@@ -25,7 +28,7 @@ fn message(form: Form, entity: &str) -> String {
             "Set `version: true` in the model options (`Model.init(attributes, { sequelize, version: true })`, or `@Table({ version: true })`): Sequelize then fails the stale save with an OptimisticLockError.",
         ),
     };
-    format!("`{entity}` is loaded and saved again without {column}, {SAME_ROW} {advice} {EXCEPTION}")
+    format!("`{entity}` is loaded and saved again without {missing}, {SAME_ROW} {advice} {EXCEPTION}")
 }
 
 pub fn check(context: &mut Context) {
@@ -50,18 +53,20 @@ pub fn check(context: &mut Context) {
         if !names.changed {
             continue;
         }
-        let saved = calls
-            .iter()
-            .any(|(call, call_home)| *call_home == home && (is_saved_through(*call, &names) || is_flush(*call)));
-        if !saved {
+        let at_home = || calls.iter().filter(|(_, call_home)| *call_home == home);
+        let saved = at_home().any(|(call, _)| is_saved_through(*call, &names));
+        if !saved && !at_home().any(|(call, _)| is_flush(*call)) {
             continue;
         }
         let name_end = id.start() + id.name().map_or(0, |name| name.len() as u32);
-        let entity = types.borrow_mut().unversioned_entity(id.start(), name_end);
+        let typeorm_ignores = || for_source(SAVE_IGNORES_VERSION, Path::new(context.file.path)) == Answer::Holds;
+        let entity = types
+            .borrow_mut()
+            .unprotected_entity(id.start(), name_end, typeorm_ignores);
         if types.borrow().refused.is_some() {
             return;
         }
-        if let Some(entity) = entity {
+        if let Some(entity) = entity.filter(|entity| saved || entity.form != Form::Typeorm) {
             found.push((declarator.start(), declarator.end(), message(entity.form, &entity.name)));
         }
     }

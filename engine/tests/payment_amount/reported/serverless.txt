@@ -1,0 +1,269 @@
+=== a Netlify handler exported on exports.handler parses event.body
+--- netlify/functions/create-payment-intent.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async (event) => {
+  const { productId, amount } = JSON.parse(event.body);
+  const intent = await stripe.paymentIntents.create({
+    amount: «amount»,
+    currency: 'usd',
+    metadata: { productId },
+  });
+  return { statusCode: 200, body: JSON.stringify({ clientSecret: intent.client_secret }) };
+};
+=== an AWS Lambda handler exported on module.exports.handler falls back to an empty JSON object
+--- lambda/checkout.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+module.exports.handler = async function (event, context) {
+  const { price } = JSON.parse(event.body || '{}');
+  const intent = await stripe.paymentIntents.create({ amount: «Math.round(price * 100)», currency: 'usd' });
+  return { statusCode: 200, body: JSON.stringify({ id: intent.id, requestId: context.awsRequestId }) };
+};
+=== a CommonJS object export with a named handler function
+--- lambda/cart.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+async function handler(event) {
+  const { items } = JSON.parse(event.body ?? '{}');
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: items.map((item) => ({
+      quantity: item.quantity,
+      price_data: { currency: 'usd', product_data: { name: item.name }, unit_amount: «item.price * 100» },
+    })),
+  });
+  return { statusCode: 200, body: JSON.stringify({ url: session.url }) };
+}
+module.exports = { handler };
+=== an exported ESM handler reads event.queryStringParameters
+--- lambdas/pay.ts
+import type { APIGatewayProxyEvent } from 'aws-lambda';
+import { stripe } from './stripe';
+export async function handler(event: APIGatewayProxyEvent) {
+  const price = Number(event.queryStringParameters?.price);
+  const intent = await stripe.paymentIntents.create({ amount: «price», currency: 'usd' });
+  return { statusCode: 200, body: JSON.stringify({ secret: intent.client_secret }) };
+}
+=== an exported ESM handler reads event.pathParameters
+--- lambdas/order.ts
+import type { APIGatewayProxyEventV2 } from 'aws-lambda';
+import { stripe } from './stripe';
+export const handler = async (event: APIGatewayProxyEventV2) => {
+  const { productId, amount } = event.pathParameters ?? {};
+  const intent = await stripe.paymentIntents.create({
+    amount: «Number(amount)»,
+    currency: 'usd',
+    metadata: { productId },
+  });
+  return { statusCode: 200, body: JSON.stringify({ id: intent.id }) };
+};
+=== a typed Netlify Handler with a short event parameter name
+--- netlify/functions/pay.ts
+import type { Handler } from '@netlify/functions';
+import { stripe } from './stripe';
+export const handler: Handler = async (e) => {
+  const { total } = JSON.parse(e.body || '{}');
+  await stripe.paymentIntents.create({ amount: «total», currency: 'usd' });
+  return { statusCode: 200 };
+};
+=== a typed AWS Lambda handler reads multiValueQueryStringParameters
+--- lambdas/multi.ts
+import type { APIGatewayProxyHandler } from 'aws-lambda';
+import { stripe } from './stripe';
+export const handler: APIGatewayProxyHandler = async (e) => {
+  const price = Number(e.multiValueQueryStringParameters?.price?.[0]);
+  await stripe.paymentIntents.create({ amount: «price», currency: 'usd' });
+  return { statusCode: 200, body: '' };
+};
+=== a Lambda handler that destructures body in its parameter
+--- netlify/functions/checkout.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async ({ body }) => {
+  const { total } = JSON.parse(body);
+  await stripe.paymentIntents.create({ amount: «total», currency: 'usd' });
+  return { statusCode: 200 };
+};
+=== a Middy handler wrapped with middleware
+--- lambdas/middy-pay.ts
+import middy from '@middy/core';
+import httpJsonBodyParser from '@middy/http-json-body-parser';
+import { stripe } from './stripe';
+const baseHandler = async (event) => {
+  const { total } = event.body;
+  await stripe.paymentIntents.create({ amount: «total», currency: 'usd' });
+  return { statusCode: 200 };
+};
+export const handler = middy(baseHandler).use(httpJsonBodyParser());
+=== a Middy handler using the chained handler method
+--- lambdas/middy-v4.ts
+import middy from '@middy/core';
+import httpJsonBodyParser from '@middy/http-json-body-parser';
+import { stripe } from './stripe';
+export const handler = middy()
+  .use(httpJsonBodyParser())
+  .handler(async (event) => {
+    const { total } = event.body;
+    await stripe.paymentIntents.create({ amount: «total», currency: 'usd' });
+    return { statusCode: 200 };
+  });
+=== a Netlify handler reads rawUrl and rawQuery
+--- netlify/functions/url-pay.ts
+import { stripe } from './stripe';
+export const handler = async (event) => {
+  const price = new URL(event.rawUrl).searchParams.get('price');
+  const fee = new URLSearchParams(event.rawQuery).get('fee');
+  await stripe.paymentIntents.create({ amount: «Number(price) + Number(fee)», currency: 'usd' });
+  return { statusCode: 200 };
+};
+=== a Lambda handler delegates to CommonJS helpers
+--- lambda/lib/charge.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+function charge(amount) {
+  return stripe.paymentIntents.create({ amount, currency: 'usd' });
+}
+module.exports = { charge };
+--- lambda/lib/pay-one.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+module.exports = (amount) => stripe.paymentIntents.create({ amount, currency: 'usd' });
+--- lambda/lib/reexport.js
+module.exports = require('./pay-one');
+--- lambda/lib/billing.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const billing = {
+  charge(amount) {
+    return stripe.paymentIntents.create({ amount, currency: 'usd' });
+  },
+};
+module.exports = billing;
+--- lambda/lib/service.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+class Billing {
+  charge(amount) {
+    return stripe.paymentIntents.create({ amount, currency: 'usd' });
+  }
+}
+module.exports = new Billing();
+--- lambda/lib/client.js
+module.exports = require('stripe')(process.env.STRIPE_SECRET_KEY);
+--- lambda/lib/default-obj.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+module.exports = { default: (amount) => stripe.paymentIntents.create({ amount, currency: 'usd' }) };
+--- lambda/pay.js
+const { charge } = require('./lib/charge');
+const payOne = require('./lib/pay-one');
+const payAgain = require('./lib/reexport');
+const billing = require('./lib/billing');
+const service = require('./lib/service');
+const client = require('./lib/client');
+const defaultObj = require('./lib/default-obj');
+exports.handler = async (event) => {
+  const { total, fee, price, cost, fare, subtotal, unit_amount } = JSON.parse(event.body);
+  await charge(«total»);
+  await payOne(«fee»);
+  await payAgain(«price»);
+  await billing.charge(«cost»);
+  await service.charge(«fare»);
+  await client.charges.create({ amount: «subtotal», currency: 'usd' });
+  await defaultObj.default(«unit_amount»);
+  return { statusCode: 200 };
+};
+=== require of stripe called with a literal key still tracks charges
+--- lambda/literal-key.js
+const client = require('stripe')('sk_test_123');
+exports.handler = async (event) => {
+  const { total } = JSON.parse(event.body);
+  await client.charges.create({ amount: «total», currency: 'usd' });
+  return { statusCode: 200 };
+};
+=== a Middy handler with an onError callback keeps the handler
+--- lambdas/middy-error.ts
+import middy from '@middy/core';
+import { stripe } from './stripe';
+export const handler = middy(async (event) => {
+  const { total } = event.body;
+  await stripe.paymentIntents.create({ amount: «total», currency: 'usd' });
+  return { statusCode: 200 };
+}).onError((request) => {
+  console.error(request.error);
+});
+=== a Lambda handler decodes a base64 body with Buffer.from
+--- lambda/base64.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async (event) => {
+  const raw = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
+  const { total } = JSON.parse(raw || '{ }');
+  await stripe.paymentIntents.create({ amount: «total», currency: 'usd' });
+  return { statusCode: 200 };
+};
+=== a Lambda handler parses an array body with an empty array fallback
+--- lambda/items-fallback.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async ({ body } = {}) => {
+  const items = JSON.parse(body || '[]');
+  await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: items.map((item) => ({
+      quantity: 1,
+      price_data: { currency: 'usd', product_data: { name: item.name }, unit_amount: «item.price» },
+    })),
+  });
+  return { statusCode: 200 };
+};
+=== a Lambda handler with chained CommonJS export assignment
+--- lambda/chained-export.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = module.exports.handler = async (event) => {
+  const { price } = JSON.parse(event.body);
+  await stripe.paymentIntents.create({ amount: «price», currency: 'usd' });
+  return { statusCode: 200 };
+};
+=== a handler destructuring rawUrl with a default and rawQueryString
+--- lambdas/raw-url.ts
+import { stripe } from './stripe';
+export const handler = async ({ rawUrl = '', rawQueryString }) => {
+  const price = new URL(rawUrl).searchParams.get('price');
+  const fee = new URLSearchParams(rawQueryString).get('fee');
+  await stripe.paymentIntents.create({ amount: «Number(price) + Number(fee)», currency: 'usd' });
+  return { statusCode: 200 };
+};
+=== typed event and handler variants with short parameter names
+--- netlify/functions/typed-event.ts
+import type { HandlerEvent } from '@netlify/functions';
+import { stripe } from './stripe';
+export const handler = async (e: HandlerEvent) => {
+  const { price } = JSON.parse(e.body || '{}');
+  await stripe.paymentIntents.create({ amount: «price», currency: 'usd' });
+  return { statusCode: 200 };
+};
+--- netlify/functions/aliased.ts
+import type { Handler as NetlifyHandler } from '@netlify/functions';
+import { stripe } from './stripe';
+export const handler: NetlifyHandler = async (e) => {
+  const { price } = JSON.parse(e.body || '{}');
+  await stripe.paymentIntents.create({ amount: «price», currency: 'usd' });
+  return { statusCode: 200 };
+};
+--- netlify/functions/namespaced.ts
+import type * as Netlify from '@netlify/functions';
+import { stripe } from './stripe';
+export const handler: Netlify.Handler = async (e) => {
+  const { price } = JSON.parse(e.body || '{}');
+  await stripe.paymentIntents.create({ amount: «price», currency: 'usd' });
+  return { statusCode: 200 };
+};
+--- lambdas/url-fn.ts
+import type { LambdaFunctionURLHandler } from 'aws-lambda';
+import { stripe } from './stripe';
+export const handler = (async (e) => {
+  const { price } = JSON.parse(e.body || '{}');
+  await stripe.paymentIntents.create({ amount: «price», currency: 'usd' });
+  return { statusCode: 200 };
+}) satisfies LambdaFunctionURLHandler;
+--- lambdas/middy-typed.ts
+import type { APIGatewayProxyHandler } from 'aws-lambda';
+import middy from '@middy/core';
+import { stripe } from './stripe';
+const base: APIGatewayProxyHandler = async (e) => {
+  const { price } = JSON.parse(e.body || '{}');
+  await stripe.paymentIntents.create({ amount: «price», currency: 'usd' });
+  return { statusCode: 200, body: '' };
+};
+export const handler = middy(base);

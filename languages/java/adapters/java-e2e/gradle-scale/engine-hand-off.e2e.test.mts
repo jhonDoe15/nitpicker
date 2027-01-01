@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { temporaryProjectMaker } from '../../../../../core/test-support/temporary-roots.mts';
@@ -182,7 +182,7 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
   );
 
   it(
-    'has a run note for SpotBugs settings of the project and for the Kotlin preset',
+    'has a run note for SpotBugs settings of the project',
     () => {
       const root = shopWithTests();
       const settings = path.join(root, 'spotbugs-settings.json');
@@ -195,13 +195,51 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
       expect(noticeIn(root, '.')).toEqual(
         ranInstead('the run uses SpotBugs settings of the project'),
       );
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-      runTask(root, { task: 'nitpickerSpotbugs', properties: ['-Pnitpicker.kotlin=true'] });
-      expect(noticeIn(root, '.')).toEqual(
-        ranInstead(
-          'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
-        ),
+  it(
+    'under the Kotlin preset is only a module that applies a Kotlin plugin',
+    (context) => {
+      context.skip(findEngine(process.env) === undefined, 'the engine takes the Java module');
+      const root = project({
+        'settings.gradle': "rootProject.name = 'shops'\ninclude 'till', 'shared', 'plain'\n",
+        'build.gradle':
+          "plugins {\n  id 'org.jetbrains.kotlin.jvm' version '2.0.21' apply false\n" +
+          "  id 'org.jetbrains.kotlin.multiplatform' version '2.0.21' apply false\n}\n",
+        'till/build.gradle':
+          "plugins { id 'org.jetbrains.kotlin.jvm' }\nrepositories { mavenCentral() }\n",
+        'shared/build.gradle':
+          "plugins { id 'java'; id 'org.jetbrains.kotlin.multiplatform' }\n" +
+          'repositories { mavenCentral() }\nkotlin { jvm { withJava() } }\n',
+        'shared/src/jvmMain/java/demo/Till.java': 'package demo;\n\npublic final class Till {}\n',
+        'till/src/main/kotlin/demo/Drawer.kt': 'package demo\n\nclass Drawer\n',
+        ...under('till', SHOP),
+        'plain/build.gradle':
+          "plugins { id 'java' }\nrepositories { mavenCentral() }\n" +
+          "dependencies { implementation 'org.slf4j:slf4j-api:2.0.16' }\n" +
+          "sourceSets.main.output.classesDirs.from('more')\n",
+        ...under('plain', SHOP),
+      });
+      mkdirSync(path.join(root, 'plain', 'more'));
+      const planFile = path.join(root, 'plain/build/nitpicker/spotbugs-engine-plan.json');
+
+      runTask(root, { task: 'nitpickerSpotbugs' });
+      const underJavaPreset = readFileSync(planFile, 'utf8');
+      rmSync(planFile);
+      runTask(root, {
+        task: 'nitpickerSpotbugs',
+        properties: ['-Pnitpicker.kotlin=true'],
+      });
+
+      expect(noticeIn(root, 'plain')).toBeUndefined();
+      expect(readFileSync(planFile, 'utf8')).toBe(underJavaPreset);
+      const kotlinNote = ranInstead(
+        'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
       );
+      expect(noticeIn(root, 'till')).toEqual(kotlinNote);
+      expect(noticeIn(root, 'shared')).toEqual(kotlinNote);
     },
     TEST_TIMEOUT_MS,
   );

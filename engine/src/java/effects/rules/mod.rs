@@ -9,6 +9,7 @@ pub mod retry_write;
 pub mod static_access;
 pub mod swallowed_rollback;
 pub mod uncommitted_row;
+pub mod unreachable_not_found;
 
 use super::auth;
 use super::deleted::{SoftDelete, in_memory, query_filter};
@@ -79,6 +80,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module, shared: bool
     static_access::run(program, &summaries, report);
     uncommitted_row::run(program, &summaries, &scopes, report);
     swallowed_rollback::run(program, report);
+    unreachable_not_found::run(program, report);
     lost_update::run(program, report, &roots);
     left_out_day::run(program, report, shared);
     let starts = crate::engine::settings::debugging("effects-starts").then(|| {

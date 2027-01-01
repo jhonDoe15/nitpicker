@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { analyzersByProject } from './context.mts';
+import { analyzersByProject, unlistedFolders } from './context.mts';
 import type { MonorepoPlan, PlanProject } from '../project-types.mts';
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'nitpicker-analyzer-names-'));
@@ -82,5 +82,15 @@ describe('the requested analyzers of a monorepo run', () => {
       /^Unknown --analyzer: lnit\. Known analyzers of the projects in this monorepo: /u,
     );
     expect(analyzersByProject(plan, cliFor([]), new Set()).size).toBe(0);
+  });
+});
+
+describe('unlisted folders in a declared monorepo', () => {
+  it('names a changed folder whose go.mod is not covered by projects', () => {
+    const plan = planOf({ web: '{}' });
+
+    expect(unlistedFolders(plan, ['svc/go.mod', 'web/go.mod', 'tests/fixtures/x/go.mod'])).toEqual([
+      'svc',
+    ]);
   });
 });
