@@ -27,6 +27,16 @@ pub fn until(flow: &MethodFlow, start: usize, end: usize) -> Vec<bool> {
     reach_from(flow, start, &|_| None, false, &|_, to| to != end)
 }
 
+/// The nodes that can run from the node at `start` on along `decided` jumps, going only into nodes `enters` takes.
+pub fn within(
+    flow: &MethodFlow,
+    start: usize,
+    decided: &dyn Fn(usize) -> Option<bool>,
+    enters: &dyn Fn(usize) -> bool,
+) -> Vec<bool> {
+    reach_from(flow, start, decided, false, &|_, to| enters(to))
+}
+
 /// The nodes that can run while the local in `slot` still holds what the caller gave: no store to it ran before.
 pub fn before_a_store(flow: &MethodFlow, slot: u32) -> Vec<bool> {
     let stores = |at: usize| flow.var(at) == Some(slot) && !super::origins::is_load(flow, at);
