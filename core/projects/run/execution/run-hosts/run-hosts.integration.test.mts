@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { Socket } from 'node:net';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import {
   RUN_ALONE_STATUS,
   RUN_HOSTS_VARIABLE,
@@ -152,7 +153,7 @@ export async function hostedRun(args) {
         { timeout: 10_000 },
       );
       socket.end();
-      expect(JSON.parse(await closed)).toMatchObject({ signal: 'SIGKILL' });
+      expect(fieldOf(JSON.parse(await closed), 'signal')).toBe('SIGKILL');
     });
   });
 
