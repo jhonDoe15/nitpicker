@@ -72,7 +72,9 @@ function addDependencies(
   pending: Request[],
 ): boolean {
   const requests = inputs.dependencies.map((dependency) => localDependency(dependency, packages));
-  pending.push(...requests.filter((request) => request !== undefined));
+  for (const request of requests.filter((found) => found !== undefined)) {
+    pending.push(request);
+  }
   return !requests.includes(undefined);
 }
 

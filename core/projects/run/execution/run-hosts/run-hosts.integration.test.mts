@@ -102,13 +102,18 @@ describe("the run's shared hosts", () => {
 
   it('closes cleanly when a client ends without sending a request', async () => {
     await withHosts(async (address) => {
-      await new Promise<void>((resolve, reject) => {
+      const closed = new Promise<boolean>((resolve, reject) => {
         const socket = new Socket();
         socket.on('error', reject);
-        socket.on('close', () => resolve());
-        socket.on('connect', () => socket.end());
+        socket.on('close', (failed) => {
+          resolve(failed);
+        });
+        socket.on('connect', () => {
+          socket.end();
+        });
         socket.connect(address);
       });
+      await expect(closed).resolves.toBe(false);
     });
   });
 
@@ -126,28 +131,28 @@ export async function hostedRun(args) {
     const stdoutFile = path.join(directory, 'stubborn.out');
     writeFileSync(stdoutFile, '');
     await withHosts(async (address) => {
-      const answer = await new Promise<string>((resolve, reject) => {
-        const received: string[] = [];
-        const socket = new Socket();
-        socket.setEncoding('utf8');
-        socket.on('data', (chunk: string) => received.push(chunk));
+      const received: string[] = [];
+      const socket = new Socket();
+      socket.setEncoding('utf8');
+      socket.on('data', (chunk: string) => received.push(chunk));
+      const closed = new Promise<string>((resolve, reject) => {
         socket.on('error', reject);
-        socket.on('close', () => resolve(received.join('')));
-        socket.on('connect', () => {
-          socket.write(
-            `${JSON.stringify({ script: stubborn, args: [ready], cwd: one, stdoutFile })}\n`,
-          );
-          const poll = setInterval(() => {
-            if (existsSync(ready)) {
-              clearInterval(poll);
-              socket.end();
-            }
-          }, 50);
-          poll.unref();
+        socket.on('close', () => {
+          resolve(received.join(''));
         });
-        socket.connect(address);
       });
-      expect(answer).toContain('"signal":"SIGKILL"');
+      socket.connect(address);
+      socket.write(
+        `${JSON.stringify({ script: stubborn, args: [ready], cwd: one, stdoutFile })}\n`,
+      );
+      await vi.waitFor(
+        () => {
+          expect(existsSync(ready)).toBe(true);
+        },
+        { timeout: 10_000 },
+      );
+      socket.end();
+      expect(JSON.parse(await closed)).toMatchObject({ signal: 'SIGKILL' });
     });
   });
 

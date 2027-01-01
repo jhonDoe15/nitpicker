@@ -198,7 +198,12 @@ it('force-kills a shared host that ignores SIGTERM and cancels before connect', 
   stop.abort();
   await expect(running).rejects.toThrow('stopped');
   const pid = Number(readFileSync(file, 'utf8'));
-  await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 5000 });
+  await vi.waitFor(
+    () => {
+      expect(() => process.kill(pid, 0)).toThrow('ESRCH');
+    },
+    { timeout: 5000 },
+  );
   const earlyStop = new AbortController();
   const early = executeAnalyzerTask(probe('first', 'typecheck'), { signal: earlyStop.signal });
   earlyStop.abort();
