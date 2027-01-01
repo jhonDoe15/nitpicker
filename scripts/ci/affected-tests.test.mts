@@ -414,7 +414,9 @@ describe('select on this repository', () => {
   it('selects readers of the Java guide without running the whole Java suite', () => {
     const { mode, e2e } = selectIn(model, ['docs/java-preset/error-prone-and-nullaway.md']);
     expect(mode).toBe('selected');
-    expect(e2e.java).toContainEqual(expect.stringContaining('checks-catalog.e2e.test.mts'));
+    expect(e2e.java.filter((test) => test.endsWith('/checks-catalog.e2e.test.mts'))).toEqual([
+      'languages/java/adapters/errorprone/checks/checks-catalog.e2e.test.mts',
+    ]);
     expect(e2e.java.length).toBeLessThan(model.suites.java.size);
   });
 

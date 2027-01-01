@@ -231,7 +231,9 @@ it('reads each package layout, exclusions, strictness and exceptions again for a
       ],
     });
     const entryFindings = await findings(entryChecked, 'entry-points', hosts.environment, 'src');
-    expect(entryFindings.length, 'entry-points').toBeGreaterThan(0);
+    expect(entryFindings.map((finding) => fieldOf(finding, 'rule'))).toEqual([
+      'public-alternative-bypass',
+    ]);
     expect(
       await findings(entryExcluded, 'entry-points', hosts.environment, 'src'),
       'entry-points excluded',

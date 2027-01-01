@@ -324,23 +324,22 @@ describe('planning from workspace metadata', () => {
       };
     };
     const groups = [0, 1].map((parity) => crates.filter((_, i) => i % 2 === parity));
-    for (const [i, name] of crates.entries()) {
+    const selections = crates.map((name) => {
       const { context } = contextOf(name, { environment, replies: { clippy: passed, tree } });
-      expect(sharedInvocation(context, local)?.selection).toEqual(
-        groups[i % 2]?.flatMap((item) => ['-p', item]),
-      );
-    }
+      return sharedInvocation(context, local)?.selection;
+    });
+    expect(selections).toEqual(
+      crates.map((_, i) => groups[i % 2]?.flatMap((item) => ['-p', item])),
+    );
     expect(calls).toEqual([crates]);
   });
 
-  it('uses Cargo for individual crates when predicted keys or features disagree', () => {
-    const packages = ['app', 'base'].map((name) => localPackage(name));
-    const app = `0app v1 (${folder('app')})\tbasic,default`;
-    for (const stdout of [
-      '0app v1\tbasic,default',
-      app,
-      `${app}\n0base v1 (${folder('base')})\tother`,
-    ]) {
+  const app = `0app v1 (${folder('app')})\tbasic,default`;
+
+  it.each(['0app v1\tbasic,default', app, `${app}\n0base v1 (${folder('base')})\tother`])(
+    'uses Cargo for individual crates when predicted keys or features disagree: %j',
+    (stdout) => {
+      const packages = ['app', 'base'].map((name) => localPackage(name));
       const environment = runProjectsEnvironment(names.map(folder));
       const tree = () => ({ ...passed, stdout });
       const { context, calls } = contextOf('app', {
@@ -354,8 +353,8 @@ describe('planning from workspace metadata', () => {
         'base',
       ]);
       expect(calls).toHaveLength(3);
-    }
-  });
+    },
+  );
 
   it('rechecks an overridden path even when the combined features match', () => {
     const packages = [
@@ -419,21 +418,23 @@ describe('planning from workspace metadata', () => {
     expect(alone?.alone[0]?.features.get('common')).toBe('basic,default,extra');
   });
 
-  it('leaves external, conditional, optional and forwarded features to Cargo', () => {
-    const edge = dependsOn('common');
-    const common = localPackage('common');
-    for (const change of [
-      { name: 'external' },
-      { path: root },
-      { kind: 'dev' },
-      { target: 'cfg(unix)' },
-      { optional: true },
-      { uses_default_features: undefined },
-      { features: ['dep:other'] },
-    ]) {
-      const packages = [localPackage('app', [{ ...edge, ...change }]), common];
-      expect(localFeatures({ ...workspace, packages }, ['app'])).toBeUndefined();
-    }
+  const edge = dependsOn('common');
+  const common = localPackage('common');
+
+  it.each([
+    { name: 'external' },
+    { path: root },
+    { kind: 'dev' },
+    { target: 'cfg(unix)' },
+    { optional: true },
+    { uses_default_features: undefined },
+    { features: ['dep:other'] },
+  ])('leaves an external, conditional, optional or forwarded edge to Cargo: %j', (change) => {
+    const packages = [localPackage('app', [{ ...edge, ...change }]), common];
+    expect(localFeatures({ ...workspace, packages }, ['app'])).toBeUndefined();
+  });
+
+  it('leaves unknown, digit-led and macro crates to Cargo', () => {
     expect(localFeatures({ ...workspace, packages: [localPackage('3d')] }, ['3d'])).toBeUndefined();
     expect(localFeatures(workspace, ['missing'])).toBeUndefined();
     const macro = { ...common, targets: [{ kinds: ['proc-macro'], srcPath: 'lib.rs' }] };

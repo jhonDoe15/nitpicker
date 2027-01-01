@@ -85,12 +85,33 @@ function inTestFunction(functions: readonly RustFunction[], { start, end }: Fact
   return functions.some((found) => found.start <= start && end <= found.end);
 }
 
-type ReuseLine = {
+export type ReuseLine = {
   readonly path?: string;
   readonly nearDuplicateUnits?: readonly FactUnit[];
 };
 
 const parseLine: (text: string) => ReuseLine = JSON.parse;
+
+export function unitsOutsideTests(
+  rows: readonly ReuseLine[],
+  sources: readonly RustSource[],
+  functions: readonly RustFunction[],
+): FactUnit[] {
+  const bySource = new Map(sources.map((source) => [source.path, source]));
+  const testsByFile = Map.groupBy(
+    functions.filter((found) => found.test),
+    (found) => found.file,
+  );
+  return rows.flatMap(({ path: file = '', nearDuplicateUnits = [] }) => {
+    const source = bySource.get(file);
+    const testFunctions = testsByFile.get(file) ?? [];
+    return source === undefined
+      ? []
+      : nearDuplicateUnits.filter(
+          (unit) => !(isTestLine(source, unit.start) || inTestFunction(testFunctions, unit)),
+        );
+  });
+}
 
 /**
  * The near-duplicate units of the production functions, from the engine's `rust-reuse` command:
@@ -102,7 +123,6 @@ export function engineUnits(
   functions: readonly RustFunction[],
 ): FactUnit[] | undefined {
   const files = listedFiles(context, sources);
-  const bySource = new Map(sources.map((source) => [source.path, source]));
   const answered = engineStepOutput(
     'rust-reuse',
     { files, environment: context.environment, step: STEP },
@@ -111,17 +131,5 @@ export function engineUnits(
   if (answered === undefined || isUnanswered(answered)) {
     return undefined;
   }
-  const testsByFile = Map.groupBy(
-    functions.filter((found) => found.test),
-    (found) => found.file,
-  );
-  return answered.flatMap(({ path: file = '', nearDuplicateUnits = [] }) => {
-    const source = bySource.get(file);
-    const testFunctions = testsByFile.get(file) ?? [];
-    return source === undefined
-      ? []
-      : nearDuplicateUnits.filter(
-          (unit) => !(isTestLine(source, unit.start) || inTestFunction(testFunctions, unit)),
-        );
-  });
+  return unitsOutsideTests(answered, sources, functions);
 }

@@ -21,7 +21,11 @@ function patternTarget(exported: unknown, key: string): { target: unknown; match
       const fits = key.length >= pattern.length && key.startsWith(before);
       return after !== undefined && fits && key.endsWith(after);
     })
-    .toSorted((left, right) => right.pattern.indexOf('*') - left.pattern.indexOf('*'))[0];
+    .reduce<{ pattern: string; parts: string[] } | undefined>(
+      (best, next) =>
+        best === undefined || next.pattern.indexOf('*') > best.pattern.indexOf('*') ? next : best,
+      undefined,
+    );
   if (found === undefined) {
     return { target: undefined, matched: '' };
   }

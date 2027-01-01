@@ -141,8 +141,7 @@ function individualFeatures(
 
 function verifiedFeatures(
   workspace: CargoWorkspace,
-  names: readonly string[],
-  members: ReadonlySet<string>,
+  { names, members }: { readonly names: readonly string[]; readonly members: ReadonlySet<string> },
   command: CommandOf,
 ): readonly Alone[] | undefined {
   const local = localFeatures(workspace, names);
@@ -166,9 +165,10 @@ function groupFor(
   command: CommandOf,
 ): SharedInvocation | undefined {
   const members = new Set(workspace.packages.map((member) => member.name));
-  const query = (selection: readonly string[]) =>
-    checkedFeatures(command(featureArguments(selection)).wait(), members);
-  const local = verifiedFeatures(workspace, names, members, command);
+  function query(selection: readonly string[]) {
+    return checkedFeatures(command(featureArguments(selection)).wait(), members);
+  }
+  const local = verifiedFeatures(workspace, { names, members }, command);
   const alone = local ?? individualFeatures(names, members, command);
   const group = groupOf(name, alone, local === undefined ? query : undefined);
   const mine = alone.find((crate) => crate.name === name);

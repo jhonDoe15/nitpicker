@@ -12,10 +12,14 @@ function writtenEntries(entries: readonly unknown[], generated: ReadonlySet<stri
   return entries.filter((entry) => !generated.has(textOf(fieldOf(entry, 'file'))));
 }
 
+type Measured = {
+  readonly report: unknown;
+  readonly checked: readonly RustSource[];
+  readonly generated: ReadonlySet<string>;
+};
+
 function designFindings(
-  report: unknown,
-  checked: readonly RustSource[],
-  generated: ReadonlySet<string>,
+  { report, checked, generated }: Measured,
   policy: RustPolicy,
 ): FindingRow[] {
   const depth = writtenEntries(listOf(fieldOf(report, 'depth')), generated);
@@ -51,7 +55,7 @@ export function rustDepthFindings(
   const generated = generatedRustPaths(checked);
   const request = { analyzerName: STRUCTURE_TOOL, exceptions: policy.exceptions };
   return [
-    ...designFindings(report, checked, generated, policy),
+    ...designFindings({ report, checked, generated }, policy),
     ...repeatFindings(request, writtenEntries(listOf(fieldOf(report, 'repeats')), generated)),
   ];
 }
