@@ -3,6 +3,7 @@ import { fieldOf, textOf, textsOf } from '../../../../../shared/values/readers.m
 import type { CargoPackage, CargoWorkspace } from '../../rust-types.mts';
 import { sortedFeatures, type Alone, type Features } from './feature-groups.mts';
 
+type FeatureInputs = NonNullable<CargoPackage['featureInputs']>;
 type Request = {
   readonly name: string;
   readonly defaults: boolean;
@@ -65,6 +66,18 @@ function supported(member: CargoPackage | undefined): CargoPackage['featureInput
   return member.featureInputs;
 }
 
+function addDependencies(
+  inputs: FeatureInputs,
+  packages: ReadonlyMap<string, CargoPackage>,
+  pending: Request[],
+): boolean {
+  const requests = inputs.dependencies.map((dependency) => localDependency(dependency, packages));
+  for (const request of requests.filter((found) => found !== undefined)) {
+    pending.push(request);
+  }
+  return !requests.includes(undefined);
+}
+
 function resolve(
   name: string,
   packages: ReadonlyMap<string, CargoPackage>,
@@ -76,17 +89,11 @@ function resolve(
     if (inputs === undefined) {
       return undefined;
     }
-    let active = found.get(request.name);
-    if (active === undefined) {
-      active = new Set();
-      found.set(request.name, active);
-      for (const dependency of inputs.dependencies) {
-        const next = localDependency(dependency, packages);
-        if (next === undefined) {
-          return undefined;
-        }
-        pending.push(next);
-      }
+    const known = found.get(request.name);
+    const active = known ?? new Set<string>();
+    found.set(request.name, active);
+    if (known === undefined && !addDependencies(inputs, packages, pending)) {
+      return undefined;
     }
     if (!enable(request, inputs.features, active)) {
       return undefined;
@@ -123,7 +130,7 @@ export function localPathsMatch(workspace: CargoWorkspace, output: string): bool
     if (line === '') {
       return true;
     }
-    const [, name = '', folder] = /^\d+(\S+) v\S+ \((.*)\)\t/u.exec(line) ?? [];
+    const [, name = '', folder] = /^\d+([^\d\s]\S*) v\S+ \((.*)\)\t/u.exec(line) ?? [];
     return folder !== undefined && paths.get(name) === folder;
   });
 }

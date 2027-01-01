@@ -660,6 +660,12 @@
       "reason": "Script text for a child Node process, held in a string literal; it loads a copy of scripts/ci in a temporary folder, and scripts/ci/** runs every test."
     },
     {
+      "file": "scripts/ci/selector/audit.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
       "file": "scripts/ci/affected-tests.test.mts",
       "kind": "not-a-call",
       "calls": [

@@ -11,6 +11,7 @@ import { fieldsOf } from '../../../../../../../../shared/values/readers.mts';
 import { sourceCandidates } from '../../../../../modules/package-targets/entry-targets.mts';
 import { runtimeTargets } from '../../../../../modules/package-targets/runtime-targets.mts';
 
+const INSTALLED = 'node_modules';
 const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
 const TEST_SUPPORT_PATH = new RegExp(
@@ -68,7 +69,7 @@ function isPackageProductionFile(file: string): boolean {
   if (
     !CODE_FILE.test(normalized) ||
     DECLARATION_FILE.test(normalized) ||
-    normalized.split('/').includes('node_modules')
+    normalized.split('/').includes(INSTALLED)
   ) {
     return false;
   }
@@ -96,7 +97,7 @@ function linkedRootOf(
 ): string | undefined {
   const name = packageNameOf(source);
   const linked = ancestorDirectories(path.dirname(importer))
-    .map((directory) => path.join(directory, 'node_modules', name))
+    .map((directory) => path.join(directory, INSTALLED, name))
     .find((directory) => existsSync(path.join(directory, MANIFEST)));
   if (linked !== undefined) {
     return realpathSync(linked);
@@ -115,7 +116,7 @@ function linkedProductionFile(
     return undefined;
   }
   if (
-    root.split(path.sep).includes('node_modules') ||
+    root.split(path.sep).includes(INSTALLED) ||
     isTestSupportPackage(root) ||
     !isInRepository(importer, root)
   ) {

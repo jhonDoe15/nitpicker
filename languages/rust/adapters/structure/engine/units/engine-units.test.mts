@@ -1,14 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
-import { engineStepOutput } from '../../../../../../shared/engine/engine-files.mts';
-import { UNANSWERED } from '../../../../../../shared/engine/notices/notice-scope.mts';
+import { describe, expect, it } from 'vitest';
 import type { FactUnit } from '../../../../../../shared/rules/facts/typed/fact-types.mts';
 import type { RustContext, RustSource } from '../../../rust-types.mts';
-import { engineUnits, type RustFunction } from '../engine-facts.mts';
-
-vi.mock('../../../../../../shared/engine/engine-files.mts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../../../shared/engine/engine-files.mts')>()),
-  engineStepOutput: vi.fn(),
-}));
+import { engineUnits, unitsOutsideTests, type RustFunction } from '../engine-facts.mts';
 
 const context: RustContext = {
   projectRoot: '/project',
@@ -59,8 +52,7 @@ function collect(
     path,
     nearDuplicateUnits,
   }));
-  vi.mocked(engineStepOutput).mockReturnValueOnce(rows);
-  return engineUnits(context, sources, functions);
+  return unitsOutsideTests(rows, sources, functions);
 }
 
 describe('Rust near-duplicate units outside test functions', () => {
@@ -141,9 +133,9 @@ describe('Rust near-duplicate units outside test functions', () => {
     expect(testReads).toBe(functions.length);
   });
 
-  it.each([undefined, UNANSWERED])('keeps an unanswered engine result as %s', (answer) => {
-    vi.mocked(engineStepOutput).mockReturnValueOnce(answer);
+  it('has no units when the engine does not answer', () => {
+    const off = { ...context, environment: { NITPICKER_STRUCTURE_ENGINE: 'off' } };
 
-    expect(engineUnits(context, [], [])).toBeUndefined();
+    expect(engineUnits(off, [source('src/a.rs')], [])).toBeUndefined();
   });
 });
