@@ -2,7 +2,7 @@ import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { Socket } from 'node:net';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { structureEngine } from '../../../../../shared/engine/engine-files.mts';
 import { withEngineSetting } from '../../../../../shared/engine/setting/engine-setting.mts';
 import {
   fieldOf,
@@ -19,6 +19,7 @@ import {
   NOTHING_REUSED,
   type ListedSource,
 } from '../../../adapters/reuse/units/engine-reuse.mts';
+import { required } from '../../../../../shared/logic/typed/term-parts.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 import { runnerEnvironment } from '../../../maven/parallel/calls/call-environment.config.mts';
 import { awaitAny, REQUEST_FILE, STAMPS_FILE, STATUS_FILE, type Started } from '../reuse-files.mts';
@@ -40,8 +41,10 @@ type Engine = { readonly binary: string; readonly environment: NodeJS.ProcessEnv
 function engineFor(kotlin: boolean, policy: JavaPolicy): Engine | undefined {
   const environment = { ...runnerEnvironment() };
   const chosen = withEngineSetting(environment, policy.engineSetting);
-  const binary = kotlin ? undefined : findEngine(chosen);
-  return binary === undefined ? undefined : { binary, environment: chosen };
+  const located = kotlin ? undefined : structureEngine(chosen);
+  return located !== undefined && 'binary' in located
+    ? { binary: located.binary, environment: chosen }
+    : undefined;
 }
 
 function engineSettings(policy: JavaPolicy) {
@@ -178,18 +181,10 @@ export function engineReviewFindings(
   { folder }: Started,
   request: string,
 ): JavaFinding[] | undefined {
-  const inputs = reviewInputsOf(request);
-  if (inputs === undefined || !isStillCurrent(folder, request)) {
+  if (!isStillCurrent(folder, request)) {
     return undefined;
   }
-  const { projectRoot, ...options } = inputs;
-  const answer = path.join(folder, 'reuse.jsonl');
-  const listed = listOf(
-    fieldOf(parseJson(readFileSync(path.join(folder, STAMPS_FILE), 'utf8')), 'files'),
-  );
-  return wordedReviewFindings(
-    projectRoot,
-    options,
-    listed.length === 0 ? [] : readReviewRows(answer),
-  );
+  const { projectRoot, ...options } = required(reviewInputsOf(request), 'review request');
+  const rows = readReviewRows(path.join(folder, 'reuse.jsonl'));
+  return wordedReviewFindings(projectRoot, options, rows);
 }

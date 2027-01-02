@@ -17,7 +17,12 @@ import {
   takeReuseAhead,
   reviewRulesAhead,
 } from '../reuse-ahead.mts';
-import { claimPlannedReuse, startPlannedReuse } from '../planned/planned-runs.mts';
+import {
+  claimPlannedReuse,
+  claimPlannedReview,
+  startPlannedReuse,
+  startPlannedReview,
+} from '../planned/planned-runs.mts';
 import { pollsWhile, started, STATUS_FILE } from '../reuse-files.mts';
 import { reuseRequest, reviewRequest } from '../reuse-request.mts';
 import { reviewRuleFindings } from '../../typed/source-rules.mts';
@@ -169,17 +174,89 @@ public class Rules {
     const request = reviewRequest(root, inputs) ?? '';
     const computed: unknown[] = [];
 
+    const added = vi.spyOn(started, 'add');
     startReuseAhead(request);
     const ahead = reviewRulesAhead(root, inputs, () => {
       computed.push(root);
       return [];
     });
 
-    expect({ computed, ahead }).toEqual({
+    expect({ kind: added.mock.calls[0]?.[1].kind, computed, ahead }).toEqual({
+      kind: 'engine',
       computed: [],
       ahead: reviewRuleFindings(root, inputs),
     });
     expect(ahead).toHaveLength(1);
+  });
+
+  function reviewed(files: Record<string, string>) {
+    const root = project(files);
+    const inputs = {
+      projects: [
+        {
+          reportRoot: path.join(root, 'report'),
+          qualifier: '',
+          sourceRoots: [JAVA_ROOT],
+          testSourceRoots: ['src/test/java'],
+        },
+      ],
+      kotlin: false,
+      policy: {},
+    };
+    return { root, inputs, request: reviewRequest(root, inputs) ?? '' };
+  }
+
+  function ranInProcess(root: string, inputs: Parameters<typeof reviewRuleFindings>[1]): number {
+    let computed = 0;
+    reviewRulesAhead(root, inputs, () => {
+      computed += 1;
+      return [];
+    });
+    return computed;
+  }
+
+  it('is dropped when a source changed after it was read', () => {
+    const { root, inputs, request } = reviewed({ [`${JAVA_ROOT}/shop/Rules.java`]: RULES });
+    const folder = startedFolder(() => startReuseAhead(request));
+    finished(folder);
+    writeFileSync(path.join(root, JAVA_ROOT, 'shop/Rules.java'), RULES.replace('sum', 'total'));
+
+    expect(ranInProcess(root, inputs)).toBe(1);
+  });
+
+  it('is left to Node when the structure engine is off', () => {
+    vi.stubEnv('NITPICKER_STRUCTURE_ENGINE', 'off');
+    const { request } = reviewed({ [`${JAVA_ROOT}/shop/Rules.java`]: RULES });
+    const added = vi.spyOn(started, 'add');
+
+    startReuseAhead(request);
+
+    expect(added.mock.calls[0]?.[1].kind).toBeUndefined();
+  });
+
+  it.each([
+    ['the engine', 'engine', ''],
+    ['a Node process', undefined, 'off'],
+  ])('keeps a run planned before Gradle in %s for a published module', (_name, kind, engine) => {
+    vi.stubEnv(
+      'NITPICKER_ENGINE',
+      engine === 'off' ? engine : (process.env['NITPICKER_ENGINE'] ?? ''),
+    );
+    const { root, inputs, request } = reviewed({ [`${JAVA_ROOT}/shop/Rules.java`]: RULES });
+    const added = vi.spyOn(started, 'add');
+    const planned = startPlannedReview({ projectRoot: root, kotlin: false, policy: {} });
+    const manifest = {
+      sourceRoots: [JAVA_ROOT],
+      testSourceRoots: ['src/test/java'],
+      published: true,
+    };
+    const plan = [{ key: 'root', path: ':', dir: '', manifest }];
+    writeFileSync(planned.planFile, JSON.stringify(plan));
+
+    claimPlannedReview(planned.key, request);
+
+    expect(added.mock.calls.map(([, run]) => run.kind)).toEqual([kind, kind]);
+    expect(ranInProcess(root, inputs)).toBe(0);
   });
 });
 

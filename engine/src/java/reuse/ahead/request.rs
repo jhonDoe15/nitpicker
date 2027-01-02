@@ -20,9 +20,9 @@ pub struct Request {
     analyze_generated: bool,
     #[serde(default)]
     baseline: Value,
-    /// The modules of the build, absent while Gradle has yet to write them to `plan_file`.
     /// The rules of `java-review`, for a run of the source rules instead of the reuse rules.
     pub review: Option<Vec<String>>,
+    /// The modules of the build, absent while Gradle has yet to write them to `plan_file`.
     #[serde(default)]
     projects: Vec<Module>,
     plan_file: Option<String>,
@@ -122,7 +122,11 @@ impl Request {
             .collect::<Result<_, String>>()?;
         Ok(Selection {
             files,
-            packages: self.projects.iter().map(Module::package).collect(),
+            // The source rules do not read the packages, and their request leaves out whether a module is published.
+            packages: match self.review {
+                Some(_) => Vec::new(),
+                None => self.projects.iter().map(Module::package).collect(),
+            },
             exceptions: self.exceptions.clone(),
             baseline: self.baseline.clone(),
             hashes,

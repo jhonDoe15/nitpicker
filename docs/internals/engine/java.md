@@ -314,5 +314,5 @@ chain that starts at a method declared to return `C<?>`, whose result is only ca
 
 - Change both sides together: the generator texts and folder names are shared (`shared/limits/generator-texts.json`, `languages/java/gradle/generated/generated-roots.json`), but how they and the generator configurations are applied is written once in Node (`languages/java/adapters/generated/`) and once in `engine/src/java/sources/`.
 - `java-reuse-ahead` runs the computation in a second process of itself, so that a crash writes `status.json` with `passed: false` at once instead of looking like a slow run.
-- A plan's test roots are left out of a `java-reuse-ahead` run, since the request it is checked against has none.
+- A plan's test roots are left out of a reuse run of `java-reuse-ahead`, since the request it is checked against has none. A run of the source rules keeps them and leaves the packages out, and lists its files as `listedFiles` does (`sources/listed.rs`).
 - An engine that does not start writes no heartbeat, and the runner gives its run up after 5 s.

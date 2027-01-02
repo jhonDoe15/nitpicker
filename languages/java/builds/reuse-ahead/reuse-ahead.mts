@@ -77,8 +77,8 @@ export function launchReuseProcess(
 }
 
 /**
- * Starts an ahead run for a request; it replaces any other ahead run of the same part. The engine computes the
- * Java reuse part itself, so no Node helper starts for it.
+ * Starts an ahead run for a request; it replaces any other ahead run of the same part. The engine computes Java's
+ * reuse part and source rules itself, so no Node helper starts for them.
  */
 export function startReuseAhead(request: string, launch?: Launch): void {
   if (started.has(request)) {
@@ -87,20 +87,20 @@ export function startReuseAhead(request: string, launch?: Launch): void {
   stopReuseAhead(partOf(request));
   const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-reuse-'));
   writeFileSync(path.join(folder, REQUEST_FILE), request);
+  started.add(request, launchedRun(folder, request, launch));
+}
+
+function launchedRun(folder: string, request: string, launch: Launch | undefined): Started {
   const part = partOf(request);
-  const own =
-    launch === undefined && (part === REUSE_PART || part === REVIEW_PART)
-      ? launchEngineRun(folder, request)
-      : undefined;
-  const child = own ?? launchIn(folder, launch ?? ((inFolder) => launchReuseProcess(inFolder)));
-  own?.unref();
-  started.add(request, {
-    folder,
-    child,
-    since: Date.now(),
-    part,
-    ...(own === undefined ? {} : { kind: 'engine' as const }),
-  });
+  const isEnginePart = part === REUSE_PART || part === REVIEW_PART;
+  const own = launch === undefined && isEnginePart ? launchEngineRun(folder, request) : undefined;
+  const run = { folder, since: Date.now(), part };
+  if (own !== undefined) {
+    own.unref();
+    return { ...run, child: own, kind: 'engine' };
+  }
+  const helper = launch ?? ((inFolder: string) => launchReuseProcess(inFolder));
+  return { ...run, child: launchIn(folder, helper) };
 }
 
 /** Stops the ahead runs of one part, or of every part when none is named. */
