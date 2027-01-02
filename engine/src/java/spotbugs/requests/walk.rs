@@ -112,7 +112,11 @@ pub fn sequence<'t, D: Domain<'t>>(
         .try_fold(state, |state, statement| walk(domain, statement, state))
 }
 
-fn branch<'t, D: Domain<'t>>(domain: &mut D, node: Option<Node<'t>>, state: State<D::Value>) -> Option<State<D::Value>> {
+fn branch<'t, D: Domain<'t>>(
+    domain: &mut D,
+    node: Option<Node<'t>>,
+    state: State<D::Value>,
+) -> Option<State<D::Value>> {
     match node {
         Some(node) => walk(domain, node, state),
         None => Some(state),

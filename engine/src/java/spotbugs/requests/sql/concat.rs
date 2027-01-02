@@ -73,7 +73,12 @@ impl<'a> Sql<'_, 'a> {
     }
 
     /// What `+` makes of the operands, after the text a `+=` starts from.
-    pub(super) fn concatenated(&mut self, held: Option<Value>, nodes: Vec<Node<'a>>, state: &mut State<Value>) -> Value {
+    pub(super) fn concatenated(
+        &mut self,
+        held: Option<Value>,
+        nodes: Vec<Node<'a>>,
+        state: &mut State<Value>,
+    ) -> Value {
         let mut parts: Vec<Part> = held
             .map(|value| match value {
                 Value::Unsafe(built) | Value::Builder(built) => Part::Other(built),
@@ -96,7 +101,10 @@ impl<'a> Sql<'_, 'a> {
             self.raised |= self.read && built.unsafe_part;
             return built.reported().map_or(Value::Safe, |_| Value::Unsafe(built));
         }
-        self.raised |= self.read && parts.iter().any(|part| matches!(part, Part::Other(_) | Part::Primitive));
+        self.raised |= self.read
+            && parts
+                .iter()
+                .any(|part| matches!(part, Part::Other(_) | Part::Primitive));
         indy(&parts)
     }
 }

@@ -73,7 +73,9 @@ impl<'a> Request<'_, 'a> {
             match name {
                 "getWriter" => return Value::Writer,
                 "setContentType" => {
-                    self.plain |= arguments.first().is_some_and(|(node, _)| context.text(*node) == "\"text/plain\"");
+                    self.plain |= arguments
+                        .first()
+                        .is_some_and(|(node, _)| context.text(*node) == "\"text/plain\"");
                 }
                 "getOutputStream" => return Value::Stream,
                 "setHeader" | "addHeader" => self.sink(HEADER, node, arguments.get(1)),

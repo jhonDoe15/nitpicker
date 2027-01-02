@@ -9,10 +9,10 @@ mod value;
 pub use value::Taint;
 use value::{Value, join, joined_text};
 
-use super::run::{Files, Method};
 use super::super::Context;
 use super::super::idioms::Compiled;
 use super::super::taint::lines::after;
+use super::run::{Files, Method};
 use super::sinks::*;
 use super::walk::{Domain, State, walk};
 use crate::engine::finding::Finding;
@@ -178,7 +178,6 @@ impl<'a> Request<'_, 'a> {
             _ => None,
         }
     }
-
 }
 
 impl<'a> Domain<'a> for Request<'_, 'a> {

@@ -152,8 +152,15 @@ impl Passed {
                 continue;
             };
             let [execute, prepare] = one.found;
-            if let Some(found) = if pattern == super::sql::EXECUTE { execute } else { prepare } {
-                methods.entry((one.method, pattern)).or_default().push((one.priority, found));
+            if let Some(found) = if pattern == super::sql::EXECUTE {
+                execute
+            } else {
+                prepare
+            } {
+                methods
+                    .entry((one.method, pattern))
+                    .or_default()
+                    .push((one.priority, found));
             }
         }
         out.extend(methods.into_values().flat_map(chosen));

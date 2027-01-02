@@ -3,20 +3,19 @@
 //! taken as constant. A method that hands a parameter of its own to such a call is a sink for its callers, across
 //! the run. One finding is given for each pattern and priority of a method.
 mod concat;
+mod domain;
 mod text;
 
 use super::super::Context;
 use super::super::idioms::Compiled;
-use super::super::idioms::concat::operands;
 use super::super::idioms::encoding::written_owner;
 use super::super::taint::lines::line;
+use super::run::{Method, Passed, Target};
 use super::sinks::servlet;
 use super::walk::{Domain, State, walk};
 use crate::engine::finding::Finding;
 use crate::engine::source::named_children;
-use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
-use super::run::{Method, Passed, Target};
 use text::Built;
 use tree_sitter::Node;
 
@@ -31,7 +30,13 @@ const READS: &[&str] = &[
     "getHeader",
     "getRequestURI",
 ];
-const RUNS: &[&str] = &["execute", "executeQuery", "executeUpdate", "executeLargeUpdate", "addBatch"];
+const RUNS: &[&str] = &[
+    "execute",
+    "executeQuery",
+    "executeUpdate",
+    "executeLargeUpdate",
+    "addBatch",
+];
 /// The first release whose javac writes `invokedynamic` for string concatenation.
 const INDY: u32 = 9;
 
@@ -138,8 +143,7 @@ impl<'a> Sql<'_, 'a> {
         }
         let values: Vec<Value> = arguments.iter().map(|argument| self.value(*argument, state)).collect();
         self.read |= READS.contains(&name)
-            && written_owner(context, self.own, node)
-                .is_some_and(|owner| servlet(&owner, "http.HttpServletRequest"));
+            && written_owner(context, self.own, node).is_some_and(|owner| servlet(&owner, "http.HttpServletRequest"));
         let pattern = written_owner(context, self.own, node).and_then(|owner| match owner.as_str() {
             "java.sql.Statement" if RUNS.contains(&name) => Some(EXECUTE),
             "java.sql.Connection" if name == "prepareStatement" => Some(PREPARE),
@@ -192,10 +196,15 @@ impl<'a> Sql<'_, 'a> {
                     "{} passes a nonconstant String to an execute or addBatch method on an SQL statement",
                     self.label
                 ),
-                _ => format!("A prepared statement is generated from a nonconstant String in {}", self.label),
+                _ => format!(
+                    "A prepared statement is generated from a nonconstant String in {}",
+                    self.label
+                ),
             };
             let place = super::super::place::function(&self.label);
-            let found = self.context.finding_listed(pattern, at, at_line, message, place, Vec::new());
+            let found = self
+                .context
+                .finding_listed(pattern, at, at_line, message, place, Vec::new());
             found.map(|finding| Finding {
                 priority: Some(priority),
                 ..finding
@@ -222,9 +231,9 @@ impl<'a> Sql<'_, 'a> {
         let arguments: Vec<Node> = node
             .child_by_field_name("arguments")
             .map_or_else(Vec::new, named_children);
-        let builder = node.child_by_field_name("type").is_some_and(|written| {
-            matches!(context.text(written), "StringBuilder" | "StringBuffer")
-        });
+        let builder = node
+            .child_by_field_name("type")
+            .is_some_and(|written| matches!(context.text(written), "StringBuilder" | "StringBuffer"));
         if !builder {
             for argument in arguments {
                 self.value(argument, state);
@@ -237,131 +246,5 @@ impl<'a> Sql<'_, 'a> {
             built.start(&part);
         }
         Value::Builder(built)
-    }
-}
-
-impl<'a> Domain<'a> for Sql<'_, 'a> {
-    type Value = Value;
-
-    fn value(&mut self, node: Node<'a>, state: &mut State<Value>) -> Value {
-        let context = self.context;
-        match node.kind() {
-            "string_literal" => context
-                .resolver
-                .constant_string(node)
-                .map_or(Value::Safe, Value::Text),
-            "identifier" => {
-                if let Some(held) = state.get(context.text(node)) {
-                    return held.clone();
-                }
-                match context.resolver.binding(node, context.text(node)) {
-                    _ if self.text_of_constant(node).is_some() => Value::Safe,
-                    Some(Binding::Field(..)) if self.static_field(node) => Value::Safe,
-                    Some(Binding::Field(..)) => Value::unknown(),
-                    _ => Value::Parameter(context.text(node).to_string()),
-                }
-            }
-            "field_access" => {
-                if let Some(object) = node.child_by_field_name("object") {
-                    self.value(object, state);
-                }
-                match self.static_field(node) || self.text_of_constant(node).is_some() {
-                    true => Value::Safe,
-                    false => Value::unknown(),
-                }
-            }
-            "parenthesized_expression" => node
-                .named_child(0)
-                .map_or(Value::Safe, |inner| self.value(inner, state)),
-            "method_invocation" => self.called(node, state),
-            "object_creation_expression" => self.created(node, state),
-            "binary_expression" if self.plus(node) => {
-                if self.text_of_constant(node).is_some() {
-                    return Value::Safe;
-                }
-                let mut parts = Vec::new();
-                operands(context, node, &mut parts);
-                self.concatenated(None, parts, state)
-            }
-            "assignment_expression" => {
-                let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
-                else {
-                    return Value::Safe;
-                };
-                let appends = node
-                    .child_by_field_name("operator")
-                    .is_some_and(|operator| context.text(operator) == "+=");
-                let value = match appends {
-                    true => {
-                        let held = self.value(left, state);
-                        let mut parts = Vec::new();
-                        operands(context, right, &mut parts);
-                        self.concatenated(Some(held), parts, state)
-                    }
-                    false => self.value(right, state),
-                };
-                if left.kind() == "identifier" {
-                    state.insert(context.text(left).to_string(), value.clone());
-                } else {
-                    self.value(left, state);
-                }
-                value
-            }
-            "ternary_expression" => {
-                if let Some(condition) = node.child_by_field_name("condition") {
-                    self.value(condition, state);
-                }
-                let mut other = state.clone();
-                let left = node
-                    .child_by_field_name("consequence")
-                    .map_or(Value::Safe, |part| self.value(part, state));
-                let right = node
-                    .child_by_field_name("alternative")
-                    .map_or(Value::Safe, |part| self.value(part, &mut other));
-                self.join(&left, &right)
-            }
-            "switch_expression" => {
-                if let Some(after) = walk(self, node, state.clone()) {
-                    *state = after;
-                }
-                Value::unknown()
-            }
-            "cast_expression" => {
-                if let Some(value) = node.child_by_field_name("value") {
-                    self.value(value, state);
-                }
-                Value::unknown()
-            }
-            "array_access" => {
-                for part in named_children(node) {
-                    self.value(part, state);
-                }
-                Value::unknown()
-            }
-            "lambda_expression" | "class_body" => Value::Safe,
-            _ => {
-                for part in named_children(node) {
-                    self.value(part, state);
-                }
-                Value::Safe
-            }
-        }
-    }
-
-    fn join(&self, left: &Value, right: &Value) -> Value {
-        match (left, right) {
-            (Value::Unsafe(one), Value::Unsafe(two)) => Value::Unsafe(one.either(*two)),
-            (Value::Unsafe(built), _) | (_, Value::Unsafe(built)) => Value::Unsafe(*built),
-            (Value::Text(one), Value::Text(two)) if one == two => Value::Text(one.clone()),
-            (Value::Parameter(one), Value::Parameter(two)) if one == two => Value::Parameter(one.clone()),
-            (Value::Safe, Value::Safe) => Value::Safe,
-            (Value::Builder(one), Value::Builder(two)) => Value::Builder(one.either(*two)),
-            _ => Value::unknown(),
-        }
-    }
-
-    fn declare(&mut self, name: Node<'a>, value: Option<Value>, state: &mut State<Value>) {
-        let value = value.unwrap_or_else(Value::unknown);
-        state.insert(self.context.text(name).to_string(), value);
     }
 }

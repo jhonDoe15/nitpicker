@@ -35,10 +35,7 @@ impl Value {
     pub fn handed(&self) -> Option<Taint> {
         match self {
             Value::Tainted(taint) => Some(taint.clone()),
-            Value::Builder(held) => held.clone().map(|taint| Taint {
-                direct: false,
-                ..taint
-            }),
+            Value::Builder(held) => held.clone().map(|taint| Taint { direct: false, ..taint }),
             _ => None,
         }
     }
@@ -63,9 +60,7 @@ pub fn join(left: &Value, right: &Value) -> Value {
             direct: one.direct && two.direct,
             ..two.clone()
         }),
-        (Value::Tainted(taint), Value::Empty) | (Value::Empty, Value::Tainted(taint)) => {
-            Value::Tainted(taint.clone())
-        }
+        (Value::Tainted(taint), Value::Empty) | (Value::Empty, Value::Tainted(taint)) => Value::Tainted(taint.clone()),
         (Value::Tainted(taint), _) | (_, Value::Tainted(taint)) => derived(taint),
         (Value::Writer, Value::Writer) => Value::Writer,
         (Value::Stream, Value::Stream) => Value::Stream,
