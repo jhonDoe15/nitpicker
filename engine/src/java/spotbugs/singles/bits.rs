@@ -6,14 +6,11 @@
 //!   when C is within 12 bits. BIT_SIGNED_CHECK_HIGH_BIT when C is a negative `int` with at most 16 bits set, a
 //!   positive one with more than 16, or the smallest or largest `long`: priority 1 for `>` and `<=`, else 2.
 //!
-//! C and D are the numbers javac writes or that every way to the place gives a local; a field counts only when javac
-//! copies its value.
-use super::super::dumb::numbers::values::{operator, primitive, whole};
-use super::super::dumb::ranges::known::Known;
-use super::super::fields::field_key;
+//! C and D are numbers SpotBugs knows (`value`). An `int` expression compared with a `long` is not judged.
+use super::super::dumb::numbers::values::{operator, primitive};
 use super::super::{Context, place};
+use super::value::value;
 use super::{Method, Single, side};
-use crate::engine::source::walk;
 use crate::java::types::expr::unwrap;
 use tree_sitter::Node;
 
@@ -26,24 +23,6 @@ pub const PATTERNS: &[&str] = &[AND, ZERO, OR, SIGN, HIGH];
 
 const SMALL: std::ops::RangeInclusive<i64> = -0x1000..=0xfff;
 const HALF: u32 = 16;
-
-fn reads_field(context: &Context, node: Node) -> bool {
-    let mut found = false;
-    walk(node, |part| {
-        found |= matches!(part.kind(), "identifier" | "field_access")
-            && field_key(context, part).is_some()
-            && whole(context, part).is_none();
-    });
-    found
-}
-
-fn constant<'a>(context: &Context<'a>, known: &Known<'_, 'a>, node: Node<'a>) -> Option<i64> {
-    whole(context, node).or_else(|| {
-        (!reads_field(context, node))
-            .then(|| known.number(node).map(i64::from))
-            .flatten()
-    })
-}
 
 /// An expression past parentheses and casts javac writes nothing for.
 fn plain<'a>(context: &Context, node: Node<'a>) -> Node<'a> {
@@ -64,7 +43,8 @@ struct Masked {
     long: bool,
 }
 
-fn masked<'a>(context: &Context<'a>, known: &Known<'_, 'a>, node: Node<'a>) -> Option<Masked> {
+fn masked<'a>(method: &Method<'_, 'a>, node: Node<'a>) -> Option<Masked> {
+    let context = method.context;
     let node = plain(context, node);
     let or = match (node.kind(), operator(context, node)) {
         ("binary_expression", "&") | ("assignment_expression", "&=") => false,
@@ -72,7 +52,7 @@ fn masked<'a>(context: &Context<'a>, known: &Known<'_, 'a>, node: Node<'a>) -> O
         _ => return None,
     };
     let (left, right) = (side(node, "left")?, side(node, "right")?);
-    let mask = constant(context, known, right).or_else(|| constant(context, known, left))?;
+    let mask = value(method, right).or_else(|| value(method, left))?;
     Some(Masked {
         or,
         mask,
@@ -107,12 +87,15 @@ pub fn check<'a>(method: &Method<'_, 'a>, node: Node<'a>) -> Option<Single<'a>> 
     }
     let (left, right) = (side(node, "left")?, side(node, "right")?);
     let sign = !matches!(compared, "==" | "!=");
-    let (found, other) = match masked(context, method.known, left) {
+    let (found, other) = match masked(method, left) {
         Some(found) => (found, right),
-        None if !sign => (masked(context, method.known, right)?, left),
+        None if !sign => (masked(method, right)?, left),
         None => return None,
     };
-    let given = constant(context, method.known, other)?;
+    if primitive(context, other) == Some("long") && !found.long {
+        return None;
+    }
+    let given = value(method, other)?;
     let single = |pattern, priority, message, arguments| {
         Some(Single {
             pattern,

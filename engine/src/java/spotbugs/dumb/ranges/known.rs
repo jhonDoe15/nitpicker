@@ -88,9 +88,13 @@ impl<'c, 'a> Known<'c, 'a> {
 
     /// Everything a non-`public`, non-`volatile` field of a class of this file is given.
     /// SpotBugs's `OpcodeStack` skips `FieldSummary` for `public` fields (including interface constants) and
-    /// `FieldSummary.getSummary` skips `volatile` fields.
+    /// `FieldSummary.getSummary` skips `volatile` fields. A class whose `Class` object the run names may be filled by
+    /// reflection.
     fn given(&self, node: Node, wide: bool) -> Option<Vec<Given<'a>>> {
         let key = field_key(self.context, node)?;
+        if self.context.literals.contains(&key.0) {
+            return None;
+        }
         let class = *self.context.classes.get(&key.0)?;
         let body = class
             .child_by_field_name("body")

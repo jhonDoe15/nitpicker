@@ -3,11 +3,12 @@
 //! and 1 for the others, and `pow(x, 0)`, `pow(x, 1)` and `atan2(x, 0)` for an `x` that is no constant. Priority 3,
 //! once per line.
 use super::super::Context;
-use super::super::dumb::numbers::values::folded;
+use super::super::dumb::numbers::values::{fixed_local, folded, local};
 use super::super::place;
 use super::{Method, Single};
 use crate::java::helpers::arguments;
 use crate::java::types::constant::Constant;
+use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -34,7 +35,15 @@ const ZERO: &[&str] = &[
 ];
 const ONE: &[&str] = &["acos", "asin", "atan", "cbrt", "exp", "log", "log10", "sqrt", "toDegrees"];
 
+/// The number javac writes for an argument; of `c ? x : y` SpotBugs sees the last one.
 fn number(context: &Context, node: Node) -> Option<f64> {
+    let node = unwrap(node);
+    if node.kind() == "ternary_expression" {
+        return number(context, node.child_by_field_name("alternative")?);
+    }
+    if local(context, node) && fixed_local(context, node).is_none() {
+        return None;
+    }
     match folded(context, node)? {
         Constant::Int(value) => Some(f64::from(value)),
         Constant::Long(value) => Some(value as f64),

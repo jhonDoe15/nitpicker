@@ -8,6 +8,7 @@ mod looped;
 mod maths;
 mod patterns;
 mod reads;
+mod value;
 
 use super::Context;
 use super::dumb::ranges::known::Known;

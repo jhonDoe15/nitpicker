@@ -64,11 +64,31 @@ fn interns(context: &Context, node: Node) -> bool {
             .is_some_and(|call| call.declaring == "java.lang.String")
 }
 
+/// Whether a field is only given what `String.intern()` returns.
+fn interned<'a>(method: &Method<'_, 'a>, node: Node<'a>) -> bool {
+    field_key(method.context, node).is_some()
+        && method.known.stored(node).is_some_and(|values| {
+            !values.is_empty() && values.into_iter().all(|value| interns(method.context, unwrap(value)))
+        })
+}
+
+/// A box is named as the type of the local or field that holds it, when that is a box too.
 fn lock<'a>(method: &Method<'_, 'a>, node: Node<'a>, depth: usize) -> Option<Lock> {
+    let found = held(method, node, depth)?;
+    match (found, boxed(method.context, unwrap(node))) {
+        (Lock::Box(_, new), Some(name)) => Some(Lock::Box(name, new)),
+        (found, _) => Some(found),
+    }
+}
+
+fn held<'a>(method: &Method<'_, 'a>, node: Node<'a>, depth: usize) -> Option<Lock> {
     let context = method.context;
     let node = unwrap(node);
     if depth > DEPTH {
         return None;
+    }
+    if interned(method, node) {
+        return Some(Lock::Interned);
     }
     if method.known.text(node).is_some() {
         return Some(Lock::Literal);

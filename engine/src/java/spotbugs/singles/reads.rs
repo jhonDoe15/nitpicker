@@ -1,8 +1,8 @@
 //! Four small detectors about one call or creation, measured on test code:
-//! - RV_DONT_JUST_NULL_CHECK_READLINE (BadUseOfReturnValue), priority 2: a `readLine()` that returns `String`, not an
-//!   interface's, compared with `null` at once. Once per method.
-//! - RU_INVOKE_RUN (FindRunInvocations): `run()` on a `java.lang.Thread`, priority 2, or on a subclass, priority 1; a
-//!   call on `super` in `run` itself does not count. Once per method.
+//! - RV_DONT_JUST_NULL_CHECK_READLINE (BadUseOfReturnValue), priority 2: a `readLine()` that returns `String` of a
+//!   class of the JDK, not `LineNumberReader` nor an interface, compared with `null` at once. Once per method.
+//! - RU_INVOKE_RUN (FindRunInvocations): `run()` on a `java.lang.Thread`, priority 2, or on a subclass, also `this`, priority 1; a
+//!   call on `super` does not count. Once per method.
 //! - ICAST_INT_2_LONG_AS_INSTANT (IntCast2LongAsInstant): an `int` widened to the `long` of `new java.util.Date(long)` or
 //!   `new java.sql.Date(long)`. Priority 1 for a product with the constant 1000, else 2. Once per line.
 //! - ISC_INSTANTIATE_STATIC_CLASS (InstantiateStaticClass), priority 3: see `statics`.
@@ -21,6 +21,7 @@ use tree_sitter::Node;
 pub const READ: &str = "RV_DONT_JUST_NULL_CHECK_READLINE";
 pub const RUN: &str = "RU_INVOKE_RUN";
 pub const INSTANT: &str = "ICAST_INT_2_LONG_AS_INSTANT";
+const COUNTING: &str = "java.io.LineNumberReader";
 const THREAD: &str = "java.lang.Thread";
 const DATES: &[&str] = &["java.util.Date", "java.sql.Date"];
 const SECOND: i64 = 1000;
@@ -41,7 +42,9 @@ pub fn read<'a>(method: &Method<'_, 'a>, node: Node<'a>) -> Option<Single<'a>> {
         .index
         .get(&owner.receiver.erased().name())
         .is_some_and(|class| class.is_interface);
-    (!interface).then(|| Single {
+    let class = owner.receiver.erased().name();
+    let judged = (class.starts_with("java.") || class.starts_with("javax.")) && class != COUNTING;
+    (judged && !interface).then(|| Single {
         pattern: READ,
         line: method.after(node),
         node,
@@ -61,20 +64,19 @@ pub fn run<'a>(method: &Method<'_, 'a>, node: Node<'a>) -> Option<Single<'a>> {
         && arguments(node).is_empty();
     let call = named.then(|| context.resolver.resolve_call(node)).flatten()?;
     let object = node.child_by_field_name("object").map(unwrap);
-    if object.is_some_and(|object| object.kind() == "super") && method.name() == Some("run") {
+    if crate::engine::source::children(node).iter().any(|part| part.kind() == "super") {
         return None;
     }
-    let owner = match object {
-        Some(object) if object.kind() == "super" => call.declaring.clone(),
-        Some(_) => call.receiver.erased().name(),
-        None => call.declaring.clone(),
-    };
-    let priority = if owner == THREAD {
-        2
-    } else if context.resolver.index.is_subtype(&owner, THREAD) {
-        1
-    } else {
-        return None;
+    let owner = object.map_or_else(|| call.declaring.clone(), |_| call.receiver.erased().name());
+    let own = object.is_none_or(|object| {
+        object.kind() == "object_creation_expression"
+            && named_children(object).iter().any(|part| part.kind() == "class_body")
+    });
+    let priority = match owner == THREAD {
+        true if !own => 2,
+        true => 1,
+        false if context.resolver.index.is_subtype(&owner, THREAD) => 1,
+        false => return None,
     };
     Some(Single {
         pattern: RUN,

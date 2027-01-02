@@ -5,11 +5,13 @@
 //! - the loop runs for ever and its body is one `if` on such a test, or on an `&&` that starts with one, or starts with
 //!   `if (test) continue;`.
 //!
-//! Once per field and line. The SARIF place is the field.
+//! Not when the code after the loop only jumps back to the start of a loop around it, as javac then writes one jump for
+//! both. Once per field and line: the line of the `while` or the `if`. The SARIF place is the field.
 use super::super::super::dumb::numbers::values::{operator, whole};
 use super::super::super::fields::field_key;
 use super::super::super::{Context, names, place};
 use super::super::{Method, Single, side};
+use super::jumps::ends_loop;
 use super::statements;
 use crate::engine::source::named_children;
 use crate::java::types::completion::literal_truth;
@@ -56,14 +58,17 @@ fn empty(body: Node) -> bool {
     }
 }
 
-fn spun<'a>(context: &Context, looped: Node<'a>) -> Option<Node<'a>> {
+/// The field, and the statement whose line the finding is on.
+fn spun<'a>(context: &Context, looped: Node<'a>) -> Option<(Node<'a>, Node<'a>)> {
     let body = looped.child_by_field_name("body")?;
     let test = side(looped, "condition").filter(|test| literal_truth(*test) != Some(true));
     if looped.child_by_field_name("update").is_some() || !super::jumps::is_loop(looped) {
         return None;
     }
     if let Some(test) = test {
-        return empty(body).then(|| first(context, test, "||")).flatten();
+        let found = empty(body).then(|| first(context, test, "||")).flatten()?;
+        let at = if looped.kind() == "while_statement" { looped } else { found };
+        return Some((found, at)).filter(|_| looped.kind() == "do_statement" || !ends_loop(context, looped));
     }
     let parts = statements(body);
     let check = *parts.first().filter(|part| part.kind() == "if_statement")?;
@@ -72,11 +77,13 @@ fn spun<'a>(context: &Context, looped: Node<'a>) -> Option<Node<'a>> {
         .child_by_field_name("consequence")
         .is_some_and(|branch| matches!(statements(branch)[..], [only] if only.kind() == "continue_statement"));
     if goes_on {
-        return first(context, condition, "||");
+        let out = parts.get(1).is_some_and(|part| part.kind() == "break_statement") && ends_loop(context, looped);
+        return first(context, condition, "||").filter(|_| !out).map(|found| (found, check));
     }
     (parts.len() == 1 && check.child_by_field_name("alternative").is_none())
         .then(|| first(context, condition, "&&"))
         .flatten()
+        .map(|found| (found, check))
 }
 
 pub fn check<'a>(method: &Method<'_, 'a>, node: Node<'a>) -> Option<Single<'a>> {
@@ -84,13 +91,13 @@ pub fn check<'a>(method: &Method<'_, 'a>, node: Node<'a>) -> Option<Single<'a>> 
     if !matches!(node.kind(), "while_statement" | "do_statement" | "for_statement") {
         return None;
     }
-    let found = spun(context, node)?;
+    let (found, at) = spun(context, node)?;
     let (class, name) = field_key(context, found)?;
     let binary = names::binary(context, &class);
     let shown = format!("{}.{name}", binary.rsplit('.').next().unwrap_or(&binary));
     Some(Single {
         pattern: PATTERN,
-        line: context.line(named_children(found).last().copied().unwrap_or(found)),
+        line: context.line(if at == found { named_children(found).last().copied().unwrap_or(found) } else { at }),
         node,
         priority: 2,
         message: format!("Spinning on {shown} in {label}"),

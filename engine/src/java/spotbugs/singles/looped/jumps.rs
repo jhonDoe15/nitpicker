@@ -2,6 +2,8 @@
 //! lambdas declared inside.
 use super::super::Context;
 use crate::engine::source::{children, named_children, parent};
+use crate::java::types::completion::literal_truth;
+use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 const LOOPS: &[&str] = &["while_statement", "do_statement", "for_statement", "enhanced_for_statement"];
@@ -65,4 +67,63 @@ pub fn leaves(context: &Context, statement: Node, around: Node, caught: bool) ->
         !found
     });
     found
+}
+
+/// Whether a `continue` in the statement goes on with the loop `around` it.
+pub fn goes_on(context: &Context, statement: Node, around: Node) -> bool {
+    let mut found = false;
+    inside(statement, &mut |node| {
+        if node.kind() == "continue_statement" && !goes_past(context, node, around) {
+            let mut at = parent(node);
+            while let Some(up) = at.filter(|up| *up != around && !is_loop(*up)) {
+                at = parent(up);
+            }
+            let labelled = named_children(node).iter().any(|part| part.kind() == "identifier");
+            found |= labelled || at == Some(around);
+        }
+        !found
+    });
+    found
+}
+
+/// Whether the code after the statement is a jump back to the start of a loop around it: javac then lets the jumps out
+/// of the statement go there at once.
+pub fn ends_loop(context: &Context, statement: Node) -> bool {
+    let mut below = statement;
+    while let Some(at) = parent(below) {
+        let rest = || {
+            let mut after = named_children(at)
+                .into_iter()
+                .filter(|part| part.start_byte() >= below.end_byte() && !part.kind().ends_with("comment"));
+            after.all(|part| part.kind() == "continue_statement" && part.named_child_count() == 0)
+        };
+        let on = match at.kind() {
+            "block" => rest(),
+            "if_statement" | "labeled_statement" => true,
+            "while_statement" => return !alone(statement, at),
+            "for_statement" => return at.child_by_field_name("update").is_none() && !alone(statement, at),
+            "enhanced_for_statement" => {
+                let value = at.child_by_field_name("value");
+                return value.is_some_and(|value| !matches!(context.resolver.type_of(value), Some(Type::Array(_))));
+            }
+            _ => false,
+        };
+        if !on {
+            return false;
+        }
+        below = at;
+    }
+    false
+}
+
+/// Whether the statement is all that a loop without a test does.
+fn alone(statement: Node, around: Node) -> bool {
+    let tested = around
+        .child_by_field_name("condition")
+        .is_some_and(|test| literal_truth(test) != Some(true));
+    let mut at = parent(statement);
+    while let Some(up) = at.filter(|up| up.kind() == "block" && super::statements(*up).len() == 1) {
+        at = parent(up);
+    }
+    !tested && at == Some(around)
 }

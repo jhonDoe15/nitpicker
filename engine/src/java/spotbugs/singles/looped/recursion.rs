@@ -2,7 +2,7 @@
 //! - IL_INFINITE_RECURSIVE_LOOP, priority 1: a method, not private, that calls itself on `this` (or a static one) where
 //!   nothing can end it. Either every way through the method that does not throw reaches the call, or the call hands on
 //!   the parameters as they came and the code before it calls nothing and stores into no field or array, so the same
-//!   tests come out the same way again. Once per line.
+//!   tests come out the same way again; not when a `long` or `double` parameter has another after it. Once per line.
 //! - IL_CONTAINER_ADDED_TO_ITSELF, priority 2: `c.add(c)` on a local, for a `boolean add(Object)`. Once per line.
 use super::super::super::dumb::numbers::source::{Source, source};
 use super::super::super::dumb::numbers::values::local_value;
@@ -159,7 +159,22 @@ fn repeats<'a>(method: &Method<'_, 'a>, call: Node<'a>) -> bool {
                 && side(*node, "value")
                     .is_none_or(|value| !matches!(context.resolver.type_of(value), Some(Type::Array(_))))
     });
-    same && !changed && !acts
+    same && !changed && !acts && !shifted(context, method.member)
+}
+
+/// Whether a parameter that takes two places in the frame comes before another one.
+fn shifted(context: &Context, member: Node) -> bool {
+    let listed: Vec<Node> = member
+        .child_by_field_name("parameters")
+        .map_or_default(named_children)
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+        .collect();
+    listed.iter().rev().skip(1).any(|part| {
+        part.child_by_field_name("type")
+            .is_some_and(|kind| matches!(context.text(kind), "long" | "double"))
+            && part.child_by_field_name("dimensions").is_none()
+    })
 }
 
 fn kept(context: &Context, target: Node) -> bool {
