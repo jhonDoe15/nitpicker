@@ -188,8 +188,7 @@ impl std::fmt::Debug for Seq {
     }
 }
 
-/// What a parsed query shares by reference count. Cloning a query copies it, so each worker thread evaluates a copy
-/// of its own and no two threads count references on the same memory.
+/// What a parsed query shares by reference count. Cloning a query copies it.
 pub struct Own<T: ?Sized>(pub std::sync::Arc<T>);
 
 impl Clone for Own<str> {

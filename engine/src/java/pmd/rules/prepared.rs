@@ -1,7 +1,6 @@
 //! The rules of a request ready to run, kept per distinct rule definition across requests: each module writes its
-//! own `include` and `exclude` path patterns, so scopes are built per request while compiled queries and thread
-//! copies are reused across every module of a build.
-mod copies;
+//! own `include` and `exclude` path patterns, so scopes are built per request while compiled queries are reused
+//! across every module of a build and read by all threads.
 mod key;
 
 use super::compiled::Compiled;
@@ -10,34 +9,27 @@ use super::{Written, refuse, shared_concept};
 use crate::java::pmd::coded;
 use crate::java::pmd::xpath::parse::Parser;
 use crate::java::pmd::xpath::vouched::{self, Facts};
-pub use copies::Copies;
 use key::{RuleKey, hash_rule, same_rule};
 use rustc_hash::{FxHashMap, FxHashSet};
-#[cfg(test)]
-use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 /// Cap on cached distinct rules per process, well above every shipped and project ruleset combined.
 const MAX_KEPT_RULES: usize = 2048;
 
 pub(super) struct CachedRule {
-    pub(super) compiled: Compiled,
+    compiled: Compiled,
     reason: Option<String>,
     outside: Option<String>,
     facts: Facts,
-    #[cfg(test)]
-    pub(super) copies_made: AtomicUsize,
 }
 
 pub(super) struct Entry {
-    pub(super) slot: Option<usize>,
     vouch: bool,
     pub(super) rule: Arc<CachedRule>,
 }
 
 /// Per rule, in the order of the list: the cached compiled rule, the files it runs on and why it is held back.
 pub struct Prepared {
-    pub(super) epoch: u64,
     pub(super) entries: Vec<Entry>,
     pub scopes: Scopes,
     /// Why a vouched rule is handed back whatever the file is, found when the list is read.
@@ -47,7 +39,6 @@ pub struct Prepared {
 impl Prepared {
     pub fn none() -> Prepared {
         Prepared {
-            epoch: 0,
             entries: Vec::new(),
             scopes: Scopes::default(),
             held: Vec::new(),
@@ -71,26 +62,25 @@ impl Prepared {
         used
     }
 
-    pub fn with_copies<R>(&self, covering: &[bool], work: impl FnOnce(&Copies<'_>) -> R) -> R {
-        copies::with_copies(self, covering, work)
+    pub fn rule(&self, at: usize) -> &Compiled {
+        &self.entries[at].rule.compiled
     }
 }
 
 #[derive(Default)]
 struct Store {
-    epoch: u64,
     count: usize,
-    by_hash: FxHashMap<u64, Vec<(RuleKey, usize, Arc<CachedRule>)>>,
+    by_hash: FxHashMap<u64, Vec<(RuleKey, Arc<CachedRule>)>>,
     #[cfg(test)]
     prepared_rules: usize,
 }
 
 impl Store {
-    fn lookup(&self, hash: u64, rule: &Written) -> Option<(usize, Arc<CachedRule>)> {
+    fn lookup(&self, hash: u64, rule: &Written) -> Option<Arc<CachedRule>> {
         self.by_hash
             .get(&hash)?
             .iter()
-            .find_map(|(key, slot, cached)| key.matches(rule).then(|| (*slot, cached.clone())))
+            .find_map(|(key, cached)| key.matches(rule).then(|| cached.clone()))
     }
 
     fn distinct_counts(&self, selected: &[&Written], hashes: &[u64]) -> (usize, usize) {
@@ -98,8 +88,8 @@ impl Store {
         let mut missing: FxHashMap<u64, Vec<&Written>> = FxHashMap::default();
         let mut missing_count = 0;
         for (rule, &hash) in selected.iter().zip(hashes) {
-            if let Some((slot, _)) = self.lookup(hash, rule) {
-                hits.insert(slot);
+            if let Some(cached) = self.lookup(hash, rule) {
+                hits.insert(Arc::as_ptr(&cached));
             } else {
                 let bucket = missing.entry(hash).or_default();
                 if !bucket.iter().any(|seen| same_rule(seen, rule)) {
@@ -117,14 +107,13 @@ impl Store {
         if self.count > 0 && self.count + distinct_missing > limit && distinct_hits < limit {
             self.by_hash.clear();
             self.count = 0;
-            self.epoch += 1;
         }
         let mut entries = Vec::with_capacity(selected.len());
         let mut scopes = Scopes::default();
         let mut held = Vec::with_capacity(selected.len());
         for (rule, hash) in selected.iter().zip(hashes) {
-            let (slot, cached) = match self.lookup(hash, rule) {
-                Some((slot, cached)) => (Some(slot), cached),
+            let cached = match self.lookup(hash, rule) {
+                Some(cached) => cached,
                 None => {
                     let compiled = compile_one(rule)?;
                     #[cfg(test)]
@@ -133,16 +122,13 @@ impl Store {
                     }
                     let cached = Arc::new(compiled);
                     if self.count < limit {
-                        let slot = self.count;
                         self.count += 1;
                         self.by_hash
                             .entry(hash)
                             .or_default()
-                            .push((RuleKey::of(rule), slot, cached.clone()));
-                        (Some(slot), cached)
-                    } else {
-                        (None, cached)
+                            .push((RuleKey::of(rule), cached.clone()));
                     }
+                    cached
                 }
             };
             let scope_error = match scopes.add(rule) {
@@ -164,17 +150,11 @@ impl Store {
                 None
             });
             entries.push(Entry {
-                slot,
                 vouch: rule.vouch,
                 rule: cached,
             });
         }
-        Ok(Prepared {
-            epoch: self.epoch,
-            entries,
-            scopes,
-            held,
-        })
+        Ok(Prepared { entries, scopes, held })
     }
 }
 
@@ -221,8 +201,6 @@ fn compile_one(rule: &Written) -> Result<CachedRule, String> {
         reason: reading.reason,
         outside,
         facts: reading.facts,
-        #[cfg(test)]
-        copies_made: AtomicUsize::new(0),
     })
 }
 

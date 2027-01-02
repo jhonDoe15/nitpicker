@@ -1,12 +1,10 @@
 use super::super::XPathRules;
-use super::copies::{WorkerCopies, clear_idle, idle_len, return_idle};
 use super::{Prepared, STORE, Store};
 use crate::engine::request::Request;
 use crate::engine::stop;
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 
-/// Serializes tests that assert on process-wide `STORE` / `IDLE` counters.
+/// Serializes tests that assert on process-wide `STORE` counters.
 static CACHE_TEST: Mutex<()> = Mutex::new(());
 
 fn request(name: &str, text: &str, only: Option<&str>) -> Request {
@@ -32,10 +30,6 @@ fn rules(name: &str, items: &[String], only: Option<&str>) -> XPathRules {
 
 fn prepared_count() -> usize {
     STORE.lock().unwrap_or_else(PoisonError::into_inner).prepared_rules
-}
-
-fn all_covered(prepared: &Prepared) -> Vec<bool> {
-    vec![true; prepared.entries.len()]
 }
 
 #[test]
@@ -144,78 +138,6 @@ fn modules_with_different_scopes_and_overlapping_lists_prepare_each_distinct_rul
 }
 
 #[test]
-fn worker_threads_of_later_modules_reuse_rule_copies_across_scopes_and_rule_subsets() {
-    let _guard = CACHE_TEST.lock().unwrap_or_else(PoisonError::into_inner);
-    clear_idle();
-    let mod1 = rules(
-        "copy1.json",
-        &[
-            rule_json("ReuseCopyA", "//ClassBody", &[r"/repo/m1/test/.*"], ""),
-            rule_json("ReuseCopyB", "//Block", &[r"/repo/m1/main/.*"], ""),
-        ],
-        None,
-    );
-    let mod2 = rules(
-        "copy2.json",
-        &[
-            rule_json("ReuseCopyA", "//ClassBody", &[r"/repo/m2/test/.*"], ""),
-            rule_json("ReuseCopyB", "//Block", &[r"/repo/m2/main/.*"], ""),
-            rule_json("ReuseCopyC", "//IfStatement", &[r"/repo/m2/test/.*"], ""),
-        ],
-        None,
-    );
-    let mod3 = rules(
-        "copy3.json",
-        &[rule_json("ReuseCopyA", "//ClassBody", &[r"/repo/m3/test/.*"], "")],
-        None,
-    );
-    let visit = |rules: &XPathRules| {
-        std::thread::scope(|scope| {
-            scope
-                .spawn(|| {
-                    let covering = all_covered(&rules.prepared);
-                    rules
-                        .prepared
-                        .with_copies(&covering, |copies| copies.at(0).name.clone())
-                })
-                .join()
-                .expect("worker")
-        })
-    };
-    assert_eq!(visit(&mod1), "ReuseCopyA");
-    assert_eq!(visit(&mod2), "ReuseCopyA");
-    assert_eq!(visit(&mod3), "ReuseCopyA");
-    assert_eq!(mod1.prepared.entries[0].rule.copies_made.load(Ordering::Relaxed), 1);
-    assert_eq!(mod1.prepared.entries[1].rule.copies_made.load(Ordering::Relaxed), 1);
-    assert_eq!(mod2.prepared.entries[2].rule.copies_made.load(Ordering::Relaxed), 1);
-}
-
-#[test]
-fn two_threads_at_work_never_share_a_copy() {
-    let _guard = CACHE_TEST.lock().unwrap_or_else(PoisonError::into_inner);
-    let rules = rules(
-        "shared.json",
-        &[rule_json("PreparedApart", "//ClassBody", &[], "")],
-        None,
-    );
-    let covering = all_covered(&rules.prepared);
-    rules.prepared.with_copies(&covering, |here| {
-        let here_ptr = here.at(0) as *const _ as usize;
-        let there_ptr = std::thread::scope(|scope| {
-            scope
-                .spawn(|| {
-                    rules
-                        .prepared
-                        .with_copies(&covering, |there| there.at(0) as *const _ as usize)
-                })
-                .join()
-                .expect("copy")
-        });
-        assert_ne!(here_ptr, there_ptr);
-    });
-}
-
-#[test]
 fn another_selection_or_rule_field_gets_rules_of_its_own() {
     let _guard = CACHE_TEST.lock().unwrap_or_else(PoisonError::into_inner);
     let base = vec![
@@ -223,12 +145,10 @@ fn another_selection_or_rule_field_gets_rules_of_its_own() {
         rule_json("SelectB", "//Block", &[], r#""message":"msg-b""#),
     ];
     let names = |rules: &XPathRules| {
-        let covering = all_covered(&rules.prepared);
-        rules.prepared.with_copies(&covering, |copies| {
-            (0..covering.len())
-                .map(|at| (copies.at(at).name.clone(), copies.at(at).message.clone()))
-                .collect::<Vec<_>>()
-        })
+        let rule = |at| rules.prepared.rule(at);
+        (0..rules.prepared.entries.len())
+            .map(|at| (rule(at).name.clone(), rule(at).message.clone()))
+            .collect::<Vec<_>>()
     };
     assert_eq!(
         names(&rules("sel-all.json", &base, None)),
@@ -270,24 +190,6 @@ fn a_request_without_a_list_never_interferes_with_a_list() {
     assert!(none.prepared.entries.is_empty());
     let loaded = XPathRules::from_env(&req).expect("rules");
     assert_eq!(loaded.prepared.entries.len(), 2);
-}
-
-#[test]
-fn idle_copies_never_outnumber_the_cores() {
-    let _guard = CACHE_TEST.lock().unwrap_or_else(PoisonError::into_inner);
-    clear_idle();
-    let loaded = rules("idle.json", &[rule_json("PreparedIdle", "//ClassBody", &[], "")], None);
-    let covering = all_covered(&loaded.prepared);
-    let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
-    return_idle(WorkerCopies::empty());
-    assert_eq!(idle_len(), 0, "an empty worker table never takes an idle slot");
-    for _ in 0..cores + 3 {
-        let mut worker = WorkerCopies::empty();
-        let mut overflow = Vec::new();
-        worker.prepare(&loaded.prepared, &covering, &mut overflow);
-        return_idle(worker);
-    }
-    assert_eq!(idle_len(), cores);
 }
 
 #[test]
@@ -353,7 +255,7 @@ fn duplicate_rules_in_one_list_keep_their_own_scopes() {
 }
 
 #[test]
-fn store_overflow_bumps_epoch_and_keeps_older_prepared_sets_working() {
+fn store_overflow_clears_the_store_and_keeps_older_prepared_sets_working() {
     let parse = |items: &[String]| -> Vec<super::super::Written> {
         serde_json::from_str(&format!("[{}]", items.join(","))).expect("written")
     };
@@ -364,7 +266,6 @@ fn store_overflow_bumps_epoch_and_keeps_older_prepared_sets_working() {
     ]);
     let refs1: Vec<_> = list1.iter().collect();
     let p1 = store.prepare(&refs1, 2).expect("p1");
-    assert_eq!(p1.epoch, 0);
 
     let list2 = parse(&[
         rule_json("CapC", "//IfStatement", &[], ""),
@@ -372,7 +273,6 @@ fn store_overflow_bumps_epoch_and_keeps_older_prepared_sets_working() {
     ]);
     let refs2: Vec<_> = list2.iter().collect();
     let p2 = store.prepare(&refs2, 2).expect("p2");
-    assert_eq!(p2.epoch, 1);
 
     let list3 = parse(&[
         rule_json("CapA", "//ClassBody", &[], ""),
@@ -381,15 +281,12 @@ fn store_overflow_bumps_epoch_and_keeps_older_prepared_sets_working() {
     ]);
     let refs3: Vec<_> = list3.iter().collect();
     let p3 = store.prepare(&refs3, 2).expect("p3");
-    assert_eq!(p3.epoch, 2);
-    assert_eq!(p3.entries[2].slot, None);
     let compiled_before = store.prepared_rules;
-    let p3_again = store.prepare(&refs3, 2).expect("p3 again");
-    assert_eq!(p3_again.epoch, 2, "repeating a list above limit must not thrash");
+    store.prepare(&refs3, 2).expect("p3 again");
     assert_eq!(
         store.prepared_rules - compiled_before,
         1,
-        "only the unslotted rule beyond limit is recompiled"
+        "only the rule beyond the limit is recompiled, so repeating a list does not thrash"
     );
 
     let mut dup_store = Store::default();
@@ -399,21 +296,15 @@ fn store_overflow_bumps_epoch_and_keeps_older_prepared_sets_working() {
         rule_json("CapB", "//Block", &[], ""),
     ]);
     let dup_refs: Vec<_> = with_dups.iter().collect();
-    let p_dup = dup_store.prepare(&dup_refs, 2).expect("dups");
-    assert_eq!(p_dup.epoch, 0, "duplicate rules within limit never trigger overflow");
+    dup_store.prepare(&dup_refs, 2).expect("dups");
     assert_eq!(dup_store.prepared_rules, 2);
 
-    let mut worker = WorkerCopies::empty();
-    let check = |worker: &mut WorkerCopies, prepared: &Prepared, expected: &[&str]| {
-        let covering = all_covered(prepared);
-        let mut overflow = Vec::new();
-        worker.prepare(prepared, &covering, &mut overflow);
-        let copies = super::copies::Copies::view(prepared, worker, &overflow);
-        let got: Vec<&str> = (0..covering.len()).map(|at| copies.at(at).name.as_str()).collect();
-        assert_eq!(got, expected);
+    let names = |prepared: &Prepared| -> Vec<String> {
+        (0..prepared.entries.len())
+            .map(|at| prepared.rule(at).name.clone())
+            .collect()
     };
-    check(&mut worker, &p1, &["CapA", "CapB"]);
-    check(&mut worker, &p2, &["CapC", "CapD"]);
-    check(&mut worker, &p1, &["CapA", "CapB"]);
-    check(&mut worker, &p3, &["CapA", "CapB", "CapE"]);
+    assert_eq!(names(&p1), ["CapA", "CapB"]);
+    assert_eq!(names(&p2), ["CapC", "CapD"]);
+    assert_eq!(names(&p3), ["CapA", "CapB", "CapE"]);
 }

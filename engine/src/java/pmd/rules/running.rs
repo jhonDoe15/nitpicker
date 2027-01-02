@@ -57,28 +57,26 @@ pub fn run(rules: &XPathRules, machine: &Machine, out: &mut Vec<Finding>) -> Vec
         usages: OnceCell::new(),
         flow: OnceCell::new(),
     };
-    rules.prepared.with_copies(&covering, |copies| {
-        let mut all = Vec::with_capacity(covering.len());
-        let mut last = None;
-        for (at, is_covered) in covering.iter().copied().enumerate() {
-            let rule = is_covered.then(|| copies.at(at));
-            if rule.is_some_and(|rule| rule.last) {
-                last = last.or(Some(at));
-            }
-            all.push(match rule {
-                Some(rule) if !rule.last => run.rule(at, rule, out),
-                _ => Ran::default(),
-            });
+    let mut all = Vec::with_capacity(covering.len());
+    let mut last = None;
+    for (at, is_covered) in covering.iter().copied().enumerate() {
+        let rule = is_covered.then(|| rules.prepared.rule(at));
+        if rule.is_some_and(|rule| rule.last) {
+            last = last.or(Some(at));
         }
-        if let Some(at) = last {
-            let rule = copies.at(at);
-            all[at] = timed(|| Ran {
-                findings: suppressions::report(&run.ctx(rule), &run.quiet, &rule.name, out),
-                ..Ran::default()
-            });
-        }
-        all
-    })
+        all.push(match rule {
+            Some(rule) if !rule.last => run.rule(at, rule, out),
+            _ => Ran::default(),
+        });
+    }
+    if let Some(at) = last {
+        let rule = rules.prepared.rule(at);
+        all[at] = timed(|| Ran {
+            findings: suppressions::report(&run.ctx(rule), &run.quiet, &rule.name, out),
+            ..Ran::default()
+        });
+    }
+    all
 }
 
 /// One run of a rule on a file, with its time.

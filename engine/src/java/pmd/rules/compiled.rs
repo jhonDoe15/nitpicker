@@ -35,24 +35,6 @@ impl Compiled {
             properties: bound(rule),
         }
     }
-
-    /// The same rule with nothing shared with this one.
-    pub fn copy(&self) -> Compiled {
-        let own = |(slot, value): &(u32, Bound)| match value {
-            Bound::Now(value) => (*slot, Bound::Now(value.unshared())),
-            Bound::Later(_) => unreachable!("a property is bound when the rule is compiled"),
-        };
-        Compiled {
-            name: self.name.clone(),
-            message: self.message.clone(),
-            port: self.port,
-            last: self.last,
-            values: self.values.clone(),
-            query: self.query.clone(),
-            suppress: self.suppress.clone(),
-            properties: self.properties.iter().map(own).collect(),
-        }
-    }
 }
 
 /// The properties of a rule as the variables its query reads.
@@ -78,34 +60,4 @@ fn bound(rule: &Written) -> Env {
             (slot as u32, Bound::Now(Seq::One(value)))
         })
         .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Compiled, Written};
-    use crate::java::pmd::xpath::parse::{Expr, Parser};
-    use crate::java::pmd::xpath::value::{Bound, Item, Seq};
-    use std::sync::Arc;
-
-    fn texts(rule: &Compiled) -> (&Arc<str>, &Arc<str>) {
-        let Ok(Expr::Text(literal)) = &rule.query else {
-            panic!("a literal")
-        };
-        let Bound::Now(Seq::One(Item::Text(property))) = &rule.properties[0].1 else {
-            panic!("a text")
-        };
-        (&literal.0, property)
-    }
-
-    #[test]
-    fn a_copy_shares_no_text_with_its_source() {
-        let written = serde_json::json!({"name": "R", "properties": {"p": {"value": "v"}}});
-        let written: Written = serde_json::from_value(written).expect("rule");
-        let query = Parser::parse("'x'", Vec::new()).map(|(query, _)| query);
-        let rule = Compiled::new(&written, query, None);
-        let copy = rule.copy();
-        assert_eq!(texts(&rule), texts(&copy));
-        assert!(!Arc::ptr_eq(texts(&rule).0, texts(&copy).0));
-        assert!(!Arc::ptr_eq(texts(&rule).1, texts(&copy).1));
-    }
 }

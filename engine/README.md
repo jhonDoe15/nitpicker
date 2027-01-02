@@ -106,7 +106,7 @@ custom Java rules (`--custom-rules-root` is an argument of the call, not a setti
 project keeps them, so one process can answer several Java requests, each with its own values. `settings` refuses
 to answer for them, and a test fails on any source that reads one from it. Caches kept across files on a thread are
 keyed by the request (`JavaProject::run`, the id of the custom rules), while compiled XPath rules are cached per
-distinct rule definition and pooled per worker thread (`src/java/pmd/rules/prepared/copies.rs`). The rest stays
+distinct rule definition and read by all threads (`src/java/pmd/rules/prepared.rs`). The rest stays
 build-wide.
 `--debug errorprone-profile` and `--audit-calls` keep process-wide counters: they are single-request debug modes.
 
@@ -1017,10 +1017,9 @@ x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating,
   file goes through `nulls::Elsewhere::within`, which keeps the files a thread parsed last.
 - XPath rules are prepared once per distinct rule definition (`name`, query, port, message, suppress, properties and
   `vouch`), leaving each module's `include` and `exclude` path patterns in per-request `Scopes`
-  (`src/java/pmd/rules/prepared.rs`, capped at 2,048 rules). Threads do not share the parsed queries, since they would
-  all count references on the same memory: each thread keeps an unshared copy table indexed by rule slot, copying a
-  rule the first time it covers a file, and returns the table to a pool of at most one idle table per core when the
-  thread ends (`src/java/pmd/rules/prepared/copies.rs`).
+  (`src/java/pmd/rules/prepared.rs`, capped at 2,048 rules). All threads read one parsed query. A copy per thread
+  saved no CPU time on Spring Boot on 4 cores and held about 60 MB more; on many cores, threads counting references
+  to a query's literal lists and inline functions could slow one another, which has not been measured.
 - What depends on the selected checks and not on the file is worked out once and kept for the process, such as the table
   of the Error Prone checks that read each kind of node (`src/java/errorprone/plan.rs`). The scans of a text that need
   to know which bytes are code share one answer (`src/java/grammar/code.rs`).
