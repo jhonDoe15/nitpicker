@@ -217,7 +217,9 @@ public class Rules {
 
   it('is dropped when a source changed after it was read', () => {
     const { root, inputs, request } = reviewed({ [`${JAVA_ROOT}/shop/Rules.java`]: RULES });
-    const folder = startedFolder(() => startReuseAhead(request));
+    const folder = startedFolder(() => {
+      startReuseAhead(request);
+    });
     finished(folder);
     writeFileSync(path.join(root, JAVA_ROOT, 'shop/Rules.java'), RULES.replace('sum', 'total'));
 

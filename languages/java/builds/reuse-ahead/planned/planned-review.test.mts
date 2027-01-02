@@ -98,6 +98,7 @@ function writePlan(planFile: string, roots: Readonly<Record<string, unknown>> = 
 
 afterEach(() => {
   stopReuseAhead();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -133,7 +134,6 @@ describe('the review rules started before Gradle from its module plan', () => {
     const findings = reviewRulesAhead(root, reviewInputs(report), inProcess(calls));
     expect(calls).toEqual([]);
     expect(findings).toEqual(reviewRuleFindings(root, reviewInputs(report)));
-    vi.unstubAllEnvs();
   });
 
   it('stops the planned run when the report lists other roots, and still reads the findings', () => {
