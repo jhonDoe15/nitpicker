@@ -157,11 +157,12 @@ function writeSnapshot(directory: string, texts: ReadonlyMap<string, string>): s
 function materializedRoot({
   repositoryRoot,
   commitSha,
+  listing,
   projectRoot,
   named,
 }: CommitRef & { readonly projectRoot: string; readonly named: readonly string[] }): ConfigRoot {
   const project = path.relative(repositoryRoot, projectRoot).replaceAll(path.sep, '/');
-  const source = commitSource({ repositoryRoot, commitSha, projectRoot: repositoryRoot });
+  const source = commitSource({ repositoryRoot, commitSha, listing, projectRoot: repositoryRoot });
   const inProject = named.map((file) => (project === '' ? file : `${project}/${file}`));
   const texts = withExtended(source, selectedFiles(source, project, inProject));
   const directory = mkdtempSync(path.join(path.resolve(tmpdir()), 'nitpicker-style-'));

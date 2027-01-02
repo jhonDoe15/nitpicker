@@ -9,8 +9,8 @@ pub(crate) mod side;
 pub use builtin::is_builtin;
 pub use side::{Side, note_unread, recorded, side_parsed_in, take_unread, with_named_parsed, with_side_parsed};
 
-use compiler::config::{self, Options};
 pub use compiler::circles::extends_in_a_circle;
+use compiler::config::{self, Options};
 pub use compiler::json::{Json, object as json_object};
 pub use compiler::paths::normalize as normalized;
 use rustc_hash::FxHashSet;
@@ -96,6 +96,13 @@ pub fn is_declaration(file: &Path) -> bool {
 
 fn is_installed(file: &Path) -> bool {
     file.components().any(|part| part.as_os_str() == "node_modules")
+}
+
+/// The package a module name belongs to: its first part, or its first two under a scope.
+pub fn package_name(specifier: &str) -> &str {
+    let parts = if specifier.starts_with('@') { 2 } else { 1 };
+    let end = specifier.match_indices('/').nth(parts - 1);
+    &specifier[..end.map_or(specifier.len(), |(at, _)| at)]
 }
 
 impl Project {

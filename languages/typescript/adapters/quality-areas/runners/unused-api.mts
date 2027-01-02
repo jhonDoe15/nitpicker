@@ -37,7 +37,13 @@ function plannedRuns(options: QualityAreaOptions, config: KnipConfig): TestOnlyR
   const productionConfig = layoutKnipProductionConfig(config, layout);
   const { projectRoot, analyzerName } = options;
   const entryPatterns = textsOf(fieldOf(productionConfig, 'entry'));
-  const scan = reexportScan({ projectRoot, entryPatterns, packagesInfo, layout });
+  const scan = reexportScan({
+    projectRoot,
+    entryPatterns,
+    packagesInfo,
+    layout,
+    environment: options.environment,
+  });
   const context = {
     projectRoot,
     analyzerName,

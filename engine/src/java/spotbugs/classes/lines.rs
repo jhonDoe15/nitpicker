@@ -14,7 +14,7 @@ fn first_part(node: Node) -> Option<Node> {
 }
 
 /// The line javac marks for a condition's code: a binary test is placed at its operator.
-fn condition_line(context: &Context, condition: Node) -> usize {
+pub fn condition_line(context: &Context, condition: Node) -> usize {
     let operator = match condition.kind() {
         "binary_expression" => condition.child_by_field_name("operator"),
         "method_invocation" => condition.child_by_field_name("arguments"),

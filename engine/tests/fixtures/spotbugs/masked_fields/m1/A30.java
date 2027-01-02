@@ -1,0 +1,1 @@
+package m1;  class A30 { static class Sup { protected int q; int g() { return q; } } static class Sub extends Sup { protected int q; int m() { return q; } } static class Sub2 extends Sup { private Object z = new Sup() { int q; int k() { return q; } }; Object zz() { return z; } } }

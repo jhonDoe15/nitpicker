@@ -13,6 +13,8 @@
 //!   array element, a cast, or a static field of another class it is;
 //! - a stream made around a stream the method opened takes it over: only a close of the outermost one counts, and the
 //!   leak is reported at the line of that outermost `new`. A close of an inner one (or of a middle one) closes nothing;
+//! - `load`, `store` and `save` of `Properties` and `KeyStore` leave the stream to the method: it is still open after
+//!   them. A subclass of `Properties` takes the stream, as any other call does;
 //! - `getChannel()` on a stream hands it over to the channel, as a `close()` would;
 //! - a stream, or a database resource, that is returned, stored into a field or array, handed to any call or to `new`
 //!   of a class that is no stream, or used as a try-with-resources variable, is not leaked; a lambda that uses it takes
@@ -71,6 +73,7 @@ const FILES: &[(&str, &str)] = &[
     ("newDirectoryStream", "java.nio.file.DirectoryStream"),
     ("newByteChannel", "java.nio.channels.SeekableByteChannel"),
 ];
+const KEEPERS: &[&str] = &["java.util.Properties", "java.security.KeyStore"];
 const CONNECTION: &str = "java.sql.Connection";
 const DATABASE: &[(&str, &str)] = &[
     ("createStatement", "Statement"),
@@ -135,6 +138,18 @@ fn database(context: &Context, call: Node) -> Option<&'static str> {
     }
     let shown = DATABASE.iter().find(|(method, _)| *method == name)?.1;
     is_a(context, &called.declaring, CONNECTION).then_some(shown)
+}
+
+/// Whether a call reads or writes a stream it is given and leaves it open.
+fn leaves_open(context: &Context, call: Node) -> bool {
+    let named = call
+        .child_by_field_name("name")
+        .is_some_and(|name| matches!(context.text(name), "load" | "store" | "save"));
+    let on = call
+        .child_by_field_name("object")
+        .filter(|object| named && object.kind() != "super");
+    on.and_then(|object| context.resolver.type_of(object))
+        .is_some_and(|kind| KEEPERS.contains(&kind.erased().name().as_str()))
 }
 
 /// The expression whose value a `new` or a call stands for: a conditional it is an arm of, else itself.
@@ -311,6 +326,7 @@ impl Resource for Streams {
                         .child_by_field_name("name")
                         .is_some_and(|name| matches!(context.text(name), "close" | "getChannel"));
                 match object {
+                    _ if self.mode == Mode::Stream && leaves_open(context, step) => {}
                     Some(object) if closing => events.push(Event::Close(keys.of(context, object))),
                     _ => events.extend(
                         arguments(step)

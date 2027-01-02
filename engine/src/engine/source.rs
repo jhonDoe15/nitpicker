@@ -97,7 +97,7 @@ pub fn read_text_in(path: &std::path::Path, set: Option<super::encoding::Charset
 
 /// The normalized text of a file and where its lone carriage returns were (see `SourceFile::lone_returns`).
 pub fn read_source(path: &std::path::Path, set: Option<super::encoding::Charset>) -> Option<(String, Vec<usize>)> {
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = super::files::read(path).ok()?;
     let decoded = match set {
         Some(set) => super::encoding::decode(&bytes, set),
         None => super::encoding::decode_utf8(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes)),

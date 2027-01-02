@@ -309,7 +309,7 @@ pub fn decode(bytes: &[u8], set: Charset) -> String {
 }
 
 pub fn read_typescript(path: impl AsRef<std::path::Path>) -> std::io::Result<String> {
-    typescript_text(&std::fs::read(path)?)
+    typescript_text(&super::files::read(path.as_ref())?)
 }
 
 pub fn typescript_text(bytes: &[u8]) -> std::io::Result<String> {

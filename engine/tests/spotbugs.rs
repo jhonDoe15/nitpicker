@@ -129,7 +129,7 @@ fn patterns_report_what_spotbugs_reports() {
     );
     assert_eq!(
         expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(),
-        358
+        377
     );
 }
 
@@ -219,7 +219,8 @@ fn under_method(rule: &str, place: &str, listed: &[String]) -> String {
         "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
     ]
     .contains(&rule)
-        || rule.starts_with("NP_NULL_PARAM_DEREF");
+        || rule.starts_with("NP_NULL_PARAM_DEREF")
+        || rule.starts_with("NP_UNWRITTEN");
     if !rule.starts_with("JLM_JSR166_") && !null {
         return place.to_string();
     }

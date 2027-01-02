@@ -7,8 +7,14 @@ import { SPOTBUGS_ENGINE_SARIF, type SpotbugsEnginePlan } from '../spotbugs-engi
 import { omittedDetectorNames } from './spotbugs-detectors.mts';
 import { detectorsLeft, SILENT_PASSES, SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
 import { ON_ENGINE } from '../spotbugs-patterns.mts';
-import { EXCLUDE_FILE, FILTERED_DETECTORS, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
-import { DROPPED_DETECTORS, DROPPED_PATTERNS, FILTERED_PATTERNS } from './spotbugs-dropped.mts';
+import { EXCLUDE_FILE, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
+import {
+  DROPPED_DETECTORS,
+  DROPPED_PATTERNS,
+  FILTERED_DETECTORS,
+  FILTERED_PATTERNS,
+} from './spotbugs-dropped.mts';
+import { ALWAYS_OMITTED } from '../test-support/always-omitted.mts';
 import { finishedSpotbugsRun } from '../test-support/finished-run.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-plan-');
@@ -20,7 +26,6 @@ function planIn(): SpotbugsEnginePlan {
 }
 
 const DROPPED = Object.keys(DROPPED_DETECTORS).join(',');
-const ALWAYS = `${DROPPED},${Object.keys(FILTERED_DETECTORS).join(',')}`;
 const reportOf = (plan: SpotbugsEnginePlan): string => path.join(plan.reportDir, SPOTBUGS_SARIF);
 
 describe('the SpotBugs plan', () => {
@@ -157,7 +162,7 @@ describe('the detectors SpotBugs leaves out', () => {
 
     expect(spotbugsArgumentsFor(reportDir, ['LDAP_INJECTION'])).toStrictEqual([
       '-omitVisitors',
-      `LdapInjectionDetector,${ALWAYS}`,
+      `LdapInjectionDetector,${ALWAYS_OMITTED}`,
       '-exclude',
       path.join(reportDir, EXCLUDE_FILE),
     ]);
@@ -228,7 +233,9 @@ describe('the detectors SpotBugs leaves out', () => {
     const beside = spotbugsArgumentsFor(reportDir, ON_ENGINE);
     const omittedBeside = String(beside[1]).split(',');
 
-    expect(ALWAYS.split(',').filter((name) => !omittedBeside.includes(name))).toStrictEqual([]);
+    expect(ALWAYS_OMITTED.split(',').filter((name) => !omittedBeside.includes(name))).toStrictEqual(
+      [],
+    );
     expect(
       DROPPED_PATTERNS.filter((pattern) => !patternsOf(String(beside[3])).includes(pattern)),
     ).toStrictEqual([]);

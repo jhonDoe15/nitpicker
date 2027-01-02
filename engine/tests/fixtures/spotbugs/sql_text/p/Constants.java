@@ -1,7 +1,7 @@
 package p;
 import java.sql.*;
 public class Constants {
-  static final String T = compute(); final String I = "tbl"; private String F = "a"; String[] A; enum E { A; public String toString(){return "a";} }
+  static final String T = compute(); final String I = "tbl"; private String F = "a"; String[] A = { "a" }; enum E { A; public String toString(){return "a";} }
   void q1(Statement s, String p, int k, E e, Object o, Connection c) throws Exception {  s.execute("a='x' and b=" + p); }
   void q2(Statement s, String p, int k, E e, Object o, Connection c) throws Exception {  s.execute("a='x' and b='" + p); }
   void q3(Statement s, String p, int k, E e, Object o, Connection c) throws Exception {  s.execute("a, " + p); }
