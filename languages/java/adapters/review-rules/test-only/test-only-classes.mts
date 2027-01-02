@@ -11,7 +11,7 @@ import { exceptionText } from '../../../../../shared/rules/exceptions.mts';
 import { EXCEPTION_HINT, allowedForm, messageFields } from '../../../../../shared/policy.mts';
 import { pathInside } from '../java-sources.mts';
 import { isNamedElsewhere, readProjectTexts, type TextProject } from '../project-texts.mts';
-import { readDeclarations } from '../source-declarations.mts';
+import { declarationsByEngine, readDeclarations } from '../source-declarations.mts';
 import {
   classKey,
   mainUsages,
@@ -118,11 +118,15 @@ export function testUsages(projects: readonly ReadProject[], resolve: Resolve): 
   );
 }
 
-function withDeclarations(projectRoot: string, project: ReadProject): DeclaredProject {
-  const declarations = readDeclarations(projectRoot, [
-    ...project.sourceRoots,
-    ...project.kotlinSourceRoots,
-  ]);
+function rootsOf({ sourceRoots, kotlinSourceRoots }: ReadProject): string[] {
+  return [...sourceRoots, ...kotlinSourceRoots];
+}
+
+function withDeclarations(
+  { projectRoot, answered }: { projectRoot: string; answered: ReadonlyMap<string, unknown> },
+  project: ReadProject,
+): DeclaredProject {
+  const declarations = readDeclarations(projectRoot, rootsOf(project), answered);
   return {
     ...project,
     declarations,
@@ -173,13 +177,13 @@ function candidates(projectRoot: string, read: readonly ReadProject[]): Candidat
     usages: { applications },
   } = unusedKeys(read, resolve, unused);
   const involved = new Set(keys.map((key) => key.split('\0')[0]));
+  const declaring = read.filter((project) => involved.has(project.qualifier));
+  const answered = declarationsByEngine(projectRoot, declaring.flatMap(rootsOf));
   const byQualifier = new Map(
-    read
-      .filter((project) => involved.has(project.qualifier))
-      .map((project): [string, DeclaredProject] => [
-        project.qualifier,
-        withDeclarations(projectRoot, project),
-      ]),
+    declaring.map((project): [string, DeclaredProject] => [
+      project.qualifier,
+      withDeclarations({ projectRoot, answered }, project),
+    ]),
   );
   function isLibrary(project: DeclaredProject): boolean {
     return project.publishes && !project.hasEntryPoint && !applications.has(project.qualifier);

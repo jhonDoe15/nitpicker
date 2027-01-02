@@ -233,6 +233,10 @@ nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-back-references", "which lazy to-one relations only mirror a collection that is never \
 read unfiltered", "\
 nitpicker-engine java-back-references --request <list> --out <file>"),
+    internal("java-declarations", "the top-level types of Java files", "\
+nitpicker-engine java-declarations --files <list> --out <file>"),
+    internal("java-doc-comments", "the documentation comments of Java files", "\
+nitpicker-engine java-doc-comments --files <list> --out <file>"),
     internal("java-class-usage", "which declared dependencies the classes of each report use", "\
 nitpicker-engine java-class-usage --reports <list> --out <file>"),
     internal("check-keys", "one key per check, over its values and the content of its paths", "\

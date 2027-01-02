@@ -125,3 +125,16 @@ fn panics(s: State) { match s { State::On | State::Off => std::unreachable!(), S
         Vec::<String>::new()
     );
 }
+
+#[test]
+fn a_function_with_thousands_of_statements_is_read_in_proportion_to_its_length() {
+    let choice = "    match m { Method::Card | Method::Cash => go(1), _ => go(2) }\n";
+    let lib = format!("{KINDS}fn long(m: Method) {{\n{}}}\n", choice.repeat(16_000));
+    let started = std::time::Instant::now();
+
+    let found = decided("long", &[("lib.rs", &lib)]);
+
+    assert_eq!(found.len(), 16_000);
+    let taken = started.elapsed();
+    assert!(taken < std::time::Duration::from_secs(20), "took {taken:?}");
+}

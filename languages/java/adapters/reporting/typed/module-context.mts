@@ -1,3 +1,4 @@
+import type { DocCommentsRead } from '../../doc-comments/doc-comment-findings.mts';
 import type { CpdParser } from '../../../guards/cpd-duplicates.mts';
 import type { ConsoleOptions } from '../../test-times/console-findings.mts';
 import type { DeclarationCache } from '../../errorprone/fluent/fluent-returns.mts';
@@ -62,4 +63,5 @@ export type ModuleContext = ReportRun &
     readonly mutationOff: boolean;
     readonly mainCheckstyle: string | undefined;
     readonly dependencyUsage: DependencyUsage;
+    readonly docComments: DocCommentsRead;
   };

@@ -14,7 +14,7 @@ mod tokens;
 use crate::engine::source::SourceFile;
 use crate::rust::bindings::declared::Declared;
 pub use select::{Arm, select_arms};
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use tree_sitter::Node as TsNode;
@@ -41,6 +41,8 @@ pub struct RustTree {
     lines: Vec<usize>,
     /// The names bound in each function asked about.
     pub declared: RefCell<HashMap<u32, Rc<Declared>>>,
+    /// The statements of each block that return or break, in order, once a rule has asked.
+    pub jumps: OnceCell<HashMap<u32, Vec<(u32, &'static str)>>>,
 }
 
 const PUNCTUATION: &[&str] = &["(", ")", "[", "]", "{", "}", ",", ";", "->", ":", "=>"];
@@ -235,6 +237,7 @@ impl RustTree {
             last: builder.last,
             lines,
             declared: RefCell::default(),
+            jumps: OnceCell::new(),
         }
     }
 

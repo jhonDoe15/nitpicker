@@ -5,9 +5,12 @@ import { projectFilePaths } from '../../shared/project-files/project-files.mts';
 import { fieldOf, textOf } from '../../shared/values/readers.mts';
 import type { CommitRef, ConventionSource, PathsOptions } from './typed/convention-types.mts';
 import { GIT_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
+import { memoized } from '../../shared/values/caching/memoized.mts';
+import { unchangedText } from './snapshot/unchanged-text.mts';
 
 type Blob = {
   readonly file: string;
+  readonly checkedOut: string;
   readonly oid: string;
   readonly size: number;
   readonly link: boolean;
@@ -19,25 +22,41 @@ const BLOB_MODES = new Set(['100644', '100755']);
 const LINK_MODE = '120000';
 const LINK_HOPS = Array.from({ length: 10 });
 
+function listedEntries(
+  repositoryRoot: string,
+  commitSha: string,
+  folder: string,
+): readonly string[] {
+  const args = ['ls-tree', '-r', '-z', '-l', commitSha, '--', folder || '.'];
+  return git(repositoryRoot, args).toString('utf8').split('\0');
+}
+
+const entriesOfTree = memoized((key: string): readonly string[] => {
+  const [repositoryRoot = '', commitSha = ''] = key.split('\0');
+  return listedEntries(repositoryRoot, commitSha, '');
+});
+
+const fetchesOnDemand = memoized((repositoryRoot: string): boolean =>
+  /(?:^|\0)(?:extensions\.partialclone|remote\.[^\n]*\.promisor)\n/u.test(
+    git(repositoryRoot, ['config', '--list', '-z']).toString('utf8'),
+  ),
+);
+
 export function commitSource({
   repositoryRoot,
   commitSha,
+  listing = 'project',
   projectRoot,
 }: CommitRef & { readonly projectRoot: string }): ConventionSource {
   const projectRelativePath = path.relative(repositoryRoot, projectRoot);
   const prefix =
     projectRelativePath === '' ? '' : `${projectRelativePath.split(path.sep).join('/')}/`;
   const blobs = new Map<string, Blob>();
-  const listing = git(repositoryRoot, [
-    'ls-tree',
-    '-r',
-    '-z',
-    '-l',
-    commitSha,
-    '--',
-    prefix || '.',
-  ]);
-  for (const entry of listing.toString('utf8').split('\0')) {
+  const entries =
+    listing === 'repository' && !fetchesOnDemand(repositoryRoot)
+      ? entriesOfTree([repositoryRoot, commitSha].join('\0'))
+      : listedEntries(repositoryRoot, commitSha, prefix);
+  for (const entry of entries) {
     const blob = parseTreeEntry(entry, prefix);
     if (blob !== undefined) {
       blobs.set(blob.file, blob);
@@ -153,17 +172,21 @@ export function workingTreeSource(projectRoot: string): ConventionSource {
 
 function parseTreeEntry(entry: string, prefix: string): Blob | undefined {
   const tab = entry.indexOf('\t');
-  const [mode = '', type, oid = '', size] = entry.slice(0, tab).split(/ +/);
-  const file = entry.slice(tab + 1);
-  if (
-    tab < 0 ||
-    type !== 'blob' ||
-    !(BLOB_MODES.has(mode) || mode === LINK_MODE) ||
-    !file.startsWith(prefix)
-  ) {
+  if (!entry.startsWith(prefix, tab + 1)) {
     return undefined;
   }
-  return { file: file.slice(prefix.length), oid, size: Number(size), link: mode === LINK_MODE };
+  const [mode = '', type, oid = '', size] = entry.slice(0, tab).split(/ +/);
+  const file = entry.slice(tab + 1);
+  if (tab < 0 || type !== 'blob' || !(BLOB_MODES.has(mode) || mode === LINK_MODE)) {
+    return undefined;
+  }
+  return {
+    file: file.slice(prefix.length),
+    checkedOut: file,
+    oid,
+    size: Number(size),
+    link: mode === LINK_MODE,
+  };
 }
 
 function insideTree(root: string, file: string): boolean {
@@ -190,15 +213,34 @@ function readSmallFile(root: string, file: string): string | undefined {
 }
 
 function readBlobs(repositoryRoot: string, blobs: readonly Blob[]): Map<string, string> {
+  const texts = new Map<string, string>();
+  const stored: Blob[] = [];
+  for (const blob of blobs) {
+    const text = blob.link
+      ? undefined
+      : unchangedText(path.join(repositoryRoot, blob.checkedOut), blob);
+    if (text === undefined) {
+      stored.push(blob);
+    } else {
+      texts.set(blob.file, text);
+    }
+  }
+  return appendStored(texts, repositoryRoot, stored);
+}
+
+function appendStored(
+  texts: Map<string, string>,
+  repositoryRoot: string,
+  blobs: readonly Blob[],
+): Map<string, string> {
   if (blobs.length === 0) {
-    return new Map<string, string>();
+    return texts;
   }
   const output = git(
     repositoryRoot,
     ['cat-file', '--batch'],
     blobs.map(({ oid }) => `${oid}\n`).join(''),
   );
-  const texts = new Map<string, string>();
   let offset = 0;
   for (const { file, size } of blobs) {
     offset = output.indexOf(0x0a, offset) + 1;
