@@ -4,8 +4,9 @@ import { writeLines } from '../filesystem.mts';
 import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
 import { writePiecesFile } from '../values/json/pieces/pieces-file.mts';
 import { findEngine } from './engine-binary.mts';
+import { engineEnvironment } from './engine-environment.config.mts';
 import { engineSettingOf } from './setting/engine-setting.mts';
-import { runEngineSync } from './engine-run.mts';
+import { sharedOrOwnRun } from './checks-session/client.mts';
 import { requiredSwitchCheck, type Environment } from '../processes/environment.mts';
 import { NO_ENGINE_REASON, type NoticeStep } from './notices/engine-notices.mts';
 import { noteEngineFailure, noteMissingEngine, UNANSWERED } from './notices/notice-scope.mts';
@@ -195,8 +196,9 @@ function outputIn<Result>(
   read: (out: string) => Result,
 ): Ran<Result> {
   const out = path.join(folder, 'out');
-  const { status, stderr } = runEngineSync([command, ...argumentsIn(folder), '--out', out], {
+  const { status, stderr } = sharedOrOwnRun([command, ...argumentsIn(folder), '--out', out], {
     binary,
+    environment: engineEnvironment(),
     timeoutMs: TIME_LIMIT_MS,
   });
   if (status !== 0) {

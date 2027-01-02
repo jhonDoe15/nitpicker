@@ -5,7 +5,8 @@ import { writeJsonList } from '../../report-output/json-list.mts';
 import { listOf, parseJson } from '../../values/readers.mts';
 import { findEngine } from '../engine-binary.mts';
 import { engineEnvironment } from '../engine-environment.config.mts';
-import { engineLaunch, type EngineRun } from '../engine-run.mts';
+import { sharedLaunch } from '../checks-session/client.mts';
+import type { EngineRun } from '../engine-run.mts';
 import { noteEngineNotice } from '../notices/notice-scope.mts';
 
 const COMMAND = 'files-with-words';
@@ -62,7 +63,7 @@ function launched(search: Search, mode: SearchMode): Waiting | undefined {
   const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-words-'));
   const request = path.join(folder, 'request.json');
   writeRequest(request, search);
-  const ended = engineLaunch({}, mode)(
+  const ended = sharedLaunch(mode)(
     [COMMAND, '--request', request, '--out', path.join(folder, OUT_FILE)],
     { binary, environment },
   );

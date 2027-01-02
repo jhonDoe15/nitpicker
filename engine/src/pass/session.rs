@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 const SUFFIX: &str = "project-checks.json";
 
-const PATHS: [&str; 8] = [
+const PATHS: [&str; 10] = [
     "--ask",
     "--excepted",
     "--files",
@@ -18,10 +18,14 @@ const PATHS: [&str; 8] = [
     "--out",
     "--project",
     "--request",
+    "--requests",
+    "--tree",
 ];
 
 const SERVED: &[&str] = &[
+    "condition-rules",
     "failed-read-as-empty",
+    "files-with-words",
     "helpers",
     "ignored-falsy-value",
     "list-item-fetch",
@@ -33,14 +37,17 @@ const SERVED: &[&str] = &[
     "request-without-route",
     "rescanned-stream-text",
     "server-action-without-auth",
+    "settled-files",
     "skipped-month",
     "skipped-request-validation",
     "stale-prop-copy",
     "stated-values",
+    "typescript-convention-evidence",
     "typescript-functions",
     "typescript-loaded-folders",
     "typescript-loaded-packages",
     "typescript-module-links",
+    "typescript-renamed",
     "typescript-runner",
     "unchanged-search-in-loop",
     "undefined-client-env",
@@ -89,6 +96,9 @@ fn served(steps: &str) -> Result<(), String> {
             .find(|pair| PATHS.contains(&pair[0].as_str()) && !Path::new(&pair[1]).is_absolute());
         if let Some(pair) = relative {
             return Err(format!("{} is not an absolute path", pair[1]));
+        }
+        if !words.iter().any(|word| word == "--out") {
+            return Err(format!("{command} would print its answer"));
         }
     }
     Ok(())

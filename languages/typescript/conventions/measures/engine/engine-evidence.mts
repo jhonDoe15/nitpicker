@@ -7,7 +7,8 @@ import type {
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { engineEnvironment } from '../../../../../shared/engine/engine-environment.config.mts';
 import { readEngineLinesSync } from '../../../../../shared/engine/engine-rows.mts';
-import { engineLaunch, type EngineRun } from '../../../../../shared/engine/engine-run.mts';
+import { sharedLaunch } from '../../../../../shared/engine/checks-session/client.mts';
+import type { EngineRun } from '../../../../../shared/engine/engine-run.mts';
 import {
   noteFailedEngine,
   noteMissingEngine,
@@ -64,7 +65,7 @@ export function startEngineEvidence(
   const asked = path.join(folder, 'requests.jsonl');
   const out = path.join(folder, 'evidence.jsonl');
   writeRequests(asked, requests);
-  const launch = engineLaunch({}, requests.length < FILES_WORTH_A_HELPER ? 'blocking' : 'detached');
+  const launch = sharedLaunch(requests.length < FILES_WORTH_A_HELPER ? 'blocking' : 'detached');
   const ended = launch([COMMAND, '--requests', asked, '--out', out], { binary, environment });
   return () => {
     try {

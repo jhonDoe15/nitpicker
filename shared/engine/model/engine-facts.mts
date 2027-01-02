@@ -7,8 +7,8 @@ import {
   type EngineHooks,
   type EngineRun,
   NOT_FOUND,
-  runEngineSync,
 } from '../engine-run.mts';
+import { sharedOrOwnRun } from '../checks-session/client.mts';
 import { readJson } from '../../values/json/json-read.mts';
 import { writeLines } from '../../filesystem.mts';
 import { noteFailedEngine, noteMissingEngine } from '../notices/notice-scope.mts';
@@ -26,7 +26,7 @@ export type EngineAnswer = { readonly value?: unknown; readonly ended: EngineRun
 export function engineAnswer(
   command: readonly string[],
   { projectRoot, files, environment }: EngineFactsRequest,
-  { run = (argumentList, options) => runEngineSync(argumentList, options) }: EngineHooks = {},
+  { run = sharedOrOwnRun }: EngineHooks = {},
 ): EngineAnswer {
   const binary = findEngine(environment);
   if (binary === undefined) {
