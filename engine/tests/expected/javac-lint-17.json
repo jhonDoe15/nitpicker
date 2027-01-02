@@ -599,6 +599,8 @@
 ["inferred/v/RawCaptures.java", 34, "unchecked", "unchecked conversion"],
 ["inferred/v/RawCaptures.java", 35, "unchecked", "unchecked method invocation: method answer in class Stub is applied to given types"],
 ["inferred/v/RawCaptures.java", 35, "unchecked", "unchecked conversion"],
+["inferred/v/RawResult.java", 14, "unchecked", "names() in Child overrides names() in Base"],
+["inferred/v/RawResult.java", 14, "rawtypes", "found raw type: List"],
 ["inferred/v/RawSpread.java", 19, "rawtypes", "found raw type: List"],
 ["inferred/v/RawSpread.java", 20, "unchecked", "unchecked method invocation: method all in class Stub is applied to given types"],
 ["inferred/v/RawSpread.java", 20, "unchecked", "unchecked conversion"],

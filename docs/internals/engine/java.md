@@ -295,6 +295,10 @@ Solving gives no answer for anything it does not model, and the simpler inferenc
 - a variable that a captured wildcard fills, or a captured type argument of the receiver that a parameter names;
 - the choice of an overload, which is made before solving.
 
+A nested type written with annotations between its names (`Outer.@Nullable Inner`) is looked up by the names alone.
+When the class, or one around it, takes type arguments, the file keeps its unchecked warnings with javac. The raw type
+itself is not reported yet (#7500).
+
 A method without type parameters of its own may override a generic one, which javac can report as unchecked. Each
 method of that name and arity in any supertype is compared, also one that a nearer supertype declares again; only a
 parameter whose written type is not a type variable, or an array of one, and whose erasure differs rules the override
