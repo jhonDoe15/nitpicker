@@ -93,8 +93,10 @@ impl<'a> Sql<'_, 'a> {
             for part in &parts {
                 built.append(part);
             }
+            self.raised |= self.read && built.unsafe_part;
             return built.reported().map_or(Value::Safe, |_| Value::Unsafe(built));
         }
+        self.raised |= self.read && parts.iter().any(|part| matches!(part, Part::Other(_) | Part::Primitive));
         indy(&parts)
     }
 }

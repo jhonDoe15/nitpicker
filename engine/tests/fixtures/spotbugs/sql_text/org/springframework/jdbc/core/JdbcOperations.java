@@ -1,0 +1,1 @@
+package org.springframework.jdbc.core; public interface JdbcOperations { void execute(String s); java.util.List queryForList(String s); int update(String s, Object... a); int[] batchUpdate(String... s); Object queryForObject(String s, Class c); Object query(String s, Object... a); Object queryForMap(String s); Object queryForRowSet(String s);}

@@ -1,0 +1,1 @@
+package javax.servlet.jsp; public abstract class JspWriter extends java.io.Writer { public abstract void print(String s); public abstract void println(String s); public abstract void println(Object o); public abstract void print(Object o); }

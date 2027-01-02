@@ -1,6 +1,6 @@
 //! What the files of a run hand between methods: which parameters reach a sink, and the calls that wait to know it.
 use crate::engine::finding::Finding;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -33,6 +33,76 @@ struct Held {
 
 #[derive(Default)]
 pub struct Passed(Mutex<Held>);
+
+/// What the run keeps until every file is read.
+#[derive(Default)]
+pub struct Handed {
+    pub(super) sql: Passed,
+    pub(super) files: Files,
+}
+
+impl Handed {
+    pub fn settle(&self, out: &mut Vec<Finding>) {
+        self.sql.settle(out);
+        self.files.settle(out);
+    }
+}
+
+#[derive(Default)]
+struct Paths {
+    passes: Vec<((Method, usize), (Method, usize))>,
+    sinks: HashSet<(Method, usize)>,
+    waiting: Vec<((Method, usize), Finding)>,
+}
+
+/// The parameters that name a file to open, and the calls that hand one a request value.
+#[derive(Default)]
+pub struct Files(Mutex<Paths>);
+
+impl Files {
+    pub(super) fn sink(&self, parameter: (Method, usize)) {
+        if let Ok(mut held) = self.0.lock() {
+            held.sinks.insert(parameter);
+        }
+    }
+
+    pub(super) fn pass(&self, from: (Method, usize), to: (Method, usize)) {
+        if let Ok(mut held) = self.0.lock() {
+            held.passes.push((from, to));
+        }
+    }
+
+    pub(super) fn wait(&self, parameter: (Method, usize), found: Finding) {
+        if let Ok(mut held) = self.0.lock() {
+            held.waiting.push((parameter, found));
+        }
+    }
+
+    fn settle(&self, out: &mut Vec<Finding>) {
+        let Ok(mut held) = self.0.lock() else {
+            return;
+        };
+        let mut held = std::mem::take(&mut *held);
+        loop {
+            let before = held.sinks.len();
+            for (from, to) in &held.passes {
+                if held.sinks.contains(to) {
+                    held.sinks.insert(from.clone());
+                }
+            }
+            if held.sinks.len() == before {
+                break;
+            }
+        }
+        let sinks = held.sinks;
+        out.extend(
+            held.waiting
+                .into_iter()
+                .filter(|(parameter, _)| sinks.contains(parameter))
+                .map(|(_, found)| found),
+        );
+    }
+}
 
 impl Passed {
     pub(super) fn pass(&self, from: (Method, usize), to: Target) {
@@ -82,7 +152,7 @@ impl Passed {
                 continue;
             };
             let [execute, prepare] = one.found;
-            if let Some(found) = if pattern == super::EXECUTE { execute } else { prepare } {
+            if let Some(found) = if pattern == super::sql::EXECUTE { execute } else { prepare } {
                 methods.entry((one.method, pattern)).or_default().push((one.priority, found));
             }
         }

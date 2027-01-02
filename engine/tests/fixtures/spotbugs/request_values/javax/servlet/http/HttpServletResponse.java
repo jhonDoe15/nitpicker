@@ -1,0 +1,1 @@
+package javax.servlet.http; public interface HttpServletResponse extends javax.servlet.ServletResponse { void sendError(int a, String m); void setHeader(String a, String b); void addHeader(String a, String b); void addCookie(Cookie c); void sendRedirect(String s); void setContentType(String t); void setStatus(int a, String b); }

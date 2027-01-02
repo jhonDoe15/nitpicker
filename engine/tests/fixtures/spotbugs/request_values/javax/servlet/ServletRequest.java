@@ -1,0 +1,1 @@
+package javax.servlet; public interface ServletRequest { String getParameter(String n); String[] getParameterValues(String n); java.util.Map getParameterMap(); Object getAttribute(String n); String getRemoteHost(); }

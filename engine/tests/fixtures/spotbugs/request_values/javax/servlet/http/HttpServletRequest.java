@@ -1,0 +1,1 @@
+package javax.servlet.http; public interface HttpServletRequest extends javax.servlet.ServletRequest { String getHeader(String n); String getQueryString(); String getRequestURI(); String getPathInfo(); Cookie[] getCookies(); HttpSession getSession(); }

@@ -3,7 +3,6 @@
 //! taken as constant. A method that hands a parameter of its own to such a call is a sink for its callers, across
 //! the run. One finding is given for each pattern and priority of a method.
 mod concat;
-mod run;
 mod text;
 
 use super::super::Context;
@@ -11,20 +10,27 @@ use super::super::idioms::Compiled;
 use super::super::idioms::concat::operands;
 use super::super::idioms::encoding::written_owner;
 use super::super::taint::lines::line;
+use super::sinks::servlet;
 use super::walk::{Domain, State, walk};
 use crate::engine::finding::Finding;
 use crate::engine::source::named_children;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
-pub use run::Passed;
-use run::{Method, Target};
+use super::run::{Method, Passed, Target};
 use text::Built;
 use tree_sitter::Node;
 
-const EXECUTE: &str = "SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE";
+pub(super) const EXECUTE: &str = "SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE";
 const PREPARE: &str = "SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING";
 pub const PATTERNS: &[&str] = &[EXECUTE, PREPARE];
 pub const MARKS: &[&str] = &["java.sql"];
+const READS: &[&str] = &[
+    "getParameter",
+    "getParameterValues",
+    "getQueryString",
+    "getHeader",
+    "getRequestURI",
+];
 const RUNS: &[&str] = &["execute", "executeQuery", "executeUpdate", "executeLargeUpdate", "addBatch"];
 /// The first release whose javac writes `invokedynamic` for string concatenation.
 const INDY: u32 = 9;
@@ -63,6 +69,10 @@ struct Sql<'c, 'a> {
     /// The names of the method's parameters, in order.
     parameters: Vec<String>,
     passed: &'c Passed,
+    /// A request was read earlier in the method.
+    read: bool,
+    /// A text that is not constant was put together after that: every later finding is one priority higher.
+    raised: bool,
 }
 
 pub fn check<'a>(context: &Context<'a>, own: &str, methods: &[Compiled<'a>], passed: &Passed) {
@@ -70,31 +80,16 @@ pub fn check<'a>(context: &Context<'a>, own: &str, methods: &[Compiled<'a>], pas
         let Some(body) = super::body(method) else {
             continue;
         };
-        let parameters: Vec<String> = method
-            .member
-            .child_by_field_name("parameters")
-            .filter(|_| method.member.kind() != "lambda_expression")
-            .map_or_else(Vec::new, named_children)
-            .into_iter()
-            .filter_map(|parameter| super::super::expose::parameter_name(parameter))
-            .map(|name| context.text(name).to_string())
-            .collect();
-        let name = method
-            .member
-            .child_by_field_name("name")
-            .filter(|_| method.member.kind() == "method_declaration")
-            .map(|name| context.text(name).to_string());
+        let parameters = super::parameters(context, method.member);
         let mut sql = Sql {
             context,
             own,
             label: method.label.clone(),
-            method: name.map(|name| Method {
-                class: own.to_string(),
-                name,
-                arity: parameters.len(),
-            }),
+            method: super::method(context, own, method.member, parameters.len()),
             parameters,
             passed,
+            read: false,
+            raised: false,
         };
         walk(&mut sql, body, State::new());
     }
@@ -137,10 +132,14 @@ impl<'a> Sql<'_, 'a> {
                 return Value::Builder(built);
             }
             if name == "toString" {
+                self.raised |= self.read && built.unsafe_part;
                 return built.reported().map_or(Value::Safe, |_| Value::Unsafe(built));
             }
         }
         let values: Vec<Value> = arguments.iter().map(|argument| self.value(*argument, state)).collect();
+        self.read |= READS.contains(&name)
+            && written_owner(context, self.own, node)
+                .is_some_and(|owner| servlet(&owner, "http.HttpServletRequest"));
         let pattern = written_owner(context, self.own, node).and_then(|owner| match owner.as_str() {
             "java.sql.Statement" if RUNS.contains(&name) => Some(EXECUTE),
             "java.sql.Connection" if name == "prepareStatement" => Some(PREPARE),
@@ -177,6 +176,7 @@ impl<'a> Sql<'_, 'a> {
         if let Some((method, at)) = self.parameter(value) {
             self.passed.pass((method, at), target);
         } else if let Some(priority) = value.reported() {
+            let priority = priority.saturating_sub(u8::from(self.raised)).max(1);
             self.report(node, target, priority);
         }
     }
