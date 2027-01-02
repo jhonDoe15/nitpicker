@@ -131,9 +131,9 @@ describe('the review rules started before Gradle from its module plan', () => {
     startGradleReuse(root, report, { policy: POLICY, planned: planned?.key });
 
     const findings = reviewRulesAhead(root, reviewInputs(report), inProcess(calls));
-    vi.unstubAllEnvs();
     expect(calls).toEqual([]);
-    expect(findings).toHaveLength(49);
+    expect(findings).toEqual(reviewRuleFindings(root, reviewInputs(report)));
+    vi.unstubAllEnvs();
   });
 
   it('stops the planned run when the report lists other roots, and still reads the findings', () => {
