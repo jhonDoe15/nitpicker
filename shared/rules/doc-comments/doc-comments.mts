@@ -105,7 +105,7 @@ function afterType(text: string): string | undefined {
     return undefined;
   }
   let depth = 0;
-  for (const [index, character] of Array.from(text).entries()) {
+  for (const [index, character] of text.split('').entries()) {
     depth += Number(character === '{') - Number(character === '}');
     if (depth === 0) {
       return text.slice(index + 1).trim();

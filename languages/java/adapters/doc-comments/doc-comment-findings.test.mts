@@ -1,9 +1,16 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { findingsOf } from '../typed/java-values.mts';
-import { DOC_COMMENT_TOOL, readDocCommentFindings } from './doc-comment-findings.mts';
+import {
+  DOC_COMMENT_TOOL,
+  javaDocCommentsByEngine,
+  readDocCommentFindings,
+} from './doc-comment-findings.mts';
+import { javaDocComments } from './java-doc-comments.mts';
 
 const RULE = 'doc-comment-content';
 const { temporaryRoot } = useGitFixtures();
@@ -116,6 +123,14 @@ describe('readDocCommentFindings', () => {
     );
   });
 
+  it('reads in Node a file the engine did not answer', () => {
+    const request = { projectRoot: project(FILES), manifest: MANIFEST, kotlin: false };
+
+    expect(rows(readDocCommentFindings({ ...request, read: () => new Map() }))).toEqual(
+      rows(readDocCommentFindings(request)),
+    );
+  });
+
   it('says how to fix it and how to lift it', () => {
     const projectRoot = project(FILES);
     const finding = findingsOf(
@@ -215,5 +230,39 @@ describe('readDocCommentFindings', () => {
     expect(findings.map(({ identity, classification }) => [identity, classification])).toEqual([
       ['doc-comment:Poller.poll():long', 'descriptive'],
     ]);
+  });
+});
+
+const EDGES = [
+  '/** A box. */',
+  '// 😀😀😀😀 {@code 😀}',
+  '/** Zero\uFEFFwidth, next\u0085line, {@code 😀😀} see <pre>x</pre> @return {😀😀Foo} */',
+  'record Faces(String 😀face) { String s = "😀😀😀😀😀😀"; }',
+  'public record Box<T>(T value) {',
+  '  /// Holds `it`.',
+  '  /// Over two lines.',
+  '  private final T it = null;',
+  '  /* plain */ /** Banner. */ enum Side { LEFT }',
+  '  /** ***** Section ***** */',
+  '  /** ',
+  '   * <ul><li>one</li></ul>',
+  '   * <pre>{@code x}</pre>',
+  '   * @param key the key',
+  '   */',
+  '  @Deprecated(since = "1") public static <K> K find(final K key, int[] counts) { return key; }',
+  '  /** Not a declaration. */',
+  '  static { String text = "/** not a comment */"; }',
+  '}',
+].join('\n');
+
+describe('javaDocCommentsByEngine', () => {
+  it.skipIf(findEngine(process.env) === undefined)('reads what Node reads', () => {
+    const root = project({ 'Box.java': EDGES });
+    const file = path.join(root, 'Box.java');
+
+    const read = javaDocCommentsByEngine([file, path.join(root, 'Missing.java')]);
+
+    expect([...read.keys()]).toEqual([file]);
+    expect(read.get(file)).toEqual(JSON.parse(JSON.stringify(javaDocComments(EDGES))));
   });
 });

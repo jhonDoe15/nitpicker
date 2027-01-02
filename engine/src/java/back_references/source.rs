@@ -6,6 +6,7 @@ use rayon::prelude::*;
 use regex::Regex;
 
 use super::uses;
+use crate::java::source_text::{blanked, spaced_as_javascript};
 
 macro_rules! pattern {
     ($name:ident, $text:expr) => {
@@ -13,10 +14,6 @@ macro_rules! pattern {
     };
 }
 
-pattern!(
-    LITERALS,
-    r#""""(?s:.*?)"""|//[^\n]*|/\*(?s:.*?)\*/|"(?:\\[^\n\r\x{2028}\x{2029}]|[^"\\\n])*"|'(?:\\[^\n\r\x{2028}\x{2029}]|[^'\\\n])*'"#
-);
 pattern!(CLASS, r"(?-u:\b)class\s+([A-Za-z0-9_$]+)");
 pattern!(EXTENDS, r"(?-u:\b)extends\s+([A-Za-z0-9_$.]+)");
 pattern!(ENTITY, r"@\s*(?:[A-Za-z0-9_.]*\.)?Entity(?-u:\b)");
@@ -94,22 +91,6 @@ pub struct Model {
     pub relations: Vec<Relation>,
 }
 
-/// Blanks the matched literals byte for byte, so that offsets agree between the two blanked texts.
-fn blanked(text: &str, only_comments: bool) -> String {
-    let mut bytes = text.as_bytes().to_vec();
-    for found in LITERALS.find_iter(text) {
-        if only_comments && !found.as_str().starts_with('/') {
-            continue;
-        }
-        for byte in &mut bytes[found.range()] {
-            if *byte != b'\n' {
-                *byte = b' ';
-            }
-        }
-    }
-    String::from_utf8(bytes).expect("whole characters are blanked")
-}
-
 fn depths(text: &str, open: u8, close: u8) -> Vec<i32> {
     let mut depth = 0;
     let steps = text.bytes().map(|byte| {
@@ -165,12 +146,6 @@ fn declarations(raw: &str) -> Vec<Declaration> {
         });
     }
     found
-}
-
-/// JavaScript counts U+FEFF as white space and U+0085 not, the other way round from the patterns here. Each is
-/// replaced by a character of the same length that the patterns class the right way.
-fn spaced_as_javascript(text: &str) -> String {
-    text.replace('\u{feff}', "\u{3000}").replace('\u{85}', "\u{a4}")
 }
 
 pub fn read(path: &Path, file: &str) -> Option<Source> {

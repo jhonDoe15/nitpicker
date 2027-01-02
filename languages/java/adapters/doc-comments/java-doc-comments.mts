@@ -1,3 +1,4 @@
+import { blank } from '../review-rules/java-sources.mts';
 import { closingIndex } from '../kotlin/scan/kotlin-brackets.mts';
 import {
   IDENTIFIER,
@@ -90,10 +91,6 @@ const PARAMETER = new RegExp(String.raw`^([\s\S]*?)(${IDENTIFIER})((?:\s*\[\s*\]
 const MARKDOWN_MARKER = '///';
 const BLOCK_OPEN = '/*';
 const BLOCK_CLOSE = '*/';
-
-function blank(text: string): string {
-  return text.replaceAll(/[^\n]/gu, ' ');
-}
 
 function maskedToken(token: string): string {
   if (token.startsWith('/')) {
