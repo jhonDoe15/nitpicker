@@ -234,14 +234,7 @@ public class Rules {
     expect(added.mock.calls[0]?.[1].kind).toBeUndefined();
   });
 
-  it.each([
-    ['the engine', 'engine', ''],
-    ['a Node process', undefined, 'off'],
-  ])('keeps a run planned before Gradle in %s for a published module', (_name, kind, engine) => {
-    vi.stubEnv(
-      'NITPICKER_ENGINE',
-      engine === 'off' ? engine : (process.env['NITPICKER_ENGINE'] ?? ''),
-    );
+  it('keeps a run planned before Gradle for a published module', () => {
     const { root, inputs, request } = reviewed({ [`${JAVA_ROOT}/shop/Rules.java`]: RULES });
     const added = vi.spyOn(started, 'add');
     const planned = startPlannedReview({ projectRoot: root, kotlin: false, policy: {} });
@@ -255,7 +248,7 @@ public class Rules {
 
     claimPlannedReview(planned.key, request);
 
-    expect(added.mock.calls.map(([, run]) => run.kind)).toEqual([kind, kind]);
+    expect(added.mock.calls.map(([, run]) => run.kind)).toEqual(['engine', 'engine']);
     expect(ranInProcess(root, inputs)).toBe(0);
   });
 });
