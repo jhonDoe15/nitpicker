@@ -56,6 +56,8 @@ pub struct JavaProject {
     pub binaries: HashMap<String, String>,
     /// `--audit-calls`: the class directories `_CallAudit` reads.
     pub audit_classes: Vec<PathBuf>,
+    /// The class folders on the class path: those of other languages and of other modules.
+    pub class_folders: Vec<PathBuf>,
     /// The settings of the request the project was built for, and a number no other project of the process has.
     pub request: crate::engine::request::Request,
     pub run: u64,

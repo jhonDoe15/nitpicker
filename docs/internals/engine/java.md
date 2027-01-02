@@ -295,6 +295,12 @@ Solving gives no answer for anything it does not model, and the simpler inferenc
 - a variable that a captured wildcard fills, or a captured type argument of the receiver that a parameter names;
 - the choice of an overload, which is made before solving.
 
+A method without type parameters of its own may override a generic one, which javac can report as unchecked. Each
+method of that name and arity in any supertype is compared, also one that a nearer supertype declares again; only a
+parameter whose written type is not a type variable, or an array of one, and whose erasure differs rules the override
+out. A method reference on a type variable with one bound is read as one on the bound, unless another type variable
+of the same name is declared around it.
+
 A type read from a class file drops the arguments written on a class around a member class
 (`Outer<String>.Inner` is read as `Outer.Inner`). The lint leaves a lambda parameter of such a type to javac, which
 checks those arguments for deprecated classes, unless the lambda is an argument of a method whose class file writes the
@@ -307,6 +313,8 @@ types such a call as the receiver's type in one case: a method of a class `C<B e
 chain that starts at a method declared to return `C<?>`, whose result is only called on.
 
 - **Back references** (`adapters/jpa/back-references/`, `engine/src/java/back_references/`). The engine command `java-back-references --request <list> --out <json>` judges the `JpaLazyFetching` findings of a module (#7367): the list has `source\t<file>` lines, the entity model's files in Node's order, then `finding\t<line>\t<file>` lines, and the answer is `{ "dropped": [finding index] }`, or `{}` where Node has to judge them (a source that is not UTF-8, a pattern that gives up). Java and Kotlin text is read with JavaScript's idea of white space (U+FEFF is one, U+0085 is not) and of what an escape in a string may cover, so both versions answer alike. Node's version stays for that and for `NITPICKER_ENGINE=off`; `back-references.test.mts` runs both.
+- **Doc comments** (`adapters/doc-comments/`, `engine/src/java/doc_comments/`). `java-doc-comments --files <list> --out <json>` answers `{ "<file>": [comment] }`, each comment as `javaDocComments` writes it, for the Java main sources (#7367). Node reads a file the answer leaves out, Kotlin files, and every file without an engine. The Node reader stays: the fix recipes and two Checkstyle stand-ins use its scanner. Known difference: JavaScript also ends an HTML tag name before U+017F and U+212A.
+- **Top-level types** (`adapters/review-rules/source-declarations.mts`, `engine/src/java/declarations/`). `java-declarations --files <list> --out <json>` answers `{ "<file>": [[className, { line, entryPoint }]] }` for Java files, as `readDeclarations` reads them, for the class graph, test runtime, test-only and duplicate class checks (#7367). Node reads a file the answer leaves out, Kotlin files, and every file without an engine.
 
 ## Sources of the build modules
 

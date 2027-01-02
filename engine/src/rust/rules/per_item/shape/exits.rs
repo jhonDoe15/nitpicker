@@ -1,15 +1,8 @@
 use crate::rust::rules::per_item::shape::within;
 use crate::rust::rules::support::{View, bound, reads};
+use std::collections::HashMap;
 
 const EXITS: &[&str] = &["return_expression", "break_expression"];
-
-fn leaves(view: &View, statement: u32) -> bool {
-    let inner = match view.kind(statement) {
-        "expression_statement" => view.children(statement).first().copied(),
-        _ => Some(statement),
-    };
-    inner.is_some_and(|inner| EXITS.contains(&view.kind(inner)))
-}
 
 fn followed_by_exit(view: &View, around: u32, call: u32) -> bool {
     let mut at = call;
@@ -18,9 +11,7 @@ fn followed_by_exit(view: &View, around: u32, call: u32) -> bool {
             return true;
         }
         let Some(outer) = view.parent(at) else { break };
-        let siblings = view.children(outer);
-        let after = siblings.iter().skip_while(|sibling| **sibling != at).skip(1);
-        if view.kind(outer) == "block" && after.clone().any(|sibling| leaves(view, *sibling)) {
+        if first_jump(view, outer, at + 1).is_some() {
             return true;
         }
         at = outer;
@@ -99,16 +90,37 @@ pub fn runs_once(view: &View, around: u32, call: u32) -> bool {
         })
 }
 
-fn jumps(view: &View, statement: u32) -> Option<&'static str> {
+/// The jump a statement is, if it returns or breaks.
+pub fn jumps(view: &View, statement: u32) -> Option<&'static str> {
     let inner = view
         .children(statement)
         .first()
         .copied()
         .filter(|_| view.kind(statement) == "expression_statement");
     let kind = view.kind(inner.unwrap_or(statement));
-    ["return_expression", "break_expression"]
-        .into_iter()
-        .find(|jump| kind == *jump)
+    EXITS.iter().copied().find(|jump| kind == *jump)
+}
+
+fn jumps_by_block(view: &View) -> HashMap<u32, Vec<(u32, &'static str)>> {
+    let mut found: HashMap<u32, Vec<(u32, &'static str)>> = HashMap::new();
+    for (block, node) in (0..).zip(&view.nodes).filter(|(_, node)| node.kind == "block") {
+        let leaving: Vec<_> = node
+            .children
+            .iter()
+            .filter_map(|statement| Some((*statement, jumps(view, *statement)?)))
+            .collect();
+        if !leaving.is_empty() {
+            found.insert(block, leaving);
+        }
+    }
+    found
+}
+
+/// The first statement of the block, from the node `from` on, that returns or breaks.
+fn first_jump(view: &View, block: u32, from: u32) -> Option<&'static str> {
+    let leaving = view.jumps.get_or_init(|| jumps_by_block(view)).get(&block)?;
+    let next = leaving.partition_point(|(statement, _)| *statement < from);
+    leaving.get(next).map(|(_, jump)| *jump)
 }
 
 pub fn jump_after(view: &View, at: u32) -> Option<&'static str> {
@@ -116,9 +128,5 @@ pub fn jump_after(view: &View, at: u32) -> Option<&'static str> {
     if view.kind(parent) == "return_expression" {
         return Some("return_expression");
     }
-    if view.kind(parent) != "block" {
-        return None;
-    }
-    let mut later = view.children(parent).iter().skip_while(|statement| **statement != at);
-    later.find_map(|statement| jumps(view, *statement))
+    first_jump(view, parent, at)
 }

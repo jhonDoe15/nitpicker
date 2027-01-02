@@ -172,7 +172,7 @@ describe('spotbugsTask', () => {
   it.each([
     [
       { auxClasspath: ['/classes'], spotbugsModule },
-      'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
+      'SpotBugs reads the Java classes of a Kotlin module next to the Kotlin ones',
     ],
     [{ auxClasspath: undefined, spotbugsModule }, undefined],
   ])('leaves a module with Kotlin sources to SpotBugs: %j', (kotlin, reason) => {

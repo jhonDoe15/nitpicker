@@ -1,8 +1,10 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { readProjectTexts } from './project-texts.mts';
-import { readDeclarations } from './source-declarations.mts';
+import { declarationsByEngine, readDeclarations } from './source-declarations.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -44,5 +46,29 @@ describe('the declarations of the source roots', () => {
     const root = project({ 'a/Open.java': 'class Open { static void main(String[] args) {' });
 
     expect(readDeclarations(root, ['a']).get('Open')?.entryPoint).toBe(true);
+  });
+});
+
+describe('the declarations read by the engine', () => {
+  it.skipIf(findEngine(process.env) === undefined)('are those Node reads', () => {
+    const root = project({
+      'src/main/java/shop/App.java': [
+        'package shop;',
+        '// class Hidden {}',
+        'public record App(String name) {',
+        '  public static final void main(String... args) { String text = "class Quoted {"; }',
+        '}',
+        'interface Other { class Inner {} }',
+      ].join('\n'),
+      'src/main/java/shop/Plain.java': '\uFEFFpackage shop;\nenum Plain { A }\n',
+    });
+    const roots = ['src/main/java'];
+
+    const answered = declarationsByEngine(root, roots);
+    const read = readDeclarations(root, roots, answered);
+
+    expect(answered.has(path.join(root, 'src/main/java/shop/App.java'))).toBe(true);
+    expect(read).toEqual(readDeclarations(root, roots, new Map()));
+    expect([...read.keys()]).toEqual(['shop.App', 'shop.Other', 'shop.Plain']);
   });
 });

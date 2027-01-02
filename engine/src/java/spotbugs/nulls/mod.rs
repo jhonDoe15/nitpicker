@@ -24,6 +24,7 @@
 //! - A `switch` statement of the old form without `default`: the way past every case counts as not taken.
 mod chain;
 mod checked;
+mod consumed;
 mod copies;
 mod effects;
 pub(super) mod elsewhere;
@@ -43,6 +44,7 @@ mod ways;
 use super::{Context, names};
 use crate::engine::source::{children, parent};
 use crate::java::helpers::{body_children, has_modifier};
+pub use consumed::consumed;
 use effects::{How, Mode, Shared, Unit};
 pub use elsewhere::Elsewhere;
 use forward::{Flow, Kind, NULL, Site};

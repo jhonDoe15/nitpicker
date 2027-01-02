@@ -2,9 +2,7 @@
 use super::super::Context;
 use super::super::dead::slots::completes;
 use super::size::{Size, floating, literal};
-use super::slots::Slots;
-use crate::engine::source::{children, named_children};
-use crate::java::javac::locals::Scopes;
+use crate::engine::source::{children, named_children, walk};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -385,7 +383,7 @@ impl<'t> Size<'_, '_, 't> {
                         + usize::from(!matches!(init.kind(), "assignment_expression" | "update_expression"));
                     self.add(bytes);
                 }
-                let bytes = field("condition").map_or(0, |condition| self.condition(condition));
+                let bytes = field("condition").map_or(0, |condition| self.looped(node, condition));
                 self.add(bytes);
                 if let Some(body) = field("body") {
                     self.statement(body);
@@ -398,7 +396,7 @@ impl<'t> Size<'_, '_, 't> {
                         _ => self.expression(update),
                     })
                     .sum();
-                self.add(updates + if node.kind() == "do_statement" { 0 } else { 3 });
+                self.add(updates + 3 * usize::from(node.kind() != "do_statement" && super::jumps::goes_round(node)));
             }
             "enhanced_for_statement" => {
                 let array = field("value")
@@ -427,6 +425,7 @@ impl<'t> Size<'_, '_, 't> {
             }
             "yield_statement" => self.add(3 + node.named_child(0).map_or(0, |value| self.value(value))),
             "break_statement" | "continue_statement" if self.leaves(node) => self.split(node.end_byte()),
+            "break_statement" if self.falls_out(node) => {}
             "break_statement" | "continue_statement" => self.add(3),
             "try_with_resources_statement" => {
                 if let Some(body) = field("body") {
@@ -458,23 +457,17 @@ impl<'t> Size<'_, '_, 't> {
     }
 }
 
+/// The bytes of a value that code after a `try` loads.
+pub fn value_bytes(context: &Context, value: Node) -> usize {
+    Size::at(context, value).value(value)
+}
+
 /// The ranges of the exception table that cover the code of the `try`, in order: the bytes of each and the part of
 /// the source it stands for. A `return`, or a jump out of the `try`, ends one; the code that closes the resources of
 /// a try-with-resources before it is part of the range.
 pub fn ranges(context: &Context, tried: Node) -> Vec<(usize, usize, usize)> {
-    let root = crate::engine::source::ancestor(tried, &["class_body"]).unwrap_or(tried);
     let resources = super::resources::of(tried);
-    let mut size = Size {
-        context,
-        slots: Slots::of(context, tried),
-        scopes: Scopes::of(context.file, root),
-        tried,
-        finally: false,
-        closes: 0,
-        total: 0,
-        pc: 0,
-        entries: Vec::new(),
-    };
+    let mut size = Size::at(context, tried);
     size.ahead();
     size.finally = children(tried).iter().any(|part| part.kind() == "finally_clause");
     if let Some(body) = tried.child_by_field_name("body") {
@@ -493,4 +486,14 @@ pub fn ranges(context: &Context, tried: Node) -> Vec<(usize, usize, usize)> {
             range
         })
         .collect()
+}
+
+/// The bytes of a method's code: its body and, when it runs to the end, the `return` javac adds.
+pub fn method_bytes(context: &Context, body: Node) -> usize {
+    let mut size = Size::at(context, body);
+    size.statement(body);
+    let mut returns = usize::from(super::super::assign::reach::completes(context, body));
+    walk(body, |part| returns += usize::from(part.kind() == "return_statement"));
+    let split: usize = size.entries.iter().map(|(bytes, _)| bytes).sum();
+    split + size.total + returns
 }
