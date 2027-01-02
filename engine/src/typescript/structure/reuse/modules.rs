@@ -14,6 +14,9 @@ use serde::Serialize;
 use std::collections::HashSet;
 
 pub const DEFAULT_EXPORT: &str = "default";
+/// The names that stand for all of a module's exports, and for all but the default, where exports are followed.
+pub const EVERYTHING: &str = "<everything>";
+pub const NAMED_EXPORTS: &str = "<named exports>";
 
 #[derive(Serialize, Debug, Clone)]
 pub struct NamedImport {

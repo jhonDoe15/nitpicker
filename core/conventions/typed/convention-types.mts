@@ -12,9 +12,12 @@ export type ConventionSource = {
   readonly readMany: (files: readonly string[]) => Map<string, string>;
 };
 
+type TreeListing = 'project' | 'repository';
+
 export type CommitRef = {
   readonly repositoryRoot: string;
   readonly commitSha: string;
+  readonly listing?: TreeListing | undefined;
 };
 
 export type ConfigRoot = {
@@ -88,6 +91,7 @@ export type ComparisonRun = {
   readonly headPolicy: unknown;
   readonly stdout?: TextOutput | undefined;
   readonly repositoryRoot: string;
+  readonly listing?: TreeListing | undefined;
 };
 
 export type ConventionContext = {

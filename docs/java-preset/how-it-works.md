@@ -33,7 +33,8 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   another module see it: `EQ_DOESNT_OVERRIDE_EQUALS` reports a subclass that adds fields to a value
   class of another module and inherits its `equals`. Library jars stay off it, as before: with them,
   `EI_EXPOSE_REP2` would report every injected framework object (an `EntityManager`, a `JdbcTemplate`)
-  as stored mutable state. The Kotlin preset passes the whole classpath.
+  as stored mutable state. The Kotlin preset passes the whole classpath in modules that apply the Kotlin
+  plugin.
 - **Multi-project builds.** Every project that applies the `java` plugin is analyzed, the root
   included when it applies it; paths in findings are relative to the directory Gradle runs in, so a
   subproject's findings carry its folder (`lib/src/main/java/...`). A build where no project applies
@@ -216,7 +217,7 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
 - **SpotBugs off by default.** When nitpicker's engine covers a module, no SpotBugs JVM starts: the
   engine's rebuilt patterns are the SpotBugs findings, and the patterns of the detectors not rebuilt
   yet are not reported (#4499). Set `NITPICKER_SPOTBUGS_JVM=1` to keep SpotBugs running beside the
-  engine for them. A module the engine does not cover (Kotlin, annotation processors other than
+  engine for them. A module the engine does not cover (the Kotlin plugin under the Kotlin preset, annotation processors other than
   Lombok, project SpotBugs settings, no classes of `compileJava`, Java files that the Groovy or
   Scala compiler compiled) still runs SpotBugs, with a run note that says why, and so does a module
   the engine hands back. A Maven module without Java sources whose output folder holds no class file

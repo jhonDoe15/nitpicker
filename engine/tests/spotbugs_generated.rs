@@ -109,7 +109,7 @@ fn implemented(rows: BTreeSet<Row>, wanted: &BTreeSet<Row>) -> BTreeSet<Row> {
 #[test]
 fn generated_sources_are_context_and_the_hand_written_rows_match() {
     let wanted = expected_in("spotbugs-generated.json", "spotbugs-generated");
-    assert_eq!(wanted.len(), 5);
+    assert_eq!(wanted.len(), 8);
     let found = rows_of(
         &["spotbugs-generated/src", "spotbugs-generated/gen"],
         Some("spotbugs-generated/gen"),

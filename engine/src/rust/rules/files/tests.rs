@@ -157,3 +157,19 @@ fn save(path: &str, rows: &[Row]) -> std::io::Result<()> {
         Wrap the file in `std::io::BufWriter::new(..)` and call `flush()?` after the last write.";
     assert_eq!(message("message-helper", source), vec![expected.to_string()]);
 }
+
+#[test]
+fn thousands_of_loops_that_write_a_file_are_read_in_proportion_to_their_number() {
+    let pass = "for row in rows { writeln!(file, \"{row}\")?; }\n";
+    let library = format!(
+        "use std::fs::File;\nuse std::io::Write;\npub fn f(rows: &[String]) -> std::io::Result<()> {{\nlet mut file = File::create(\"a\")?;\n{}Ok(())\n}}\n",
+        pass.repeat(2_000)
+    );
+    let started = std::time::Instant::now();
+
+    let found = message("long", &library);
+
+    assert_eq!(found.len(), 1);
+    let taken = started.elapsed();
+    assert!(taken < std::time::Duration::from_secs(20), "took {taken:?}");
+}

@@ -60,9 +60,9 @@ export function handedBack(reportDir: string, reason: string, log: EngineHooks['
 }
 
 export const KOTLIN_REASON =
-  'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones';
+  'SpotBugs reads the Java classes of a Kotlin module next to the Kotlin ones';
 export const OWN_SETTINGS_REASON = 'the run uses SpotBugs settings of the project';
-const WHOLE_RUN_REASONS = new Set([KOTLIN_REASON, OWN_SETTINGS_REASON]);
+const WHOLE_RUN_REASONS = new Set([OWN_SETTINGS_REASON]);
 
 export function processorArgumentReason(option: string): string {
   return `the compiler arguments name annotation processors (${option})`;

@@ -118,6 +118,8 @@ pub struct Context<'a> {
     pub useless: RefCell<Vec<(returns::Wait, Finding)>>,
     /// PREDICTABLE_RANDOM findings waiting for a caller in the run that keeps the numbers as a secret (`statements`).
     pub random: RefCell<Vec<(Vec<(String, String)>, Finding)>>,
+    /// What the static initializers of the file's classes need of other classes (`sequence::circular`).
+    pub starts: RefCell<Vec<sequence::circular::Start>>,
     /// Whether each method of the file asked about never returns normally, and those being worked out (`halts`).
     halting: RefCell<HashMap<halts::Key, bool>>,
     proving: RefCell<Vec<halts::Key>>,
@@ -178,6 +180,7 @@ impl<'a> Context<'a> {
             comparators: RefCell::new(Vec::new()),
             useless: RefCell::new(Vec::new()),
             random: RefCell::new(Vec::new()),
+            starts: RefCell::default(),
             halting: RefCell::default(),
             proving: RefCell::default(),
         };
@@ -361,6 +364,7 @@ pub struct SpotBugs {
     sync: inconsistent::Sync,
     secrets: statements::random::Secrets,
     records: exposure::Records,
+    circles: sequence::circular::Circles,
 }
 
 impl FileRule for SpotBugs {
@@ -377,7 +381,8 @@ impl FileRule for SpotBugs {
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     /// Files under `--spotbugs-context-roots` (generated sources) are what SpotBugs reads as aux classes: parsed, typed
-    /// and summarized for what their methods do, but not checked and not counted as reads or writes of fields.
+    /// and summarized for what their methods do, but not checked. The hardened engine takes a field they store into as
+    /// written; no other pattern counts their reads and writes.
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else {
             return;
@@ -394,6 +399,10 @@ impl FileRule for SpotBugs {
                 self.effects.note_selfish(returns::selfish_summaries(&context));
             }
             self.records.note(exposure::gather(&context), Vec::new());
+            if hardened() && context.wants(attributes::PATTERNS) {
+                let names = self.attributes.names(&project.index, &project.sources);
+                self.attributes.note_given(attributes::gather(&context, names));
+            }
             return;
         }
         let audited = project.request.paths("--spotbugs-audit-classes");
@@ -415,6 +424,7 @@ impl FileRule for SpotBugs {
         formats::formats(&context);
         assign::comparisons(&context, &declared, &self.effects);
         catches::catches(&context);
+        catches::ignored::ignored(&context);
         resources::resources(&context);
         values::values(&context, &declared);
         nulls::null_dereference(&context, &declared);
@@ -451,18 +461,15 @@ impl FileRule for SpotBugs {
             self.serial.note(serial::referenced(&context), context.serial.take());
             self.serial.note_comparators(context.comparators.take());
         }
+        self.circles.note(context.starts.take());
         out.append(&mut context.out.into_inner());
     }
     fn finish(&self, project: &Project, out: &mut Vec<Finding>) {
         if let Some(project) = project.downcast_ref::<JavaProject>() {
             self.known.settle(&project.index, out);
             self.serial.settle(project, out);
-            self.attributes.settle(
-                &project.index,
-                &project.literals,
-                || self.known.visits(&project.index),
-                out,
-            );
+            self.attributes
+                .settle(project, || self.known.visits(&project.index), out);
             self.taint.settle(project, &self.elsewhere, out);
             self.effects.settle(project, out);
             self.floats.settle(out);
@@ -470,6 +477,7 @@ impl FileRule for SpotBugs {
             self.sync.settle(&self.known.visits(&project.index), out);
             self.secrets.settle(out);
             self.records.settle(out);
+            self.circles.settle(out);
         }
     }
 }

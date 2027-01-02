@@ -2,10 +2,11 @@
 use super::super::workspace::Workspace;
 use super::super::workspace::entries::Sources;
 use super::super::workspace::places::{Places, joined, matching};
+use crate::typescript::resolve::package_name;
 use crate::typescript::resolve::{Modules, Resolution};
 use crate::typescript::sibling_files::text::{replace_first_star, resolve};
 use crate::typescript::sibling_files::walk::is_code_file;
-use crate::typescript::structure::reuse::modules::{self, DEFAULT_EXPORT, Exports, Import};
+use crate::typescript::structure::reuse::modules::{self, DEFAULT_EXPORT, EVERYTHING, Exports, Import, NAMED_EXPORTS};
 use crate::typescript::structure::reuse::references::Names;
 use crate::typescript::tree::Tree;
 use crate::typescript::with_parsed;
@@ -14,8 +15,6 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 /// All exports of a module, and all but the default one.
-const EVERYTHING: &str = "<everything>";
-const NAMED_EXPORTS: &str = "<named exports>";
 
 /// An export that another module declares. One without a name of its own is `export *`.
 struct Link {
@@ -30,12 +29,6 @@ struct Resolver<'r> {
     modules: &'static Modules,
     /// The source file, or the globs of them, that each package of the workspace stands for.
     paths: HashMap<&'r str, &'r [String]>,
-}
-
-fn package_name(specifier: &str) -> &str {
-    let parts = if specifier.starts_with('@') { 2 } else { 1 };
-    let end = specifier.match_indices('/').nth(parts - 1);
-    &specifier[..end.map_or(specifier.len(), |(at, _)| at)]
 }
 
 impl Resolver<'_> {

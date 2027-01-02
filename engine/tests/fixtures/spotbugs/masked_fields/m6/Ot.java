@@ -1,0 +1,1 @@
+package m6; class Ot { Ot(Sub q) { q.fromothctor = 1; } void x(Sub q) { q.fromother = 1; } }

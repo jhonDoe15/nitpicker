@@ -58,6 +58,10 @@ impl<'t> Size<'_, '_, 't> {
             .is_some_and(|value| value.kind() == "object_creation_expression");
         let close = load + if interface { 5 } else { 3 } + if created { 0 } else { load + 3 };
         self.add(value + load);
+        if rest.is_empty() && super::jumps::makes_nothing(self.context, body) {
+            self.add(close);
+            return;
+        }
         self.closes += close;
         self.guarded(rest, body);
         self.closes -= close;
@@ -71,14 +75,25 @@ impl<'t> Size<'_, '_, 't> {
     pub(super) fn try_clauses(&mut self, node: Node<'t>) {
         let clauses: Vec<Node> = children(node)
             .into_iter()
-            .filter(|part| matches!(part.kind(), "catch_clause" | "finally_clause"))
+            .filter(|part| {
+                part.kind() == "catch_clause" || (part.kind() == "finally_clause" && super::jumps::runs(*part))
+            })
             .collect();
         if clauses.is_empty() {
             return;
         }
-        self.add(3);
-        for clause in clauses {
-            self.add(2);
+        let last = clauses.len() - 1;
+        let over = |block: Option<Node>| 3 * usize::from(block.is_none_or(super::super::dead::slots::completes));
+        self.add(over(node.child_by_field_name("body")));
+        for (at, clause) in clauses.into_iter().enumerate() {
+            let caught = children(clause)
+                .into_iter()
+                .find(|part| part.kind() == "catch_formal_parameter")
+                .and_then(|caught| self.slots.slot(caught));
+            self.add(Self::slot_bytes(caught.unwrap_or(4)));
+            if at < last {
+                self.add(over(clause.child_by_field_name("body")));
+            }
             if let Some(body) = clause.child_by_field_name("body").or_else(|| clause.named_child(0)) {
                 self.statement(body);
             }

@@ -12,7 +12,7 @@ import {
   isEndToEndPath,
 } from '../../../../shared/rules/test-runtime/scope.mts';
 import { pathInside } from '../review-rules/java-sources.mts';
-import { readDeclarations } from '../review-rules/source-declarations.mts';
+import { declarationsByEngine, readDeclarations } from '../review-rules/source-declarations.mts';
 import { readTestGraph, type TestProject } from './test-graph.mts';
 import {
   isAbstract,
@@ -63,15 +63,18 @@ function declaredTests(
     productionNames,
   }: { declaring: ReadonlySet<string>; productionNames: ReadonlySet<string> },
 ): Judged[] {
-  return projects
+  const testing = projects
     .map((project) => ({
       project,
       nodes: [...declaring].filter((node) => node.startsWith(`${project.qualifier}\0`)),
     }))
-    .filter(({ nodes }) => nodes.length > 0)
+    .filter(({ nodes }) => nodes.length > 0);
+  const roots = testing.flatMap(({ project }) => testRoots(project));
+  const answered = declarationsByEngine(projectRoot, roots);
+  return testing
     .flatMap(({ project, nodes }) => {
       const resources = resourceRootsOf(projectRoot, project);
-      const declarations = readDeclarations(projectRoot, testRoots(project));
+      const declarations = readDeclarations(projectRoot, testRoots(project), answered);
       return nodes.map((node) => {
         const className = node.slice(project.qualifier.length + 1);
         return { node, className, resources, declared: declarations.get(className) };

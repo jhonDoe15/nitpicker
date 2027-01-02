@@ -1,0 +1,1 @@
+package m2.t; public abstract class Tb { protected Object ow = 1; Object gg() { return ow; } }
