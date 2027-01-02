@@ -2,6 +2,7 @@ import { Socket } from 'node:net';
 import type { ChildProcess } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { pause } from '../../../../shared/engine/module/session/session-launch.mts';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import type { ReusePart } from '../../adapters/reuse/jvm-reuse-types.mts';
 import { findingsOf } from '../../adapters/typed/java-values.mts';
@@ -15,6 +16,7 @@ export const PLANNED_FILE = 'planned.json';
 export const GRADLE_PLAN_FILE = 'gradle-plan.json';
 export const STAMPS_FILE = 'stamps.json';
 export const HEARTBEAT_MS = 1000;
+const POLL_MS = 50;
 export const SILENCE_LIMIT_MS = 30 * HEARTBEAT_MS;
 export const WAIT_LIMIT_MS = 600 * HEARTBEAT_MS;
 
@@ -105,4 +107,15 @@ export function isRunning({ folder, since, kind }: Started): boolean {
   const last = existsSync(beat) ? statSync(beat).mtimeMs : since;
   const silent = kind === 'engine' && !existsSync(beat) ? ENGINE_START_LIMIT_MS : SILENCE_LIMIT_MS;
   return Date.now() - last < silent;
+}
+
+/** Waits until one of `files` of the run's folder exists, or the run is gone. */
+export function awaitAny(run: Started, files: readonly string[]): void {
+  const written = files.map((file) => path.join(run.folder, file));
+  function waiting(): boolean {
+    return !written.some((file) => existsSync(file)) && isRunning(run);
+  }
+  for (const milliseconds of pollsWhile(waiting, POLL_MS)) {
+    pause(milliseconds);
+  }
 }

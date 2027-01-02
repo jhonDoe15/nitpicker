@@ -1,17 +1,15 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
-import { pause } from '../../../../../shared/engine/module/session/session-launch.mts';
 import { launchReuseProcess } from '../reuse-ahead.mts';
 import { isEngineRunOutdated, launchPlannedEngineReuse } from '../engine/engine-ahead.mts';
 import type { JavaPolicy } from '../../../adapters/typed/java-values.mts';
 import {
   GRADLE_PLAN_FILE,
-  isRunning,
   launchIn,
   type Launch,
   PLANNED_FILE,
-  pollsWhile,
+  awaitAny,
   REQUEST_FILE,
   STAMPS_FILE,
   started,
@@ -20,8 +18,6 @@ import {
   stop,
 } from '../reuse-files.mts';
 import { REUSE_PART, REVIEW_PART, sourceStamps } from '../reuse-request.mts';
-
-const POLL_MS = 50;
 
 /** The runs started before Gradle: the key that claims them and the plan file Gradle writes. */
 export type PlannedReview = { readonly key: string; readonly planFile: string };
@@ -49,15 +45,24 @@ function launchPlanned(
 
 function engineRun(
   folder: string,
-  planned: PlannedReuse & { readonly planFile: string },
+  planned: PlannedReuse & { readonly planFile: string; readonly part: string },
 ): Started | undefined {
   const child = launchPlannedEngineReuse(folder, planned);
   if (child === undefined) {
     return undefined;
   }
   child.unref();
-  const { planFile } = planned;
-  return { folder, child, since: Date.now(), part: REUSE_PART, planFile, kind: 'engine' };
+  const { planFile, part } = planned;
+  return { folder, child, since: Date.now(), part, planFile, kind: 'engine' };
+}
+
+function plannedRun(
+  folder: string,
+  inputs: PlannedReuse & { readonly planFile: string; readonly part: string },
+  launch: Launch | undefined,
+): Started {
+  const own = launch === undefined ? engineRun(folder, inputs) : undefined;
+  return own ?? launchPlanned(folder, inputs, launch ?? ((at) => launchReuseProcess(at)));
 }
 
 function plannedFolder(part: string): string {
@@ -69,14 +74,13 @@ function plannedFolder(part: string): string {
  * request from it (`planned.json` holds the other inputs). It is used only once
  * `claimPlannedReview` finds that request equal to the one read from Gradle's report.
  */
-export function startPlannedReview(
-  planned: Planned,
-  launch: Launch = (folder) => launchReuseProcess(folder),
-): PlannedReview {
+export function startPlannedReview(planned: PlannedReuse, launch?: Launch): PlannedReview {
   const folder = plannedFolder(REVIEW_PART);
   const planFile = path.join(folder, GRADLE_PLAN_FILE);
   const key = `planned:${folder}`;
-  started.add(key, launchPlanned(folder, { ...planned, part: REVIEW_PART, planFile }, launch));
+  const inputs = { ...planned, part: REVIEW_PART, planFile };
+  const run = plannedRun(folder, inputs, launch);
+  started.add(key, run);
   return { key, planFile };
 }
 
@@ -88,8 +92,7 @@ export function startPlannedReuse(
 ): void {
   const folder = plannedFolder(REUSE_PART);
   const inputs = { ...planned, part: REUSE_PART, planFile };
-  const own = launch === undefined ? engineRun(folder, inputs) : undefined;
-  const run = own ?? launchPlanned(folder, inputs, launch ?? ((at) => launchReuseProcess(at)));
+  const run = plannedRun(folder, inputs, launch);
   started.add(reuseKey(key), run);
 }
 
@@ -98,13 +101,7 @@ function plannedRequest(run: Started): string | undefined {
     return undefined;
   }
   const request = path.join(run.folder, REQUEST_FILE);
-  const status = path.join(run.folder, STATUS_FILE);
-  for (const milliseconds of pollsWhile(
-    () => !existsSync(request) && !existsSync(status) && isRunning(run),
-    POLL_MS,
-  )) {
-    pause(milliseconds);
-  }
+  awaitAny(run, [REQUEST_FILE, STATUS_FILE]);
   return existsSync(request) ? readFileSync(request, 'utf8') : undefined;
 }
 

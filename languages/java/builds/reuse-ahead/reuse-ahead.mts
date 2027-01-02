@@ -42,11 +42,12 @@ import {
   requestOf,
   REUSE_PART,
   reuseRequest,
+  REVIEW_PART,
   reviewPolicy,
   reviewRequest,
   sourceStamps,
 } from './reuse-request.mts';
-import { engineReusePart, launchEngineReuse } from './engine/engine-ahead.mts';
+import { engineReusePart, engineReviewFindings, launchEngineRun } from './engine/engine-ahead.mts';
 
 type Result = {
   readonly part: unknown;
@@ -76,8 +77,8 @@ export function launchReuseProcess(
 }
 
 /**
- * Starts an ahead run for a request; it replaces any other ahead run of the same part. The engine computes the
- * Java reuse part itself, so no Node helper starts for it.
+ * Starts an ahead run for a request; it replaces any other ahead run of the same part. The engine computes Java's
+ * reuse part and source rules itself, so no Node helper starts for them.
  */
 export function startReuseAhead(request: string, launch?: Launch): void {
   if (started.has(request)) {
@@ -86,18 +87,20 @@ export function startReuseAhead(request: string, launch?: Launch): void {
   stopReuseAhead(partOf(request));
   const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-reuse-'));
   writeFileSync(path.join(folder, REQUEST_FILE), request);
+  started.add(request, launchedRun(folder, request, launch));
+}
+
+function launchedRun(folder: string, request: string, launch: Launch | undefined): Started {
   const part = partOf(request);
-  const own =
-    launch === undefined && part === REUSE_PART ? launchEngineReuse(folder, request) : undefined;
-  const child = own ?? launchIn(folder, launch ?? ((inFolder) => launchReuseProcess(inFolder)));
-  own?.unref();
-  started.add(request, {
-    folder,
-    child,
-    since: Date.now(),
-    part,
-    ...(own === undefined ? {} : { kind: 'engine' as const }),
-  });
+  const isEnginePart = part === REUSE_PART || part === REVIEW_PART;
+  const own = launch === undefined && isEnginePart ? launchEngineRun(folder, request) : undefined;
+  const run = { folder, since: Date.now(), part };
+  if (own !== undefined) {
+    own.unref();
+    return { ...run, child: own, kind: 'engine' };
+  }
+  const helper = launch ?? ((inFolder: string) => launchReuseProcess(inFolder));
+  return { ...run, child: launchIn(folder, helper) };
 }
 
 /** Stops the ahead runs of one part, or of every part when none is named. */
@@ -150,21 +153,33 @@ export function takeAhead(request: string, waitMs = WAIT_LIMIT_MS): unknown {
   }
 }
 
-export function takeReuseAhead(request: string): ReusePart | undefined {
-  const run = started.get(request);
-  if (run?.kind !== 'engine') {
-    return reusePartOf(takeAhead(request));
-  }
+function takeEngineRun<Value>(
+  run: Started,
+  request: string,
+  read: (run: Started, request: string) => Value | undefined,
+): Value | undefined {
   started.take(request);
-  stopReuseAhead(REUSE_PART);
+  stopReuseAhead(partOf(request));
   try {
-    const part = attempt(() =>
-      awaitStatus(run, WAIT_LIMIT_MS) ? engineReusePart(run, request) : undefined,
-    );
-    return part.ok ? part.value : undefined;
+    const value = attempt(() => (awaitStatus(run, WAIT_LIMIT_MS) ? read(run, request) : undefined));
+    return value.ok ? value.value : undefined;
   } finally {
     stop(run);
   }
+}
+
+export function takeReuseAhead(request: string): ReusePart | undefined {
+  const run = started.get(request);
+  return run?.kind === 'engine'
+    ? takeEngineRun(run, request, engineReusePart)
+    : reusePartOf(takeAhead(request));
+}
+
+function takeReviewAhead(request: string): JavaFinding[] | undefined {
+  const run = started.get(request);
+  return run?.kind === 'engine'
+    ? takeEngineRun(run, request, engineReviewFindings)
+    : reviewFindingsOf(takeAhead(request));
 }
 
 function settled(run: Started, request: string, waitMs: number): Settled {
@@ -219,6 +234,6 @@ export function reviewRulesAhead<Project extends SourceProject>(
 ): JavaFinding[] {
   const inputs = { projects, kotlin, policy: reviewPolicy(policy) };
   const request = reviewRequest(projectRoot, inputs);
-  const ahead = request === undefined ? undefined : reviewFindingsOf(takeAhead(request));
+  const ahead = request === undefined ? undefined : takeReviewAhead(request);
   return ahead ?? compute(projectRoot, inputs);
 }

@@ -98,6 +98,7 @@ function writePlan(planFile: string, roots: Readonly<Record<string, unknown>> = 
 
 afterEach(() => {
   stopReuseAhead();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -119,11 +120,27 @@ describe('the review rules started before Gradle from its module plan', () => {
     expect(findings).toHaveLength(49);
   });
 
+  it('keeps a planned run of a Node process when the structure engine is off', () => {
+    vi.stubEnv('NITPICKER_STRUCTURE_ENGINE', 'off');
+    const root = largeProject();
+    const reportBase = mkdtempSync(path.join(tmpdir(), 'nitpicker-report-'));
+    const planned = planGradleReview(root, reportBase, POLICY);
+    writePlan(planned?.planFile ?? '');
+    const report = gradleReport(reportBase);
+    const calls: Inputs[] = [];
+
+    startGradleReuse(root, report, { policy: POLICY, planned: planned?.key });
+
+    const findings = reviewRulesAhead(root, reviewInputs(report), inProcess(calls));
+    expect(calls).toEqual([]);
+    expect(findings).toEqual(reviewRuleFindings(root, reviewInputs(report)));
+  });
+
   it('stops the planned run when the report lists other roots, and still reads the findings', () => {
     const root = largeProject();
     const reportBase = mkdtempSync(path.join(tmpdir(), 'nitpicker-report-'));
     const planned = planGradleReview(root, reportBase, POLICY);
-    writePlan(planned?.planFile ?? '', { ...ROOTS, testSourceRoots: [] });
+    writePlan(planned?.planFile ?? '', { ...ROOTS, sourceRoots: [] });
     const report = gradleReport(reportBase);
     const calls: Inputs[] = [];
 

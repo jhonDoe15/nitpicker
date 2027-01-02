@@ -1,6 +1,7 @@
-//! `java-reuse-ahead <folder>`: the Java reuse step, started while the build runs. It reads `request.json` of the
-//! folder, picks the sources, and writes what `java-reuse-rules` answers about them. The process that runs waits for
-//! it, and ends the run when its standard input closes, which happens when the process that started it is gone.
+//! `java-reuse-ahead <folder>`: the Java reuse step, or the source rules, started while the build runs. It reads
+//! `request.json` of the folder, picks the sources, and writes what `java-reuse-rules` or `java-review` answers about
+//! them. The process that runs waits for it, and ends the run when its standard input closes, which happens when the
+//! process that started it is gone.
 //!
 //! `java-reuse-ahead <folder> --check <request> --out <file>` writes whether that run answers for the request: the
 //! same files with the same text, the same modules and the same settings.
@@ -24,18 +25,24 @@ fn compute(folder: &Path) -> Result<(), String> {
     let selection = request.selection()?;
     request::write_whole(&folder.join(STAMPS), &selection)?;
     let input = folder.join("in.jsonl");
-    let lines = request.lines(&selection);
+    let lines = match &request.review {
+        Some(rules) => request.review_lines(rules, &selection),
+        None => request.lines(&selection),
+    };
     std::fs::write(&input, lines).map_err(|problem| format!("cannot write the input: {problem}"))?;
     let text = |name: &str| folder.join(name).to_string_lossy().into_owned();
     let out = folder.join("reuse.jsonl");
-    if !selection.files.is_empty() {
+    if request.review.is_some() || !selection.files.is_empty() {
         let arguments = [
             "--in".to_string(),
             text("in.jsonl"),
             "--out".to_string(),
             text("reuse.jsonl"),
         ];
-        super::whole::run(&arguments);
+        match request.review {
+            Some(_) => crate::java::review::run(&arguments),
+            None => super::whole::run(&arguments),
+        }
     } else {
         std::fs::write(&out, "").map_err(|problem| format!("cannot write the answer: {problem}"))?;
     }

@@ -1,4 +1,4 @@
-use super::{Request, select};
+use super::{Listing, Module, Request, listed, select};
 use std::path::PathBuf;
 
 struct Folder(PathBuf);
@@ -62,4 +62,48 @@ fn follows_a_source_root_that_is_a_link() {
     .expect("request");
     let selected = select(&request).expect("selection");
     assert_eq!(selected, [("m/src/A.java".to_string(), "m".to_string())]);
+}
+
+#[test]
+fn lists_the_files_of_the_source_rules_by_part_and_module() {
+    let at = Folder(std::env::temp_dir().join(format!("nitpicker-java-listed-{}", std::process::id())));
+    let written = [
+        "a/src/main/java/A.java",
+        "a/src/test/java/ATest.java",
+        "a/src/test/java/build/Made.java",
+        "b/src/main/java/B.java",
+        "b/src/test/java/BTest.java",
+    ];
+    for file in written {
+        let path = at.0.join(file);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
+        std::fs::write(path, "class C {}").expect("file");
+    }
+    let modules: Vec<Module> = serde_json::from_value(serde_json::json!([
+        {"sourceRoots": ["a/src/main/java"], "testSourceRoots": ["a/src/test/java"]},
+        {"sourceRoots": ["b/src/main/java"], "testSourceRoots": ["b/src/test/java"]},
+    ]))
+    .expect("modules");
+    let listing = Listing::of(&at.0).expect("listing");
+    let excluded = crate::project::glob::Globs::new(&["**/B.java"]).expect("globs");
+    let found: Vec<(&str, String, Option<usize>)> = listed(&listing, &modules, &excluded)
+        .expect("listed")
+        .into_iter()
+        .map(|entry| (entry.part, entry.file, entry.module))
+        .collect();
+    let of = |part: &'static str, module: Option<usize>| -> Vec<&str> {
+        found
+            .iter()
+            .filter(|(at, _, in_module)| *at == part && *in_module == module)
+            .map(|(_, file, _)| file.as_str())
+            .collect()
+    };
+    assert_eq!(of("main", None), ["a/src/main/java/A.java"]);
+    assert_eq!(
+        of("test", None),
+        ["a/src/test/java/ATest.java", "b/src/test/java/BTest.java"]
+    );
+    assert_eq!(of("constant-tests", None), of("test", None));
+    assert_eq!(of("context-tests", Some(0)), ["a/src/test/java/ATest.java"]);
+    assert_eq!(of("context-tests", Some(1)), ["b/src/test/java/BTest.java"]);
 }
