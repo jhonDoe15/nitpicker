@@ -296,8 +296,8 @@ Solving gives no answer for anything it does not model, and the simpler inferenc
 - the choice of an overload, which is made before solving.
 
 A nested type written with annotations between its names (`Outer.@Nullable Inner`) is looked up by the names alone.
-It stays with javac when the class, or one around it, takes type arguments, since the lint does not report such a raw
-type.
+When the class, or one around it, takes type arguments, the file keeps its unchecked warnings with javac. The raw type
+itself is not reported yet (#7500).
 
 A method without type parameters of its own may override a generic one, which javac can report as unchecked. Each
 method of that name and arity in any supertype is compared, also one that a nearer supertype declares again; only a

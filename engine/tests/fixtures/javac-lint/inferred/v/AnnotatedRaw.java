@@ -8,13 +8,9 @@ class AnnotatedRaw {
     @interface Mark {}
 
     static class Holder {
-        static class Box<T> {
-            T value;
-        }
+        static class Box<T> {}
     }
 
     @SuppressWarnings("rawtypes")
-    void fill(Holder.@Mark Box box) {
-        box.value = "";
-    }
+    <T extends Holder.@Mark Box> void fill() {}
 }

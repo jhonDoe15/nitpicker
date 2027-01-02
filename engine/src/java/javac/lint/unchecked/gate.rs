@@ -3,7 +3,7 @@
 //! signature holds a raw type, or an override of a generic method by one that is not. The gate looks at every place
 //! of the file that can bring one in and hands the file back to javac at the first it finds, or at the first whose
 //! type the engine does not know.
-mod generic_overrides;
+mod supertypes;
 
 use super::super::cast::captured;
 use super::Unchecked;
@@ -201,10 +201,7 @@ fn overrides(unchecked: &Unchecked, method: Node) -> bool {
         return true;
     };
     let arity = parameter_count(method);
-    lint.index
-        .methods(&owner, name)
-        .into_iter()
-        .any(|(info, found)| info.name != owner && found.parameters.len() == arity)
+    supertypes::declares(lint, &owner, name, arity, |_| true)
 }
 
 fn parameter_count(method: Node) -> usize {
@@ -263,7 +260,7 @@ fn generic_overrides<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<
         };
         let name = lint.file.text_of(node.child_by_field_name("name")?);
         let arity = parameter_count(node);
-        if generic_overrides::declares(lint, &owner, name, arity) {
+        if supertypes::declares_generic(lint, &owner, name, arity) {
             return Some((node, "a method that overrides a generic method"));
         }
     }
